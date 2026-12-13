@@ -55,6 +55,14 @@ export function resolve(
     return [...new Set(to)];
   }
 
+  /** A character whose sheet the sender may change: their own, or any for the GM. */
+  function editable(id: string) {
+    const character = own(state.characters, id);
+    if (!character) return fail("not-found");
+    if (!gm && character.seat !== viewer.seat) return fail("not-allowed");
+    return character;
+  }
+
   function note(id: string) {
     const found = own(state.notes, id);
     if (!found || found.author !== viewer.seat) return fail("not-found");
@@ -152,6 +160,41 @@ export function resolve(
       gmOnly();
       if (!own(state.facts, command.fact)) fail("not-found");
       return [{ type: "fact-revealed", fact: command.fact, to: factAudience(command.to) }];
+
+    case "entry.add": {
+      editable(command.character);
+      const known = command.kind === "item" ? definition.items : definition.abilities;
+      if (command.ref !== undefined && !known.some((e) => e.id === command.ref)) fail("not-found");
+      return [
+        {
+          type: "entry-added",
+          character: command.character,
+          kind: command.kind,
+          label: command.label,
+          ref: command.ref ?? `free-${newId()}`,
+        },
+      ];
+    }
+
+    case "entry.remove": {
+      const data = editable(command.character).data;
+      const list = command.kind === "item" ? data.items : data.abilities;
+      if (list[command.index]?.label !== command.label) fail("not-found");
+      const { character, kind, index, label } = command;
+      return [{ type: "entry-removed", character, kind, index, label }];
+    }
+
+    case "pool.max":
+      editable(command.character);
+      if (poolScope(command.pool) !== "entity") fail("not-found");
+      return [{ type: "pool-max-set", character: command.character, pool: command.pool, max: command.max }];
+
+    case "attribute.set":
+      editable(command.character);
+      if (!definition.attributes.some((a) => a.id === command.attribute)) fail("not-found");
+      return [
+        { type: "attribute-set", character: command.character, attribute: command.attribute, value: command.value },
+      ];
 
     case "note.add":
       return [

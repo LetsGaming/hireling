@@ -49,7 +49,11 @@ export type SessionEvent =
   | { type: "note-added"; id: string; author: string; text: string; audience: ShareAudience }
   | { type: "note-shared"; note: string; audience: ShareAudience }
   | { type: "note-removed"; note: string }
-  | { type: "sharing-set"; character: string; section: string; audience: ShareAudience };
+  | { type: "sharing-set"; character: string; section: string; audience: ShareAudience }
+  | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string }
+  | { type: "entry-removed"; character: string; kind: "item" | "ability"; index: number; label: string }
+  | { type: "pool-max-set"; character: string; pool: string; max: number }
+  | { type: "attribute-set"; character: string; attribute: string; value: number };
 
 export const emptyState = (): SessionState => ({
   characters: {},
@@ -171,6 +175,43 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "note-removed":
       Reflect.deleteProperty(state.notes, event.note);
       break;
+    case "entry-added": {
+      const data = own(state.characters, event.character)?.data;
+      if (event.kind === "item") data?.items.push({ id: event.ref, label: event.label });
+      else data?.abilities.push({ id: event.ref, label: event.label });
+      break;
+    }
+    case "entry-removed": {
+      const list = own(state.characters, event.character)?.data[event.kind === "item" ? "items" : "abilities"];
+      // The label guards against removing a neighbour after an earlier event was undone.
+      if (list?.[event.index]?.label === event.label) list.splice(event.index, 1);
+      break;
+    }
+    case "pool-max-set": {
+      const pools = own(state.characters, event.character)?.data.pools;
+      if (!pools) break;
+      const value = own(pools, event.pool)?.value ?? 0;
+      // Defining a key that came from outside must not reach the object's prototype.
+      Object.defineProperty(pools, event.pool, {
+        value: { value: Math.min(value, event.max), max: event.max },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+      break;
+    }
+    case "attribute-set": {
+      const attributes = own(state.characters, event.character)?.data.attributes;
+      if (attributes) {
+        Object.defineProperty(attributes, event.attribute, {
+          value: event.value,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+      break;
+    }
     case "sharing-set": {
       const character = own(state.characters, event.character);
       if (character) character.sharing[event.section] = event.audience;

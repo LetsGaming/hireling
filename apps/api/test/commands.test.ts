@@ -120,3 +120,21 @@ test.each(["__proto__", "constructor", "prototype", "toString", "hasOwnProperty"
     expect(({} as Record<string, unknown>)["down"]).toBeUndefined();
   },
 );
+
+test("a player edits their own gear, talents and maximums, and no one else's", () => {
+  const state = newGame();
+  const gear = (): string[] => (view(state, wren).characters[0]?.items ?? []).map((i) => i.label);
+  run(state, wren, { type: "entry.add", character: "wren", kind: "item", label: "Rope" });
+  expect(gear()).toEqual(["Billhook", "Rope"]);
+  run(state, wren, { type: "entry.remove", character: "wren", kind: "item", index: 0, label: "Billhook" });
+  expect(gear()).toEqual(["Rope"]);
+  run(state, wren, { type: "pool.max", character: "wren", pool: "hit-points", max: 1 });
+  expect(view(state, wren).characters[0]?.pools["hit-points"]).toEqual({ value: 1, max: 1 });
+  run(state, gm, { type: "attribute.set", character: "wren", attribute: "might", value: 4 });
+  expect(view(state, wren).characters[0]?.attributes?.["might"]).toBe(4);
+
+  expect(refusal(osk, { type: "entry.add", character: "wren", kind: "item", label: "x" }, state)).toBe("not-allowed");
+  expect(refusal(wren, { type: "entry.remove", character: "wren", kind: "item", index: 0, label: "Other" }, state)).toBe("not-found");
+  expect(refusal(wren, { type: "pool.max", character: "wren", pool: "gloom", max: 3 }, state)).toBe("not-found");
+  expect(refusal(wren, { type: "entry.add", character: "wren", kind: "ability", label: "x", ref: "nope" }, state)).toBe("not-found");
+});

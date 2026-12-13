@@ -14,6 +14,10 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "note-added",
   "note-shared",
   "sharing-set",
+  "entry-added",
+  "entry-removed",
+  "pool-max-set",
+  "attribute-set",
 ]);
 
 interface Live {

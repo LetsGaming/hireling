@@ -66,6 +66,17 @@ export const Command = Type.Union([
     { type: Type.Literal("share.set"), section: Type.String({ pattern: "^(intro|background|abilities|items|attributes|pool:[a-z0-9-]+)$" }), audience: Audience_ },
     closed,
   ),
+  /** Gear and talents of a character. A `ref` links to the definition; without it the label is free text. */
+  Type.Object(
+    { type: Type.Literal("entry.add"), character: Id, kind: Type.Union([Type.Literal("item"), Type.Literal("ability")]), label: Short, ref: Type.Optional(Id) },
+    closed,
+  ),
+  Type.Object(
+    { type: Type.Literal("entry.remove"), character: Id, kind: Type.Union([Type.Literal("item"), Type.Literal("ability")]), index: Type.Integer({ minimum: 0 }), label: Short },
+    closed,
+  ),
+  Type.Object({ type: Type.Literal("pool.max"), character: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
+  Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Integer({ minimum: 0, maximum: 999 }) }, closed),
   Type.Object({ type: Type.Literal("undo"), position: Type.Integer({ minimum: 1 }) }, closed),
 ]);
 
