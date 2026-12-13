@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, useTemplateRef, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
+import { TARGETS } from "../shapes";
 import { adminApi, ApiError } from "../api";
 import {
   distinctTitle,
@@ -41,7 +42,7 @@ const problem = ref("");
 const entryProblem = ref("");
 const notice = ref("");
 const asking = ref<"bulk" | "seed" | null>(null);
-const refusal = ref<{ message: string; lines: string[]; named: number[] } | null>(null);
+const refusal = ref<({ message: string } & ReturnType<typeof explainProblems>) | null>(null);
 const seeded = ref<{ systemId: string; version: number } | null>(null);
 const pane = ref<HTMLElement>();
 const detail = useTemplateRef("detail");
@@ -290,6 +291,17 @@ async function show(index: number) {
   await select(index);
 }
 
+function showSkipped() {
+  clearFilters();
+  filters.status = "skipped";
+}
+
+provide(TARGETS, (lists) =>
+  (entries.value ?? []).flatMap((entry, index) =>
+    lists.includes(entry.list) && entry.body ? [[entry.id, distinctTitle(entries.value ?? [], index)] as const] : [],
+  ),
+);
+
 function clearFilters() {
   Object.assign(filters, { list: "", confidence: "", status: "" });
 }
@@ -432,7 +444,18 @@ onMounted(load);
             {{ line }}
           </li>
         </ul>
+        <p v-if="refusal.hasGm">
+          Accept the skipped entries again, or ask the GM to finish the review.
+        </p>
         <div class="actions">
+          <button
+            v-if="refusal.hasGm"
+            type="button"
+            class="btn line"
+            @click="showSkipped"
+          >
+            Show skipped entries
+          </button>
           <button
             v-for="item in namedEntries"
             :key="item.index"

@@ -1,9 +1,18 @@
+import type { InjectionKey } from "vue";
+import type { ListName } from "./entries";
+
+/** The entries a reference may point at, as id and readable title. Hidden GM entries are not offered. */
+export type Targets = (lists: readonly ListName[]) => (readonly [id: string, title: string])[];
+export const TARGETS: InjectionKey<Targets> = Symbol("targets");
+
 /** The structured values an entry can hold that are edited as rows instead of as code. */
 export interface Column {
   key: string;
   label: string;
   type?: "number" | "choice";
   choices?: readonly (readonly [value: string, label: string])[];
+  /** The value is the id of an entry in one of these lists. */
+  refers?: readonly ListName[];
   optional?: boolean;
 }
 
@@ -30,18 +39,18 @@ const OUTCOMES = [
   ["failed", "Failed"],
 ] as const;
 
-const list = (item: string, label: string, choices?: Column["choices"]): Shape => ({
+const list = (item: string, label: string, extra: Partial<Column> = {}): Shape => ({
   kind: "list",
   item,
-  columns: [{ key: "value", label, ...(choices ? { type: "choice", choices } : {}) }],
+  columns: [{ key: "value", label, ...extra }],
 });
 
 const LISTS: Record<string, Shape> = {
-  keywords: list("keyword", "Keyword id"),
-  traits: list("trait", "Keyword id"),
-  attributes: list("attribute", "Attribute id"),
-  pools: list("pool", "Pool id"),
-  outcomes: list("outcome", "Outcome", OUTCOMES),
+  keywords: list("keyword", "Keyword", { refers: ["keywords"] }),
+  traits: list("trait", "Keyword", { refers: ["keywords"] }),
+  attributes: list("attribute", "Attribute", { refers: ["attributes"] }),
+  pools: list("pool", "Pool", { refers: ["pools"] }),
+  outcomes: list("outcome", "Outcome", { type: "choice", choices: OUTCOMES }),
 };
 
 const RECORDS: Record<string, Shape> = {
@@ -50,14 +59,14 @@ const RECORDS: Record<string, Shape> = {
     item: "link",
     columns: [
       { key: "type", label: "Kind of link", type: "choice", choices: EDGES },
-      { key: "to", label: "Points to" },
+      { key: "to", label: "Points to", refers: ["ruleEntries", "testCategories", "conditions"] },
     ],
   },
   modifiers: {
     kind: "records",
     item: "modifier",
     columns: [
-      { key: "target", label: "Changes" },
+      { key: "target", label: "Changes", refers: ["attributes", "skills", "testCategories"] },
       { key: "value", label: "By", type: "number" },
     ],
   },
@@ -67,7 +76,7 @@ const RECORDS: Record<string, Shape> = {
     columns: [
       { key: "above", label: "Above", type: "number" },
       { key: "label", label: "Name" },
-      { key: "ruleEntry", label: "Rule entry id", optional: true },
+      { key: "ruleEntry", label: "Rule entry", refers: ["ruleEntries"], optional: true },
     ],
   },
 };
@@ -77,7 +86,7 @@ const MAPS: Record<string, Shape> = {
     kind: "map",
     item: "attribute",
     columns: [
-      { key: "name", label: "Attribute id" },
+      { key: "name", label: "Attribute", refers: ["attributes"] },
       { key: "value", label: "Score", type: "number" },
     ],
   },
@@ -86,7 +95,7 @@ const MAPS: Record<string, Shape> = {
     item: "pool",
     nested: true,
     columns: [
-      { key: "name", label: "Pool id" },
+      { key: "name", label: "Pool", refers: ["pools"] },
       { key: "max", label: "Maximum", type: "number" },
     ],
   },

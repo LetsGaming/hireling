@@ -67,7 +67,7 @@ function failure(status: number, text: string, retryAfter: string | null): ApiEr
   return new ApiError(status, message, body.problems ?? [], wait > 0 ? wait : null);
 }
 
-async function request<T = void>(method: string, path: string, { json, signal }: Options = {}): Promise<T> {
+export async function request<T = void>(method: string, path: string, { json, signal }: Options = {}): Promise<T> {
   const init: RequestInit = { method };
   if (json !== undefined) {
     init.headers = { "content-type": "application/json" };
@@ -135,6 +135,7 @@ export const adminApi = {
     request("POST", `${entry(id, target)}/status`, { json: { status } }),
   acceptHigh: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-high`),
   acceptGmUnseen: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-gm-unseen`),
+  createInvite: () => request<{ invite: string }>("POST", "/api/admin/invites", { json: {} }),
   seed: (id: string) => request<{ systemId: string; version: number }>("POST", `${job(id)}/seed`),
   /** The full file holds the GM chapters. Page numbers are the same in the copy for players. */
   bookUrl: (id: string, page: number, edition?: "players") =>

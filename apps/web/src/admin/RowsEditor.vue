@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { inject, ref } from "vue";
 import { focusOn } from "./focus";
-import type { Row, Shape } from "./shapes";
+import { type Column, type Row, type Shape, TARGETS } from "./shapes";
 
 const { fieldKey, label, shape, invalid } = defineProps<{
   fieldKey: string;
@@ -14,6 +14,17 @@ const { fieldKey, label, shape, invalid } = defineProps<{
 const rows = defineModel<Row[]>("rows", { required: true });
 const root = ref<HTMLElement>();
 const name = (index: number, column: string) => `${fieldKey}.${index}.${column}`;
+const targets = inject(TARGETS, () => []);
+
+/** What a column offers, keeping a current value that is not among them so it is never lost. */
+function options(column: Column, current: string | undefined) {
+  if (column.choices) return column.choices;
+  if (!column.refers) return null;
+  const offered = targets(column.refers);
+  if (offered.length === 0) return null;
+  const known = offered.some(([id]) => id === current);
+  return [["", "Choose"] as const, ...(current && !known ? [[current, current] as const] : []), ...offered];
+}
 
 async function add() {
   // A choice starts on its first value, so a new row never shows an empty box.
@@ -53,13 +64,13 @@ async function drop(index: number) {
       >
         {{ column.label }}{{ column.optional ? " (may be empty)" : "" }}
         <select
-          v-if="column.choices"
+          v-if="options(column, row[column.key])"
           v-model="row[column.key]"
           :name="name(index, column.key)"
           :aria-invalid="invalid?.at === name(index, column.key) || undefined"
         >
           <option
-            v-for="[value, text] in column.choices"
+            v-for="[value, text] in options(column, row[column.key])"
             :key="value"
             :value="value"
           >{{ text }}</option>

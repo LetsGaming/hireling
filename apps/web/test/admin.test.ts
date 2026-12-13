@@ -823,7 +823,8 @@ describe("review", () => {
       "Saving Throw (test category) refers to an entry that is not accepted. Edit or skip it.",
       "A GM-only entry does not fit with the accepted entries.",
     ]);
-    expect(alert.findAll("button")).toHaveLength(3);
+    expect(alert.findAll("button")).toHaveLength(4);
+    expect(alert.text()).toContain("Accept the skipped entries again, or ask the GM to finish the review.");
     await click(app, "Show Might");
     expect(detail(app).get("h2").text()).toBe("Might");
   });

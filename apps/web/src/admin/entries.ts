@@ -118,7 +118,7 @@ export function explainProblems(problems: SeedProblem[], entries: ReviewEntry[])
       }
     }
   });
-  return { lines, named: [...named].sort((a, b) => a - b) };
+  return { lines, named: [...named].sort((a, b) => a - b), hasGm: problems.some((p) => p.code === "gm") };
 }
 
 export type FieldKind = "text" | "long" | "number" | "boolean" | "rows" | "json" | "audience";
