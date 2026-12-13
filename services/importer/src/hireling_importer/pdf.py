@@ -98,16 +98,30 @@ class OversizedImage(ValueError):
     pass
 
 
+def _declared(document: Document, xref: int, key: str) -> int | None:
+    """A dimension of an image object, following one reference. None when it is not a positive integer."""
+    kind, value = document.xref_get_key(xref, key)
+    if kind == "xref":
+        target = document.xref_object(int(value.split()[0]), compressed=True).strip()
+        kind, value = ("int", target) if target.isdigit() else ("other", target)
+    return int(value) if kind == "int" and int(value) > 0 else None
+
+
 def _check_size(document: Document, xref: int) -> None:
-    """Reads the declared size from the object, without decoding anything."""
-    sizes = [document.xref_get_key(xref, key) for key in ("Width", "Height")]
-    if all(kind == "int" for kind, _ in sizes) and int(sizes[0][1]) * int(sizes[1][1]) > _MAX_PIXELS:
+    """Reads the declared size without decoding anything. What cannot be read is refused."""
+    width, height = (_declared(document, xref, key) for key in ("Width", "Height"))
+    if width is None or height is None or width * height > _MAX_PIXELS:
         raise OversizedImage(f"object {xref}")
 
 
 def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
     """Each picture of a page as its object number and where it lies."""
     # Locating the pictures decodes them, so one oversized picture rules out the whole page.
+    page = document[number - 1]
+    # Pictures written straight into a page are decoded as soon as the page is read, so no check can
+    # come first. The memory limit of the importer's container is what bounds those.
+    if any(info["width"] * info["height"] > _MAX_PIXELS for info in page.get_image_info()):
+        return []
     try:
         for image in document[number - 1].get_images(full=True):
             for xref in image[:2]:

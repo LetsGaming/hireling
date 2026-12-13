@@ -15,6 +15,9 @@ services:
 
   importer:
     build: ./services/importer
+    # A hostile PDF can ask for any amount of memory; this is what stops it.
+    mem_limit: ${IMPORTER_MEMORY:-2g}
+    restart: unless-stopped
     environment:
       HIRELING_IMPORTER_WORK_DIR: /work
     volumes:
