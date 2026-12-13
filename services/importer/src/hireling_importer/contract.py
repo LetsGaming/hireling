@@ -1,9 +1,10 @@
 """Request and response models. `openapi.json` is generated from them and both sides build on it."""
 
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic.json_schema import SkipJsonSchema
 
 
 class Contract(BaseModel):
@@ -57,3 +58,76 @@ class Draft(Contract):
 class Profile(Contract):
     id: str
     name: str
+
+
+# A value that may be left out. It is never sent as null.
+Omitted = SkipJsonSchema[None]
+
+
+class PoolValue(Contract):
+    value: int
+    max: int
+
+
+class CharacterAbility(Contract):
+    id: str = Field(description="An ability of the definition, or `sheet-...` for one that is free text.")
+    label: str
+    text: str | Omitted = None
+
+
+class CharacterItem(Contract):
+    id: str | Omitted = None
+    label: str
+
+
+class BackgroundBlock(Contract):
+    heading: str
+    text: str
+
+
+class CharacterData(Contract):
+    """The same shape as `CharacterData` of the shared session types."""
+
+    name: str
+    fields: dict[str, str | list[str]]
+    portrait: str | Omitted = Field(None, description="A PNG data URI.")
+    intro: str | Omitted = None
+    attributes: dict[str, int]
+    abilities: list[CharacterAbility]
+    items: list[CharacterItem]
+    background: list[BackgroundBlock] = Field(description="Owner only.")
+    pools: dict[str, PoolValue]
+
+
+class Suggestion(Contract):
+    id: str
+    label: str
+    confidence: float
+
+
+class NameMatch(Contract):
+    """One talent or item name of a sheet. Holds names only, so it can be shown to whoever imports."""
+
+    kind: Literal["ability", "item"]
+    index: int = Field(description="Position in `data.abilities` or `data.items`.")
+    label: str
+    id: str | Omitted = Field(None, description="Left out when the name stays free text.")
+    confidence: float
+    suggestions: list[Suggestion]
+
+
+class FieldWarning(Contract):
+    field: str
+    message: str
+
+
+class SheetCharacter(Contract):
+    pages: list[int] = Field(description="1-based PDF pages this character was read from.")
+    data: CharacterData
+    skills: dict[str, int] = Field(description="Skill id to the total printed on the sheet.")
+    matches: list[NameMatch]
+    warnings: list[FieldWarning]
+
+
+class SheetImport(Contract):
+    characters: list[SheetCharacter]

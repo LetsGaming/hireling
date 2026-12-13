@@ -283,34 +283,156 @@ def rules_book():
     return doc
 
 
+def picture(width, height, colour):
+    """A figure on a transparent ground."""
+    image = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, width, height), True)
+    image.set_rect(image.irect, (0, 0, 0, 0))
+    image.set_rect(pymupdf.IRect(width // 4, height // 8, 3 * width // 4, height), (*colour, 255))
+    return image
+
+
+def label(page, x, y, text, size=9, font=SANS_BOLD, colour=(0, 0, 0)):
+    page.insert_text((x, y), text, fontname=font, fontsize=size, color=colour)
+
+
+def cover(page, name, calling, home, keywords, heading_text, intro, quote):
+    page.insert_image((0, 0, *LANDSCAPE), pixmap=picture(60, 40, (210, 200, 180)), keep_proportion=False)
+    label(page, 60, 260, name.upper(), 27, BOLD)
+    y = lines(page, 60, 290, [f"Calling: {calling}", f"Home: {home}"], size=8, font=SANS_BOLD, leading=13)
+    for row, colour in keywords:
+        label(page, 60, y, row, 8, colour=colour)
+        y += 10
+    label(page, 70, 362, heading_text.upper(), 16, colour=(0.55, 0.18, 0.16))
+    y = lines(page, 60, 382, prose(intro, width=48), size=8.5, leading=13)
+    lines(page, 90, y + 19, [quote.upper()], size=8.5)
+
+
+def block(page, x, y, title, *paragraphs, bulleted=False):
+    """An owner-only block: a heading, then paragraphs or bullet points."""
+    label(page, x + 60 if x < 300 else x + 20, y, title, 16)
+    y += 20
+    for text in paragraphs:
+        if bulleted:
+            label(page, x, y, "l", 6, BULLET)
+        y = lines(page, x + 14 if bulleted else x, y, prose(text, width=44), size=8, leading=10) + 8
+    return y
+
+
+def entry(page, y, name, text=None, cost=None):
+    label(page, 956, y, name, 8.5, BOLD)
+    y += 12
+    if cost:
+        label(page, 956, y, "Cost:", 8, BOLD)
+        label(page, 980, y, cost, 8, SERIF)
+        y += 11
+    return lines(page, 956, y, prose(text, width=48), size=8, leading=10) + 10
+
+
+def sheet(page, attributes, skills, pools):
+    label(page, 440, 117, "ATTRIBUTES")
+    for index, (short, value) in enumerate(zip(["MIG", "NIM", "GRT", "WIT", "NRV"], attributes)):
+        label(page, 376 + 45 * index, 137, short, 8)
+        label(page, 377 + 45 * index, 157, str(value), 15, BOLD)
+    label(page, 452, 219, "SKILLS")
+    grey = (0.43, 0.47, 0.48)
+    for (name, short), x, y, value in zip(
+        (("Climb", "MIG"), ("Listen", "WIT")), (352, 352), (243, 266), skills
+    ):
+        label(page, x, y, name, 7, SERIF)
+        label(page, 414, y, short, 7, SERIF, grey)
+        label(page, 445, y + 3, str(value), 13, BOLD)
+    label(page, 476, 243, "Deep", 7, SERIF)
+    label(page, 476, 251, "Lore", 7, SERIF)
+    label(page, 536, 247, "WIT", 7, SERIF, grey)
+    label(page, 569, 250, str(skills[2]), 13, BOLD)
+    for name, value, at, value_at in pools:
+        label(page, *at, name, 7)
+        label(page, *value_at, str(value), 15, BOLD)
+
+
+def gear(page, talents, weapons, other):
+    label(page, 710, 384, "TALENTS & ABILITIES")
+    lines(page, 632, 410, talents, size=9)
+    label(page, 591, 486, "WARGEAR")
+    label(page, 333, 509, "Weapons", 7)
+    for index, name in enumerate(weapons):
+        label(page, 333, 526 + 20 * index, name, 9, SERIF)
+        label(page, 452, 526 + 20 * index, "4", 9, SERIF)
+    label(page, 402, 598, "OTHER GEAR")
+    lines(page, 332, 613, other, size=9, leading=12)
+    label(page, 424, 708, "Standing", 7)
+
+
 def character_sheets():
     doc = pymupdf.open()
-    for name, calling, vigour, spark in (("Wren Aldous", "Lamp Warden", 8, 2), ("Osk Ferrow", "Guild Runner", 6, 1)):
-        cover = new_page(doc, LANDSCAPE)
-        cover.insert_text((60, 120), name, fontname=BOLD, fontsize=36)
-        lines(cover, 60, 290, [f"ARCHETYPE: {calling}", "KEYWORDS: WARDEN, LAMPBORN"], size=8, font=SANS_BOLD, leading=26)
+    red = (0.43, 0.13, 0.14)
+    black = (0, 0, 0)
 
-        sheet = new_page(doc, LANDSCAPE)
-        for y, label, text in (
-            (40, "BACKGROUND", "Raised among the causeway lamps."),
-            (208, "CONNECTIONS", "Owes the ferrywoman a favour."),
-            (472, "SECRETS", "Cannot swim and hides it."),
-            (640, "OBJECTIVES", "Relight the seventh beacon."),
-        ):
-            sheet.insert_text((110, y), label, fontname=SANS_BOLD, fontsize=16)
-            lines(sheet, 40, y + 22, prose(text, width=48))
-        sheet.insert_text((440, 115), "ATTRIBUTES", fontname=SANS_BOLD, fontsize=9)
-        table(sheet, 320, 125, ["MIG", "NIM", "GRT", "WIT", "NRV"], [["3", "4", "3", "2", "3"]], [50] * 5, ruled=True)
-        sheet.insert_text((450, 216), "SKILLS", fontname=SANS_BOLD, fontsize=9)
-        table(sheet, 320, 226, ["SKILL", "ATTR", "RATING"], [["Climb", "MIG", "4"], ["Listen", "WIT", "3"]], [150, 60, 60], ruled=True)
-        for x, label, value in ((650, "SPARK", spark), (675, "VIGOUR", vigour), (812, "DAZE", 7)):
-            y = 111 if label == "SPARK" else 204
-            sheet.insert_text((x, y), label, fontname=SANS_BOLD, fontsize=7)
-            sheet.insert_text((x, y + 18), str(value), fontname=BOLD, fontsize=14)
-        sheet.insert_text((591, 480), "WARGEAR", fontname=SANS_BOLD, fontsize=9)
-        lines(sheet, 591, 496, ["Billhook", "Hand crossbow", "Tin lantern of the Seventh Stair"])
-        sheet.insert_text((900, 480), "TALENTS", fontname=SANS_BOLD, fontsize=9)
-        lines(sheet, 900, 496, ["Lamplight Vow", "Allies within 10 m gain +2 dice", "on Dread Tests."])
+    page = new_page(doc, LANDSCAPE)
+    cover(
+        page, "Wren Aldous", "Lamp Warden", "Saltmarsh Quay",
+        [("Keywords: WARDEN, LAMPBORN", black), ("SEVENTH STAIR", red)],
+        "A light in the fog",
+        "Wren has walked the causeway since before the flood and knows which boards will hold.",
+        "Keep the lamps lit",
+    )
+    page.insert_image((350, 120, 850, 780), pixmap=picture(600, 800, (40, 70, 90)), keep_proportion=False)
+
+    page = new_page(doc, LANDSCAPE)
+    block(page, 60, 37, "BACKGROUND", "Raised among the causeway lamps.")
+    block(page, 60, 205, "CONNECTIONS", "Owes the ferrywoman a favour.", bulleted=True)
+    block(page, 60, 470, "SECRETS", "Cannot swim and hides it.")
+    block(page, 60, 636, "OBJECTIVES", "Relight the seventh beacon.", bulleted=True)
+    block(page, 956, 50, "THE BRASS BELL", "It came from the drowned bell tower.")
+    label(page, 973, 140, "ABILITIES AND TALENTS", 16)
+    y = entry(page, 165, "Lamplight Vow", "Allies within 10 m gain +2 dice on Dread Tests.")
+    y = entry(page, y, "Second Wind", "Remove all Daze.", cost="one Spark.")
+    # A row of values in two columns, its first cell all bold.
+    label(page, 956, y, "Gutter Sense", 8.5, BOLD)
+    label(page, 956, y + 12, "DN: 5", 8.5, BOLD)
+    label(page, 1064, y + 12, "Range:", 8.5, BOLD)
+    label(page, 1096, y + 12, "10 m", 8.5, SERIF)
+    lines(page, 956, y + 23, ["You notice when a flame is about to die."], size=8)
+    label(page, 989, 560, "EQUIPMENT NOTES", 16)
+    entry(page, 580, "Tin lantern", "It burns for one night.")
+    sheet(
+        page, [3, 4, 3, 2, 3], [4, 3, 5],
+        [("SPARK", 2, (650, 121), (694, 190)), ("VIGOUR", 8, (676, 213), (715, 255)),
+         ("EMBER", 3, (819, 679), (844, 704))],
+    )
+    gear(
+        page, ["Lamplight Vow", "Second Wind", "Night Watch"], ["Billhook", "Hand crossbow"],
+        ["Tin lantern of the Seventh Stair", "Chalk x 3", "Rope (twenty paces,", "tarred)"],
+    )
+
+    page = new_page(doc, LANDSCAPE)
+    cover(
+        page, "Osk Ferrow", "Guild Runner", "Tollgate",
+        [("Keywords: WARDEN,", black), ("LAMPBORN", black)],
+        "Quick on the boards",
+        "Osk carries letters between the quays and is paid by the mile.",
+        "Never wait for the tide",
+    )
+
+    page = new_page(doc, LANDSCAPE)
+    block(page, 60, 37, "BACKGROUND", "Grew up sorting mail beside the causeway lamps.")
+    block(page, 60, 205, "CONNECTIONS", "Owes the ferrywoman a favour.", bulleted=True)
+    block(page, 60, 470, "SECRETS", "Cannot swim and hides it.")
+    block(page, 956, 50, "THE BRASS BELL", "A token from the drowned bell tower.")
+    label(page, 973, 140, "ABILITIES AND TALENTS", 16)
+    entry(page, 165, "Second Wind", "Remove all Daze.", cost="one Spark.")
+    label(page, 989, 420, "EQUIPMENT NOTES", 16)
+    entry(page, 440, "Satchel", "Holds twenty letters.")
+    y = block(page, 956, 620, "OBJECTIVES", "Relight the seventh beacon.", bulleted=True)
+    # A justified line reaches the reader as separate words.
+    label(page, 956, y, "l", 6, BULLET)
+    for x, word in ((970, "Find"), (1015, "the"), (1070, "old"), (1125, "keeper.")):
+        label(page, x, y, word, 8, SERIF)
+    sheet(
+        page, [2, 5, 2, 3, 2], [3, 5, 3],
+        [("SPARK", 1, (650, 121), (694, 190)), ("VIGOUR", 6, (676, 213), (715, 255))],
+    )
+    gear(page, ["Second Wind"], ["Sling"], ["Satchel"])
     return doc
 
 

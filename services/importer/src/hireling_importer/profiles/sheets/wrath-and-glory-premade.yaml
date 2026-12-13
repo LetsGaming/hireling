@@ -1,0 +1,37 @@
+# Premade characters: a landscape cover page and a landscape sheet page per character.
+id: wrath-and-glory-premade
+name: "Wrath & Glory premade characters"
+format: premade-pdf
+cover:
+  name: [0, 230, 320, 272]
+  fields:
+    box: [0, 278, 320, 348]
+    labels:
+      - { id: archetype, label: "Archetype:" }
+      - { id: homeworld, label: "Homeworld:" }
+      - { id: keywords, label: "Keywords:", many: true }
+  intro: { box: [0, 332, 320, 700], heading_size: 14 }
+  portrait: { box: [300, 90, 920, 800] }
+sheet:
+  attributes: [360, 124, 610, 165]
+  skills: { box: [345, 228, 600, 436] }
+  pools:
+    wrath: { box: [640, 168, 715, 200] }
+    wounds: { box: [705, 225, 750, 262] }
+    shock: { box: [848, 220, 885, 246] }
+    faith:
+      box: [830, 692, 885, 732]
+      label: FAITH
+      label_box: [800, 665, 885, 685]
+      optional: true
+  talents: [625, 394, 940, 496]
+  items:
+    - [328, 512, 445, 588]
+    - [328, 602, 520, 697]
+  columns:
+    - [0, 0, 300, 794]
+    - [940, 0, 1219, 794]
+  heading_size: 14
+  abilities_heading: "ABILITIES AND TALENTS"
+  entry_size: 8.25
+  bullet_fonts: [onlyskulls]

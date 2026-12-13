@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "BackgroundBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "heading",
+          "text"
+        ],
+        "title": "BackgroundBlock",
+        "type": "object"
+      },
       "Body_create_job_jobs_post": {
         "properties": {
           "file": {
@@ -19,6 +38,158 @@
           "profile"
         ],
         "title": "Body_create_job_jobs_post",
+        "type": "object"
+      },
+      "Body_import_sheets_sheets_post": {
+        "properties": {
+          "definition": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "Definition",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "definition",
+          "profile"
+        ],
+        "title": "Body_import_sheets_sheets_post",
+        "type": "object"
+      },
+      "CharacterAbility": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "An ability of the definition, or `sheet-...` for one that is free text.",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "CharacterAbility",
+        "type": "object"
+      },
+      "CharacterData": {
+        "additionalProperties": false,
+        "description": "The same shape as `CharacterData` of the shared session types.",
+        "properties": {
+          "abilities": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterAbility"
+            },
+            "title": "Abilities",
+            "type": "array"
+          },
+          "attributes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
+          "background": {
+            "description": "Owner only.",
+            "items": {
+              "$ref": "#/components/schemas/BackgroundBlock"
+            },
+            "title": "Background",
+            "type": "array"
+          },
+          "fields": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "intro": {
+            "title": "Intro",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pools": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PoolValue"
+            },
+            "title": "Pools",
+            "type": "object"
+          },
+          "portrait": {
+            "description": "A PNG data URI.",
+            "title": "Portrait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fields",
+          "attributes",
+          "abilities",
+          "items",
+          "background",
+          "pools"
+        ],
+        "title": "CharacterData",
+        "type": "object"
+      },
+      "CharacterItem": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "CharacterItem",
         "type": "object"
       },
       "Confidence": {
@@ -102,6 +273,25 @@
         "title": "EntryReport",
         "type": "object"
       },
+      "FieldWarning": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "FieldWarning",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -167,6 +357,73 @@
         "title": "JobStatus",
         "type": "string"
       },
+      "NameMatch": {
+        "additionalProperties": false,
+        "description": "One talent or item name of a sheet. Holds names only, so it can be shown to whoever imports.",
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "id": {
+            "description": "Left out when the name stays free text.",
+            "title": "Id",
+            "type": "string"
+          },
+          "index": {
+            "description": "Position in `data.abilities` or `data.items`.",
+            "title": "Index",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "ability",
+              "item"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "index",
+          "label",
+          "confidence",
+          "suggestions"
+        ],
+        "title": "NameMatch",
+        "type": "object"
+      },
+      "PoolValue": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "max"
+        ],
+        "title": "PoolValue",
+        "type": "object"
+      },
       "Profile": {
         "additionalProperties": false,
         "properties": {
@@ -184,6 +441,70 @@
           "name"
         ],
         "title": "Profile",
+        "type": "object"
+      },
+      "SheetCharacter": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CharacterData"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/NameMatch"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "pages": {
+            "description": "1-based PDF pages this character was read from.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pages",
+            "type": "array"
+          },
+          "skills": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Skill id to the total printed on the sheet.",
+            "title": "Skills",
+            "type": "object"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/FieldWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pages",
+          "data",
+          "skills",
+          "matches",
+          "warnings"
+        ],
+        "title": "SheetCharacter",
+        "type": "object"
+      },
+      "SheetImport": {
+        "additionalProperties": false,
+        "properties": {
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/SheetCharacter"
+            },
+            "title": "Characters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "characters"
+        ],
+        "title": "SheetImport",
         "type": "object"
       },
       "Step": {
@@ -207,6 +528,30 @@
           "state"
         ],
         "title": "Step",
+        "type": "object"
+      },
+      "Suggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "confidence"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "ValidationError": {
@@ -492,6 +837,72 @@
           }
         },
         "summary": "Profiles"
+      }
+    },
+    "/sheet-profiles": {
+      "get": {
+        "operationId": "sheet_profiles_sheet_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Profile"
+                  },
+                  "title": "Response Sheet Profiles Sheet Profiles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sheet Profiles"
+      }
+    },
+    "/sheets": {
+      "post": {
+        "operationId": "import_sheets_sheets_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_sheets_sheets_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetImport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "description": "A file is too large."
+          },
+          "415": {
+            "description": "The file is not a PDF."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Sheets"
       }
     }
   }

@@ -107,10 +107,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sheet-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sheet Profiles */
+        get: operations["sheet_profiles_sheet_profiles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sheets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Sheets */
+        post: operations["import_sheets_sheets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BackgroundBlock */
+        BackgroundBlock: {
+            /** Heading */
+            heading: string;
+            /** Text */
+            text: string;
+        };
         /** Body_create_job_jobs_post */
         Body_create_job_jobs_post: {
             /**
@@ -120,6 +161,76 @@ export interface components {
             file: string;
             /** Profile */
             profile: string;
+        };
+        /** Body_import_sheets_sheets_post */
+        Body_import_sheets_sheets_post: {
+            /**
+             * Definition
+             * Format: binary
+             */
+            definition: string;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Profile */
+            profile: string;
+        };
+        /** CharacterAbility */
+        CharacterAbility: {
+            /**
+             * Id
+             * @description An ability of the definition, or `sheet-...` for one that is free text.
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Text */
+            text?: string;
+        };
+        /**
+         * CharacterData
+         * @description The same shape as `CharacterData` of the shared session types.
+         */
+        CharacterData: {
+            /** Abilities */
+            abilities: components["schemas"]["CharacterAbility"][];
+            /** Attributes */
+            attributes: {
+                [key: string]: number;
+            };
+            /**
+             * Background
+             * @description Owner only.
+             */
+            background: components["schemas"]["BackgroundBlock"][];
+            /** Fields */
+            fields: {
+                [key: string]: string | string[];
+            };
+            /** Intro */
+            intro?: string;
+            /** Items */
+            items: components["schemas"]["CharacterItem"][];
+            /** Name */
+            name: string;
+            /** Pools */
+            pools: {
+                [key: string]: components["schemas"]["PoolValue"];
+            };
+            /**
+             * Portrait
+             * @description A PNG data URI.
+             */
+            portrait?: string;
+        };
+        /** CharacterItem */
+        CharacterItem: {
+            /** Id */
+            id?: string;
+            /** Label */
+            label: string;
         };
         /**
          * Confidence
@@ -159,6 +270,13 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        /** FieldWarning */
+        FieldWarning: {
+            /** Field */
+            field: string;
+            /** Message */
+            message: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -181,12 +299,71 @@ export interface components {
          * @enum {string}
          */
         JobStatus: "queued" | "running" | "done" | "failed";
+        /**
+         * NameMatch
+         * @description One talent or item name of a sheet. Holds names only, so it can be shown to whoever imports.
+         */
+        NameMatch: {
+            /** Confidence */
+            confidence: number;
+            /**
+             * Id
+             * @description Left out when the name stays free text.
+             */
+            id?: string;
+            /**
+             * Index
+             * @description Position in `data.abilities` or `data.items`.
+             */
+            index: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ability" | "item";
+            /** Label */
+            label: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggestion"][];
+        };
+        /** PoolValue */
+        PoolValue: {
+            /** Max */
+            max: number;
+            /** Value */
+            value: number;
+        };
         /** Profile */
         Profile: {
             /** Id */
             id: string;
             /** Name */
             name: string;
+        };
+        /** SheetCharacter */
+        SheetCharacter: {
+            data: components["schemas"]["CharacterData"];
+            /** Matches */
+            matches: components["schemas"]["NameMatch"][];
+            /**
+             * Pages
+             * @description 1-based PDF pages this character was read from.
+             */
+            pages: number[];
+            /**
+             * Skills
+             * @description Skill id to the total printed on the sheet.
+             */
+            skills: {
+                [key: string]: number;
+            };
+            /** Warnings */
+            warnings: components["schemas"]["FieldWarning"][];
+        };
+        /** SheetImport */
+        SheetImport: {
+            /** Characters */
+            characters: components["schemas"]["SheetCharacter"][];
         };
         /** Step */
         Step: {
@@ -195,6 +372,15 @@ export interface components {
             /** Label */
             label: string;
             state: components["schemas"]["JobStatus"];
+        };
+        /** Suggestion */
+        Suggestion: {
+            /** Confidence */
+            confidence: number;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -439,6 +625,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"][];
+                };
+            };
+        };
+    };
+    sheet_profiles_sheet_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"][];
+                };
+            };
+        };
+    };
+    import_sheets_sheets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_sheets_sheets_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetImport"];
+                };
+            };
+            /** @description A file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is not a PDF. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse
 from .contract import Draft, Job, Profile
 from .jobs import MAX_UPLOAD, Jobs, UploadError, work_dir
 from .profile import shipped_profiles
+from .sheets.api import router as sheets_router
 
 # Room for the multipart framing around a file of the largest allowed size.
 _MAX_BODY = MAX_UPLOAD + 1024 * 1024
@@ -49,6 +50,7 @@ async def _lifespan(app: FastAPI):
 
 app = FastAPI(title="Hireling importer", version="0.0.0", lifespan=_lifespan)
 app.add_middleware(_LimitBody)
+app.include_router(sheets_router)
 
 _NOT_FOUND = {404: {"description": "No such job."}}
 

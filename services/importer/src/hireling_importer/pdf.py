@@ -84,3 +84,34 @@ def raw_tables(document: Document, number: int) -> list[tuple[BBox, list[list[st
         for table in found
         if table.row_count >= 2 and table.col_count >= 2
     ]
+
+
+def open_pdf_bytes(data: bytes) -> Document:
+    return pymupdf.open(stream=data, filetype="pdf")
+
+
+def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
+    """Each picture of a page as its object number and where it lies."""
+    infos = document[number - 1].get_image_info(xrefs=True)
+    return [(info["xref"], tuple(info["bbox"])) for info in infos if info["xref"]]
+
+
+def image_png(document: Document, xref: int, max_side: int, max_bytes: int) -> bytes:
+    """A picture with its transparency, scaled down until it fits both limits."""
+    picture = pymupdf.Pixmap(document, xref)
+    if picture.colorspace is None or picture.colorspace.n != 3:
+        picture = pymupdf.Pixmap(pymupdf.csRGB, picture)
+    kind, value = document.xref_get_key(xref, "SMask")
+    if kind == "xref":
+        mask = pymupdf.Pixmap(document, int(value.split()[0]))
+        if (mask.width, mask.height) == (picture.width, picture.height):
+            picture = pymupdf.Pixmap(picture, mask)
+    side = max_side
+    while True:
+        scale = min(1, side / max(picture.width, picture.height))
+        width, height = max(1, int(picture.width * scale)), max(1, int(picture.height * scale))
+        scaled = picture if scale == 1 else pymupdf.Pixmap(picture, width, height, None)
+        png = scaled.tobytes("png")
+        if len(png) <= max_bytes or side <= 32:
+            return png
+        side = int(side * 0.8)

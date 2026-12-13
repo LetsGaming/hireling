@@ -45,7 +45,7 @@ def normalise(title: str) -> str:
     return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", title).casefold())
 
 
-class _Words:
+class Words:
     """Decides whether a hyphen at the end of a line belongs to the word."""
 
     def __init__(self) -> None:
@@ -68,7 +68,7 @@ class _Words:
 
 
 class _Prose:
-    def __init__(self, profile: Profile, words: _Words) -> None:
+    def __init__(self, profile: Profile, words: Words) -> None:
         self.bullet_fonts = profile.layout.bullet_fonts
         self.words = words
         self.labels = tuple(label for f in profile.formats for label in f.labels)
@@ -111,7 +111,7 @@ class _Segmenter:
         self.document = document
         self.profile = profile
         self.entries: list[Entry] = []
-        self.words = _Words()
+        self.words = Words()
         self.bookmarks: dict[int, dict[str, int]] = {}
         for level, title, page in document.get_toc():
             # A trailing remark in brackets is part of the bookmark, not of the printed heading.

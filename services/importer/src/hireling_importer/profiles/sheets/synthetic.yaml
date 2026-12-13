@@ -1,0 +1,33 @@
+# Profile of fixtures/synthetic/character-sheets.pdf.
+id: synthetic
+name: Synthetic test sheets
+format: premade-pdf
+test: true
+cover:
+  name: [0, 230, 320, 272]
+  fields:
+    box: [0, 280, 320, 345]
+    labels:
+      - { id: calling, label: "Calling:" }
+      - { id: home, label: "Home:" }
+      - { id: keywords, label: "Keywords:", many: true }
+  intro: { box: [0, 345, 320, 700], heading_size: 14 }
+  portrait: { box: [300, 90, 920, 800] }
+sheet:
+  attributes: [360, 125, 610, 162]
+  skills: { box: [345, 232, 600, 440] }
+  pools:
+    spark: { box: [640, 175, 715, 200] }
+    vigour: { box: [700, 232, 750, 262] }
+    ember: { box: [830, 688, 880, 712], label: EMBER, label_box: [800, 668, 880, 684], optional: true }
+  talents: [625, 398, 940, 496]
+  items:
+    - [330, 514, 440, 590]
+    - [330, 602, 520, 696]
+  columns:
+    - [0, 0, 300, 794]
+    - [940, 0, 1219, 794]
+  heading_size: 14
+  abilities_heading: ABILITIES AND TALENTS
+  entry_size: 8.25
+  bullet_fonts: [Dingbats]
