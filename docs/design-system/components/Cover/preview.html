@@ -1,0 +1,37 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400&display=swap">
+<style>
+html,body{margin:0}
+.cover{position:relative;width:960px;height:288px;background:var(--paper);overflow:hidden}
+.cover svg{position:absolute;inset:0}
+.lan{fill:var(--lantern)}.wnd{fill:var(--wound)}.res{fill:var(--resource)}.pty{fill:var(--party)}
+.tile{fill:none;stroke:var(--rule-strong);stroke-width:2}
+.sheet{rx:var(--radius-sheet)}
+.name{position:absolute;left:32px;bottom:60px;margin:0;font:700 96px/0.95 Alegreya,Georgia,serif;color:var(--ink)}
+.tag{position:absolute;left:36px;bottom:32px;margin:0;max-width:440px;font:400 14px/20px "Alegreya Sans",system-ui,sans-serif;color:var(--soot)}
+</style>
+</head>
+<body>
+<div class="cover">
+<!--
+blocks: lantern 176x296 slab, wound 280x48 band, resource 280x32 band, party 280x64 band
+arrangement: one tall lantern slab bleeding off the top, three unequal role bands bleeding off the right edge beside it
+pattern: pool-box tiles (the system's own tick boxes) in two rows of eight on a 32px pitch, three filled with lantern; chosen because every pool in the product is drawn as these boxes
+scales: band heights and gaps in multiples of space-4 (16px); tiles pool-box minus stroke on a space-8 pitch; corners radius-sheet
+-->
+<svg width="960" height="288" viewBox="0 0 960 288" aria-hidden="true">
+<rect class="lan sheet" x="496" y="-8" width="176" height="304"/>
+<rect class="wnd sheet" x="688" y="32" width="280" height="48"/>
+<rect class="res sheet" x="688" y="96" width="280" height="32"/>
+<rect class="pty sheet" x="688" y="144" width="280" height="64"/>
+<rect class="tile sheet" x="689" y="225" width="26" height="26"/><rect class="tile sheet" x="721" y="225" width="26" height="26"/><rect class="lan sheet" x="753" y="225" width="26" height="26"/><rect class="lan sheet" x="785" y="225" width="26" height="26"/><rect class="tile sheet" x="817" y="225" width="26" height="26"/><rect class="tile sheet" x="849" y="225" width="26" height="26"/><rect class="tile sheet" x="881" y="225" width="26" height="26"/><rect class="tile sheet" x="913" y="225" width="26" height="26"/><rect class="tile sheet" x="689" y="257" width="26" height="26"/><rect class="lan sheet" x="721" y="257" width="26" height="26"/><rect class="tile sheet" x="753" y="257" width="26" height="26"/><rect class="tile sheet" x="785" y="257" width="26" height="26"/><rect class="tile sheet" x="817" y="257" width="26" height="26"/><rect class="tile sheet" x="849" y="257" width="26" height="26"/><rect class="tile sheet" x="881" y="257" width="26" height="26"/><rect class="tile sheet" x="913" y="257" width="26" height="26"/>
+</svg>
+<p class="name">Hireling</p>
+<p class="tag">A helper for the table, not a seat at it.</p>
+</div>
+</body>
+</html>

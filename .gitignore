@@ -1,0 +1,7 @@
+docs/private/
+docs/plans/
+__pycache__/
+node_modules/
+dist/
+.venv/
+*.tsbuildinfo

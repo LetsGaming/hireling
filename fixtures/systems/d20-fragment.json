@@ -1,0 +1,60 @@
+{
+  "system": { "id": "emberdeep", "name": "Emberdeep", "schemaVersion": "0-draft" },
+  "attributes": [
+    { "id": "might", "label": "Might" },
+    { "id": "nimbleness", "label": "Nimbleness" },
+    { "id": "nerve", "label": "Nerve" }
+  ],
+  "pools": [
+    { "id": "hit-points", "label": "Hit Points", "scope": "entity", "role": "harm", "min": 0, "maxFrom": "sheet", "reset": "long-rest" },
+    { "id": "spell-slots", "label": "Spell Slots", "scope": "entity", "role": "own", "min": 0, "maxFrom": "sheet", "reset": "long-rest" },
+    { "id": "resolve-dice", "label": "Resolve Dice", "scope": "party", "role": "party", "min": 0, "max": 5, "reset": "session-start" }
+  ],
+  "conditions": [{ "id": "frightened", "label": "Frightened", "ruleEntry": "frightened" }],
+  "testCategories": [{ "id": "saving-throw", "label": "Saving Throw", "outcomes": ["passed", "failed"] }],
+  "keywords": [{ "id": "warden", "label": "WARDEN" }],
+  "abilities": [
+    {
+      "id": "lamplight-ward",
+      "label": "Lamplight Ward",
+      "triggers": [
+        {
+          "event": "saving-throw",
+          "scope": { "kind": "ally-aura", "range": 10, "unit": "m" },
+          "condition": { "keyword": { "subject": "owner", "has": "warden" } },
+          "type": "informational",
+          "text": "Add 1d4 to the saving throw if within 10 m."
+        },
+        {
+          "event": "saving-throw",
+          "scope": { "kind": "self" },
+          "condition": { "pool": { "id": "spell-slots", "atLeast": 1 } },
+          "type": "cta",
+          "cost": { "pool": "spell-slots", "amount": 1 },
+          "text": "Spend 1 spell slot to reroll the saving throw?"
+        }
+      ]
+    }
+  ],
+  "entities": [
+    { "id": "marsh-wight", "label": "Marsh Wight", "audience": "gm", "pools": { "hit-points": { "max": 22 } }, "keywords": [] }
+  ],
+  "ruleEntries": [
+    {
+      "id": "frightened",
+      "title": "Frightened",
+      "audience": "player",
+      "summary": "While frightened you roll attacks at a disadvantage.",
+      "page": 2,
+      "edges": [{ "type": "reference", "to": "saving-throw" }]
+    },
+    {
+      "id": "saving-throw",
+      "title": "Saving Throw",
+      "audience": "player",
+      "summary": "Roll a d20 and add the named attribute to resist a threat.",
+      "page": 1,
+      "edges": []
+    }
+  ]
+}

@@ -1,0 +1,307 @@
+# TTRPG Session Companion: Technical Spec
+
+Dec 13, 2026 · @Dom
+
+*Wrath & Glory is the first system; the engine is system-agnostic. Analog-first, assistance-only.*
+
+Examples in this document use an invented system, Emberdeep. The product name is Hireling.
+
+## Overview & goals
+
+A companion for tabletop RPG sessions that assists an analog table without replacing it: it holds hidden information, surfaces the right reminder at the right moment, and makes rule lookups show their connections. It never rolls dice, resolves mechanics, or lets the game be played inside it. The engine is system-agnostic. Wrath & Glory is the first system, delivered as pure data.
+
+**Goals**
+
+- Track per-character and shared state (pools, conditions) and resume a session exactly where it stopped.
+- Surface ability reminders contextually (for example a passive aura on a Dread test) without forcing action.
+- Make rules lookup show connected rules, not just the matched entry.
+- Keep each player's view limited to what their character knows.
+- Add a new system by importing its rulebook and authoring data, never by changing code.
+
+**Guiding principles**
+
+- Analog-first: the table is the source of truth; the tool is a mirror you can walk away from. No action blocks on it; a dead phone costs nothing.
+- One glance: mid-encounter a player looks at the phone for about a second, and that must give the answer.
+- Assistance, never a VTT: anything that lets the game be played in the tool is out of scope.
+- Accretive, not prepped: starts nearly empty and useful; content accumulates from play.
+- One-time setup only: rulebook import (per system), character import (per campaign), adventure import (per adventure), rule overrides. Nothing per-session.
+- No LLM and no machine-learning model in the product.
+
+## Architecture & core model
+
+Three cleanly separated layers:
+
+1. **Engine (system-agnostic)**: generic primitives: entities, scoped resource pools, conditions, test categories, keywords, abilities with trigger-rules, items and traits, rule entries with edges, Assets, visibility scopes and the event log. Knows no game-specific meaning.
+2. **System definition (data)**: one document per game declaring that game's pools, conditions, skills, test categories, keyword vocabulary, ability, item and entity schemas, character card fields and rule graph. Wrath & Glory is the first.
+3. **Session runtime**: one event stream per session; the server computes each viewer's projection from it.
+
+The decisive choice: the engine is a knowledge-and-state graph, not a rules engine. Because play is analog and the tool never resolves dice, it only needs to know that a categorized test happened and, when someone records it, whether it passed or failed. It does not need to know how any system's dice work. System-agnostic therefore collapses from "simulate every system's mechanics" to "store every system's vocabulary and relationships", which is declarative data. Even procedural rules are modeled as described edges plus optional reminders, never executed.
+
+Two ways populate a system definition, both producing the same data: the coded importer (accelerator) and hand-authoring (always works, accretive). The importer is never a gate: if it chokes on a book, you fall back to authoring.
+
+**Agnostic rule.** Nothing specific to one game exists outside data. Engine, API and interface code contain no system terms; every label, pool, sheet layout, card field and test category on screen is rendered from the system definition. Rulebook, character-sheet and adventure layouts are extraction profiles, which are data too.
+
+## Engine data model (primitives)
+
+| Primitive | What it is | Emberdeep examples |
+| --- | --- | --- |
+| Entity | A character or NPC with named attributes | Player character, Marsh Wight |
+| Attribute | A named stat on an entity | Might, Wits; skills |
+| Resource pool | Named numeric pool with bounds, scope level, role, mark, thresholds, reset rule | Vigour, Daze, Spark (per character); Resolve dice (party); Gloom (GM) |
+| Condition | A toggleable state on an entity | Shaken, or a free-text modifier |
+| Test category | A kind of check that events key off, with its governing attribute and outcomes | Saving throw, Dread test |
+| Keyword / tag | Vocabulary driving conditional rules and filters | WARDEN, UNDEAD |
+| Ability | A named capability: a list of trigger-rules | Lamplight Vow |
+| Item | Gear with tagged traits | Hand crossbow (Reload) |
+| Rule entry | Lookup entry: summary, full text, page reference, typed edges | Daze, Spent, Breather |
+| Asset | A reusable definition promoted from an instance | a Marsh Wight template |
+| Character card | The publicly visible fields of a character: name, portrait, short facts, introduction | Calling, Home, Keywords |
+| Scope | Visibility tag on any fact | hidden NPC stats |
+| Fact, Note | A piece of information that can be revealed or shared | a clue, a journal note |
+| Scene | A room or encounter grouping entities and, when the GM opts in, zones | Toll house |
+| Event | Append-only record of a state change | damage logged, condition applied |
+
+A pool has a **scope level** (per entity, per party, or GM) and a **role** (harm, own, party, GM) that fixes its colour and shape. Its **thresholds** name values that change the character's state, so the interface can mark them without knowing the game. Keywords are first-class because many rules and triggers apply conditionally on them. Every card field except the name is optional, because not every system has portraits, introductions or a home world.
+
+The instance also stores, outside the game primitives: campaigns, seats (player and GM), devices with their tokens, room codes and invite codes, and uploaded files.
+
+Scenes are created as free text during play or come from an imported adventure.
+
+Entities can be added as a group, such as six wights in one step. Each member stays its own entity with its own pools and conditions. The group only bundles them: one attack that hits several members is logged against the chosen members in one step.
+
+## Trigger system
+
+Abilities do not encode effects the engine executes; they declare trigger-rules that surface at the right moment. Each rule has:
+
+- **event**: the test category or game event it reacts to, and whether it fires when the test is declared, passed or failed
+- **scope**: self, ally aura (with range) or party
+- **condition**: a declarative predicate (keyword filters, numeric ranges, in range)
+- **type**: informational or call to action (CTA)
+- **effect text**: what to show
+
+**Who sees it: the owner of the ability.** A reminder appears on the phone of the player whose ability applies, including when another character is testing. That player tells the table.
+
+Two types:
+
+- **Informational**: no cost. A quiet, dismissible note. When the rule has a range, the note asks "In range" or "Not in range". Example: "+2 dice for Osk's saving throw if Osk is within 10 m of you."
+- **CTA**: a choice, often a resource spend. A note with buttons that deducts the resource on confirm. Example: "Spend 1 Spark to reroll?" Never forces.
+
+The condition vocabulary is the one place system-specifics try to leak in, so it must be declarative and expressive enough without code. A system needing a condition outside it is the signal to extend the vocabulary as data, the main risk to the no-code promise.
+
+Range is never computed in theater-of-mind play: the tool asks and a person confirms, unless the room has opt-in zones.
+
+**Test outcomes.** After a test is declared the declarer is offered Passed, Failed or Skip. Recording it is optional. Rules that react to an outcome fire only when it is recorded.
+
+**Durations.** A duration such as "for 1 round" is shown as text. The player removes the effect by hand; there is no round counter.
+
+## Visibility & projection
+
+Per-player separate views are built from v1. Every fact carries a Scope.
+
+- Scopes: GM only, owner only, revealed to named players, public.
+- The GM view sees truth; player views see only what their character knows.
+- A GM reveal flips one fact into a player's scope (optional; skipping keeps information spoken only).
+- Players log damage they deal without ever seeing NPC totals; the GM sees the pool fill.
+
+**Sharing defaults.** The character card is public. Its introduction can be set private by the owner. Everything else on a sheet is owner only until the owner shares it. New journal notes are "Only you" until shared. A GM sees the whole sheet.
+
+Claiming a character is trust-based by default, so a stand-in can play an absent player's character. A player who wants their secrets protected sets a PIN (6 digits or more). A character is held by one device at a time; claiming a held character asks first and requires the PIN if one is set.
+
+Enforcement is **server-side, not UI-hiding**. The server computes each viewer's projection and sends only that. Raw events are never sent to clients. Each viewer has its own revision number, so gaps do not reveal hidden activity.
+
+Leak prevention is a correctness property to test, including side channels:
+
+- A change the viewer may not see sends that viewer nothing.
+- Counts, totals, order and derived values (such as a colour computed from hidden numbers) are computed from the projection, never from the source state.
+- Identifiers of hidden things are random and carry no order or time.
+- An enemy dying must not reveal its pool total or vanish from a player's view beyond what the GM narrated.
+- A player's damage log must not expose remaining totals.
+
+**NPC down state.** When an NPC's pool is full, the GM view suggests "Down" and the GM confirms it. Players see nothing unless the GM reveals it.
+
+## Running without a GM
+
+A GM seat is optional: every feature a player uses works when no GM is connected, including for one player alone.
+
+| Capability | With a GM seat | Without a GM seat |
+| --- | --- | --- |
+| Creating a campaign | Admin, or a person with an invite code | Same |
+| Creating a session | GM or any member | Any member |
+| Declaring tests | GM or player | Any player, for themselves, another character or the whole table |
+| NPC state | GM holds the true pool; players see only their own hits | No pool; the party keeps a shared tally of damage dealt against a free-text label |
+| Learned facts | GM reveals to chosen players | Players write notes, private or shared |
+| Shared pools | GM and players | Party pools editable by any member; GM pools untracked |
+| GM-only content | Served to the GM | Locked for players; the admin can open it behind a warning |
+
+**Audience.** Every rule entry, entity definition and Asset carries an audience: player or GM only. The importer profile sets it per chapter. For Wrath & Glory the Gamemaster and Bestiary chapters are GM only, and the setting chapter is chosen per campaign. The server enforces audience the same way it enforces scope.
+
+**Admin and GM-only content.** The admin imports and repairs content, so the admin can open GM-only parts, each time behind an explicit warning. An admin who plays can leave them for the GM.
+
+**Journal.** Each session keeps a timeline of logged events plus notes, each note private or shared with the party.
+
+**GM seat.** The campaign creator assigns the GM seat, and it can be filled later. From then on GM-held NPC pools apply to new entities; earlier party tallies stay as player records.
+
+## Session runtime, sync & positioning
+
+A session is an append-only event stream; all state derives from it (undo, resume).
+
+- **Transport**: WebSocket per session for realtime; REST for CRUD and import. On reconnect the client gets a full snapshot of its projection.
+- **Commands**: a client sends commands with a unique id, so a repeat is applied once. Pool changes are sent as differences ("Vigour +2"), not totals, so two devices cannot overwrite each other. A change beyond a bound is rejected and reported.
+- **Pause/resume**: snapshot the stream and reload it next session. On resume the tool offers the system's start-of-session pool resets and a person confirms them.
+- **Offline**: a disconnected phone shows its last projection. Changes to the player's own pools, own notes and own spends are queued and sent on reconnect. Conditions, party pools, declaring tests, reveals and GM actions need a connection. A queued change that fails is shown with Retry and Discard. Reminders do not arrive while offline, and the screen says so.
+- **Correction/undo**: every change shows a line with Undo; the GM can undo any event and gets a view of all tracked pools.
+- **Reminders and locked phones**: an optional "Keep the screen on" setting, and reminders that arrived while the phone was asleep wait in a list. Push notifications are a possible later addition.
+
+**Positioning** is opt-in per room, off by default. When enabled, lightweight zones (named regions, loose adjacency, one tap to set membership) resolve range-gated auras and remove the range question.
+
+## Content model: accretive & Assets
+
+- NPCs default to free text plus a pool that appears only when something takes damage.
+- A looked-up rule that is only a stub gets a short summary and edges once, then it is permanent.
+- The only front-loaded work is the rulebook import (per system) and character import (per campaign).
+
+**Assets** are reusable definitions promoted from instances:
+
+- Any instance (NPC, item, trap, room) promotes to a named Asset: confirm the name, set defaults, done.
+- Promotion is retroactive: reach into a past session and save an instance as an Asset. It does not rewrite history.
+- Instances snapshot their stats at time of use; editing an Asset later does not change past or active instances.
+
+**Who edits what.** A player edits their own character: sheet, notes and reminders. The GM edits game and story content: rules, overrides, scenes and adventures. The admin can edit everything. With no GM seat, game content is edited by the admin.
+
+**Deletion.** The admin can permanently delete campaigns, characters and imported books. A user can delete their own notes. Deletion removes the content from the event log too. Export is a later feature; backups cover moving an instance.
+
+## Rulebook importer (Python sidecar)
+
+A deterministic, profile-driven parser that turns a rulebook PDF into a reviewed system definition. A coded parser never invents a rule; its failure (mis-segment or drop) is visible and systematic.
+
+**Implementation**: Python sidecar using PyMuPDF for text, layout and tables, with its machine-learning layout analysis switched off (`use_layout(False)`) and the version pinned. Called by the API over HTTP inside the deployment, behind a clean interface so the engine never depends on it.
+
+**Deterministic signals**: a text layer (not scanned), PDF bookmarks where the file has them, heading fonts and sizes, capitalised game terms, self-defined format templates, an index and a keywords list. Bookmarks do not cover every section, so headings are also detected from fonts.
+
+**Extracted at high confidence**: pools, conditions, skills and attributes, keyword vocabulary, weapon and armour tables, talent list, statblocks, and a section and term index.
+
+**The rules graph**:
+
+- Entries: heading, prose, page range. Identity does not depend on the title, because titles repeat.
+- Edges: build the glossary from the index, then link mentions of known terms. Edge types (triggers, prerequisite, modifies) from phrase patterns, best effort.
+- Summaries: first paragraph plus the book's quick reference sections, with lazy human polish.
+
+**Per-book extraction profile** (configuration, not code) describes heading styles, column layout, statblock layout and term convention. Scanned or image-only PDFs are out of scope.
+
+**Output** is a draft system definition with per-entry confidence, reviewed in the interface with bulk accept for high confidence, then seeded. A re-import after a parser or profile fix keeps manual edits.
+
+**Page links and editions.** The instance keeps the uploaded PDF. At import it also builds a **player edition**: a copy with every GM-only page range removed and printed page numbers kept. A rule entry links to its page in the edition the viewer may open: the player edition for players, the full file for the GM and admin. Whole allowed chapters stay intact, so text that continues onto the next page can be read. A file that is entirely GM only has no player edition. Character sheet PDFs are never served.
+
+## Character import (premade sheet PDF first, extensible)
+
+A sheet is mostly references and numbers. Talents and wargear link by name to imported definitions, and the ability text printed on the sheet comes along. Trigger-rules are authored by hand, once per ability.
+
+**v1 path**: a premade character PDF with a text layer and no form fields. A layout profile reads each labelled block by position: attributes, skills, weapons table, talents with their text, gear, pool maximums, and the character card fields including the portrait. The cover page fills the public card. The background, connections, secrets and objectives blocks import as owner only, so no other player sees a character's secrets, including whoever uploads the file; a GM can see them.
+
+**Built to extend** (pluggable importers behind one interface): later fillable PDF forms, a fast entry form with autocomplete from the archetype, and virtual tabletop exports.
+
+**Accelerator**: start a character from its archetype, then apply differences.
+
+**The one manual step**: resolving names that do not match, by fuzzy match and pick from list. The resolve screen shows item names only, never owner-only text.
+
+## Distribution, admin and adventures
+
+The project is open source and self-hosted: each group runs its own instance and imports the books it owns.
+
+- **No publisher content in the repository.** No rulebook PDF, page text, extracted definition or screenshot is committed, and no names or wordings from published books are used in documentation, mockups or fixtures. CI tests the importer on synthetic PDFs; tests on real pages run locally.
+- **Interface language** is English. Imported rule text stays in the book's language.
+- **Admin role.** The first admin is created with a one-time setup code printed to the server log. Importing and reviewing a system is an admin job done once per system.
+- **Adventure import.** A premade adventure imports through its own extraction profile into a GM-only scene graph: scenes and branches, their NPCs, the tests each scene calls for and page references. The GM activates a scene to put its NPCs on the roster; nothing reaches players unless the GM reveals it. A setting book imports the same way into GM-only lookup entries linked from scenes. Free-text entry stays available for everything.
+- **Rule overrides.** A campaign can turn a rule off, edit it, or apply a named variant imported from a short rules document. All three are one override layer on top of the system definition. Lookups show the campaign's version first and keep the original one tap away.
+- **Stored text.** Text extracted from an owner's PDFs stays inside that instance, for search and summaries.
+
+**Second system.** The D&D System Reference Document 5.2.1 (CC-BY-4.0, with the required attribution) is the second system: a playable definition and a second extraction profile. A small invented d20 fragment exercises the engine from the first phase.
+
+## Security
+
+The instance may be reachable from the internet.
+
+- No first-visitor admin: a one-time setup code is required.
+- Campaigns are created by the admin, or by a person holding a one-time invite code from the admin.
+- Room codes have at least 6 unambiguous characters from a secure generator. Failed joins are rate limited. A device receives a long random token after joining.
+- PINs and the admin password are hashed with argon2id. Failed attempts are counted per account with growing delays.
+- WebSocket connections check the Origin header; message size and rate are capped; tokens never appear in URLs.
+- Proxies are trusted by explicit address only.
+- **HTTPS is required** for installing the app, offline use and keeping the screen on, also on a local network. The documentation shows how to set it up.
+
+## Interface and accessibility
+
+The design system and mockups define the interface. Requirements:
+
+- Colour coding with a shape and a word per role; colour never alone.
+- Both themes are equal; follow the phone's setting with a per-device override.
+- Works at 320px width and 200% text size; focused controls are never hidden; forced-colours mode keeps states visible.
+- Targets at least 48px for anything used in play.
+- Pools never move because a message arrives.
+- Declaring a test takes two taps.
+- The GM view is built for a laptop and works down to phone width.
+
+## Tech stack, hosting & repo
+
+| Area | Choice | Notes |
+| --- | --- | --- |
+| Frontend | Vue 3 (Composition API), PWA | Per-player and GM views; phone-first; self-hosted fonts |
+| Backend | Fastify 5.12.1 or later (TypeScript) | Event-sourced store; REST and WebSocket |
+| Importer | Python sidecar | PyMuPDF, layout model off; HTTP inside the deployment; swappable |
+| Database | PostgreSQL (JSONB) | Event log and system definitions |
+| Realtime | WebSocket per session | |
+| Table join | Room code or QR | Claim a character; optional PIN; admin signs in with a password |
+| Repo / CI | GitHub and GitHub Actions | Public repository, AGPL-3.0 |
+| Deploy | Docker Compose | web, api, importer, postgres; behind a TLS reverse proxy or VPN |
+
+Monorepo (pnpm workspaces): shared TypeScript types between frontend and backend; the importer as a separate service with a typed contract.
+
+**Operations.** Database backup and restore are documented and tested. Migrations and definition-schema version checks run automatically on a new image.
+
+## Friction zones to plan carefully
+
+1. **Getting the trigger signal**: a reminder fires only if the tool knows the event happened. Declaring must be faster than not doing it.
+2. **Interaction cost in combat**: every in-play tap must beat pencil and dice.
+3. **Analog-digital drift and the hidden-stat trap**: harmless except at hidden NPC pools, which players cannot verify. Needs easy correction and a GM overview.
+4. **Projection leaks**: server-enforced, side-channel-safe, tested per scope.
+5. **Trigger-condition vocabulary**: the main risk to no code per system.
+6. **Importer columns, tables and per-book profiles**.
+7. **Sync, connectivity, offline**, including phones that sleep.
+8. **Table join and identity**.
+9. **Asset promotion semantics**.
+10. **Exotic subsystems**: cover 90% as pools, conditions and triggers; model the rest loosely. Track and remind, never simulate.
+11. **Scope creep**: anything that lets the game be played in the tool is out.
+
+## Phased build order
+
+The MVP is the coded importer, to remove the hardest risk first.
+
+1. **Phase 0, foundations**: monorepo, CI, design system in code, Postgres, event store, system-definition schema.
+2. **Phase 1 (MVP), rulebook importer**: sidecar, profile, draft, review interface, seeded data, player edition.
+3. **Phase 2, runtime**: event stream, projections, join and claim, sharing, GM and player views, pause and resume, offline queue.
+4. **Phase 3, character import and tracking**: premade sheet import, scenes, pools, conditions, damage.
+5. **Phase 4, triggers and reminders**.
+6. **Phase 5, lookup and accretion**: rules graph, stubs, Assets, overrides, journal, adventure and setting import, zones, deletion.
+7. **Phase 6, agnostic validation and v1.0**: the second system made playable, solo and fresh-install tests, documentation, release.
+
+GM-optional operation and the system-agnostic check run through every phase. The Implementation Plan lists every task.
+
+## Out of scope
+
+Dice rolling, automatic mechanics resolution, tactical grid maps, combat math, AI or machine-learning models, OCR of scanned PDFs.
+
+**After v1.0:** a turn tracker (the group plays without strict turns, with one rule: whoever acted last cannot act again next turn), push notifications, campaign export.
+
+## Change log
+
+**2026-12-13.** After an audit of the four documents, research and owner decisions.
+
+- Reminders go to the owner of the ability; spec and mockups had disagreed.
+- Test outcomes are recorded optionally; the engine needed them and nothing captured them.
+- Offline now queues own changes; the mockups had promised more than the spec.
+- Added the player edition of a PDF, so a page link cannot open GM-only chapters.
+- Added the public character card, sharing defaults, admin access to GM-only content, campaign creation rights, deletion, security, accessibility and operations sections, the down state, durations, and locked-phone handling.
+- Importer: PyMuPDF with its layout model off (current versions load one by default), bookmarks as a signal, bulk accept, edits kept on re-import.
+- Data model: pool role, mark and thresholds; card; seats and devices.
+- SQLite dropped; HTTPS required; second system named (SRD 5.2.1).
+- Examples from published books replaced with invented ones, because the repository is public.

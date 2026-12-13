@@ -1,0 +1,130 @@
+/* Hireling, generated from tokens.json */
+:root, [data-theme="dark"] {
+  --paper: #1d1512; /* Page ground. Night: dark walnut table. Day: warm parchment. */
+  --paper-raised: #2a1f1a; /* Sheets on the ground: panels, cards, popovers, the bottom bar. */
+  --paper-sunken: #140e0c; /* Wells: inputs, search fields. Put ink or soot text on it, not role colours. */
+  --ink: #f6ead8; /* Primary text and icons on paper, paper-raised and paper-sunken. */
+  --soot: #c2ad97; /* Secondary text on paper and paper-raised: labels, page references, hints. */
+  --rule: #5e483b; /* Hairline dividers and the double rule under a header. Never a control's only edge. */
+  --rule-strong: #8b6f5c; /* Control borders and empty pool boxes. 3:1 on paper and paper-raised. */
+  --lantern: #fe9601; /* Lantern light: the fill of the primary action and the selected card. Only things you can do next. */
+  --on-lantern: #1d1512; /* Text and icons on a lantern fill. */
+  --lantern-ink: #fe9601; /* Lantern as text or stroke on paper: links and focus rings. */
+  --wound: #f34f4f; /* Harm only: damage taken, the stroke through a wound box, destructive actions. A failed test is not harm. */
+  --resource: #41b6b1; /* A character's own spendable pools and the prompt to spend one. */
+  --party: #a1c6ff; /* Pewter blue. Anything the whole party shares: shared pools, shared notes, the party tally. */
+  --gm: #b662fe; /* Wax-seal plum. GM-only content and hidden values, wherever they appear, and the GM's own pool. */
+  --ok: #cffe8c; /* Confirmed and synced states: connected, saved, accepted, in range. */
+  --note: #fff3d1; /* The reminder slip, the same cream in both themes, always with an on-note border. Reminders only. */
+  --on-note: #2a1a12; /* Text and icons on a note. */
+  --lantern-pool: rgba(254,150,1,0.07); /* Faint lantern light rising from the bottom of a phone screen. Never behind a number only; off by day. */
+  --shadow-lift: 0 -4px 16px rgba(8,4,2,0.55); /* Things that float above the table: the reminder slip and popovers. Sheets in flow use a rule border and no shadow. */
+}
+[data-theme="light"] {
+  --paper: #f3e6d0;
+  --paper-raised: #fbf3e4;
+  --paper-sunken: #e6d5b8;
+  --ink: #2a1a12;
+  --soot: #5f4a3a;
+  --rule: #bfa57e;
+  --rule-strong: #8f7558;
+  --lantern: #fe9601;
+  --on-lantern: #2a1a12;
+  --lantern-ink: #8a4a00;
+  --wound: #8e2c13;
+  --resource: #047070;
+  --party: #1a49e5;
+  --gm: #6b329a;
+  --ok: #2b7437;
+  --note: #fff3d1;
+  --on-note: #2a1a12;
+  --lantern-pool: rgba(255,255,255,0);
+  --shadow-lift: 0 -4px 16px rgba(60,35,15,0.22);
+}
+:root {
+  --space-1: 4px; /* Gap between pool boxes, icon to label. */
+  --space-2: 8px; /* Inside chips and compact rows. */
+  --space-3: 12px; /* Between related rows. */
+  --space-4: 16px; /* Sheet padding on phones, gap between groups. */
+  --space-6: 24px; /* Sheet padding on wide layouts, gap between sections. */
+  --space-8: 32px; /* Space above a section heading. */
+  --radius-sheet: 2px; /* Sheets, panels, pool boxes. Paper has nearly square corners. */
+  --radius-control: 6px; /* Buttons, inputs, chips. */
+  --radius-pill: 999px; /* Status dots and count badges only. */
+  --touch-min: 48px; /* Minimum height and width of anything tapped during play. */
+  --pool-box: 24px; /* Side of one pool box. */
+  --font-serif: Alegreya, Georgia, serif;
+  --font-sans: "Alegreya Sans", system-ui, sans-serif;
+  --text-display: 700 40px/44px var(--font-serif); /* Screen titles on wide layouts and the wordmark's companion text. */
+  --text-title: 700 26px/30px var(--font-serif); /* Character names, rule entry titles, scene names. */
+  --text-heading: 700 20px/26px var(--font-serif); /* Section headings inside a sheet. */
+  --text-rule-text: 400 19px/30px var(--font-serif); /* Rule summaries and stored rule text: anything read like a book. */
+  --text-numeral: 700 40px/40px var(--font-serif); /* Pool values. Lining tabular digits. */
+  --text-body: 400 17px/26px var(--font-sans); /* Interface text, list rows, notes. */
+  --text-control: 700 17px/24px var(--font-sans); /* Button and tab labels. */
+  --text-label: 500 16px/22px var(--font-sans); /* Field and pool labels. */
+  --text-caption: 400 16px/22px var(--font-sans); /* Page references, timestamps, attribution. */
+}
+.display {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.title {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.heading {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.rule-text {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 30px;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.numeral {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  line-height: 40px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.control {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.caption {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 400;
+  font-variant-numeric: lining-nums tabular-nums;
+}
