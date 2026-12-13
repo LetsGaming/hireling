@@ -2,6 +2,7 @@
 import type { CharacterView } from "@hireling/shared";
 import { computed } from "vue";
 import { useSession } from "./session";
+import { ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
 const { character, label, level = 3 } = defineProps<{
@@ -18,8 +19,17 @@ const attributes = computed(() =>
     return value === undefined ? [] : [{ id: a.id, label: a.label, value }];
   }),
 );
+const skills = computed(() =>
+  skillsOf(store.definition).flatMap((skill) => {
+    const value = character.skills?.[skill.id];
+    return value === undefined ? [] : [{ ...skill, value }];
+  }),
+);
+const portrait = computed(() => ownPicture(character.portrait));
 const any = computed(
   () =>
+    Boolean(portrait.value) ||
+    skills.value.length > 0 ||
     attributes.value.length > 0 ||
     Boolean(character.abilities?.length || character.items?.length || character.background?.length),
 );
@@ -31,6 +41,12 @@ const any = computed(
     class="details"
   >
     <summary>{{ label }}</summary>
+    <img
+      v-if="portrait"
+      class="portrait"
+      :src="portrait"
+      :alt="`Portrait of ${character.name}`"
+    >
     <dl
       v-if="attributes.length"
       class="attributes"
@@ -43,6 +59,20 @@ const any = computed(
         <dd>{{ item.value }}</dd>
       </div>
     </dl>
+    <template v-if="skills.length">
+      <component :is="`h${level}`">
+        Skills
+      </component>
+      <dl class="attributes">
+        <div
+          v-for="item in skills"
+          :key="item.id"
+        >
+          <dt>{{ item.label }}</dt>
+          <dd>{{ item.value }}</dd>
+        </div>
+      </dl>
+    </template>
     <template v-if="character.abilities?.length">
       <component :is="`h${level}`">
         Abilities

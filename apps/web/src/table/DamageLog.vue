@@ -11,13 +11,15 @@ const npcs = computed(() => store.view?.npcs ?? []);
 /** The kinds of harm the system knows; which one was dealt is the player's to say. */
 const harms = computed(() => store.definition?.pools.filter((p) => p.scope === "entity" && p.role === "harm") ?? []);
 
-const npc = ref("");
+/** The listed id picked; empty stands for someone who is not listed, and nothing is picked at first. */
+const npc = ref<string | null>(null);
 const typed = ref("");
 const harm = ref("");
 const amount = ref(1);
 const pool = computed(() => harms.value.find((p) => p.id === harm.value) ?? harms.value[0]);
 const target = computed(() => npcs.value.find((n) => n.id === npc.value));
-const against = computed(() => (npcs.value.length ? (target.value?.label ?? "") : typed.value.trim()));
+const someoneElse = computed(() => !npcs.value.length || npc.value === "");
+const against = computed(() => (someoneElse.value ? typed.value.trim() : (target.value?.label ?? "")));
 
 function log() {
   if (!against.value || !pool.value) return;
@@ -51,7 +53,7 @@ function log() {
       >
         <legend>Against</legend>
         <label
-          v-for="item in npcs"
+          v-for="item in [...npcs, { id: '', label: 'Someone else' }]"
           :key="item.id"
           class="pick-one"
         >
@@ -65,13 +67,13 @@ function log() {
         </label>
       </fieldset>
       <label
-        v-else
+        v-if="someoneElse"
         class="field"
       >
-        Against
+        {{ npcs.length ? "Who" : "Against" }}
         <input
           v-model="typed"
-          name="against"
+          name="other"
           maxlength="120"
           list="hit-before"
         >

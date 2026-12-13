@@ -31,12 +31,9 @@ const emit = defineEmits<{
 const atMin = computed(() => locked || value <= min);
 const atMax = computed(() => locked || (max !== undefined && value >= max));
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
-/** A limit still ahead is named as one; only a crossed threshold reads as a state. */
+/** A limit still ahead is named as one; once crossed, the note under the row says so. */
 const word = computed(() =>
-  [
-    valueWord,
-    ...thresholds.map((t) => (value > t.above ? `${t.label}: above ${t.above}` : `limit ${t.above}: ${lower(t.label)}`)),
-  ].join(", "),
+  [valueWord, ...thresholds.filter((t) => value <= t.above).map((t) => `limit ${t.above}: ${lower(t.label)}`)].join(", "),
 );
 const limits = computed(() => new Set(thresholds.map((threshold) => threshold.above)));
 

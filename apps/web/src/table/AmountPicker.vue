@@ -73,11 +73,13 @@ defineExpose({ pick });
 }
 .amounts .other {
   flex: 1 1 3.5rem;
+  min-width: 3.5rem;
   max-width: 6rem;
 }
 .amounts .other input {
   min-height: 3.25rem;
-  padding-inline: var(--space-1);
+  padding-inline: 0;
+  font-size: 1rem;
   text-align: center;
   appearance: textfield;
 }

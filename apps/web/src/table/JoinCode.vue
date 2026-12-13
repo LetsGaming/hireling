@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { generate } from "lean-qr";
 import { computed } from "vue";
+import AppIcon from "../components/AppIcon.vue";
 import CopyButton from "../components/CopyButton.vue";
 
 const { code } = defineProps<{ code: string }>();
 const QUIET = 4;
 
+// A loopback name points at the machine itself, so a phone following such a code would find nothing.
+const unreachable = /^(localhost|.*\.localhost|127\..*|\[::1\]|0\.0\.0\.0)$/.test(location.hostname);
 const address = computed(() => `${location.origin}/join?code=${code}`);
 const modules = computed(() => {
   const qr = generate(address.value);
@@ -19,6 +22,15 @@ const modules = computed(() => {
 
 <template>
   <div class="join-code">
+    <p
+      v-if="unreachable"
+      class="unreachable"
+    >
+      <AppIcon
+        name="warn"
+        :size="18"
+      />Phones cannot reach this code: it points at this computer only. Open the app by its network address.
+    </p>
     <svg
       :viewBox="`0 0 ${modules.side} ${modules.side}`"
       role="img"
@@ -57,6 +69,12 @@ const modules = computed(() => {
   max-width: 13rem;
   height: auto;
   border-radius: var(--radius-sheet);
+}
+.unreachable {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-weight: 700;
 }
 .room {
   font-size: 1.25rem;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Target } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import GmSeal from "../../components/GmSeal.vue";
@@ -13,6 +13,7 @@ import TableScreen from "../TableScreen.vue";
 import AddNpcForm from "../gm/AddNpcForm.vue";
 import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
+import SceneSwitcher from "../SceneSwitcher.vue";
 import { useMedia } from "../media";
 import { useSession } from "../session";
 import { playerName, poolItems } from "../sheet";
@@ -52,6 +53,18 @@ const shared = computed(() =>
     : [],
 );
 
+/** Decided once, when the table is first known, and the GM's from then on. */
+const qrOpen = ref<boolean | null>(null);
+watch(
+  () => Boolean(store.view && store.lobby),
+  (known) => {
+    if (known && qrOpen.value === null) qrOpen.value = !characters.value.some((c) => c.player);
+  },
+  { immediate: true },
+);
+
+const scene = computed(() => store.view?.scenes.find((s) => s.current)?.name);
+
 const subtitle = computed(() => {
   const code = store.lobby?.campaign.roomCode;
   return code ? `GM seat. Room code ${code}` : "GM seat";
@@ -88,7 +101,7 @@ const subtitle = computed(() => {
         >
           <div class="gm-head">
             <h2 id="scene">
-              The scene
+              {{ scene ?? "The scene" }}
             </h2>
             <span
               v-if="!store.online"
@@ -96,6 +109,7 @@ const subtitle = computed(() => {
             >Changes need a connection</span>
             <GmSeal />
           </div>
+          <SceneSwitcher />
           <NpcRoster @condition="(targets) => (adding = targets)" />
           <h3>Add to the scene</h3>
           <AddNpcForm />
@@ -188,8 +202,9 @@ const subtitle = computed(() => {
           </ul>
           <details
             v-if="store.lobby"
-            class="details"
-            :open="!characters.some((c) => c.player)"
+            class="details qr"
+            :open="qrOpen === true"
+            @toggle="qrOpen = ($event.target as HTMLDetailsElement).open"
           >
             <summary>Join by QR code</summary>
             <JoinCode :code="store.lobby.campaign.roomCode" />

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
+import CharactersView from "./admin/views/CharactersView.vue";
 import ImportView from "./admin/views/ImportView.vue";
 import ProgressView from "./admin/views/ProgressView.vue";
 import ReviewView from "./admin/views/ReviewView.vue";
@@ -39,6 +40,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in", title: "Admin sign-in" } },
       { path: "/admin/unreachable", name: "unreachable", component: UnreachableView, meta: { title: "Server not reachable" } },
       { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin", title: "Upload a rulebook" } },
+      { path: "/admin/characters", name: "characters", component: CharactersView, meta: { gate: "admin", title: "Import character sheets" } },
       { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin", title: "Reading the book" } },
       { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the draft" } },
       { path: "/:rest(.*)*", redirect: "/" },

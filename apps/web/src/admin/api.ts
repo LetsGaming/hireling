@@ -1,3 +1,4 @@
+import type { ImporterApi } from "@hireling/shared";
 import type { ReviewEntry, ReviewStatus, SeedProblem } from "./entries";
 
 export interface Step {
@@ -34,6 +35,31 @@ export interface ImportSummary {
 }
 
 export const MAX_BOOK_BYTES = 150 * 1024 * 1024;
+export const MAX_SHEET_BYTES = 50 * 1024 * 1024;
+
+export interface Campaign {
+  id: string;
+  name: string;
+  roomCode: string;
+}
+
+/** What may be shown of read sheets: the server keeps everything else. */
+export interface SheetImport {
+  id: string;
+  characters: {
+    index: number;
+    name: string;
+    matches: ImporterApi["schemas"]["NameMatch"][];
+    warnings: ImporterApi["schemas"]["FieldWarning"][];
+  }[];
+}
+
+export interface SheetChoice {
+  character: number;
+  kind: "ability" | "item";
+  index: number;
+  id: string;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -122,6 +148,19 @@ export const adminApi = {
     form.append("file", file);
     return send<{ id: string }>("/api/admin/imports", form, signal, progress);
   },
+  campaigns: () => request<Campaign[]>("GET", "/api/admin/campaigns"),
+  sheetProfiles: () => request<Profile[]>("GET", "/api/admin/sheet-profiles"),
+  readSheets(campaign: string, profile: string, file: File, signal: AbortSignal) {
+    const form = new FormData();
+    form.append("profile", profile);
+    form.append("file", file);
+    const path = `/api/admin/campaigns/${encodeURIComponent(campaign)}/characters/import`;
+    return send<SheetImport>(path, form, signal, () => undefined);
+  },
+  commitSheets: (id: string, choices: SheetChoice[], skip: number[]) =>
+    request<{ added: string[] }>("POST", `/api/admin/character-imports/${encodeURIComponent(id)}/commit`, {
+      json: { choices, skip },
+    }),
   imports: () => request<ImportSummary[]>("GET", "/api/admin/imports"),
   remove: (id: string) => request("DELETE", job(id)),
   job: (id: string) => request<Job>("GET", job(id)),

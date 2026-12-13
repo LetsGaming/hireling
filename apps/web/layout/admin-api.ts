@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { gmBody, reviewEntries, steps } from "../test/admin-data.ts";
+import { gmBody, reviewEntries, sheetImport, steps } from "../test/admin-data.ts";
 
 export interface Scenario {
   hasAdmin?: boolean;
@@ -36,6 +36,9 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
       return route.fulfill({ status: 429, json: { error: "Sign-in failed." }, headers: { "retry-after": "900" } });
     }
     if (path === "setup") return reply({ error: "The setup code is wrong or already used." }, 403);
+    if (path === "campaigns") return reply([{ id: "c1", name: LONG, roomCode: "ABC234" }]);
+    if (path === "sheet-profiles") return reply([{ id: "synthetic", name: "Synthetic sheet" }]);
+    if (path === "campaigns/c1/characters/import") return reply(sheetImport);
     if (path === "imports") {
       if (route.request().method() === "POST") return stuck ? undefined : reply({ id: "j1" }, 202);
       return reply([

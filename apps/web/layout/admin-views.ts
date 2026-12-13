@@ -61,6 +61,15 @@ export const VIEWS: Record<string, View> = {
     scenario: { job: "running" },
     act: (page) => click(page, "Cancel import"),
   },
+  "sheet import": { url: "/admin/characters" },
+  "sheet names to resolve": {
+    url: "/admin/characters",
+    act: async (page) => {
+      await page.locator("input[type=file]").setInputFiles({ name: "sheets.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
+      await click(page, "Read the sheets");
+      await expect(page.getByRole("button", { name: "Add to the campaign" })).toBeVisible();
+    },
+  },
   "running import": { url: "/admin/imports/j1", scenario: { job: "running" } },
   "failed import": { url: "/admin/imports/j1", scenario: { job: "failed" } },
   "review list": { url: REVIEW },

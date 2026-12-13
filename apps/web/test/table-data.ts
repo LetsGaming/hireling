@@ -1,9 +1,10 @@
 import type { Lobby, PublicDefinition, SessionView } from "@hireling/shared";
 
 /** Invented, and shaped like a system with two harm pools, a pool to spend and a party pool. */
-export const definition: PublicDefinition = {
+export const definition: PublicDefinition & { skills: { id: string; label: string }[] } = {
   system: { id: "demo", name: "Demo system" },
   attributes: [{ id: "nerve", label: "Nerve" }],
+  skills: [{ id: "rowing", label: "Rowing" }],
   pools: [
     { id: "vigour", label: "Vigour", scope: "entity", role: "harm", mark: "slash", valueWord: "lost", min: 0, maxFrom: "sheet", reset: "rest" },
     {
@@ -61,6 +62,9 @@ export function playerView({ vigour = 2, seat = "seat-wren" } = {}): SessionView
     ],
     npcs: [],
     scenes: [],
+    reminders: [],
+    tests: [],
+    abilityRules: [],
     sharedPools: { "resolve-dice": { value: 3, max: 5 } },
     tally: [],
     facts: [],

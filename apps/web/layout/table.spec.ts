@@ -97,3 +97,33 @@ test("the party pool stays put when the damage panel opens", async ({ page }) =>
   await expect(page.locator(".over")).toBeVisible();
   expect(await step.boundingBox()).toEqual(before);
 });
+
+for (const size of [
+  { name: "360x640", width: 360, height: 640, text: 16 },
+  { name: "390x844", width: 390, height: 844, text: 16 },
+]) {
+  test(`new conditions and a reveal never move the first Hurt button, ${size.name}`, async ({ page }) => {
+    const table = await mockTableApi(page, { conditions: 0 });
+    await open(page, "/play", size);
+    const hurt = page.getByRole("button", { name: /Hurt.*Vigour/ });
+    await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+    const before = await hurt.boundingBox();
+    for (let count = 1; count <= 5; count++) {
+      table.push((view) => {
+        view.characters[0]?.conditions?.push({ instance: `new${count}`, text: `Condition number ${count}` });
+      });
+      await expect(page.locator(".sheet-strip .fit .chip")).toHaveCount(count);
+      expect(await hurt.boundingBox()).toEqual(before);
+    }
+    table.push((view) => view.facts.push({ id: "new", text: "The bell is hollow." }));
+    await expect(page.getByRole("button", { name: /What you know/ })).toBeVisible();
+    expect(await hurt.boundingBox()).toEqual(before);
+    // What does not fit is counted, and opens with everything else.
+    await page.getByRole("button", { name: /more conditions/ }).click();
+    await expect(page.locator(".over .chip").filter({ hasText: "Condition number 5" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(await hurt.boundingBox()).toEqual(before);
+    await expect(page.getByRole("button", { name: "Add a condition" })).toBeInViewport();
+  });
+}
+

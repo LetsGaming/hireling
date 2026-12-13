@@ -1,0 +1,301 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from "vue";
+import { RouterLink } from "vue-router";
+import AdminScreen from "../AdminScreen.vue";
+import ProblemNote from "../ProblemNote.vue";
+import { adminApi, ApiError, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../api";
+import { useExplain } from "../explain";
+import { focusOn } from "../focus";
+
+const TOO_LARGE = "The file is too large. The limit is 50 MB.";
+
+const explain = useExplain();
+const campaigns = ref<Campaign[] | null>(null);
+const profiles = ref<Profile[]>([]);
+const campaign = ref("");
+const profile = ref("");
+const file = ref<File | null>(null);
+const problem = ref("");
+const busy = ref(false);
+/** Read, and waiting for the choices below. */
+const read = ref<SheetImport | null>(null);
+/** The match picked for an unmatched name, by "character-kind-index"; empty keeps it as free text. */
+const picked = ref<Record<string, string>>({});
+const skipped = ref<number[]>([]);
+const added = ref<string[] | null>(null);
+const controller = new AbortController();
+
+async function load() {
+  problem.value = "";
+  try {
+    [campaigns.value, profiles.value] = await Promise.all([adminApi.campaigns(), adminApi.sheetProfiles()]);
+    campaign.value = campaigns.value[0]?.id ?? "";
+    profile.value = profiles.value[0]?.id ?? "";
+  } catch (error) {
+    // The routes exist only where an importer is configured.
+    problem.value =
+      error instanceof ApiError && error.status === 404 ? "This instance has no importer." : explain(error);
+  }
+}
+onMounted(load);
+onUnmounted(() => controller.abort());
+
+type Character = SheetImport["characters"][number];
+const unmatched = (character: Character) => character.matches.filter((match) => !match.id);
+const matched = (character: Character) => character.matches.length - unmatched(character).length;
+const key = (character: number, match: { kind: string; index: number }) => `${character}-${match.kind}-${match.index}`;
+
+function choose(event: Event) {
+  file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
+  problem.value = "";
+}
+
+async function upload() {
+  if (busy.value) return;
+  const sheets = file.value;
+  problem.value = !sheets ? "Choose a PDF file first." : sheets.size > MAX_SHEET_BYTES ? TOO_LARGE : "";
+  if (!sheets || problem.value) return focusOn(".problem");
+  busy.value = true;
+  added.value = null;
+  try {
+    read.value = await adminApi.readSheets(campaign.value, profile.value, sheets, controller.signal);
+    picked.value = {};
+    skipped.value = [];
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+    }
+  } finally {
+    busy.value = false;
+  }
+  await focusOn(problem.value ? ".problem" : "[data-found]");
+}
+
+async function commit() {
+  const current = read.value;
+  if (!current || busy.value) return;
+  busy.value = true;
+  problem.value = "";
+  const choices = current.characters.flatMap((character) =>
+    skipped.value.includes(character.index)
+      ? []
+      : unmatched(character).flatMap((match) => {
+          const id = picked.value[key(character.index, match)];
+          return id ? [{ character: character.index, kind: match.kind, index: match.index, id }] : [];
+        }),
+  );
+  try {
+    added.value = (await adminApi.commitSheets(current.id, choices, skipped.value)).added;
+    read.value = null;
+    file.value = null;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      read.value = null;
+      problem.value = "This reading is gone. Upload the file again.";
+    } else problem.value = explain(error);
+  } finally {
+    busy.value = false;
+  }
+  await focusOn(problem.value ? ".problem" : "[data-added]");
+}
+</script>
+
+<template>
+  <AdminScreen
+    title="Import character sheets"
+    subtitle="Only names are shown here. What is on a sheet stays with its player."
+    sign-out
+  >
+    <RouterLink
+      class="link"
+      to="/admin/import"
+    >
+      Back to rulebooks
+    </RouterLink>
+    <ProblemNote v-if="problem">
+      <p>{{ problem }}</p>
+      <button
+        v-if="!campaigns"
+        type="button"
+        class="btn line"
+        @click="load"
+      >
+        Try again
+      </button>
+    </ProblemNote>
+    <p
+      v-if="added"
+      tabindex="-1"
+      data-added
+    >
+      {{ added.length ? `Added: ${added.join(", ")}. Each player can now claim their character.` : "Nobody was added." }}
+    </p>
+
+    <p
+      v-if="!campaigns && !problem"
+      role="status"
+    >
+      Reading the campaigns.
+    </p>
+    <p v-else-if="campaigns && !campaigns.length">
+      There is no campaign yet. Start one, then import its sheets.
+    </p>
+    <p v-else-if="campaigns && !profiles.length">
+      The importer has no sheet layout. Add one to the importer, then reload this page.
+    </p>
+    <form
+      v-else-if="campaigns && !read"
+      class="form"
+      novalidate
+      @submit.prevent="upload"
+    >
+      <label class="field">
+        Campaign
+        <select
+          v-model="campaign"
+          name="campaign"
+        >
+          <option
+            v-for="item in campaigns"
+            :key="item.id"
+            :value="item.id"
+          >{{ item.name }}, {{ item.roomCode }}</option>
+        </select>
+      </label>
+      <label class="field">
+        Sheet layout
+        <select
+          v-model="profile"
+          name="profile"
+        >
+          <option
+            v-for="item in profiles"
+            :key="item.id"
+            :value="item.id"
+          >{{ item.name }}</option>
+        </select>
+      </label>
+      <label class="field">
+        Sheets
+        <input
+          type="file"
+          name="file"
+          accept="application/pdf,.pdf"
+          @change="choose"
+        >
+        <span class="hint">A PDF of at most 50 MB. It is deleted once it has been read.</span>
+      </label>
+      <p
+        v-if="busy"
+        role="status"
+      >
+        Reading the sheets. Keep this page open.
+      </p>
+      <button
+        type="submit"
+        class="btn primary"
+        :disabled="busy"
+      >
+        Read the sheets
+      </button>
+    </form>
+
+    <form
+      v-else-if="read"
+      class="form resolve"
+      novalidate
+      @submit.prevent="commit"
+    >
+      <p
+        tabindex="-1"
+        data-found
+      >
+        {{ read.characters.length }} {{ read.characters.length === 1 ? "character" : "characters" }} found. Nothing is
+        added until you say so.
+      </p>
+      <fieldset
+        v-for="character in read.characters"
+        :key="character.index"
+        class="sheet"
+      >
+        <legend>{{ character.name }}</legend>
+        <label class="check">
+          <input
+            v-model="skipped"
+            type="checkbox"
+            class="tick"
+            :name="`skip-${character.index}`"
+            :value="character.index"
+          >Skip this character
+        </label>
+        <template v-if="!skipped.includes(character.index)">
+          <ul v-if="character.warnings.length">
+            <li
+              v-for="(warning, at) in character.warnings"
+              :key="at"
+            >
+              {{ warning.message }}
+            </li>
+          </ul>
+          <p
+            v-if="matched(character)"
+            class="sub"
+          >
+            {{ matched(character) }} {{ matched(character) === 1 ? "name" : "names" }} matched the rules.
+          </p>
+          <label
+            v-for="match in unmatched(character)"
+            :key="key(character.index, match)"
+            class="field"
+          >
+            {{ match.label }} ({{ match.kind }})
+            <select
+              :name="`match-${key(character.index, match)}`"
+              :value="picked[key(character.index, match)] ?? ''"
+              @change="picked[key(character.index, match)] = ($event.target as HTMLSelectElement).value"
+            >
+              <option value="">Keep as free text</option>
+              <option
+                v-for="suggestion in match.suggestions"
+                :key="suggestion.id"
+                :value="suggestion.id"
+              >{{ suggestion.label }}</option>
+            </select>
+          </label>
+        </template>
+      </fieldset>
+      <button
+        type="submit"
+        class="btn primary"
+        :disabled="busy || skipped.length === read.characters.length"
+      >
+        Add to the campaign
+      </button>
+      <button
+        type="button"
+        class="btn line"
+        :disabled="busy"
+        @click="read = null"
+      >
+        Start over
+      </button>
+    </form>
+  </AdminScreen>
+</template>
+
+<style>
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.sheet legend {
+  padding: 0 var(--space-1);
+  font: 700 1.25rem/1.3 var(--font-serif);
+}
+</style>

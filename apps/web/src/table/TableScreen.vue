@@ -92,8 +92,9 @@ watch(
     <template #status>
       <span class="screen-status">
         <slot name="actions" />
+        <!-- Where the strip is beside it, the strip already says "Offline". -->
         <span
-          v-if="store.status !== 'unseated'"
+          v-if="store.status !== 'unseated' && !(stripInHead && store.status === 'offline' && !store.failed.length)"
           class="tag"
           :class="`tone-${status.tone}`"
         ><AppIcon

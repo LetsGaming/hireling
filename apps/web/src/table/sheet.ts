@@ -22,7 +22,13 @@ export function poolItems(
   return definition.pools.flatMap((pool) => {
     const held = Object.hasOwn(pools, pool.id) && scopes.includes(pool.scope) ? pools[pool.id] : undefined;
     if (!held) return [];
-    const note = pool.role === "harm" && held.value >= held.max ? "Full. Hurt is at its limit." : undefined;
+    const over = pool.thresholds?.filter((t) => held.value > t.above).at(-1);
+    const note =
+      pool.role === "harm" && held.value >= held.max
+        ? "Full. Hurt is at its limit."
+        : over
+          ? `${over.label}. Above ${over.above}.`
+          : undefined;
     return [
       {
         id: pool.id,
@@ -53,7 +59,7 @@ export function conditionName(definition: PublicDefinition | null, held: Conditi
   const condition = definition?.conditions.find((c) => c.id === held.condition);
   if (!condition) return "Condition";
   const effects = (condition.modifiers ?? []).map((m) => {
-    const target = definition?.attributes.find((a) => a.id === m.target)?.label;
+    const target = [...(definition?.attributes ?? []), ...skillsOf(definition)].find((a) => a.id === m.target)?.label;
     return target ? `${signed(m.value)} ${target}` : "";
   });
   return [condition.label, ...effects.filter(Boolean)].join(" ");
@@ -75,6 +81,14 @@ export function audienceName(audience: ShareAudience, names: Person[]): string {
   return audience.map((seat) => names.find((p) => p.seat === seat)?.name ?? "GM").join(", ");
 }
 
+/** Only a picture this instance serves; anything else would be fetched from elsewhere. */
+export const ownPicture = (url: string | undefined): string | undefined =>
+  url && /^(\/(?!\/)|data:image\/)/.test(url) ? url : undefined;
+
+/** The definition endpoint also names the skills. A copy cached before it did has none. */
+export const skillsOf = (definition: PublicDefinition | null): { id: string; label: string }[] =>
+  (definition as { skills?: { id: string; label: string }[] } | null)?.skills ?? [];
+
 export const playerName = (lobby: Lobby | null, character: string): string | null =>
   lobby?.characters.find((c) => c.id === character)?.heldBy ?? null;
 
@@ -93,6 +107,8 @@ export const SECTION_LABELS: Record<string, string> = {
 };
 
 export function sectionLabel(definition: PublicDefinition | null, section: string): string {
+  // Skill totals are shared together with the attributes, so the name says both.
+  if (section === "attributes" && skillsOf(definition).length) return "Attributes and skills";
   if (!section.startsWith("pool:")) return SECTION_LABELS[section] ?? section;
   return definition?.pools.find((pool) => `pool:${pool.id}` === section)?.label ?? section.slice(5);
 }

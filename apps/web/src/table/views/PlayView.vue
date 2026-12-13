@@ -7,12 +7,14 @@ import ConditionChips from "../ConditionChips.vue";
 import ConditionPanel from "../ConditionPanel.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
+import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
 import { poolItems, tagline } from "../sheet";
 
 const store = useSession();
 const adding = ref(false);
+const listing = ref(false);
 
 const character = computed(() => store.view?.characters.find((c) => c.mine));
 const target = computed<Target>(() => ({ kind: "character", id: character.value?.id ?? "" }));
@@ -61,7 +63,7 @@ const party = computed(() =>
     </template>
 
     <template v-if="character">
-      <!-- Above the pools, and the entry's width is held open: nothing here shifts them when it appears. -->
+      <!-- Above the pools: one row of one height, whatever is added to it or revealed. -->
       <section
         class="sheet-strip"
         aria-labelledby="conditions"
@@ -73,9 +75,11 @@ const party = computed(() =>
           Conditions
         </h2>
         <ConditionChips
+          strip
           :conditions="character.conditions ?? []"
           :target="target"
           @add="adding = true"
+          @list="listing = true"
         />
         <div class="known-slot">
           <button
@@ -115,10 +119,23 @@ const party = computed(() =>
     </p>
 
     <template
-      v-if="adding"
+      v-if="adding || listing"
       #overlay
     >
+      <SidePanel
+        v-if="!adding"
+        title="Conditions"
+        close-label="Close"
+        @close="listing = false"
+      >
+        <ConditionChips
+          :conditions="character?.conditions ?? []"
+          :target="target"
+          @add="adding = true"
+        />
+      </SidePanel>
       <ConditionPanel
+        v-else
         title="Add a condition"
         :targets="[target]"
         @close="adding = false"
@@ -155,35 +172,46 @@ const party = computed(() =>
 }
 .sheet-strip {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--space-2);
+  height: calc(2.75rem + 2 * var(--space-2) + 1px);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
 }
 .sheet-strip .chips {
   flex: 1;
-  min-width: 0;
 }
 .sheet-strip .chip {
-  min-height: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
   min-width: 2.75rem;
   padding: 0 10px;
   text-align: left;
   font-size: 1rem;
 }
-/* A long free text is cut after two lines here; screen readers get all of it. */
+/* A long free text is cut after two lines here; screen readers and the list get all of it. */
 .sheet-strip .chip-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+  min-width: 0;
   line-height: 1.15;
 }
+.sheet-strip .chip.more {
+  justify-content: center;
+  padding: 0 6px;
+}
+.sheet-strip .add-why {
+  max-width: 4.75rem;
+}
+.sheet-strip .chip.add:disabled {
+  padding: 0 4px;
+}
 .known-slot {
-  flex: 0 0 5rem;
+  flex: 0 0 4.75rem;
   display: flex;
-  min-height: 2.75rem;
 }
 .known {
   flex: 1;
@@ -194,14 +222,37 @@ const party = computed(() =>
   background: var(--paper-raised);
   border: 2px solid var(--party);
   border-radius: var(--radius-control);
-  overflow-wrap: anywhere;
+  overflow: hidden;
 }
+/* Enlarged text: two rows of one height, so that still nothing moves. */
 @media (max-width: 19em) {
   .sheet-strip {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4.5rem;
+    grid-template-rows: repeat(2, 2.75rem);
+    height: calc(5.5rem + 3 * var(--space-2) + 1px);
   }
   .sheet-strip .chips {
-    flex-basis: 100%;
+    display: contents;
+  }
+  .sheet-strip .chips .fit {
+    grid-area: 1 / 1;
+  }
+  .sheet-strip .chip.more {
+    grid-area: 1 / 2;
+    padding: 0;
+  }
+  .sheet-strip .chip.add {
+    grid-area: 2 / 1;
+    justify-content: center;
+    padding: 0 4px;
+  }
+  .known-slot {
+    grid-area: 2 / 2;
+  }
+  .sheet-strip .add-why,
+  .known {
+    font-size: 0.75rem;
   }
 }
 </style>

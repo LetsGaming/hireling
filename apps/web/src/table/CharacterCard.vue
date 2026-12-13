@@ -3,6 +3,7 @@ import type { PublicDefinition } from "@hireling/shared";
 import { computed, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import type { IconName } from "../components/icons";
+import { ownPicture } from "./sheet";
 
 const {
   name,
@@ -43,8 +44,7 @@ const rows = computed(() =>
     return text ? [{ id: field.id, label: field.label, text }] : [];
   }),
 );
-/** Only a picture this instance serves; anything else would be fetched from elsewhere. */
-const picture = computed(() => (portrait && /^(\/(?!\/)|data:image\/)/.test(portrait) ? portrait : undefined));
+const picture = computed(() => ownPicture(portrait));
 </script>
 
 <template>

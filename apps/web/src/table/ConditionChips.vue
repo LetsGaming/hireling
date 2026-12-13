@@ -1,17 +1,61 @@
 <script setup lang="ts">
 import type { ConditionInstance, Target } from "@hireling/shared";
+import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { useSession } from "./session";
 import { conditionName } from "./sheet";
 
-const { conditions, target, who = "" } = defineProps<{
+const { conditions, target, who = "", strip = false } = defineProps<{
   conditions: ConditionInstance[];
   target: Target;
   /** Named in the button labels when several people's chips share a screen. */
   who?: string;
+  /** One row that never grows: what does not fit is counted on a button that opens the list. */
+  strip?: boolean;
 }>();
-const emit = defineEmits<{ add: [] }>();
+const emit = defineEmits<{ add: []; list: [] }>();
 const store = useSession();
+
+const area = useTemplateRef<HTMLElement>("area");
+const more = useTemplateRef<HTMLElement>("more");
+const shown = ref(Infinity);
+
+/** Chips that do not fit stay in place unseen, so their widths can still be measured. */
+function fit() {
+  const box = area.value;
+  if (!strip || !box) return;
+  const gap = parseFloat(getComputedStyle(box).columnGap) || 0;
+  const widths = [...box.children].map((chip) => (chip as HTMLElement).offsetWidth + gap);
+  // With enlarged text the button has a column of its own and takes nothing from the chips.
+  const beside = getComputedStyle(box.parentElement as HTMLElement).display !== "contents";
+  const button = beside && more.value ? more.value.offsetWidth + gap : 0;
+  const room = box.clientWidth + button + gap;
+  if (widths.reduce((sum, width) => sum + width, 0) <= room) {
+    shown.value = Infinity;
+    return;
+  }
+  // The button takes its own width before any chip is placed; about 3rem until it is drawn.
+  const left = room - (beside ? button || 56 : 0);
+  let used = 0;
+  shown.value = Math.max(1, widths.findIndex((width) => (used += width) > left));
+}
+
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  const box = area.value;
+  if (!strip || !box || typeof ResizeObserver === "undefined") return;
+  observer = new ResizeObserver(fit);
+  // Fitting gives the same answer with or without the button, so its own effect on the width settles.
+  observer.observe(box);
+  void document.fonts?.ready.then(fit);
+});
+onUnmounted(() => observer?.disconnect());
+watch(
+  () => [conditions.map((c) => c.instance).join(), store.online],
+  // Twice: the first pass may draw the button, whose real width the second one uses.
+  () => void nextTick(fit).then(() => nextTick(fit)),
+  { immediate: true },
+);
 
 function remove(held: ConditionInstance) {
   const name = conditionName(store.definition, held);
@@ -23,27 +67,46 @@ function remove(held: ConditionInstance) {
 </script>
 
 <template>
-  <div class="chips">
-    <button
-      v-for="held in conditions"
-      :key="held.instance"
-      type="button"
-      class="chip"
-      :disabled="!store.online"
-      @click="remove(held)"
+  <div
+    class="chips"
+    :class="{ strip }"
+  >
+    <div
+      ref="area"
+      class="fit"
     >
-      <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
-        name="no"
-        class="remove"
-        :size="16"
-      /><span
-        v-if="store.online"
-        class="sr"
-      >{{ who ? `: remove from ${who}` : ": remove" }}</span>
+      <button
+        v-for="(held, index) in conditions"
+        :key="held.instance"
+        type="button"
+        class="chip"
+        :class="{ unfit: index >= shown }"
+        :disabled="!store.online"
+        @click="remove(held)"
+      >
+        <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
+          name="no"
+          class="remove"
+          :size="16"
+        /><span
+          v-if="store.online"
+          class="sr"
+        >{{ who ? `: remove from ${who}` : ": remove" }}</span>
+      </button>
+    </div>
+    <button
+      v-if="strip && conditions.length > shown"
+      ref="more"
+      type="button"
+      class="chip more"
+      @click="emit('list')"
+    >
+      +{{ conditions.length - shown }}<span class="sr"> more conditions</span>
     </button>
     <button
       type="button"
       class="chip add"
+      :class="{ holds: conditions.length }"
       :disabled="!store.online"
       @click="emit('add')"
     >
@@ -51,13 +114,18 @@ function remove(held: ConditionInstance) {
         <AppIcon
           name="plus"
           :size="18"
-        /><span>Add<span class="sr">{{ who ? ` a condition to ${who}` : " a" }}</span>{{ who ? "" : " " }}<span
+        /><span :class="{ sr: strip && conditions.length }">Add<span class="sr">{{ who ? ` a condition to ${who}` : " a" }}</span>{{ who ? "" : " " }}<span
           v-if="!who"
-          :class="{ sr: conditions.length }"
+          :class="{ sr: !strip && conditions.length }"
         >condition</span></span>
       </template>
       <template v-else>
         <span class="sr">{{ who ? `Add a condition to ${who}` : "Add a condition" }}: </span>
+        <AppIcon
+          name="plus"
+          class="add-icon"
+          :size="18"
+        />
         <span class="add-why">needs a connection</span>
       </template>
     </button>
@@ -69,6 +137,41 @@ function remove(held: ConditionInstance) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.chips .fit {
+  display: contents;
+}
+.chips.strip {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.chips.strip .fit {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+}
+.chips.strip > .chip {
+  flex: none;
+}
+/* The same width shown or not, so that fitting gives one answer. */
+.chips.strip .fit .chip {
+  flex: none;
+  width: max-content;
+  min-width: 3.5rem;
+  max-width: min(9rem, 100%);
+}
+/* The row clips what sticks out of it, so the focus ring goes inside. */
+.chips.strip .fit .chip:focus-visible {
+  outline-offset: -5px;
+}
+.chips.strip .fit .chip.unfit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
 }
 .chip {
   display: inline-flex;
@@ -98,5 +201,23 @@ function remove(held: ConditionInstance) {
   max-width: 6.5rem;
   line-height: 1.15;
   color: var(--soot);
+}
+.add-icon {
+  display: none;
+}
+/* The narrowest phones have no room for the words beside a condition; the list says them in full. */
+@media (max-width: 22em) {
+  .chips.strip .add.holds .add-icon {
+    display: block;
+    opacity: 0.55;
+  }
+  .chips.strip .add.holds .add-why {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 </style>

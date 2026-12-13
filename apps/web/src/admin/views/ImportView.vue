@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
@@ -176,6 +176,13 @@ onUnmounted(cancel);
       v-if="!sending"
       :profiles="profiles ?? []"
     />
+    <RouterLink
+      v-if="!sending"
+      class="btn line"
+      to="/admin/characters"
+    >
+      Import character sheets
+    </RouterLink>
     <InviteMaker v-if="!sending" />
   </AdminScreen>
 </template>

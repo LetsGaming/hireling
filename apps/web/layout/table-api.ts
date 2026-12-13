@@ -12,6 +12,8 @@ export interface TableScenario {
   npcs?: number;
   /** Keeps only so many of the player's conditions. */
   conditions?: number;
+  /** Adds so many more, for a strip that cannot show them all. */
+  more?: number;
 }
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
@@ -48,7 +50,7 @@ function view(seat: "player" | "gm"): SessionView {
 }
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0 }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { owner: true, mine: "seat-gm" }
@@ -82,6 +84,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     return route.fulfill({ status: 403, json: { error: "wrong-pin" } });
   });
   let connections = 0;
+  let current: { socket: { send(data: string): void }; view: SessionView } | undefined;
+  /** A change made by someone else arrives: a new view with `change` applied. */
+  const push = (change: (view: SessionView) => void) => {
+    if (!current) throw new Error("no connection yet");
+    change(current.view);
+    current.socket.send(JSON.stringify({ type: "view", revision: 2, view: current.view }));
+  };
   await page.routeWebSocket(/\/api\/table\/socket$/, (socket) => {
     connections += 1;
     if (seat === "unjoined" || seat === "none") return void socket.close({ code: 4401 });
@@ -104,7 +113,10 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     for (let n = 1; n <= npcs; n++) {
       shown.npcs.push({ id: `x${n}`, label: `Extra ${n}`, listed: false, pools: { vigour: { value: 0, max: 6 } }, conditions: [] });
     }
+    for (let n = 1; n <= more; n++) mine?.conditions?.push({ instance: `more${n}`, text: `Condition number ${n}` });
+    current = { socket, view: shown };
     socket.send(JSON.stringify({ type: "view", revision: 1, view: shown }));
     if (offline) setTimeout(() => void socket.close(), 200);
   });
+  return { push };
 }

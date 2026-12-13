@@ -42,3 +42,26 @@ export const steps = (...states: ("queued" | "running" | "done" | "failed")[]) =
     label,
     state: states[i] ?? "queued",
   }));
+
+/** What the server answers after reading two sheets: names, matches and warnings only. */
+export const sheetImport = {
+  id: "i1",
+  characters: [
+    {
+      index: 0,
+      name: "Wren",
+      matches: [
+        {
+          kind: "ability",
+          index: 0,
+          label: "Lamp Vow",
+          confidence: 0.5,
+          suggestions: [{ id: "lamplight-ward", label: "Lamplight Ward", confidence: 0.5 }],
+        },
+        { kind: "item", index: 0, label: "Lantern", id: "lantern", confidence: 1, suggestions: [] },
+      ],
+      warnings: [{ field: "portrait", message: "The sheet has no portrait." }],
+    },
+    { index: 1, name: "Osk", matches: [], warnings: [] },
+  ],
+};
