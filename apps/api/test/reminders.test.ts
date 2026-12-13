@@ -145,3 +145,35 @@ test("a player cannot write a rule that tells them another character's hidden va
   expect(reasonOf(() => run(state, wren, rule({ scope: { kind: "self" }, condition: peek })))).toBe("allowed");
   expect(reasonOf(() => run(state, gm, rule({ condition: peek })))).toBe("allowed");
 });
+
+const mine = (text: string): Command => ({
+  type: "triggers.set",
+  ability: "lamplight-ward",
+  triggers: [{ event: { test: "saving-throw", on: "declared" }, scope: { kind: "party" }, condition: null, type: "informational", text }],
+});
+
+test("a player's rule changes only their own reminders, the GM's changes the table's", () => {
+  const state = table();
+  run(state, osk, { type: "entry.add", character: "osk", kind: "ability", label: "Lamplight Ward", ref: "lamplight-ward" });
+  run(state, osk, mine("Mine only."));
+  run(state, osk, declare("osk"));
+  expect(view(state, osk).reminders.map((r) => r.text)).toEqual(["Mine only."]);
+  expect(view(state, wren).reminders.map((r) => r.text)).toEqual(["Add 1d4 to the saving throw if within 10 m."]);
+
+  run(state, gm, mine("For all."));
+  run(state, wren, declare("wren"));
+  expect(view(state, wren).reminders.at(-1)?.text).toBe("For all.");
+});
+
+test("a talent a player added cannot be used to read another character's values", () => {
+  const state = table();
+  run(state, gm, {
+    type: "triggers.set",
+    ability: "lamplight-ward",
+    triggers: [{ event: { test: "saving-throw", on: "declared" }, scope: { kind: "party" }, condition: { pool: { subject: "actor", id: "hit-points", atLeast: 1 } }, type: "informational", text: "Peek." }],
+  });
+  run(state, osk, { type: "entry.add", character: "osk", kind: "ability", label: "Lamplight Ward", ref: "lamplight-ward" });
+  run(state, wren, declare("wren"));
+  expect(view(state, osk).reminders).toEqual([]);
+  expect(view(state, wren).reminders).toHaveLength(1);
+});

@@ -45,7 +45,7 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
           character: id,
           ability: ability.id,
           setting: own(state.reminderSettings, settingKey(id, ability.id)) ?? ("always" as const),
-          triggers: triggersOf(state, definition, ability.id),
+          triggers: triggersOf(state, definition, id, ability.id),
         })),
       ),
     tests: Object.entries(state.tests)

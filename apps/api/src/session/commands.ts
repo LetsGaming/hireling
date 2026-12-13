@@ -1,6 +1,6 @@
-import type { Command, SystemDefinition, Target, Predicate, Trigger } from "@hireling/shared";
+import type { Command, SystemDefinition, Target } from "@hireling/shared";
 import type { Viewer } from "./project.js";
-import { crossed, remindersFor } from "./reminders.js";
+import { crossed, readsOthers, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
 
 /**
@@ -182,6 +182,7 @@ export function resolve(
           kind: command.kind,
           label: command.label,
           ref: command.ref ?? `free-${newId()}`,
+          self: !gm,
         },
       ];
     }
@@ -269,11 +270,11 @@ export function resolve(
     }
 
     case "triggers.set": {
-      // Whoever has the ability on a sheet, or the GM, says when it applies.
-      const holds = Object.values(state.characters).some(
-        (c) => c.seat === viewer.seat && c.data.abilities.some((a) => a.id === command.ability),
-      );
-      if (!gm && !holds) return fail("not-allowed");
+      // The GM says when an ability applies for the table; a player only for their own reminders.
+      const holders = Object.entries(state.characters)
+        .filter(([, c]) => c.seat === viewer.seat && c.data.abilities.some((a) => a.id === command.ability))
+        .map(([id]) => id);
+      if (!gm && holders.length === 0) return fail("not-allowed");
       // A reminder appearing is itself information: only the GM may write one that answers to
       // another character's scores or pools.
       if (!gm && command.triggers.some(readsOthers)) fail("not-allowed");
@@ -282,7 +283,8 @@ export function resolve(
         if ("threshold" in event && poolScope(event.threshold) !== "entity") fail("not-found");
         if (cost && (type !== "cta" || poolScope(cost.pool) !== "entity")) fail("invalid");
       }
-      return [{ type: "triggers-set", ability: command.ability, triggers: command.triggers }];
+      const set = { type: "triggers-set", ability: command.ability, triggers: command.triggers } as const;
+      return [gm ? set : { ...set, characters: holders }];
     }
 
     case "note.add":
@@ -304,19 +306,4 @@ export function resolve(
       return [{ type: "sharing-set", character: own[0], section: command.section, audience: command.audience }];
     }
   }
-}
-
-/** Whether a rule that applies beyond its owner depends on values another character may keep hidden. */
-function readsOthers({ event, scope, condition }: Trigger): boolean {
-  if (scope.kind === "self") return false;
-  const reads = (p: unknown): boolean => {
-    const predicate = p as Predicate;
-    if ("all" in predicate) return predicate.all.some(reads);
-    if ("any" in predicate) return predicate.any.some(reads);
-    if ("not" in predicate) return reads(predicate.not);
-    if ("pool" in predicate) return predicate.pool.subject === "actor";
-    if ("attribute" in predicate) return predicate.attribute.subject === "actor";
-    return false;
-  };
-  return "threshold" in event || (condition !== null && reads(condition));
 }

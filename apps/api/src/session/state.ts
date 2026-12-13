@@ -27,7 +27,11 @@ export interface SessionState {
   reminders: Record<string, Reminder>;
   /** Keyed by character and ability; absent means "always". */
   reminderSettings: Record<string, "quiet" | "off">;
-  /** Triggers written at the table, by ability id. */
+  /** A player's own triggers, keyed by character and ability. They replace the table's for that character. */
+  ownTriggers: Record<string, Trigger[]>;
+  /** Abilities a player put on their own sheet, keyed by character and ability. */
+  selfAdded: Record<string, true>;
+  /** Triggers the GM wrote for the whole table, by ability id. */
   triggers: Record<string, Trigger[]>;
   characters: Record<string, CharacterState>;
   npcs: Record<string, NpcState>;
@@ -81,9 +85,10 @@ export type SessionEvent =
   | { type: "test-outcome"; declared: string; outcome: "passed" | "failed" | "skipped"; reminders: Reminder[] }
   | { type: "reminders-raised"; reminders: Reminder[] }
   | { type: "reminder-answered"; reminder: string; yes: boolean; paid?: { character: string; pool: string; amount: number } }
-  | { type: "triggers-set"; ability: string; triggers: Trigger[] }
+  /** `characters` limits the rule to them; without it, it is the table's. */
+  | { type: "triggers-set"; ability: string; triggers: Trigger[]; characters?: string[] }
   | { type: "reminder-setting-set"; character: string; ability: string; setting: "always" | "quiet" | "off" }
-  | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string }
+  | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string; self: boolean }
   | { type: "entry-removed"; character: string; kind: "item" | "ability"; index: number; label: string }
   | { type: "pool-max-set"; character: string; pool: string; max: number }
   | { type: "attribute-set"; character: string; attribute: string; value: number };
@@ -93,6 +98,8 @@ export const emptyState = (): SessionState => ({
   tests: {},
   reminders: {},
   triggers: {},
+  ownTriggers: {},
+  selfAdded: {},
   reminderSettings: {},
   npcs: {},
   scenes: {},
@@ -224,7 +231,10 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "entry-added": {
       const data = own(state.characters, event.character)?.data;
       if (event.kind === "item") data?.items.push({ id: event.ref, label: event.label });
-      else data?.abilities.push({ id: event.ref, label: event.label });
+      else {
+        data?.abilities.push({ id: event.ref, label: event.label });
+        if (event.self) state.selfAdded[settingKey(event.character, event.ref)] = true;
+      }
       break;
     }
     case "entry-removed": {
@@ -280,13 +290,23 @@ export function apply(state: SessionState, event: SessionEvent): void {
       break;
     }
     case "triggers-set":
-      // Defining a key that came from outside must not reach the object's prototype.
-      Object.defineProperty(state.triggers, event.ability, {
-        value: structuredClone(event.triggers),
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
+      for (const [rules, key] of event.characters
+        ? event.characters.map((id) => [state.ownTriggers, settingKey(id, event.ability)] as const)
+        : [[state.triggers, event.ability] as const]) {
+        // Defining a key that came from outside must not reach the object's prototype.
+        Object.defineProperty(rules, key, {
+          value: structuredClone(event.triggers),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+      // A rule for the table replaces what players wrote for themselves before it.
+      if (!event.characters) {
+        for (const id of Object.keys(state.characters)) {
+          Reflect.deleteProperty(state.ownTriggers, settingKey(id, event.ability));
+        }
+      }
       break;
     case "reminder-setting-set": {
       const key = settingKey(event.character, event.ability);

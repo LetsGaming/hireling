@@ -6,9 +6,32 @@ export type Happening =
   | { test: string; on: "declared" | "passed" | "failed"; actor: string }
   | { threshold: string; actor: string };
 
-/** A trigger written at the table replaces the definition's for that ability. */
-export const triggersOf = (state: SessionState, definition: SystemDefinition, ability: string): Trigger[] =>
-  own(state.triggers, ability) ?? definition.abilities.find((a) => a.id === ability)?.triggers ?? [];
+/** A character's own rule, else the table's, else the definition's. */
+export const triggersOf = (
+  state: SessionState,
+  definition: SystemDefinition,
+  character: string,
+  ability: string,
+): Trigger[] =>
+  own(state.ownTriggers, settingKey(character, ability)) ??
+  own(state.triggers, ability) ??
+  definition.abilities.find((a) => a.id === ability)?.triggers ??
+  [];
+
+/** Whether a rule that applies beyond its owner depends on values another character may keep hidden. */
+export function readsOthers({ event, scope, condition }: Trigger): boolean {
+  if (scope.kind === "self") return false;
+  const reads = (p: unknown): boolean => {
+    const predicate = p as Predicate;
+    if ("all" in predicate) return predicate.all.some(reads);
+    if ("any" in predicate) return predicate.any.some(reads);
+    if ("not" in predicate) return reads(predicate.not);
+    if ("pool" in predicate) return predicate.pool.subject === "actor";
+    if ("attribute" in predicate) return predicate.attribute.subject === "actor";
+    return false;
+  };
+  return "threshold" in event || (condition !== null && reads(condition));
+}
 
 /**
  * The reminders a happening raises. Each belongs to the character whose ability it is: that player
@@ -27,7 +50,10 @@ export function remindersFor(
     owner.data.abilities.flatMap((ability) => {
       const setting = own(state.reminderSettings, settingKey(ownerId, ability.id));
       if (setting === "off") return [];
-      return triggersOf(state, definition, ability.id)
+      const chosen = own(state.selfAdded, settingKey(ownerId, ability.id)) === true;
+      return triggersOf(state, definition, ownerId, ability.id)
+        // Choosing a talent for oneself must not become a way to read another sheet.
+        .filter((trigger) => !(chosen && ownerId !== happening.actor && readsOthers(trigger)))
         .filter((trigger) => reacts(trigger, happening, ownerId) && holds(trigger.condition, owner, actor, definition))
         .map((trigger): Reminder => ({
           id: newId(),
