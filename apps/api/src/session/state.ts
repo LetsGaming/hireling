@@ -53,16 +53,23 @@ export const emptyState = (): SessionState => ({
   notes: {},
 });
 
+/**
+ * Looks up an id that came from outside. Plain indexing would also answer to "constructor" or
+ * "__proto__" with the object's own machinery, and writing to that changes every object.
+ */
+export const own = <T>(record: Record<string, T>, id: string): T | undefined =>
+  Object.hasOwn(record, id) ? record[id] : undefined;
+
 const clamp = (value: number, max: number): number => Math.max(0, Math.min(max, value));
 
 function poolsOf(state: SessionState, target: Target): Record<string, PoolValue> | undefined {
   if (target.kind === "shared") return state.sharedPools;
-  return target.kind === "npc" ? state.npcs[target.id]?.pools : state.characters[target.id]?.data.pools;
+  return target.kind === "npc" ? own(state.npcs, target.id)?.pools : own(state.characters, target.id)?.data.pools;
 }
 
 function conditionsOf(state: SessionState, target: Target): ConditionInstance[] | undefined {
   if (target.kind === "shared") return undefined;
-  return (target.kind === "npc" ? state.npcs[target.id] : state.characters[target.id])?.conditions;
+  return (target.kind === "npc" ? own(state.npcs, target.id) : own(state.characters, target.id))?.conditions;
 }
 
 /**
@@ -80,7 +87,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       };
       break;
     case "character-seated": {
-      const character = state.characters[event.id];
+      const character = own(state.characters, event.id);
       if (character) character.seat = event.seat;
       break;
     }
@@ -88,7 +95,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       state.sharedPools[event.pool] = { value: event.value, max: event.max };
       break;
     case "pool-changed": {
-      const pool = poolsOf(state, event.target)?.[event.pool];
+      const pool = own(poolsOf(state, event.target) ?? {}, event.pool);
       if (pool) pool.value = clamp(pool.value + event.delta, pool.max);
       break;
     }
@@ -111,19 +118,20 @@ export function apply(state: SessionState, event: SessionEvent): void {
       };
       break;
     case "npc-listed": {
-      const npc = state.npcs[event.npc];
+      const npc = own(state.npcs, event.npc);
       if (npc) npc.listed = event.listed;
       break;
     }
     case "npc-down": {
-      const npc = state.npcs[event.npc];
+      const npc = own(state.npcs, event.npc);
       if (npc) npc.down = event.down;
       break;
     }
     case "damage-logged": {
       state.damage.push({ by: event.by, against: event.against, amount: event.amount });
       // Against a tracked NPC the GM's pool fills as well.
-      const pool = event.npc ? state.npcs[event.npc]?.pools[event.pool] : undefined;
+      const npc = event.npc ? own(state.npcs, event.npc) : undefined;
+      const pool = npc ? own(npc.pools, event.pool) : undefined;
       if (pool) pool.value = clamp(pool.value + event.amount, pool.max);
       break;
     }
@@ -131,7 +139,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       state.facts[event.id] = { text: event.text, to: [...event.to] };
       break;
     case "fact-revealed": {
-      const fact = state.facts[event.fact];
+      const fact = own(state.facts, event.fact);
       if (fact) fact.to = [...new Set([...fact.to, ...event.to])];
       break;
     }
@@ -139,7 +147,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       state.notes[event.id] = { author: event.author, text: event.text, audience: event.audience };
       break;
     case "note-shared": {
-      const note = state.notes[event.note];
+      const note = own(state.notes, event.note);
       if (note) note.audience = event.audience;
       break;
     }
@@ -147,7 +155,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       Reflect.deleteProperty(state.notes, event.note);
       break;
     case "sharing-set": {
-      const character = state.characters[event.character];
+      const character = own(state.characters, event.character);
       if (character) character.sharing[event.section] = event.audience;
       break;
     }

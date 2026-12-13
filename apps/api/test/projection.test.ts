@@ -89,7 +89,7 @@ describe("damage and tally", () => {
     expect(view(state, wren).tally).toEqual([{ against: "Wight 1", total: 7 }]);
     expect(view(state, gm).npcs[0]?.pools).toEqual({ "hit-points": { value: 7, max: 22 } });
     expect(view(state, osk)).toEqual(osksView);
-    expect(json(view(state, wren))).not.toContain("22");
+    expect(view(state, wren).npcs[0]).toEqual({ id: first, label: "Wight 1" });
   });
 
   test("without a GM the party shares the tally and no pool total exists", () => {

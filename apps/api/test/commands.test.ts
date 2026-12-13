@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Command } from "@hireling/shared";
 import { CommandError } from "../src/session/commands.js";
 import type { Viewer } from "../src/session/project.js";
+import { apply } from "../src/session/state.js";
 import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
 
 const refusal = (viewer: Viewer, command: Command, prepare = newGame()): string => {
@@ -94,3 +95,28 @@ test("random hidden activity never changes what a player sees", () => {
   expect(hidden.length).toBeGreaterThan(20);
   expect(JSON.stringify(view(state, wren))).toBe(before);
 });
+
+// Ids come from clients, and every plain object answers to these names.
+test.each(["__proto__", "constructor", "prototype", "toString", "hasOwnProperty"])(
+  "the id %s is not found anywhere and changes nothing",
+  (name) => {
+    const state = newGame();
+    const npc = { kind: "npc", id: name } as const;
+    const commands: Command[] = [
+      { type: "pool.change", target: own, pool: name, delta: 1 },
+      { type: "pool.change", target: shared, pool: name, delta: 1 },
+      { type: "pool.change", target: { kind: "character", id: name }, pool: "hit-points", delta: 1 },
+      { type: "pool.change", target: npc, pool: "hit-points", delta: 1 },
+      { type: "condition.add", target: npc, text: "x" },
+      { type: "npc.down", npc: name, down: true },
+      { type: "fact.reveal", fact: name, to: [wren.seat] },
+      { type: "note.remove", note: name },
+      { type: "damage.log", against: "x", npc: name, pool: "hit-points", amount: 1 },
+    ];
+    for (const command of commands) expect(refusal(gm, command, state)).toBe("not-found");
+    apply(state, { type: "pool-changed", target: own, pool: name, delta: 1 });
+    apply(state, { type: "npc-down", npc: name, down: true });
+    expect(({} as Record<string, unknown>)["value"]).toBeUndefined();
+    expect(({} as Record<string, unknown>)["down"]).toBeUndefined();
+  },
+);

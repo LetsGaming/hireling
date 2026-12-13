@@ -1,6 +1,6 @@
 import type { Command, SystemDefinition, Target } from "@hireling/shared";
 import type { Viewer } from "./project.js";
-import type { SessionEvent, SessionState } from "./state.js";
+import { own, type SessionEvent, type SessionState } from "./state.js";
 
 /**
  * A refused command. "Not found" also covers things the sender may not know exist, so an error
@@ -38,12 +38,12 @@ export function resolve(
   function writable(target: Target) {
     if (target.kind === "shared") return state.sharedPools;
     if (target.kind === "npc") {
-      const npc = state.npcs[target.id];
+      const npc = own(state.npcs, target.id);
       if (!npc || (!gm && !npc.listed)) return fail("not-found");
       gmOnly();
       return npc.pools;
     }
-    const character = state.characters[target.id];
+    const character = own(state.characters, target.id);
     if (!character) return fail("not-found");
     if (!gm && character.seat !== viewer.seat) return fail("not-allowed");
     return character.data.pools;
@@ -56,7 +56,7 @@ export function resolve(
   }
 
   function note(id: string) {
-    const found = state.notes[id];
+    const found = own(state.notes, id);
     if (!found || found.author !== viewer.seat) return fail("not-found");
     return found;
   }
@@ -65,7 +65,7 @@ export function resolve(
     case "pool.change": {
       const pools = writable(command.target);
       if (command.target.kind === "shared" && !gm && poolScope(command.pool) !== "party") fail("not-found");
-      const pool = pools[command.pool] ?? fail("not-found");
+      const pool = own(pools, command.pool) ?? fail("not-found");
       const next = pool.value + command.delta;
       if (next < 0 || next > pool.max) fail("out-of-bounds");
       return [{ type: "pool-changed", target: command.target, pool: command.pool, delta: command.delta }];
@@ -88,7 +88,7 @@ export function resolve(
       if (command.target.kind === "shared") return fail("invalid");
       writable(command.target);
       const owner =
-        command.target.kind === "npc" ? state.npcs[command.target.id] : state.characters[command.target.id];
+        command.target.kind === "npc" ? own(state.npcs, command.target.id) : own(state.characters, command.target.id);
       if (!owner?.conditions.some((c) => c.instance === command.instance)) fail("not-found");
       return [{ type: "condition-removed", target: command.target, instance: command.instance }];
     }
@@ -109,7 +109,7 @@ export function resolve(
     case "npc.list":
     case "npc.down": {
       gmOnly();
-      if (!state.npcs[command.npc]) fail("not-found");
+      if (!own(state.npcs, command.npc)) fail("not-found");
       return command.type === "npc.list"
         ? [{ type: "npc-listed", npc: command.npc, listed: command.listed }]
         : [{ type: "npc-down", npc: command.npc, down: command.down }];
@@ -119,7 +119,7 @@ export function resolve(
       if (poolScope(command.pool) !== "entity") fail("not-found");
       let against = command.against;
       if (command.npc !== undefined) {
-        const npc = state.npcs[command.npc];
+        const npc = own(state.npcs, command.npc);
         if (!npc || (!gm && !npc.listed)) return fail("not-found");
         against = npc.label;
       }
@@ -141,7 +141,7 @@ export function resolve(
 
     case "fact.reveal":
       gmOnly();
-      if (!state.facts[command.fact]) fail("not-found");
+      if (!own(state.facts, command.fact)) fail("not-found");
       return [{ type: "fact-revealed", fact: command.fact, to: factAudience(command.to) }];
 
     case "note.add":
