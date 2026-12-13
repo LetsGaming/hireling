@@ -1,0 +1,96 @@
+import { expect, test } from "vitest";
+import type { Command } from "@hireling/shared";
+import { CommandError } from "../src/session/commands.js";
+import type { Viewer } from "../src/session/project.js";
+import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
+
+const refusal = (viewer: Viewer, command: Command, prepare = newGame()): string => {
+  try {
+    run(prepare, viewer, command);
+    return "allowed";
+  } catch (error) {
+    return error instanceof CommandError ? error.reason : "crashed";
+  }
+};
+const own = { kind: "character", id: "wren" } as const;
+const shared = { kind: "shared" } as const;
+
+test.each<[string, Viewer, Command, string]>([
+  ["own pool", wren, { type: "pool.change", target: own, pool: "hit-points", delta: 1 }, "allowed"],
+  ["another's pool", osk, { type: "pool.change", target: own, pool: "hit-points", delta: 1 }, "not-allowed"],
+  ["any pool by the GM", gm, { type: "pool.change", target: own, pool: "hit-points", delta: 1 }, "allowed"],
+  ["above the maximum", wren, { type: "pool.change", target: own, pool: "hit-points", delta: 7 }, "out-of-bounds"],
+  ["below zero", wren, { type: "pool.change", target: own, pool: "spell-slots", delta: -2 }, "out-of-bounds"],
+  ["a party pool", osk, { type: "pool.change", target: shared, pool: "resolve-dice", delta: 1 }, "allowed"],
+  ["the GM's pool by a player", osk, { type: "pool.change", target: shared, pool: "gloom", delta: 1 }, "not-found"],
+  ["adding an NPC as a player", wren, { type: "npc.add", label: "x", count: 1, listed: true }, "not-allowed"],
+  ["adding a fact as a player", wren, { type: "fact.add", text: "x", to: [] }, "not-allowed"],
+  ["a condition without content", wren, { type: "condition.add", target: own }, "invalid"],
+  ["an unknown condition", wren, { type: "condition.add", target: own, condition: "nope" }, "not-found"],
+])("%s", (_name, viewer, command, expected) => {
+  expect(refusal(viewer, command)).toBe(expected);
+});
+
+test("a hidden NPC and a missing one are refused alike", () => {
+  const state = newGame();
+  const [added] = run(state, gm, { type: "npc.add", label: "Hidden", count: 1, listed: false });
+  const hit = (npc: string): Command => ({ type: "damage.log", against: "x", npc, pool: "hit-points", amount: 1 });
+  expect(refusal(wren, hit((added as { id: string }).id), state)).toBe("not-found");
+  expect(refusal(wren, hit("no-such-npc"), state)).toBe("not-found");
+});
+
+test("only the author can share or remove a note", () => {
+  const state = newGame();
+  const [added] = run(state, wren, { type: "note.add", text: "mine", audience: "party" });
+  const note = (added as { id: string }).id;
+  expect(refusal(osk, { type: "note.remove", note }, state)).toBe("not-found");
+  expect(refusal(gm, { type: "note.share", note, audience: "party" }, state)).toBe("not-found");
+  run(state, wren, { type: "note.remove", note });
+  expect(view(state, wren).notes).toEqual([]);
+});
+
+/**
+ * The leak property: whatever the GM and another player do out of a player's sight, that player's
+ * view does not change at all.
+ */
+test("random hidden activity never changes what a player sees", () => {
+  let seed = 42;
+  const random = (limit: number): number => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % limit;
+  };
+  const state = newGame();
+  const before = JSON.stringify(view(state, wren));
+  const hidden: string[] = [];
+  const facts: string[] = [];
+  const oskId = { kind: "character", id: "osk" } as const;
+
+  for (let step = 0; step < 400; step++) {
+    const npc = hidden[random(hidden.length || 1)] ?? "none";
+    const attempts: [Viewer, () => Command][] = [
+      [gm, () => ({ type: "npc.add", label: `H${step}`, count: 1 + random(3), pool: { id: "hit-points", max: 9 }, listed: false })],
+      [gm, () => ({ type: "pool.change", target: { kind: "npc", id: npc }, pool: "hit-points", delta: random(5) - 2 })],
+      [gm, () => ({ type: "npc.down", npc, down: random(2) === 0 })],
+      [gm, () => ({ type: "condition.add", target: { kind: "npc", id: npc }, text: `c${step}` })],
+      [gm, () => ({ type: "pool.change", target: shared, pool: "gloom", delta: random(3) - 1 })],
+      [gm, () => ({ type: "fact.add", text: `f${step}`, to: random(2) ? [osk.seat] : [] })],
+      [gm, () => ({ type: "fact.reveal", fact: facts[random(facts.length || 1)] ?? "none", to: [osk.seat] })],
+      [gm, () => ({ type: "pool.change", target: oskId, pool: "hit-points", delta: random(3) - 1 })],
+      [osk, () => ({ type: "note.add", text: `n${step}`, audience: "owner" })],
+      [osk, () => ({ type: "pool.change", target: oskId, pool: "spell-slots", delta: random(3) - 1 })],
+      [osk, () => ({ type: "condition.add", target: oskId, text: `o${step}` })],
+    ];
+    const [viewer, command] = attempts[random(attempts.length)] as [Viewer, () => Command];
+    try {
+      for (const event of run(state, viewer, command())) {
+        if (event.type === "npc-added") hidden.push(event.id);
+        if (event.type === "fact-added") facts.push(event.id);
+      }
+    } catch (error) {
+      if (!(error instanceof CommandError)) throw error;
+    }
+  }
+
+  expect(hidden.length).toBeGreaterThan(20);
+  expect(JSON.stringify(view(state, wren))).toBe(before);
+});

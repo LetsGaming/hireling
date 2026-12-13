@@ -1,0 +1,134 @@
+import { describe, expect, test } from "vitest";
+import { apply, type SessionState } from "../src/session/state.js";
+import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
+
+const json = (value: unknown) => JSON.stringify(value);
+const addNpcs = (state: SessionState, listed = true) =>
+  run(state, gm, { type: "npc.add", label: "Wight", count: 2, pool: { id: "hit-points", max: 22 }, listed }).map(
+    (event) => (event as { id: string }).id,
+  );
+
+describe("characters", () => {
+  test("the owner and the GM see the whole sheet", () => {
+    const state = newGame();
+    for (const viewer of [wren, gm]) {
+      expect(view(state, viewer).characters[0]).toMatchObject({
+        background: [{ text: "WREN-SECRET" }],
+        pools: { "hit-points": { value: 2, max: 8 } },
+      });
+    }
+  });
+
+  test("another player sees the public card only", () => {
+    const other = view(newGame(), osk).characters[0];
+    expect(other).toEqual({
+      id: "wren",
+      seat: wren.seat,
+      mine: false,
+      name: "Wren",
+      fields: { calling: "Warden" },
+      intro: "Wren keeps the lamp.",
+      pools: {},
+    });
+  });
+
+  test("sharing opens exactly the shared section to exactly the chosen people", () => {
+    const state = newGame();
+    run(state, wren, { type: "share.set", section: "pool:hit-points", audience: [osk.seat] });
+    run(state, wren, { type: "share.set", section: "intro", audience: "owner" });
+    const seen = view(state, osk).characters[0];
+    expect(seen?.pools).toEqual({ "hit-points": { value: 2, max: 8 } });
+    expect(seen?.intro).toBeUndefined();
+    expect(json(view(state, osk))).not.toContain("WREN-SECRET");
+    expect(view(state, { seat: "seat-third", kind: "player" }).characters[0]?.pools).toEqual({});
+  });
+});
+
+describe("NPCs", () => {
+  test("players see the names of listed ones and nothing else", () => {
+    const state = newGame();
+    const [first] = addNpcs(state);
+    run(state, gm, { type: "pool.change", target: { kind: "npc", id: first as string }, pool: "hit-points", delta: 22 });
+    run(state, gm, { type: "npc.down", npc: first as string, down: true });
+    expect(view(state, wren).npcs).toEqual([
+      { id: first, label: "Wight 1" },
+      { id: expect.any(String), label: "Wight 2" },
+    ]);
+  });
+
+  test("an unlisted one does not exist for players", () => {
+    const state = newGame();
+    const before = view(state, wren);
+    addNpcs(state, false);
+    expect(view(state, wren)).toEqual(before);
+    expect(view(state, gm).npcs).toHaveLength(2);
+  });
+
+  test("a full pool only suggests down, to the GM", () => {
+    const state = newGame();
+    const [first] = addNpcs(state);
+    run(state, gm, { type: "pool.change", target: { kind: "npc", id: first as string }, pool: "hit-points", delta: 22 });
+    expect(view(state, gm).npcs[0]).toMatchObject({ suggestDown: true, down: false });
+  });
+
+  test("an enemy going down changes nothing a player sees", () => {
+    const state = newGame();
+    const [first] = addNpcs(state);
+    const before = view(state, wren);
+    run(state, gm, { type: "npc.down", npc: first as string, down: true });
+    expect(view(state, wren)).toEqual(before);
+  });
+});
+
+describe("damage and tally", () => {
+  test("a player sees their own hits, the GM sees the pool fill, nobody else learns anything", () => {
+    const state = newGame();
+    const [first] = addNpcs(state);
+    const osksView = view(state, osk);
+    run(state, wren, { type: "damage.log", against: "x", npc: first as string, pool: "hit-points", amount: 7 });
+    expect(view(state, wren).tally).toEqual([{ against: "Wight 1", total: 7 }]);
+    expect(view(state, gm).npcs[0]?.pools).toEqual({ "hit-points": { value: 7, max: 22 } });
+    expect(view(state, osk)).toEqual(osksView);
+    expect(json(view(state, wren))).not.toContain("22");
+  });
+
+  test("without a GM the party shares the tally and no pool total exists", () => {
+    const state = newGame();
+    run(state, wren, { type: "damage.log", against: "Toll keeper", pool: "hit-points", amount: 9 }, false);
+    run(state, osk, { type: "damage.log", against: "Toll keeper", pool: "hit-points", amount: 6 }, false);
+    expect(view(state, osk, { hasGm: false }).tally).toEqual([{ against: "Toll keeper", total: 15 }]);
+  });
+});
+
+describe("facts, notes and shared pools", () => {
+  test("a fact reaches only the players it was revealed to", () => {
+    const state = newGame();
+    const [added] = run(state, gm, { type: "fact.add", text: "THE-CLUE", to: [] });
+    expect(json(view(state, wren))).not.toContain("THE-CLUE");
+    run(state, gm, { type: "fact.reveal", fact: (added as { id: string }).id, to: [wren.seat] });
+    expect(view(state, wren).facts).toEqual([{ id: expect.any(String), text: "THE-CLUE" }]);
+    expect(json(view(state, osk))).not.toContain("THE-CLUE");
+  });
+
+  test("a private note stays with its author, even from the GM", () => {
+    const state = newGame();
+    run(state, wren, { type: "note.add", text: "PRIVATE-NOTE", audience: "owner" });
+    expect(json(view(state, gm))).not.toContain("PRIVATE-NOTE");
+    expect(json(view(state, osk))).not.toContain("PRIVATE-NOTE");
+    expect(view(state, wren).notes).toHaveLength(1);
+  });
+
+  test("the GM's pool is not sent to players, and an unlisted pool counts as the GM's", () => {
+    const state = newGame();
+    expect(Object.keys(view(state, wren).sharedPools)).toEqual(["resolve-dice"]);
+    expect(Object.keys(view(state, wren, { partyPools: new Set() }).sharedPools)).toEqual([]);
+    expect(Object.keys(view(state, gm).sharedPools)).toEqual(["resolve-dice", "gloom"]);
+  });
+});
+
+test("an event whose subject was undone is ignored on replay", () => {
+  const state = newGame();
+  apply(state, { type: "pool-changed", target: { kind: "npc", id: "gone" }, pool: "hit-points", delta: 3 });
+  apply(state, { type: "note-shared", note: "gone", audience: "party" });
+  expect(view(state, gm).npcs).toEqual([]);
+});

@@ -1,0 +1,161 @@
+import type { CharacterData, ConditionInstance, PoolValue, ShareAudience, Target } from "@hireling/shared";
+
+/** What the server knows about a session. It never leaves the server; see `project.ts`. */
+export interface SessionState {
+  characters: Record<string, CharacterState>;
+  npcs: Record<string, NpcState>;
+  sharedPools: Record<string, PoolValue>;
+  damage: { by: string; against: string; amount: number }[];
+  facts: Record<string, { text: string; to: string[] }>;
+  notes: Record<string, { author: string; text: string; audience: ShareAudience }>;
+}
+
+export interface CharacterState {
+  seat: string | null;
+  data: CharacterData;
+  conditions: ConditionInstance[];
+  sharing: Record<string, ShareAudience>;
+}
+
+export interface NpcState {
+  label: string;
+  listed: boolean;
+  pools: Record<string, PoolValue>;
+  conditions: ConditionInstance[];
+  down: boolean;
+}
+
+/** Events are the resolved facts: ids are already chosen, so replay gives the same state. */
+export type SessionEvent =
+  | { type: "character-added"; id: string; seat: string | null; data: CharacterData }
+  | { type: "character-seated"; id: string; seat: string | null }
+  | { type: "shared-pool-added"; pool: string; value: number; max: number }
+  | { type: "pool-changed"; target: Target; pool: string; delta: number }
+  | { type: "condition-added"; target: Target; condition: ConditionInstance }
+  | { type: "condition-removed"; target: Target; instance: string }
+  | { type: "npc-added"; id: string; label: string; listed: boolean; pools: Record<string, PoolValue> }
+  | { type: "npc-listed"; npc: string; listed: boolean }
+  | { type: "npc-down"; npc: string; down: boolean }
+  | { type: "damage-logged"; by: string; against: string; amount: number; npc?: string; pool: string }
+  | { type: "fact-added"; id: string; text: string; to: string[] }
+  | { type: "fact-revealed"; fact: string; to: string[] }
+  | { type: "note-added"; id: string; author: string; text: string; audience: ShareAudience }
+  | { type: "note-shared"; note: string; audience: ShareAudience }
+  | { type: "note-removed"; note: string }
+  | { type: "sharing-set"; character: string; section: string; audience: ShareAudience };
+
+export const emptyState = (): SessionState => ({
+  characters: {},
+  npcs: {},
+  sharedPools: {},
+  damage: [],
+  facts: {},
+  notes: {},
+});
+
+const clamp = (value: number, max: number): number => Math.max(0, Math.min(max, value));
+
+function poolsOf(state: SessionState, target: Target): Record<string, PoolValue> | undefined {
+  if (target.kind === "shared") return state.sharedPools;
+  return target.kind === "npc" ? state.npcs[target.id]?.pools : state.characters[target.id]?.data.pools;
+}
+
+function conditionsOf(state: SessionState, target: Target): ConditionInstance[] | undefined {
+  if (target.kind === "shared") return undefined;
+  return (target.kind === "npc" ? state.npcs[target.id] : state.characters[target.id])?.conditions;
+}
+
+/**
+ * Applies one event in place. An event whose subject is gone (undone or erased) does nothing,
+ * so compensating an earlier event can never break replay.
+ */
+export function apply(state: SessionState, event: SessionEvent): void {
+  switch (event.type) {
+    case "character-added":
+      state.characters[event.id] = {
+        seat: event.seat,
+        data: structuredClone(event.data),
+        conditions: [],
+        sharing: {},
+      };
+      break;
+    case "character-seated": {
+      const character = state.characters[event.id];
+      if (character) character.seat = event.seat;
+      break;
+    }
+    case "shared-pool-added":
+      state.sharedPools[event.pool] = { value: event.value, max: event.max };
+      break;
+    case "pool-changed": {
+      const pool = poolsOf(state, event.target)?.[event.pool];
+      if (pool) pool.value = clamp(pool.value + event.delta, pool.max);
+      break;
+    }
+    case "condition-added":
+      conditionsOf(state, event.target)?.push({ ...event.condition });
+      break;
+    case "condition-removed": {
+      const list = conditionsOf(state, event.target);
+      const at = list?.findIndex((c) => c.instance === event.instance) ?? -1;
+      if (at >= 0) list?.splice(at, 1);
+      break;
+    }
+    case "npc-added":
+      state.npcs[event.id] = {
+        label: event.label,
+        listed: event.listed,
+        pools: structuredClone(event.pools),
+        conditions: [],
+        down: false,
+      };
+      break;
+    case "npc-listed": {
+      const npc = state.npcs[event.npc];
+      if (npc) npc.listed = event.listed;
+      break;
+    }
+    case "npc-down": {
+      const npc = state.npcs[event.npc];
+      if (npc) npc.down = event.down;
+      break;
+    }
+    case "damage-logged": {
+      state.damage.push({ by: event.by, against: event.against, amount: event.amount });
+      // Against a tracked NPC the GM's pool fills as well.
+      const pool = event.npc ? state.npcs[event.npc]?.pools[event.pool] : undefined;
+      if (pool) pool.value = clamp(pool.value + event.amount, pool.max);
+      break;
+    }
+    case "fact-added":
+      state.facts[event.id] = { text: event.text, to: [...event.to] };
+      break;
+    case "fact-revealed": {
+      const fact = state.facts[event.fact];
+      if (fact) fact.to = [...new Set([...fact.to, ...event.to])];
+      break;
+    }
+    case "note-added":
+      state.notes[event.id] = { author: event.author, text: event.text, audience: event.audience };
+      break;
+    case "note-shared": {
+      const note = state.notes[event.note];
+      if (note) note.audience = event.audience;
+      break;
+    }
+    case "note-removed":
+      Reflect.deleteProperty(state.notes, event.note);
+      break;
+    case "sharing-set": {
+      const character = state.characters[event.character];
+      if (character) character.sharing[event.section] = event.audience;
+      break;
+    }
+  }
+}
+
+export function replay(events: readonly SessionEvent[]): SessionState {
+  const state = emptyState();
+  for (const event of events) apply(state, event);
+  return state;
+}
