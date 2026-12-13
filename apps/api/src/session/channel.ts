@@ -41,10 +41,35 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
   await app.register(websocket, { options: { maxPayload: 16 * 1024, perMessageDeflate: false } });
 
   app.get("/api/table/socket", { websocket: true }, async (socket, request) => {
+    // Cleanup is registered before anything is awaited: a socket can close at any moment.
+    const cleanups: (() => void)[] = [];
+    let closed = false;
+    socket.on("close", () => {
+      closed = true;
+      for (const cleanup of cleanups.splice(0)) cleanup();
+    });
+
     const who = sameOrigin(request) ? await member(request) : null;
     if (!who) {
       socket.close(4401, "not seated");
       return;
+    }
+    if (closed) return;
+    const seated: Member = who;
+
+    /**
+     * A seat can be left or taken over while the socket stays open, so it is checked again before
+     * anything is sent or done in its name.
+     */
+    async function stillSeated(): Promise<boolean> {
+      const now = await member(request);
+      const same =
+        now !== null &&
+        now.sessionId === seated.sessionId &&
+        now.viewer.seat === seated.viewer.seat &&
+        now.viewer.kind === seated.viewer.kind;
+      if (!same) socket.close(4401, "not seated");
+      return same;
     }
 
     let last = "";
@@ -53,7 +78,8 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
     /** Sends this viewer's view when it changed, and nothing at all otherwise. */
     const push = (): void => {
       sending = sending.then(async () => {
-        const view = await sessions.view(who.sessionId, who.viewer);
+        if (closed || !(await stillSeated())) return;
+        const view = await sessions.view(seated.sessionId, seated.viewer);
         const next = JSON.stringify(view);
         if (next === last) return;
         last = next;
@@ -64,46 +90,51 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
     };
 
     let recent = 0;
-    const window = setInterval(() => (recent = 0), 10_000);
     let alive = true;
+    const window = setInterval(() => (recent = 0), 10_000);
     const heartbeat = setInterval(() => {
       if (!alive) return socket.terminate();
       alive = false;
       socket.ping();
     }, HEARTBEAT_MS);
+    cleanups.push(
+      () => clearInterval(window),
+      () => clearInterval(heartbeat),
+    );
     socket.on("pong", () => (alive = true));
 
-    const stop = await sessions.watch(who.sessionId, push);
-    socket.on("close", () => {
-      stop();
-      clearInterval(window);
-      clearInterval(heartbeat);
-    });
-
-    socket.on("message", (data: Buffer) => {
-      let message: { type?: unknown; id?: unknown; command?: unknown };
-      try {
-        message = JSON.parse(data.toString());
-      } catch {
-        return socket.close(4400, "not json");
-      }
+    async function handle(data: Buffer): Promise<void> {
       if (++recent > MAX_PER_TEN_SECONDS) return socket.close(4429, "too many messages");
+      const message: unknown = JSON.parse(data.toString());
+      if (typeof message !== "object" || message === null) return socket.close(4400, "bad message");
+      const { type, id, command } = message as { type?: unknown; id?: unknown; command?: unknown };
       // An application-level ping: phones can leave a dead socket looking open.
-      if (message.type === "ping") return socket.send('{"type":"pong"}');
-      if (message.type !== "command" || !isId(message.id)) return socket.close(4400, "bad message");
-      const { id, command } = message;
+      if (type === "ping") return socket.send('{"type":"pong"}');
+      if (type !== "command" || !isId(id)) return socket.close(4400, "bad message");
+
       const refuse = (reason: string): void => socket.send(JSON.stringify({ type: "refused", id, reason }));
       if (!isCommand(command)) return refuse("invalid");
+      if (!(await stillSeated())) return;
+      try {
+        const { positions } = await sessions.command(seated.sessionId, id, seated.viewer, command as Command);
+        socket.send(JSON.stringify({ type: "ack", id, positions }));
+      } catch (error) {
+        if (!(error instanceof CommandError)) request.log.error(error);
+        refuse(error instanceof CommandError ? error.reason : "failed");
+      }
+    }
 
-      void sessions.command(who.sessionId, id, who.viewer, command as Command).then(
-        ({ positions }) => socket.send(JSON.stringify({ type: "ack", id, positions })),
-        (error: unknown) => {
-          if (!(error instanceof CommandError)) request.log.error(error);
-          refuse(error instanceof CommandError ? error.reason : "failed");
-        },
-      );
+    // Nothing a client sends may escape this: an error thrown from a listener ends the process.
+    socket.on("message", (data: Buffer) => {
+      handle(data).catch((error: unknown) => {
+        if (!(error instanceof SyntaxError)) request.log.error(error);
+        socket.close(4400, "bad message");
+      });
     });
 
+    const stop = await sessions.watch(seated.sessionId, push);
+    if (closed) return stop();
+    cleanups.push(stop);
     push();
   });
 }

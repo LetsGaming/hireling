@@ -69,6 +69,7 @@ async function phone(cookie: string, headers: Record<string, string> = {}) {
     closedWith: () => closed,
     view: () => [...messages].reverse().find((m) => m.view)?.view as SessionView,
     until,
+    raw: (text: string) => socket.send(text),
     async send(command: Command, id: string = crypto.randomUUID()) {
       const from = messages.length;
       socket.send(JSON.stringify({ type: "command", id, command }));
@@ -173,4 +174,46 @@ test("a socket from another site or without a seat is refused", async () => {
   expect(await foreign.until(() => foreign.closedWith())).toBe(4401);
   const nobody = await phone("");
   expect(await nobody.until(() => nobody.closedWith())).toBe(4401);
+});
+
+test("no message can bring the server down", async () => {
+  const { owner } = await campaign();
+  await claim(owner, { gm: true });
+  for (const hostile of ["null", "7", '"text"', "[]", "{", '{"type":"command"}']) {
+    const gm = await phone(owner);
+    gm.raw(hostile);
+    expect(await gm.until(() => gm.closedWith()), hostile).toBe(4400);
+  }
+  expect((await app.inject("/api/health")).statusCode).toBe(200);
+});
+
+test("a phone that loses its seat is cut off, and receives nothing more", async () => {
+  const { owner, roomCode } = await campaign();
+  await claim(owner, { gm: true });
+  const first = await join(roomCode);
+  await claim(first, newCharacter("Wren"));
+  const held = await phone(first);
+  const character = held.view().characters[0]?.id as string;
+  const second = await join(roomCode);
+  await claim(second, { character, takeOver: true });
+  expect(await held.until(() => held.closedWith())).toBe(4401);
+
+  const leaving = await phone(second);
+  await post("/api/table/leave", {}, second);
+  expect(await leaving.until(() => leaving.closedWith())).toBe(4401);
+});
+
+test("a PIN is set by whoever holds the seat, never silently dropped", async () => {
+  const { roomCode } = await campaign();
+  const first = await join(roomCode);
+  await claim(first, newCharacter("Wren"));
+  const lobby = async (cookie: string) => (await app.inject({ url: "/api/table", headers: { cookie } })).json();
+  const character = (await lobby(first)).characters[0].id as string;
+
+  const second = await join(roomCode);
+  expect((await claim(second, { character, pin: "123456", takeOver: true })).statusCode).toBe(400);
+  expect((await post("/api/table/pin", { pin: "123456" }, second)).statusCode).toBe(403);
+  expect((await post("/api/table/pin", { pin: "123456" }, first)).statusCode).toBe(204);
+  expect((await lobby(second)).characters[0].pin).toBe(true);
+  expect((await claim(second, { character, takeOver: true })).statusCode).toBe(403);
 });

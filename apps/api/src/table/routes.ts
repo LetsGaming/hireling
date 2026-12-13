@@ -114,6 +114,17 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     },
   );
 
+  app.post<{ Body: { pin: string } }>(
+    "/api/table/pin",
+    { ...STRICT, ...body(["pin"], { pin: { type: "string", minLength: 6, maxLength: 20 } }) },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      if (!device) return reply;
+      await tables.setPin(device, request.body.pin);
+      return reply.code(204).send();
+    },
+  );
+
   app.post("/api/table/leave", async (request, reply) => {
     const device = await seated(request, reply);
     if (!device) return reply;

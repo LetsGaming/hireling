@@ -248,6 +248,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         if (!view.characters.some((c) => c.id === claim.character)) throw new TableError("not-found");
       }
       if (seatId) {
+        // A PIN is chosen by the seat's holder. Accepting one here would drop it without a word, or
+        // let a stand-in lock the owner out.
+        if (claim.pin) {
+          const guarded = await db.query("SELECT 1 FROM seats WHERE id = $1 AND pin_hash IS NOT NULL", [seatId]);
+          if (guarded.rows.length === 0) throw new TableError("invalid");
+        }
         await checkPin(seatId, claim.pin);
         if (existing.rows[0]?.held && !claim.takeOver) throw new TableError("taken");
       } else {
@@ -276,8 +282,18 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       }
     },
 
+    async setPin(device: Device, pin: string): Promise<void> {
+      if (!device.seatId) throw new TableError("not-allowed");
+      await db.query("UPDATE seats SET pin_hash = $2, failed_count = 0, locked_until = NULL WHERE id = $1", [
+        device.seatId,
+        await hashPassword(pin),
+      ]);
+    },
+
     async leave(device: Device): Promise<void> {
       await db.query("UPDATE devices SET seat_id = NULL WHERE token_hash = $1", [device.tokenHash]);
+      // Open sockets of this device look again, and find they have no seat.
+      await sessions.refresh(await currentSession(device.campaignId));
     },
   };
 }
