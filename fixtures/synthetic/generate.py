@@ -113,6 +113,27 @@ def boxout(page, x, top, bottom, title, *sentences):
     lines(page, x, y, prose(*sentences, width=46))
 
 
+def statblock(page, x, y):
+    page.draw_rect((x - 6, y, x + COLUMN, y + 14), color=None, fill=BANNER_FILL)
+    page.insert_text((x + 80, y + 10), "MARSH WIGHT", fontname=SANS_BOLD, fontsize=10, color=(1, 1, 1))
+    page.draw_rect((x - 6, y + 18, x + COLUMN, y + 210), color=None, fill=(0.93, 0.93, 0.9))
+
+    def row(top, cells, step, font=SERIF, start=0):
+        for index, cell in enumerate(cells):
+            page.insert_text((x + start + index * step, top), cell, fontname=font, fontsize=8)
+
+    row(y + 32, ["TIER", "1", "2"], 40)
+    row(y + 46, ["Keywords: UNDEAD, MARSH"], 0, BOLD)
+    row(y + 62, ["MIG", "NIM", "GRT", "WIT", "NRV"], 40, BOLD)
+    row(y + 74, ["4", "2", "5", "1", "3"], 40, start=4)
+    row(y + 92, ["GUARD", "POISE", "VIGOUR"], 70, BOLD)
+    row(y + 104, ["3", "9", "7"], 70, start=10)
+    row(y + 124, ["ATTACKS"], 0, BOLD)
+    row(y + 136, ["Rusted halberd: 5+2d, Reach"], 0)
+    row(y + 156, ["ABILITIES"], 0, BOLD)
+    row(y + 168, ["Cold Grip: a creature it hits takes 1 Daze."], 0)
+
+
 FILLER = (
     "When the ember of a creature gutters, the keeper of the lamp notes it on the sheet.",
     "A Daze lasts until the creature takes a Breather.",
@@ -188,16 +209,11 @@ def rules_book():
     lines(page, LEFT, y, ["l"], size=8, font=BULLET)
     lines(page, LEFT + 14, y, ["A vow may be sworn once."])
 
-    # Page 5: statblock.
+    # Page 5: statblock, a boxed card under a name banner.
     page = new_page(doc, number=5)
     y = heading(page, LEFT, 60, "Marsh Wight", 19)
-    y = lines(page, LEFT, y, prose("A drowned watchman that still walks the causeway."))
-    table(page, LEFT, y + 6, ["MIG", "NIM", "GRT", "WIT", "NRV"], [["4", "2", "5", "1", "3"]], [34] * 5, ruled=True)
-    lines(page, LEFT, y + 56, [
-        "Keywords: UNDEAD, MARSH", "Guard: 3   Poise: 9   Vigour: 7",
-        "ATTACKS", "Rusted halberd: 5+2d, Reach",
-        "ABILITIES", "Cold Grip: a creature it hits takes 1 Daze.",
-    ])
+    lines(page, LEFT, y, prose("A drowned watchman that still walks the causeway."))
+    statblock(page, LEFT, 130)
 
     # Page 6: keyword list. Page 7: index.
     page = new_page(doc, number=6)
@@ -236,10 +252,33 @@ def rules_book():
         "Weapons ........ 3",
     ], size=9)
 
+    # Page 8: attributes, a skill and an archetype card.
+    page = new_page(doc, number=8)
+    y = 60
+    for title, text in (
+        ("Might (MIG)", "Raw strength of limb."),
+        ("Nimbleness (NIM)", "Quickness of hand and foot."),
+        ("Grit (GRT)", "Staying power."),
+        ("Wit (WIT)", "Keenness of thought."),
+        ("Nerve (NRV)", "Calm when the lamp gutters."),
+        ("Climb (MIG)", "Going up walls when a Dread Test leaves you Spent."),
+    ):
+        y = heading(page, LEFT, y, title, 19)
+        y = lines(page, LEFT, y, [text]) + 24
+    heading(page, RIGHT, 60, "Lamp Keeper")
+    lines(page, RIGHT, 260, prose("A keeper walks the causeway from dusk until the last lamp is out.", *FILLER))
+    page.draw_rect((RIGHT - 6, 100, RIGHT + COLUMN, 240), color=None, fill=(0.93, 0.93, 0.9))
+    lines(page, RIGHT, 116, ["TIER 1"], size=8)
+    lines(page, RIGHT, 132, ["KEYWORDS: WARDEN, [GUILD]"], size=8)
+    lines(page, RIGHT, 148, ["ATTRIBUTES: Might 3, Nerve 2"], size=8)
+    lines(page, RIGHT, 164, ["SKILLS: Climb 1"], size=8)
+    lines(page, RIGHT, 180, ["ARCHETYPE ABILITY: Night Watch", "You never sleep on the causeway."], size=8)
+    lines(page, RIGHT, 212, ["WARGEAR: Cudgel"], size=8)
+
     doc.set_toc([
         [1, "Rules", 1], [2, "DAZE", 1], [2, "STEADY BREATH", 1], [2, "BREATHER", 1],
         [2, "Dread Tests", 2], [2, "SPENT", 2], [1, "Wargear", 3], [1, "Talents", 4],
-        [1, "Bestiary", 5], [1, "List of Keywords", 6], [1, "Index", 7],
+        [1, "Bestiary", 5], [1, "List of Keywords", 6], [1, "Index", 7], [1, "Characters", 8],
     ])
     return doc
 

@@ -46,14 +46,56 @@ terms:
   keyword: { font: CaxtonStd-Bold, size: 8.5, color: 7217187 }
   page_reference: '\(p\.\s?(\d+)\)'
 vocabulary:
-  - { list: attributes, pages: [120, 121], heading: Attributes }
-  - { list: skills, pages: [122, 128], heading: Skills }
-  - { list: conditions, pages: [198, 201], heading: Conditions }
+  - list: attributes
+    pages: [120, 121]
+    title: '^(?P<label>.+?) \((?P<short>\w{1,3})\)$'
+  - list: skills
+    pages: [122, 128]
+    title: '^(?P<label>.+?) \((?P<attribute>\w{1,3})\)$'
+  - { list: conditions, pages: [198, 201], heading: Conditions, level: 3 }
   - { list: pools, pages: [194, 197], names: [Wounds, Shock] }
   - { list: pools, pages: [157, 172], names: [Wrath, Glory, Ruin, Faith] }
   - { list: pools, pages: [286, 287], names: [Corruption] }
-  - { list: testCategories, pages: [157, 204] }
+  - list: testCategories
+    pages: [157, 204]
+    title: '(?i)^(?P<label>[a-z ]+ test)s$'
+    exclude: [Other Tests, Opposed Tests]
+    names: [Skill Test]
   - { list: keywords, pages: [376, 380] }
+pool_rules:
+  Wounds: { scope: entity, role: harm, mark: slash, value_word: lost, reset: none }
+  Shock: { scope: entity, role: harm, mark: cross, value_word: taken, reset: rest }
+  Wrath: { scope: entity, role: own, value_word: held, reset: session-start }
+  Glory: { scope: party, role: party, value_word: held, max: 6, reset: session-start }
+  Ruin: { scope: gm, role: gm, value_word: held, reset: session-start }
+  Faith: { scope: entity, role: own, value_word: held, reset: session-start }
+  Corruption: { scope: entity, role: own, value_word: gained, reset: none }
+test_rules:
+  Skill Test: { picks_skill: true }
+templates:
+  talent:
+    requires: ["XP Cost:", "Effect:"]
+    unless: ["Activation:"]
+    skip_titles: [Talent Name]
+  archetype:
+    entity_type: { id: archetype, label: Archetype }
+    ability: "ARCHETYPE ABILITY:"
+    attributes: "ATTRIBUTES:"
+    keywords: "KEYWORDS:"
+    # The annotated example card.
+    skip_titles: [Suggested Purchases]
+  statblock:
+    entity_type: { id: threat, label: Threat }
+    keywords: "KEYWORDS:"
+    pools: { WOUNDS: wounds, SHOCK: shock }
+    name_banner: { font: CaxtonStd-Bold, size: 8.5, color: 16777215 }
+edge_patterns:
+  - { type: prerequisite, before: '^(Requirements|Prerequisites?):[^.]*$' }
+  - { type: triggers, before: '(?i)\b(when|whenever|each time|if) you [^.;:]{0,40}$' }
+  - type: modifies
+    before: '(?i)(\bbonus dice (to|on)|\+\S+ (to|on)|\b(increases?|reduces?) (your|the)) [^.;:]{0,30}$'
+item_trait_columns: [Keywords, Traits]
+quick_reference: QUICK REFERENCE GUIDE
 tables:
   - { kind: weapon-ranged, columns: [Name, Damage, AP, Salvo] }
   - { kind: weapon-melee, columns: [Name, Damage, AP, Range] }

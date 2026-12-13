@@ -1,5 +1,6 @@
 id: synthetic
 name: Synthetic rules book
+test: true
 layout:
   bottom: 730
   right: 570
@@ -19,17 +20,26 @@ chapters:
   - { number: 2, title: Wargear, pages: [3, 3], audience: player }
   - { number: 3, title: Talents, pages: [4, 4], audience: player }
   - { number: 4, title: Bestiary, pages: [5, 5], audience: gm }
+  - { number: 8, title: Characters, pages: [8, 8], audience: player }
 formats:
   - kind: talent
     title: '^(?P<name>.+) \((?P<cost>\d+) XP\)$'
     labels: ["Keyword:", "Rank ", "Effect:"]
   - kind: statblock
-    labels: ["Keywords:", "Guard:", "ATTACKS", "ABILITIES"]
+    labels: ["Keywords:", "ATTACKS", "ABILITIES"]
+  - kind: archetype
+    labels: ["TIER", "KEYWORDS:", "ATTRIBUTES:", "SKILLS:", "ARCHETYPE ABILITY:", "WARGEAR:"]
 terms:
   capitalized: true
   keyword: { font: Times-Bold, size: 10 }
   page_reference: '\(p\.\s?(\d+)\)'
 vocabulary:
+  - list: attributes
+    pages: [8, 8]
+    title: '^(?P<label>.+?) \((?P<short>[A-Z]{3})\)$'
+    exclude: [Climb (MIG)]
+  - { list: skills, pages: [8, 8], title: '(?i)^(?P<label>Climb) \((?P<attribute>[A-Z]{3})\)$' }
+  - { list: testCategories, pages: [1, 2], title: '(?i)^(?P<label>[a-z ]+ test)s$' }
   - { list: conditions, pages: [1, 2], names: [Daze, Spent] }
   - { list: pools, pages: [1, 2], names: [Vigour, Daze] }
   - { list: keywords, pages: [6, 6] }
@@ -42,3 +52,24 @@ glossary:
   keyword_list:
     pages: [6, 6]
     term: { font: Times-Bold, size: 10 }
+pool_rules:
+  Vigour: { scope: entity, role: harm, mark: slash, value_word: lost, reset: rest }
+  Daze: { scope: entity, role: harm, mark: cross, value_word: taken, reset: rest }
+templates:
+  talent:
+    requires: ["Effect:"]
+  archetype:
+    entity_type: { id: archetype, label: Archetype }
+    ability: "ARCHETYPE ABILITY:"
+    attributes: "ATTRIBUTES:"
+    keywords: "KEYWORDS:"
+  statblock:
+    entity_type: { id: threat, label: Threat }
+    keywords: "Keywords:"
+    pools: { VIGOUR: vigour, POISE: daze }
+    name_banner: { font: Helvetica-Bold, size: 10, color: 16777215 }
+edge_patterns:
+  - { type: prerequisite, before: '^Keyword:[^.]*$' }
+  - { type: triggers, before: '(?i)\bwhen you [^.]{0,40}$' }
+  - { type: modifies, before: '(?i)\bdice on [^.]{0,30}$' }
+item_trait_columns: [TRAITS]

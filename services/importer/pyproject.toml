@@ -10,10 +10,11 @@ dependencies = [
   "pymupdf==2.2.0",
   "python-multipart>=0.0.20",
   "pyyaml>=6",
+  "jsonschema>=4.26",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "ruff==0.17.7", "httpx>=0.28", "jsonschema>=4.26"]
+dev = ["pytest==9.2.0", "ruff==0.17.7", "httpx>=0.28"]
 
 [build-system]
 requires = ["setuptools>=75"]
@@ -31,3 +32,5 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A long traceback prints argument values, which in the local tests are book text.
+addopts = "--tb=short"

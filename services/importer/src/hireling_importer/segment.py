@@ -33,6 +33,8 @@ class Entry:
     tables: list[Table] = field(default_factory=list)
     sidebars: list[str] = field(default_factory=list)
     """Boxed text that has no title of its own."""
+    boxes: list[tuple[Line, ...]] = field(default_factory=list)
+    """The positioned lines of every box of this entry, for templates that read a card by position."""
 
     @property
     def text(self) -> str:
@@ -243,6 +245,7 @@ class _Segmenter:
         if not title:
             entry = self._open_current()
             entry.sidebars.append("\n".join(paragraphs))
+            entry.boxes.append(box.items)
         else:
             name = title[0].text
             for line in title[1:]:
@@ -251,6 +254,7 @@ class _Segmenter:
             entry = self._new_entry(title[0], name, level, self.current)
             entry.kind = "sidebar"
             entry.paragraphs = paragraphs
+            entry.boxes.append(box.items)
             marks = self.bookmarks.get(self.number, {})
             entry.bookmarked = any(mark.startswith(normalise(name)) for mark in marks)
         self._touch(entry)

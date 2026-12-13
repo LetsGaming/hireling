@@ -10,9 +10,10 @@ def raw() -> dict:
 
 
 def test_every_shipped_profile_is_valid() -> None:
-    listed = {profile.id for profile in shipped_profiles()}
+    listed = {profile.id for profile in shipped_profiles(include_tests=True)}
     assert listed == {path.stem for path in PROFILE_DIR.glob("*.yaml")}
     assert "synthetic" in listed
+    assert "synthetic" not in {profile.id for profile in shipped_profiles()}
 
 
 def test_first_system_covers_chapters_two_to_fourteen_without_gaps() -> None:

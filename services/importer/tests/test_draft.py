@@ -1,0 +1,148 @@
+import copy
+
+import pytest
+from conftest import BOOK
+
+from hireling_importer.draft import build_draft
+from hireling_importer.profile import Anchor
+from hireling_importer.segment import segment
+from hireling_importer.validate import validate_definition
+from hireling_importer.vocabulary import vocabulary
+
+
+@pytest.fixture(scope="module")
+def draft(profile):
+    return build_draft(BOOK, profile)
+
+
+@pytest.fixture(scope="module")
+def definition(draft):
+    return draft.definition
+
+
+def by_id(definition, name):
+    return {record["id"]: record for record in definition[name]}
+
+
+def rule(definition, title):
+    found = [entry for entry in definition["ruleEntries"] if entry["title"] == title]
+    assert len(found) == 1
+    return found[0]
+
+
+def test_vocabulary(definition) -> None:
+    assert [(a["id"], a["short"]) for a in definition["attributes"]] == [
+        ("might", "MIG"),
+        ("nimbleness", "NIM"),
+        ("grit", "GRT"),
+        ("wit", "WIT"),
+        ("nerve", "NRV"),
+    ]
+    assert definition["skills"] == [{"id": "climb", "label": "Climb", "attribute": "might"}]
+    assert [pool["id"] for pool in definition["pools"]] == ["vigour", "daze"]
+    assert definition["pools"][0]["maxFrom"] == "sheet"
+    assert [c["id"] for c in definition["conditions"]] == ["daze", "spent"]
+    assert definition["conditions"][0]["ruleEntry"] == rule(definition, "DAZE")["id"]
+    assert [t["id"] for t in definition["testCategories"]] == ["dread-test"]
+
+
+def test_a_statblock_is_an_entity_of_the_gamemaster(definition) -> None:
+    assert by_id(definition, "entities")["marsh-wight"] == {
+        "id": "marsh-wight",
+        "label": "Marsh Wight",
+        "type": "threat",
+        "audience": "gm",
+        "attributes": {"might": 4, "nimbleness": 2, "grit": 5, "wit": 1, "nerve": 3},
+        "pools": {"vigour": {"max": 7}, "daze": {"max": 9}},
+        "keywords": [],
+    }
+    assert "Cold Grip" in rule(definition, "MARSH WIGHT")["text"]
+
+
+def test_an_archetype_is_an_entity_with_its_ability(definition) -> None:
+    keeper = by_id(definition, "entities")["lamp-keeper"]
+    assert keeper["audience"] == "player"
+    assert keeper["attributes"] == {"might": 3, "nerve": 2}
+    assert keeper["keywords"] == ["warden"]
+    assert by_id(definition, "abilities")["night-watch"]["text"] == "You never sleep on the causeway."
+    assert [t["id"] for t in definition["entityTypes"]] == ["archetype", "threat"]
+
+
+def test_talents_are_abilities_without_triggers(definition) -> None:
+    abilities = by_id(definition, "abilities")
+    vow = abilities["lamplight-vow-30-xp"]
+    assert vow["triggers"] == []
+    assert vow["text"].startswith("Keyword: WARDEN\nEffect: Allies")
+    assert len(abilities) == 3
+
+
+def test_items_come_from_the_tables_of_player_chapters(definition) -> None:
+    items = by_id(definition, "items")
+    assert len(items) == 11
+    assert items["sling"]["kind"] == "weapon-ranged"
+    assert items["sling"]["stats"]["HARM"] == "3+1d"
+
+
+def test_keywords_of_the_gamemaster_alone_are_kept_from_players(definition) -> None:
+    assert [k["id"] for k in definition["keywords"]] == ["warden", "guild-of-lamps", "lampborn"]
+    for name in ("MARSH", "UNDEAD"):
+        assert rule(definition, name)["audience"] == "gm"
+    assert rule(definition, "WARDEN")["audience"] == "player"
+
+
+def test_audience_follows_the_chapter_and_nothing_points_a_player_at_the_gamemaster(definition) -> None:
+    rules = by_id(definition, "ruleEntries")
+    assert {r["audience"] for r in rules.values() if r.get("page") == 5} == {"gm"}
+    assert all(
+        rules[edge["to"]]["audience"] == "player"
+        for entry in rules.values()
+        if entry["audience"] == "player"
+        for edge in entry["edges"]
+    )
+
+
+def test_mentions_become_typed_edges(definition) -> None:
+    daze = rule(definition, "DAZE")
+    assert {"type": "reference", "to": rule(definition, "SPENT")["id"]} in daze["edges"]
+    assert daze["id"] not in {edge["to"] for edge in daze["edges"]}
+    vow = rule(definition, "LAMPLIGHT VOW (30 XP)")
+    assert {"type": "prerequisite", "to": "keyword-warden"} in vow["edges"]
+    assert {"type": "modifies", "to": rule(definition, "Dread Tests".upper())["id"]} in vow["edges"]
+
+
+def test_every_rule_entry_has_a_summary_and_its_printed_page(definition) -> None:
+    assert all(entry["summary"] for entry in definition["ruleEntries"])
+    assert rule(definition, "SPENT")["page"] == 2
+    assert rule(definition, "SPENT")["summary"].startswith("While Spent you cannot run. When the ember")
+
+
+def test_every_record_has_one_report(draft, definition) -> None:
+    reported = sorted((entry.list_name, entry.id) for entry in draft.entries)
+    records = sorted(
+        (name, record["id"]) for name, value in definition.items() if name != "system" for record in value
+    )
+    assert reported == records
+    assert all(entry.reason for entry in draft.entries if entry.confidence != "high")
+
+
+@pytest.mark.parametrize(
+    ("name", "change"),
+    [
+        ("duplicate", lambda d: d["keywords"].append(d["keywords"][0])),
+        ("skill", lambda d: d["skills"][0].update(attribute="nothing")),
+        ("edge", lambda d: d["ruleEntries"][0]["edges"].append({"type": "reference", "to": "nothing"})),
+        ("trait", lambda d: d["items"][0]["traits"].append("nothing")),
+        ("maximum", lambda d: d["pools"][0].pop("maxFrom")),
+        ("shape", lambda d: d["entities"][0].update(audience="everyone")),
+    ],
+)
+def test_validation_finds_broken_definitions(definition, name: str, change) -> None:
+    broken = copy.deepcopy(definition)
+    change(broken)
+    assert validate_definition(broken), name
+
+
+def test_members_can_be_the_sections_below_a_heading(book, profile) -> None:
+    anchor = Anchor(list="conditions", pages=(1, 2), heading="Dread Tests")
+    changed = profile.model_copy(update={"vocabulary": [anchor]})
+    assert [f.id for f in vocabulary(segment(book, profile), changed)] == ["holding-nerve", "crowds-boxout"]

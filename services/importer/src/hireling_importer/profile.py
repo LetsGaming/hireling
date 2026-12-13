@@ -81,12 +81,80 @@ class Terms(Section):
 
 
 class Anchor(Section):
-    """Where the book defines one vocabulary list."""
+    """Where the book defines one vocabulary list: by name, by title pattern or by a parent heading."""
 
     list: Literal["attributes", "skills", "conditions", "pools", "testCategories", "keywords"]
     pages: PageRange
-    heading: str | None = None
+    heading: str | None = Field(None, description="Members are the sections below this heading.")
+    level: int | None = Field(None, description="Heading level of a member below `heading`.")
+    title: Regex | None = Field(
+        None, description="Pattern of a member title, with groups label and short or attribute."
+    )
+    exclude: list[str] = []
     names: list[str] = []
+
+
+class PoolRule(Section):
+    """What the book says about a pool that its name alone does not."""
+
+    scope: Literal["entity", "party", "gm"]
+    role: Literal["harm", "own", "party", "gm"]
+    mark: Literal["slash", "cross"] | None = None
+    value_word: str
+    min: int = 0
+    max: int | None = Field(None, description="Left out when each character sheet carries the maximum.")
+    reset: Literal["none", "session-start", "rest"]
+
+
+class TestRule(Section):
+    attribute: str | None = None
+    picks_skill: bool = False
+    outcomes: list[Literal["passed", "failed"]] = ["passed", "failed"]
+
+
+class EntityKind(Section):
+    id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
+    label: str
+
+
+class Talent(Section):
+    """An entry is a talent when its paragraphs start with all of `requires` and none of `unless`."""
+
+    requires: list[str] = Field(min_length=1)
+    unless: list[str] = []
+    skip_titles: list[str] = []
+
+
+class Archetype(Section):
+    """Field labels of an archetype card. The `archetype` format lists every label that ends a field."""
+
+    entity_type: EntityKind
+    ability: str
+    attributes: str
+    keywords: str
+    skip_titles: list[str] = []
+
+
+class Statblock(Section):
+    """A card with attribute short names as column headers over their values."""
+
+    entity_type: EntityKind
+    keywords: str
+    pools: dict[str, str] = Field(min_length=1, description="Column header to pool id.")
+    name_banner: Style | None = Field(None, description="Style of the name printed above the card.")
+
+
+class Templates(Section):
+    talent: Talent | None = None
+    archetype: Archetype | None = None
+    statblock: Statblock | None = None
+
+
+class EdgePattern(Section):
+    """A mention is of this type when the text before it in the same paragraph matches this."""
+
+    type: Literal["triggers", "prerequisite", "modifies"]
+    before: Regex
 
 
 class TableKind(Section):
@@ -114,6 +182,7 @@ class Glossary(Section):
 class Profile(Section):
     id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
     name: str
+    test: bool = Field(False, description="For the test suite; not offered for import.")
     page_offset: int = Field(0, description="PDF page minus printed page.")
     layout: Layout
     headings: list[Heading] = Field(min_length=1)
@@ -125,6 +194,28 @@ class Profile(Section):
     vocabulary: list[Anchor] = []
     tables: list[TableKind] = []
     glossary: Glossary = Glossary()
+    templates: Templates = Templates()
+    pool_rules: dict[str, PoolRule] = {}
+    test_rules: dict[str, TestRule] = {}
+    edge_patterns: list[EdgePattern] = []
+    item_trait_columns: list[str] = []
+    quick_reference: str | None = Field(
+        None, description="Column header of the tables whose rows read: name, then a short explanation."
+    )
+
+    @model_validator(mode="after")
+    def _every_pool_has_a_rule(self) -> "Profile":
+        for anchor in self.vocabulary:
+            missing = [name for name in anchor.names if name not in self.pool_rules]
+            if anchor.list == "pools" and missing:
+                raise ValueError(f"pools without a rule: {', '.join(missing)}")
+        return self
+
+    @model_validator(mode="after")
+    def _archetypes_have_a_format(self) -> "Profile":
+        if self.templates.archetype and not any(f.kind == "archetype" for f in self.formats):
+            raise ValueError("an archetype template needs an archetype format")
+        return self
 
     @model_validator(mode="after")
     def _chapters_do_not_overlap(self) -> "Profile":
@@ -145,6 +236,6 @@ def load_profile(source: str | Path) -> Profile:
     return Profile.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def shipped_profiles() -> list[ProfileSummary]:
+def shipped_profiles(include_tests: bool = False) -> list[ProfileSummary]:
     loaded = [load_profile(path) for path in sorted(PROFILE_DIR.glob("*.yaml"))]
-    return [ProfileSummary(id=profile.id, name=profile.name) for profile in loaded]
+    return [ProfileSummary(id=p.id, name=p.name) for p in loaded if include_tests or not p.test]

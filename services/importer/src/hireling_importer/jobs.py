@@ -1,0 +1,152 @@
+"""Import jobs: their files in the work directory and the worker that runs them.
+
+One job is one directory named by its id, holding the upload, its state and its draft.
+"""
+
+import logging
+import os
+import re
+import shutil
+import tempfile
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import BinaryIO
+
+from .contract import Draft, Job, JobStatus, Step
+from .draft import STEPS, build_draft
+from .profile import load_profile
+
+MAX_UPLOAD = 150 * 1024 * 1024
+_CHUNK = 1024 * 1024
+_PDF_MAGIC = b"%PDF-"
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_UNFINISHED = (JobStatus.queued, JobStatus.running)
+
+log = logging.getLogger(__name__)
+
+
+class UploadError(Exception):
+    def __init__(self, status: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status = status
+        self.detail = detail
+
+
+def work_dir() -> Path:
+    default = Path(tempfile.gettempdir()) / "hireling-importer"
+    return Path(os.environ.get("HIRELING_IMPORTER_WORK_DIR") or default)
+
+
+def _write(path: Path, text: str) -> None:
+    partial = path.with_suffix(".partial")
+    partial.write_text(text, encoding="utf-8")
+    partial.replace(path)
+
+
+def _store(upload: BinaryIO, target: Path) -> None:
+    size = 0
+    with target.open("wb") as out:
+        while chunk := upload.read(_CHUNK):
+            if size == 0 and not chunk.startswith(_PDF_MAGIC):
+                break
+            size += len(chunk)
+            if size > MAX_UPLOAD:
+                raise UploadError(413, "The file is larger than 150 MB.")
+            out.write(chunk)
+    if size == 0:
+        raise UploadError(415, "The file is not a PDF.")
+
+
+class Jobs:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        root.mkdir(parents=True, exist_ok=True)
+        # PyMuPDF is not thread safe, so books are read one at a time.
+        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="import")
+        self._fail_interrupted()
+
+    def _fail_interrupted(self) -> None:
+        for path in self.root.iterdir():
+            job = self.get(path.name)
+            if job and job.status in _UNFINISHED:
+                self._finish(job, "The importer restarted during this import.")
+
+    def _state(self, job_id: str) -> Path:
+        return self.root / job_id / "job.json"
+
+    def _save(self, job: Job) -> None:
+        _write(self._state(job.id), job.model_dump_json())
+
+    def get(self, job_id: str) -> Job | None:
+        if not _ID.match(job_id) or not self._state(job_id).is_file():
+            return None
+        return Job.model_validate_json(self._state(job_id).read_text(encoding="utf-8"))
+
+    def draft(self, job_id: str) -> Draft | None:
+        job = self.get(job_id)
+        if job is None or job.status != JobStatus.done:
+            return None
+        return Draft.model_validate_json((self.root / job_id / "draft.json").read_text(encoding="utf-8"))
+
+    def create(self, upload: BinaryIO, profile: str) -> Job:
+        job_id = uuid.uuid4().hex
+        directory = self.root / job_id
+        directory.mkdir()
+        try:
+            _store(upload, directory / "source.pdf")
+        except BaseException:
+            shutil.rmtree(directory, ignore_errors=True)
+            raise
+        steps = [Step(id=name, label=label, state=JobStatus.queued) for name, label in STEPS]
+        job = Job(id=job_id, profile=profile, status=JobStatus.queued, steps=steps)
+        self._save(job)
+        self.worker.submit(self._run, job_id)
+        return job
+
+    def delete(self, job_id: str) -> bool:
+        if self.get(job_id) is None:
+            return False
+        # Without its state the job is gone, even while the worker still holds the upload open.
+        self._state(job_id).unlink()
+        shutil.rmtree(self.root / job_id, ignore_errors=True)
+        return True
+
+    def _finish(self, job: Job, error: str | None) -> None:
+        job.status = JobStatus.failed if error else JobStatus.done
+        job.error = error
+        for step in job.steps:
+            if step.state == JobStatus.running:
+                step.state = job.status
+        self._save(job)
+
+    def _run(self, job_id: str) -> None:
+        directory = self.root / job_id
+        job = self.get(job_id)
+        if job is None:
+            shutil.rmtree(directory, ignore_errors=True)
+            return
+
+        def progress(name: str) -> None:
+            for step in job.steps:
+                if step.state == JobStatus.running:
+                    step.state = JobStatus.done
+                if step.id == name:
+                    step.state = JobStatus.running
+            if self.get(job_id):
+                self._save(job)
+
+        try:
+            job.status = JobStatus.running
+            self._save(job)
+            draft = build_draft(directory / "source.pdf", load_profile(job.profile), progress)
+            _write(directory / "draft.json", draft.model_dump_json())
+            error = None
+        except Exception as failure:  # Any parser failure must end the job, not the worker.
+            # The message of a parser error can quote the book, so only its type is kept.
+            log.error("import %s failed: %s", job_id, type(failure).__name__)
+            error = "The book could not be read with this profile."
+        if self.get(job_id):
+            self._finish(job, error)
+        else:
+            shutil.rmtree(directory, ignore_errors=True)

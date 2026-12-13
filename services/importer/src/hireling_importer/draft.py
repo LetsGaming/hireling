@@ -1,0 +1,210 @@
+"""Puts everything extracted from one book into a draft system definition."""
+
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+from .contract import Confidence, Draft, EntryReport
+from .found import Found, Ids, display_name, doubts, slug
+from .glossary import Term, build_glossary
+from .graph import Mentions, Node, link, summaries
+from .pdf import open_pdf
+from .profile import Profile
+from .segment import Entry, segment
+from .tables import Table
+from .templates import Terms, archetypes, statblocks, talents
+from .validate import LISTS, validate_definition
+from .vocabulary import vocabulary
+
+STEPS = (
+    ("sections", "Reading the chapters"),
+    ("glossary", "Reading the index and keyword list"),
+    ("templates", "Reading talents, archetypes and statblocks"),
+    ("links", "Linking the rules"),
+    ("check", "Checking the draft"),
+)
+
+Progress = Callable[[str], None]
+
+
+def _table_text(table: Table) -> str:
+    rows = [" | ".join(row.get(column, "") for column in table.columns) for row in table.rows]
+    head = [table.title, " | ".join(table.columns)]
+    return "\n".join(line for line in [*head, *rows, *table.notes] if line)
+
+
+def _entry_text(entry: Entry) -> str:
+    return "\n".join([*entry.paragraphs, *map(_table_text, entry.tables), *entry.sidebars])
+
+
+def _gm_only(glossary: list[Term], nodes: list[Node], profile: Profile) -> set[str]:
+    """Terms that appear in Gamemaster chapters and in no player chapter."""
+    mentions = Mentions(glossary)
+    seen: dict[str, set[str]] = {}
+    for node in nodes:
+        for mention in mentions.find(f"{node.title}\n{node.text}"):
+            seen.setdefault(mention[1].casefold(), set()).add(node.audience)
+    for term in glossary:
+        for page in term.pages:
+            for chapter in profile.chapters:
+                if chapter.pages[0] <= page <= chapter.pages[1]:
+                    seen.setdefault(term.term.casefold(), set()).add(chapter.audience)
+    return {name for name, audiences in seen.items() if audiences == {"gm"}}
+
+
+def _rule_nodes(entries: list[Entry], glossary: list[Term], gm_only: set[str]) -> list[Node]:
+    nodes = [
+        Node(e.id, e.title, e.audience, _entry_text(e), (e.page, e.page_end), e.bookmarked) for e in entries
+    ]
+    titles = {slug(node.title) for node in nodes}
+    ids = Ids()
+    for term in glossary:
+        # A term explained only in the index or keyword list needs an entry of its own.
+        if term.definition and slug(term.term) not in titles:
+            prefix = "keyword" if term.keyword else "term"
+            audience = "gm" if term.term.casefold() in gm_only else "player"
+            nodes.append(Node(ids.take(f"{prefix} {term.term}"), term.term, audience, term.definition))
+    return nodes
+
+
+def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> Iterator[Found]:
+    summary = summaries(entries, profile)
+
+    def printed(page: int) -> int | None:
+        return page - profile.page_offset if page > profile.page_offset else None
+
+    for node in nodes:
+        record = {
+            "id": node.id,
+            "title": node.title,
+            "audience": node.audience,
+            "summary": summary.get(node.id, node.text),
+        }
+        if node.text:
+            record["text"] = node.text
+        if node.pages:
+            for key, page in zip(("page", "pageEnd"), node.pages, strict=True):
+                if number := printed(page):
+                    record[key] = number
+        record["edges"] = [{"type": kind, "to": target} for target, kind in node.edges.items()]
+        confidence, reason = doubts(
+            None if node.bookmarked or not node.pages else "the heading was found by its font only"
+        )
+        if not node.text:
+            confidence, reason = Confidence.low, "a heading without text"
+        yield Found("ruleEntries", record, node.pages[0] if node.pages else None, confidence, reason)
+
+
+def _keywords(glossary: list[Term], gm_only: set[str]) -> list[Found]:
+    ids = Ids()
+    # The keyword list has no audience, so a keyword of the Gamemaster alone stays out of it.
+    return [
+        Found("keywords", {"id": ids.take(term.term), "label": term.term})
+        for term in glossary
+        if term.keyword and term.term.casefold() not in gm_only
+    ]
+
+
+def _items(entries: list[Entry], profile: Profile, keywords: dict[str, str]) -> list[Found]:
+    """Rows of the weapon, armour and gear tables of player chapters."""
+    traits = {column.casefold() for column in profile.item_trait_columns}
+    found: list[Found] = []
+    ids = Ids()
+    seen: set[tuple] = set()
+    for entry in entries:
+        if entry.audience != "player":
+            continue
+        for table in (t for t in entry.tables if t.kind):
+            for row in table.rows:
+                name = row.get(table.columns[0], "")
+                key = (table.kind, name, *row.values())
+                if not name or key in seen:
+                    continue
+                seen.add(key)
+                known = [
+                    keywords[slug(part)]
+                    for column, value in row.items()
+                    if column.casefold() in traits
+                    for part in value.split(",")
+                    if slug(part) in keywords
+                ]
+                label = display_name(name)
+                record = {
+                    "id": ids.take(label),
+                    "label": label,
+                    "kind": table.kind,
+                    "traits": list(dict.fromkeys(known)),
+                    "stats": {column: value for column, value in row.items() if column != table.columns[0]},
+                }
+                found.append(Found("items", record, table.page))
+    return found
+
+
+def _entity_types(entities: list[Found], profile: Profile) -> list[Found]:
+    rules = [profile.templates.archetype, profile.templates.statblock]
+    found = []
+    for kind in (rule.entity_type for rule in rules if rule):
+        of_kind = [e.record for e in entities if e.record["type"] == kind.id]
+        if of_kind:
+            record = {
+                "id": kind.id,
+                "label": kind.label,
+                "attributes": list(dict.fromkeys(a for e in of_kind for a in e.get("attributes", {}))),
+                "pools": list(dict.fromkeys(p for e in of_kind for p in e.get("pools", {}))),
+            }
+            found.append(Found("entityTypes", record))
+    return found
+
+
+def _drop_unknown_pools(entities: list[Found], pools: set[str]) -> None:
+    for entity in entities:
+        maxima = entity.record.get("pools", {})
+        for name in set(maxima) - pools:
+            del maxima[name]
+            entity.confidence, entity.reason = Confidence.check, "a pool of the card is not in the vocabulary"
+
+
+def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda step: None) -> Draft:
+    document = open_pdf(path)
+    progress("sections")
+    entries = segment(document, profile)
+    progress("glossary")
+    glossary = build_glossary(document, profile)
+    gm_only = _gm_only(glossary, _rule_nodes(entries, [], set()), profile)
+    nodes = _rule_nodes(entries, glossary, gm_only)
+
+    progress("templates")
+    found = vocabulary(entries, profile)
+    keywords = _keywords(glossary, gm_only)
+    found += keywords
+    known = {slug(f.record["label"]): f.id for f in keywords}
+    terms = Terms([f.record for f in found if f.list_name == "attributes"], known)
+    templated = [
+        *talents(entries, profile),
+        *archetypes(entries, profile, terms),
+        *statblocks(document, entries, profile, terms),
+    ]
+    # Each template numbers its own records; two templates may still produce the same name.
+    ids: dict[str, Ids] = {}
+    for item in templated:
+        item.record["id"] = ids.setdefault(item.list_name, Ids()).take(item.id)
+    entities = [f for f in templated if f.list_name == "entities"]
+    _drop_unknown_pools(entities, {f.id for f in found if f.list_name == "pools"})
+    found += [*templated, *_entity_types(entities, profile), *_items(entries, profile, known)]
+
+    progress("links")
+    names = [f.record["label"] for f in found if f.list_name in ("conditions", "pools", "testCategories")]
+    link(nodes, Mentions(glossary, names, nodes), profile)
+    found += _rule_entries(entries, nodes, profile)
+
+    progress("check")
+    definition = {
+        "system": {"id": profile.id, "name": profile.name, "schemaVersion": "0"},
+        **{name: [f.record for f in found if f.list_name == name] for name in LISTS},
+    }
+    if errors := validate_definition(definition):
+        raise ValueError(f"the draft is not a valid definition ({len(errors)} errors)")
+    reports = [
+        EntryReport(list_name=f.list_name, id=f.id, confidence=f.confidence, reason=f.reason, page=f.page)
+        for f in found
+    ]
+    return Draft(definition=definition, entries=reports)
