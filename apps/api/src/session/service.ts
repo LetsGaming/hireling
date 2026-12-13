@@ -18,6 +18,11 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "entry-removed",
   "pool-max-set",
   "attribute-set",
+  "tests-declared",
+  "test-outcome",
+  "reminder-answered",
+  "triggers-set",
+  "reminder-setting-set",
 ]);
 
 interface Live {
@@ -156,7 +161,8 @@ export function createSessions(db: Db) {
         const partyPools = new Set(
           session.definition.pools.filter((pool) => pool.scope === "party").map((pool) => pool.id),
         );
-        return project(session.state, viewer, { hasGm: await hasGm(session.campaignId), partyPools });
+        const { definition } = session;
+        return project(session.state, viewer, { hasGm: await hasGm(session.campaignId), partyPools, definition });
       });
     },
 

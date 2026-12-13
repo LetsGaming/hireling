@@ -156,3 +156,10 @@ describe("scenes", () => {
     expect(() => run(state, wren, { type: "scene.add", name: "x" })).toThrow();
   });
 });
+
+test("the first scene keeps who was already at the table", () => {
+  const state = newGame();
+  addNpcs(state);
+  run(state, gm, { type: "scene.add", name: "First" });
+  expect(view(state, gm).npcs).toHaveLength(2);
+});

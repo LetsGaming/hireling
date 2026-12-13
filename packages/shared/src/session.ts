@@ -1,4 +1,5 @@
 import { type Static, Type } from "typebox";
+import { Trigger } from "./definition.js";
 import type { SystemDefinition } from "./definition.js";
 
 /** Commands a client may send, and the view the server answers with. No game-specific meaning. */
@@ -77,6 +78,39 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("pool.max"), character: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
   Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Integer({ minimum: 0, maximum: 999 }) }, closed),
+  /** Nothing is rolled: this only says that a test is being made, so reminders can appear. */
+  Type.Object(
+    {
+      type: Type.Literal("test.declare"),
+      /** A character, or everyone at the table. */
+      who: Type.Union([
+        Type.Object({ character: Id }, closed),
+        Type.Object({ characters: Type.Array(Id, { minItems: 1, maxItems: 20, uniqueItems: true }) }, closed),
+        Type.Object({ table: Type.Literal(true) }, closed),
+      ]),
+      test: Id,
+      skill: Type.Optional(Id),
+    },
+    closed,
+  ),
+  Type.Object(
+    { type: Type.Literal("test.outcome"), declared: Id, outcome: Type.Union([Type.Literal("passed"), Type.Literal("failed"), Type.Literal("skipped")]) },
+    closed,
+  ),
+  /** "yes" is "in range" or "do it"; a cost is paid with it. */
+  Type.Object({ type: Type.Literal("reminder.answer"), reminder: Id, yes: Type.Boolean() }, closed),
+  /** How loud one ability's reminders are for one character. */
+  Type.Object(
+    {
+      type: Type.Literal("reminder.setting"),
+      character: Id,
+      ability: Id,
+      setting: Type.Union([Type.Literal("always"), Type.Literal("quiet"), Type.Literal("off")]),
+    },
+    closed,
+  ),
+  /** Writes what an ability reacts to, during play. An empty list silences it. */
+  Type.Object({ type: Type.Literal("triggers.set"), ability: Id, triggers: Type.Array(Trigger, { maxItems: 12 }) }, closed),
   Type.Object({ type: Type.Literal("undo"), position: Type.Integer({ minimum: 1 }) }, closed),
 ]);
 
@@ -148,7 +182,45 @@ export interface TallyView {
   total: number;
 }
 
+export interface ReminderView {
+  id: string;
+  ability: string;
+  /** Who is acting. */
+  actor: string;
+  type: "informational" | "cta";
+  text: string;
+  /** Present when a person has to say whether the actor is near enough. */
+  range?: { distance: number; unit: string };
+  cost?: { pool: string; amount: number };
+  /** Listed without drawing attention. */
+  quiet?: boolean;
+}
+
+/** An ability on a sheet the viewer may set reminders up for. */
+export interface AbilityRuleView {
+  character: string;
+  ability: string;
+  setting: "always" | "quiet" | "off";
+  triggers: Trigger[];
+}
+
+export interface TestView {
+  id: string;
+  character: string;
+  test: string;
+  skill?: string;
+  outcome?: "passed" | "failed" | "skipped";
+  /** This viewer declared it or owns the character. */
+  mine: boolean;
+}
+
 export interface SessionView {
+  /** Open reminders for this viewer's own abilities, oldest first. They stay until answered. */
+  reminders: ReminderView[];
+  /** The latest declarations this viewer made or is part of; the GM gets all of them. */
+  tests: TestView[];
+  /** For the viewer's own abilities; the GM gets everyone's. */
+  abilityRules: AbilityRuleView[];
   me: { seat: string; kind: "player" | "gm" };
   hasGm: boolean;
   characters: CharacterView[];

@@ -113,10 +113,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   /** Names every field, so a new part of a definition stays on the server until someone lists it. */
-  function publicDefinition(definition: SystemDefinition, gm: boolean): PublicDefinition {
+  function publicDefinition(definition: SystemDefinition, gm: boolean) {
     return {
       system: { id: definition.system.id, name: definition.system.name },
       attributes: definition.attributes,
+      // Names the totals on a sheet, and nothing else about a skill.
+      skills: definition.skills.map(({ id, label }) => ({ id, label })),
       pools: definition.pools
         .filter((pool) => gm || pool.scope !== "gm")
         .map(({ thresholds, ...pool }) => ({
@@ -130,7 +132,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       })),
       testCategories: definition.testCategories.map(({ id, label }) => ({ id, label })),
       cardFields: definition.cardFields,
-    };
+    } satisfies PublicDefinition & { skills: { id: string; label: string }[] };
   }
 
   return {

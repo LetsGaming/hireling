@@ -12,7 +12,7 @@ export const gm: Viewer = { seat: "seat-gm", kind: "gm" };
 export const wren: Viewer = { seat: "seat-wren", kind: "player" };
 export const osk: Viewer = { seat: "seat-osk", kind: "player" };
 
-export const table: Table = { hasGm: true, partyPools: new Set(["resolve-dice"]) };
+export const table: Table = { hasGm: true, partyPools: new Set(["resolve-dice"]), definition };
 
 const character = (name: string, secret: string): CharacterData => ({
   name,

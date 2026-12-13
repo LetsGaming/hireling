@@ -1,7 +1,34 @@
-import type { CharacterData, ConditionInstance, PoolValue, ShareAudience, Target } from "@hireling/shared";
+import type { CharacterData, ConditionInstance, PoolValue, ShareAudience, Target, Trigger } from "@hireling/shared";
 
 /** What the server knows about a session. It never leaves the server; see `project.ts`. */
+export interface Reminder {
+  id: string;
+  owner: string;
+  ability: string;
+  actor: string;
+  type: "informational" | "cta";
+  text: string;
+  range?: { distance: number; unit: string };
+  cost?: { pool: string; amount: number };
+  quiet?: boolean;
+}
+
+export interface DeclaredTest {
+  character: string;
+  by: string;
+  test: string;
+  skill?: string;
+  outcome?: "passed" | "failed" | "skipped";
+}
+
 export interface SessionState {
+  tests: Record<string, DeclaredTest>;
+  /** Open reminders by id. */
+  reminders: Record<string, Reminder>;
+  /** Keyed by character and ability; absent means "always". */
+  reminderSettings: Record<string, "quiet" | "off">;
+  /** Triggers written at the table, by ability id. */
+  triggers: Record<string, Trigger[]>;
   characters: Record<string, CharacterState>;
   npcs: Record<string, NpcState>;
   scenes: Record<string, { name: string }>;
@@ -50,6 +77,12 @@ export type SessionEvent =
   | { type: "note-shared"; note: string; audience: ShareAudience }
   | { type: "note-removed"; note: string }
   | { type: "sharing-set"; character: string; section: string; audience: ShareAudience }
+  | { type: "tests-declared"; tests: (DeclaredTest & { id: string })[]; reminders: Reminder[] }
+  | { type: "test-outcome"; declared: string; outcome: "passed" | "failed" | "skipped"; reminders: Reminder[] }
+  | { type: "reminders-raised"; reminders: Reminder[] }
+  | { type: "reminder-answered"; reminder: string; yes: boolean; paid?: { character: string; pool: string; amount: number } }
+  | { type: "triggers-set"; ability: string; triggers: Trigger[] }
+  | { type: "reminder-setting-set"; character: string; ability: string; setting: "always" | "quiet" | "off" }
   | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string }
   | { type: "entry-removed"; character: string; kind: "item" | "ability"; index: number; label: string }
   | { type: "pool-max-set"; character: string; pool: string; max: number }
@@ -57,6 +90,10 @@ export type SessionEvent =
 
 export const emptyState = (): SessionState => ({
   characters: {},
+  tests: {},
+  reminders: {},
+  triggers: {},
+  reminderSettings: {},
   npcs: {},
   scenes: {},
   scene: null,
@@ -72,6 +109,13 @@ export const emptyState = (): SessionState => ({
  */
 export const own = <T>(record: Record<string, T>, id: string): T | undefined =>
   Object.hasOwn(record, id) ? record[id] : undefined;
+
+/** Ids hold no spaces, so two of them joined with one cannot collide. */
+export const settingKey = (character: string, ability: string): string => `${character} ${ability}`;
+
+const raise = (state: SessionState, reminders: Reminder[]): void => {
+  for (const reminder of reminders) state.reminders[reminder.id] = { ...reminder };
+};
 
 const clamp = (value: number, max: number): number => Math.max(0, Math.min(max, value));
 
@@ -138,6 +182,8 @@ export function apply(state: SessionState, event: SessionEvent): void {
     }
     case "scene-added":
       state.scenes[event.id] = { name: event.name };
+      // Whoever was at the table before the first scene existed is in it.
+      if (state.scene === null) for (const npc of Object.values(state.npcs)) npc.scene = event.id;
       state.scene = event.id;
       break;
     case "scene-opened":
@@ -210,6 +256,42 @@ export function apply(state: SessionState, event: SessionEvent): void {
           configurable: true,
         });
       }
+      break;
+    }
+    case "tests-declared":
+      for (const { id, ...test } of event.tests) state.tests[id] = { ...test };
+      raise(state, event.reminders);
+      break;
+    case "test-outcome": {
+      const test = own(state.tests, event.declared);
+      if (test) test.outcome = event.outcome;
+      raise(state, event.reminders);
+      break;
+    }
+    case "reminders-raised":
+      raise(state, event.reminders);
+      break;
+    case "reminder-answered": {
+      Reflect.deleteProperty(state.reminders, event.reminder);
+      const { paid } = event;
+      const pools = paid ? own(state.characters, paid.character)?.data.pools : undefined;
+      const pool = paid && pools ? own(pools, paid.pool) : undefined;
+      if (paid && pool) pool.value = clamp(pool.value - paid.amount, pool.max);
+      break;
+    }
+    case "triggers-set":
+      // Defining a key that came from outside must not reach the object's prototype.
+      Object.defineProperty(state.triggers, event.ability, {
+        value: structuredClone(event.triggers),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+      break;
+    case "reminder-setting-set": {
+      const key = settingKey(event.character, event.ability);
+      if (event.setting === "always") Reflect.deleteProperty(state.reminderSettings, key);
+      else state.reminderSettings[key] = event.setting;
       break;
     }
     case "sharing-set": {

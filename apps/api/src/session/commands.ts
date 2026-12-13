@@ -1,5 +1,6 @@
-import type { Command, SystemDefinition, Target } from "@hireling/shared";
+import type { Command, SystemDefinition, Target, Predicate, Trigger } from "@hireling/shared";
 import type { Viewer } from "./project.js";
+import { crossed, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
 
 /**
@@ -76,7 +77,16 @@ export function resolve(
       const pool = own(pools, command.pool) ?? fail("not-found");
       const next = pool.value + command.delta;
       if (next < 0 || next > pool.max) fail("out-of-bounds");
-      return [{ type: "pool-changed", target: command.target, pool: command.pool, delta: command.delta }];
+      const changed: SessionEvent = {
+        type: "pool-changed",
+        target: command.target,
+        pool: command.pool,
+        delta: command.delta,
+      };
+      if (command.target.kind !== "character" || !crossed(definition, command.pool, pool.value, next)) return [changed];
+      const happened = { threshold: command.pool, actor: command.target.id };
+      const reminders = remindersFor(happened, state, definition, newId);
+      return reminders.length > 0 ? [changed, { type: "reminders-raised", reminders }] : [changed];
     }
 
     case "condition.add": {
@@ -196,6 +206,85 @@ export function resolve(
         { type: "attribute-set", character: command.character, attribute: command.attribute, value: command.value },
       ];
 
+    case "test.declare": {
+      const category = definition.testCategories.find((c) => c.id === command.test) ?? fail("not-found");
+      if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) fail("not-found");
+      // Anyone may declare for anyone, so reminders also work for players without the app.
+      const named =
+        "table" in command.who
+          ? Object.keys(state.characters)
+          : "characters" in command.who
+            ? command.who.characters
+            : [command.who.character];
+      const actors = named.every((id) => own(state.characters, id)) ? named : fail("not-found");
+      const tests = actors.map((character) => ({
+        id: newId(),
+        character,
+        by: viewer.seat,
+        test: category.id,
+        ...(command.skill !== undefined ? { skill: command.skill } : {}),
+      }));
+      const reminders = actors.flatMap((actor) =>
+        remindersFor({ test: category.id, on: "declared", actor }, state, definition, newId),
+      );
+      return [{ type: "tests-declared", tests, reminders }];
+    }
+
+    case "test.outcome": {
+      const test = own(state.tests, command.declared);
+      if (!test) return fail("not-found");
+      const mine = test.by === viewer.seat || own(state.characters, test.character)?.seat === viewer.seat;
+      if (!gm && !mine) return fail("not-found");
+      if (test.outcome !== undefined) return fail("invalid");
+      const reminders =
+        command.outcome === "skipped"
+          ? []
+          : remindersFor({ test: test.test, on: command.outcome, actor: test.character }, state, definition, newId);
+      return [{ type: "test-outcome", declared: command.declared, outcome: command.outcome, reminders }];
+    }
+
+    case "reminder.answer": {
+      const reminder = own(state.reminders, command.reminder);
+      const owner = reminder ? own(state.characters, reminder.owner) : undefined;
+      // Another player's reminder does not exist for the sender.
+      if (!reminder || !owner || owner.seat !== viewer.seat) return fail("not-found");
+      const answered = { type: "reminder-answered", reminder: command.reminder, yes: command.yes } as const;
+      if (!command.yes || !reminder.cost) return [answered];
+      const pool = own(owner.data.pools, reminder.cost.pool);
+      if (!pool || pool.value < reminder.cost.amount) return fail("out-of-bounds");
+      return [{ ...answered, paid: { character: reminder.owner, ...reminder.cost } }];
+    }
+
+    case "reminder.setting": {
+      const character = editable(command.character);
+      if (!character.data.abilities.some((a) => a.id === command.ability)) fail("not-found");
+      return [
+        {
+          type: "reminder-setting-set",
+          character: command.character,
+          ability: command.ability,
+          setting: command.setting,
+        },
+      ];
+    }
+
+    case "triggers.set": {
+      // Whoever has the ability on a sheet, or the GM, says when it applies.
+      const holds = Object.values(state.characters).some(
+        (c) => c.seat === viewer.seat && c.data.abilities.some((a) => a.id === command.ability),
+      );
+      if (!gm && !holds) return fail("not-allowed");
+      // A reminder appearing is itself information: only the GM may write one that answers to
+      // another character's scores or pools.
+      if (!gm && command.triggers.some(readsOthers)) fail("not-allowed");
+      for (const { event, cost, type } of command.triggers) {
+        if ("test" in event && !definition.testCategories.some((c) => c.id === event.test)) fail("not-found");
+        if ("threshold" in event && poolScope(event.threshold) !== "entity") fail("not-found");
+        if (cost && (type !== "cta" || poolScope(cost.pool) !== "entity")) fail("invalid");
+      }
+      return [{ type: "triggers-set", ability: command.ability, triggers: command.triggers }];
+    }
+
     case "note.add":
       return [
         { type: "note-added", id: newId(), author: viewer.seat, text: command.text, audience: command.audience },
@@ -215,4 +304,19 @@ export function resolve(
       return [{ type: "sharing-set", character: own[0], section: command.section, audience: command.audience }];
     }
   }
+}
+
+/** Whether a rule that applies beyond its owner depends on values another character may keep hidden. */
+function readsOthers({ event, scope, condition }: Trigger): boolean {
+  if (scope.kind === "self") return false;
+  const reads = (p: unknown): boolean => {
+    const predicate = p as Predicate;
+    if ("all" in predicate) return predicate.all.some(reads);
+    if ("any" in predicate) return predicate.any.some(reads);
+    if ("not" in predicate) return reads(predicate.not);
+    if ("pool" in predicate) return predicate.pool.subject === "actor";
+    if ("attribute" in predicate) return predicate.attribute.subject === "actor";
+    return false;
+  };
+  return "threshold" in event || (condition !== null && reads(condition));
 }

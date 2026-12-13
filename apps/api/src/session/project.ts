@@ -1,27 +1,69 @@
-import type { CharacterView, NpcView, SessionView, ShareAudience, TallyView } from "@hireling/shared";
-import type { CharacterState, NpcState, SessionState } from "./state.js";
+import type { CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView } from "@hireling/shared";
+import { triggersOf } from "./reminders.js";
+import { type CharacterState, type NpcState, own, type SessionState, settingKey } from "./state.js";
 
 export interface Viewer {
   seat: string;
   kind: "player" | "gm";
 }
 
+const RECENT_TESTS = 20;
+
 export interface Table {
   hasGm: boolean;
   /** Shared pools players may see. Anything not listed is the GM's. */
   partyPools: ReadonlySet<string>;
+  definition: SystemDefinition;
 }
 
 /**
  * The only way session data reaches a client. It builds each view from nothing, naming what is
  * included, so a new field stays hidden until someone decides who may see it.
  */
-export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools }: Table): SessionView {
+export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools, definition }: Table): SessionView {
   const gm = viewer.kind === "gm";
   return {
     me: { seat: viewer.seat, kind: viewer.kind },
     hasGm,
     characters: Object.entries(state.characters).map(([id, character]) => characterView(id, character, viewer)),
+    reminders: Object.values(state.reminders)
+      .filter((reminder) => state.characters[reminder.owner]?.seat === viewer.seat)
+      .map(({ id, ability, actor, type, text, range, cost, quiet }) => ({
+        id,
+        ability,
+        actor: state.characters[actor]?.data.name ?? "",
+        type,
+        text,
+        ...(range ? { range } : {}),
+        ...(cost ? { cost } : {}),
+        ...(quiet ? { quiet } : {}),
+      })),
+    abilityRules: Object.entries(state.characters)
+      .filter(([, character]) => gm || character.seat === viewer.seat)
+      .flatMap(([id, character]) =>
+        character.data.abilities.map((ability) => ({
+          character: id,
+          ability: ability.id,
+          setting: own(state.reminderSettings, settingKey(id, ability.id)) ?? ("always" as const),
+          triggers: triggersOf(state, definition, ability.id),
+        })),
+      ),
+    tests: Object.entries(state.tests)
+      .map(([id, test]) => {
+        const mine = test.by === viewer.seat || state.characters[test.character]?.seat === viewer.seat;
+        return { id, ...test, mine };
+      })
+      .filter((test) => gm || test.mine)
+      // The table looks at what just happened, not at the evening's history.
+      .slice(-RECENT_TESTS)
+      .map(({ id, character, test, skill, outcome, mine }) => ({
+        id,
+        character,
+        test,
+        ...(skill !== undefined ? { skill } : {}),
+        ...(outcome !== undefined ? { outcome } : {}),
+        mine,
+      })),
     npcs: Object.entries(state.npcs)
       // Only who is in the current scene is at the table.
       .filter(([, npc]) => npc.scene === state.scene && (gm || npc.listed))
