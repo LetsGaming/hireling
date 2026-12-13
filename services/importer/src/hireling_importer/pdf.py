@@ -109,6 +109,9 @@ def _declared(document: Document, xref: int, key: str) -> int | None:
 
 def _check_size(document: Document, xref: int) -> None:
     """Reads the declared size without decoding anything. What cannot be read is refused."""
+    # JPEG 2000 carries its real size inside the compressed data, whatever the object says.
+    if "JPXDecode" in document.xref_get_key(xref, "Filter")[1]:
+        raise OversizedImage(f"object {xref}")
     width, height = (_declared(document, xref, key) for key in ("Width", "Height"))
     if width is None or height is None or width * height > _MAX_PIXELS:
         raise OversizedImage(f"object {xref}")
@@ -118,16 +121,16 @@ def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
     """Each picture of a page as its object number and where it lies."""
     # Locating the pictures decodes them, so one oversized picture rules out the whole page.
     page = document[number - 1]
-    # Pictures written straight into a page are decoded as soon as the page is read, so no check can
-    # come first. The memory limit of the importer's container is what bounds those.
-    if any(info["width"] * info["height"] > _MAX_PIXELS for info in page.get_image_info()):
-        return []
     try:
-        for image in document[number - 1].get_images(full=True):
+        for image in page.get_images(full=True):
             for xref in image[:2]:
                 if xref:
                     _check_size(document, xref)
     except OversizedImage:
+        return []
+    # Pictures written straight into a page are decoded as soon as the page is read, so no check can
+    # come first. The memory limit of the importer's container is what bounds those.
+    if any(info["width"] * info["height"] > _MAX_PIXELS for info in page.get_image_info()):
         return []
     infos = document[number - 1].get_image_info(xrefs=True)
     return [(info["xref"], tuple(info["bbox"])) for info in infos if info["xref"]]

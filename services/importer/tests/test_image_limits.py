@@ -48,3 +48,13 @@ def test_a_size_that_is_not_a_positive_whole_number_is_refused(tmp_path, value: 
         book.xref_set_key(xref, "Width", value)
         with pytest.raises(OversizedImage):
             image_png(book, xref, 512, 400_000)
+
+
+def test_a_jpeg_2000_picture_is_refused(tmp_path) -> None:
+    # Its pixel size lives inside the compressed data and can differ from what the object declares.
+    with open_pdf(book_with_a_huge_declared_image(tmp_path, "Width")) as book:
+        xref = book[0].get_images()[0][0]
+        book.xref_set_key(xref, "Width", "8")
+        book.xref_set_key(xref, "Filter", "/JPXDecode")
+        with pytest.raises(OversizedImage):
+            image_png(book, xref, 512, 400_000)
