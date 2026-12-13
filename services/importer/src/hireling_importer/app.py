@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import FastAPI, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
 
 from .contract import Draft, Job, Profile
 from .jobs import MAX_UPLOAD, Jobs, UploadError, work_dir
@@ -49,7 +50,6 @@ async def _lifespan(app: FastAPI):
 app = FastAPI(title="Hireling importer", version="0.0.0", lifespan=_lifespan)
 app.add_middleware(_LimitBody)
 
-_PENDING = HTTPException(status_code=501, detail="Not implemented yet.")
 _NOT_FOUND = {404: {"description": "No such job."}}
 
 
@@ -96,8 +96,10 @@ def read_draft(request: Request, job_id: str) -> Draft:
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}}, **_NOT_FOUND},
 )
-def read_player_edition(job_id: str) -> Response:
-    raise _PENDING
+def read_player_edition(request: Request, job_id: str) -> Response:
+    if path := request.app.state.jobs.edition(job_id):
+        return FileResponse(path, media_type="application/pdf")
+    raise HTTPException(status_code=404, detail="No player edition.")
 
 
 @app.delete("/jobs/{job_id}", status_code=204, responses=_NOT_FOUND)

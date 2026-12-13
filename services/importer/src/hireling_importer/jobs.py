@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import BinaryIO
 
+from . import player_edition
 from .contract import Draft, Job, JobStatus, Step
 from .draft import STEPS, build_draft
 from .profile import load_profile
@@ -89,6 +90,11 @@ class Jobs:
             return None
         return Draft.model_validate_json((self.root / job_id / "draft.json").read_text(encoding="utf-8"))
 
+    def edition(self, job_id: str) -> Path | None:
+        job = self.get(job_id)
+        path = self.root / job_id / "players.pdf"
+        return path if job and job.status == JobStatus.done and path.is_file() else None
+
     def create(self, upload: BinaryIO, profile: str) -> Job:
         job_id = uuid.uuid4().hex
         directory = self.root / job_id
@@ -139,7 +145,9 @@ class Jobs:
         try:
             job.status = JobStatus.running
             self._save(job)
-            draft = build_draft(directory / "source.pdf", load_profile(job.profile), progress)
+            profile = load_profile(job.profile)
+            draft = build_draft(directory / "source.pdf", profile, progress)
+            player_edition.build(directory / "source.pdf", profile, directory / "players.pdf")
             _write(directory / "draft.json", draft.model_dump_json())
             error = None
         except Exception as failure:  # Any parser failure must end the job, not the worker.

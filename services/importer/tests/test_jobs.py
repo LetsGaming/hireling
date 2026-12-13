@@ -36,7 +36,9 @@ def test_import_runs_and_is_deleted(client, tmp_path) -> None:
     assert job["status"] == "done"
     assert {step["state"] for step in job["steps"]} == {"done"}
     assert client.get(f"/jobs/{job_id}/draft").json()["definition"]["system"]["id"] == "synthetic"
-    assert sorted(path.name for path in tmp_path.rglob("*.pdf")) == ["source.pdf"]
+    assert sorted(path.name for path in tmp_path.rglob("*.pdf")) == ["players.pdf", "source.pdf"]
+    edition = client.get(f"/jobs/{job_id}/player-edition")
+    assert edition.status_code == 200 and edition.content.startswith(b"%PDF-")
 
     assert client.delete(f"/jobs/{job_id}").status_code == 204
     assert client.get(f"/jobs/{job_id}").status_code == 404
@@ -80,7 +82,7 @@ def test_unknown_profiles_jobs_and_editions(client) -> None:
     assert upload(client, BOOK.read_bytes(), profile="../synthetic").status_code == 422
     assert client.get("/jobs/..").status_code == 404
     assert client.get(f"/jobs/{'0' * 32}/draft").status_code == 404
-    assert client.get(f"/jobs/{'0' * 32}/player-edition").status_code == 501
+    assert client.get(f"/jobs/{'0' * 32}/player-edition").status_code == 404
 
 
 def test_lists_profiles_without_the_test_profile(client) -> None:
