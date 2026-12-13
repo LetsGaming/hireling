@@ -42,6 +42,7 @@ export interface EntryFilter {
   confidence?: Confidence;
   status?: ReviewStatus;
   revealGm?: boolean;
+  id?: string;
 }
 
 type Item = Record<string, unknown> & { id: string; audience?: "player" | "gm" };
@@ -111,8 +112,9 @@ export function createReviewStore(db: Db) {
            AND ($2::text IS NULL OR list = $2)
            AND ($3::text IS NULL OR confidence = $3)
            AND ($4::text IS NULL OR status = $4)
+           AND ($5::text IS NULL OR id = $5)
          ORDER BY CASE confidence WHEN 'low' THEN 0 WHEN 'check' THEN 1 ELSE 2 END, list, page, id`,
-        [jobId, filter.list ?? null, filter.confidence ?? null, filter.status ?? null],
+        [jobId, filter.list ?? null, filter.confidence ?? null, filter.status ?? null, filter.id ?? null],
       );
       return rows.map((row) =>
         row.audience === "gm" && !filter.revealGm ? { ...row, reason: null, body: null } : row,
@@ -155,6 +157,16 @@ export function createReviewStore(db: Db) {
       return rows.length;
     },
 
+    /** Lets a reviewer who plays take the GM's entries into the system without reading any of them. */
+    async acceptGmUnseen(jobId: string): Promise<number> {
+      const { rows } = await db.query(
+        `UPDATE draft_entries SET status = 'accepted'
+         WHERE job_id = $1 AND status = 'pending' AND audience = 'gm' RETURNING 1`,
+        [jobId],
+      );
+      return rows.length;
+    },
+
     async counts(jobId: string): Promise<Record<ReviewStatus, number>> {
       const { rows } = await db.query<{ status: ReviewStatus; n: number | string }>(
         "SELECT status, count(*) AS n FROM draft_entries WHERE job_id = $1 GROUP BY status",
@@ -176,11 +188,23 @@ export function createReviewStore(db: Db) {
       for (const row of rows) lists[row.list].push(row.body);
       const definition = withoutLinksToLeftOut({ system, ...lists } as unknown as SystemDefinition);
       const result = validateDefinition(definition);
-      if (!result.ok) throw new InvalidDefinitionError(result.errors);
+      if (!result.ok) {
+        // An error can name an entry, and a GM entry's id tells what it is.
+        const hidden = await db.query<{ id: string }>(
+          "SELECT id FROM draft_entries WHERE job_id = $1 AND audience = 'gm'",
+          [jobId],
+        );
+        const secret = new Set(hidden.rows.map((row) => row.id));
+        throw new InvalidDefinitionError(result.errors.map((message) => maskIds(message, secret)));
+      }
       return systems.save(definition);
     },
   };
 }
+
+/** Ids are slugs, so each one in a message is a whole word or a quoted word. */
+const maskIds = (message: string, secret: Set<string>): string =>
+  message.replace(/[a-z0-9]+(-[a-z0-9]+)*/g, (word) => (secret.has(word) ? "(GM entry)" : word));
 
 /** Links to entries the reviewer left out are dropped; anything structural stays and is validated. */
 function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {

@@ -89,6 +89,44 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     }
   });
 
+  app.get("/api/admin/imports", async () => {
+    const { rows } = await db.query(
+      `SELECT id, profile, status, created_at AS "createdAt" FROM import_jobs ORDER BY created_at DESC`,
+    );
+    return rows;
+  });
+
+  /** Cancels or removes an import and the files it brought. Seeded definitions stay. */
+  app.delete<{ Params: { id: string } }>("/api/admin/imports/:id", async (request, reply) => {
+    const { rows } = await db.query<{ importer_job_id: string; path: string; player_path: string | null }>(
+      "DELETE FROM import_jobs WHERE id::text = $1 RETURNING importer_job_id, path, player_path",
+      [request.params.id],
+    );
+    const row = rows[0];
+    if (!row) throw new UnknownEntryError(request.params.id);
+    // The importer may already have forgotten the job; its copy is not the record.
+    await importer.remove(row.importer_job_id).catch((error: unknown) => {
+      if (!(error instanceof ImporterError)) throw error;
+    });
+    for (const file of [row.path, row.player_path]) if (file) await rm(file, { force: true });
+    return reply.code(204).send();
+  });
+
+  app.get<{ Params: { id: string; list: string; entry: string }; Querystring: { revealGm?: boolean } }>(
+    "/api/admin/imports/:id/entries/:list/:entry",
+    { schema: { querystring: { type: "object", properties: { revealGm: { type: "boolean" } } } } },
+    async (request) => {
+      const { id, list, entry } = request.params;
+      const [found] = await review.entries(id, {
+        list: listName(list),
+        id: entry,
+        revealGm: request.query.revealGm === true,
+      });
+      if (!found) throw new UnknownEntryError(entry);
+      return found;
+    },
+  );
+
   app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
     const { rows } = await db.query<JobRow>(
       "SELECT id, profile, importer_job_id, status, error, steps FROM import_jobs WHERE id::text = $1",
@@ -193,6 +231,10 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-high", async (request) => ({
     accepted: await review.acceptHighConfidence(request.params.id),
+  }));
+
+  app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-gm-unseen", async (request) => ({
+    accepted: await review.acceptGmUnseen(request.params.id),
   }));
 
   app.post<{ Params: { id: string } }>("/api/admin/imports/:id/seed", (request) => review.seed(request.params.id));

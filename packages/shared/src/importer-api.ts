@@ -151,7 +151,10 @@ export interface components {
              * @description The definition list the entry is in.
              */
             list_name: string;
-            /** Page */
+            /**
+             * Page
+             * @description 1-based PDF page, for opening the file. Entry bodies carry the printed page.
+             */
             page?: number | null;
             /** Reason */
             reason?: string | null;

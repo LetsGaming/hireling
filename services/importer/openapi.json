@@ -79,6 +79,7 @@
                 "type": "null"
               }
             ],
+            "description": "1-based PDF page, for opening the file. Entry bodies carry the printed page.",
             "title": "Page"
           },
           "reason": {

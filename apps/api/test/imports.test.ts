@@ -59,7 +59,7 @@ beforeEach(async () => {
 });
 afterEach(() => rm(dataDir, { recursive: true, force: true }));
 
-const call = (method: "GET" | "POST" | "PUT", url: string, payload?: object) =>
+const call = (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: object) =>
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
 function upload(content: string, headers: Record<string, string> = { cookie }) {
@@ -143,6 +143,40 @@ test("the admin, and only the admin, can open the uploaded book", async () => {
   expect((await call("GET", `${base}/book`)).body).toBe("%PDF-1.7 test");
   expect((await call("GET", `${base}/book?edition=players`)).body).toBe("%PDF-1.7 players");
   expect((await app.inject(`${base}/book`)).statusCode).toBe(401);
+});
+
+test("GM entries can be taken in without being read", async () => {
+  const base = await imported();
+  const unsure = { ...fragment.ruleEntries[0], audience: "gm" };
+  await call("PUT", `${base}/entries/ruleEntries/frightened`, unsure);
+  await call("POST", `${base}/entries/ruleEntries/frightened/status`, { status: "pending" });
+  expect((await call("POST", `${base}/accept-gm-unseen`)).json()).toEqual({ accepted: 2 });
+  expect((await call("GET", `${base}/entries?status=pending&list=ruleEntries`)).json()).toHaveLength(1);
+});
+
+test("a refused seed does not name GM entries", async () => {
+  const base = await imported();
+  await call("POST", `${base}/accept-high`);
+  await call("POST", `${base}/entries/pools/hit-points/status`, { status: "skipped" });
+  const response = await call("POST", `${base}/seed`);
+  expect(response.statusCode).toBe(422);
+  expect(response.body).toContain("(GM entry)");
+  expect(response.body).not.toContain("marsh-wight");
+});
+
+test("one entry can be revealed on its own", async () => {
+  const base = await imported();
+  expect((await call("GET", `${base}/entries/entities/marsh-wight`)).json().body).toBeNull();
+  expect((await call("GET", `${base}/entries/entities/marsh-wight?revealGm=true`)).json().body.label).toBe("Marsh Wight");
+});
+
+test("an import can be listed and removed with its files", async () => {
+  const base = await imported();
+  expect((await call("GET", "/api/admin/imports")).json()).toHaveLength(1);
+  expect((await call("DELETE", base)).statusCode).toBe(204);
+  expect(removed).toEqual(["j1"]);
+  expect(await readdir(dataDir)).toEqual([]);
+  expect((await call("GET", base)).statusCode).toBe(404);
 });
 
 test("unknown jobs and entries are not found", async () => {

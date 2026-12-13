@@ -44,7 +44,9 @@ class EntryReport(Contract):
     id: str
     confidence: Confidence
     reason: str | None = None
-    page: int | None = None
+    page: int | None = Field(
+        None, description="1-based PDF page, for opening the file. Entry bodies carry the printed page."
+    )
 
 
 class Draft(Contract):
