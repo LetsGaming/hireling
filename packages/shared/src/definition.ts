@@ -1,0 +1,235 @@
+import { type Static, Type } from "typebox";
+
+/**
+ * A system definition is everything the engine knows about one game.
+ * Every id is scoped to its own list; references between lists are checked by `validateDefinition`.
+ */
+
+const Id = Type.String({ pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" });
+const Label = Type.String({ minLength: 1 });
+const closed = { additionalProperties: false } as const;
+
+export const Audience = Type.Union([Type.Literal("player"), Type.Literal("gm")]);
+export const PoolScope = Type.Union([Type.Literal("entity"), Type.Literal("party"), Type.Literal("gm")]);
+export const PoolRole = Type.Union([
+  Type.Literal("harm"),
+  Type.Literal("own"),
+  Type.Literal("party"),
+  Type.Literal("gm"),
+]);
+export const Outcome = Type.Union([Type.Literal("passed"), Type.Literal("failed")]);
+
+const Attribute = Type.Object({ id: Id, label: Label, short: Type.Optional(Label) }, closed);
+const Skill = Type.Object({ id: Id, label: Label, attribute: Id }, closed);
+
+const Threshold = Type.Object(
+  {
+    /** The state applies when the pool value is greater than this. */
+    above: Type.Integer({ minimum: 0 }),
+    label: Label,
+    ruleEntry: Type.Optional(Id),
+  },
+  closed,
+);
+
+const Pool = Type.Object(
+  {
+    id: Id,
+    label: Label,
+    scope: PoolScope,
+    role: PoolRole,
+    /** Tells apart two pools that share a role on one sheet. */
+    mark: Type.Optional(Type.Union([Type.Literal("slash"), Type.Literal("cross")])),
+    /** What the value counts, shown beside it, for example "lost" or "held". */
+    valueWord: Label,
+    min: Type.Integer(),
+    max: Type.Optional(Type.Integer()),
+    /** The maximum is read from each character instead of the definition. */
+    maxFrom: Type.Optional(Type.Literal("sheet")),
+    thresholds: Type.Optional(Type.Array(Threshold)),
+    reset: Type.Union([Type.Literal("none"), Type.Literal("session-start"), Type.Literal("rest")]),
+  },
+  closed,
+);
+
+const Modifier = Type.Object(
+  {
+    /** An attribute, skill or test category id. */
+    target: Id,
+    value: Type.Integer(),
+  },
+  closed,
+);
+
+const Condition = Type.Object(
+  { id: Id, label: Label, ruleEntry: Type.Optional(Id), modifiers: Type.Optional(Type.Array(Modifier)) },
+  closed,
+);
+
+const TestCategory = Type.Object(
+  {
+    id: Id,
+    label: Label,
+    attribute: Type.Optional(Id),
+    /** The player picks a skill after picking this category. */
+    picksSkill: Type.Optional(Type.Boolean()),
+    outcomes: Type.Array(Outcome),
+  },
+  closed,
+);
+
+const Keyword = Type.Object({ id: Id, label: Label }, closed);
+
+const Subject = Type.Union([Type.Literal("owner"), Type.Literal("actor")]);
+const Bounds = {
+  subject: Type.Optional(Subject),
+  id: Id,
+  atLeast: Type.Optional(Type.Integer()),
+  atMost: Type.Optional(Type.Integer()),
+};
+
+/** The declarative predicate vocabulary. `owner` has the ability; `actor` makes the test. */
+export const Predicate = Type.Cyclic(
+  {
+    Predicate: Type.Union([
+      Type.Object({ all: Type.Array(Type.Ref("Predicate"), { minItems: 1 }) }, closed),
+      Type.Object({ any: Type.Array(Type.Ref("Predicate"), { minItems: 1 }) }, closed),
+      Type.Object({ not: Type.Ref("Predicate") }, closed),
+      Type.Object({ keyword: Type.Object({ subject: Subject, has: Id }, closed) }, closed),
+      Type.Object({ pool: Type.Object(Bounds, closed) }, closed),
+      Type.Object({ attribute: Type.Object(Bounds, closed) }, closed),
+    ]),
+  },
+  "Predicate",
+);
+
+export const TriggerEvent = Type.Union([
+  Type.Object(
+    { test: Id, on: Type.Union([Type.Literal("declared"), Type.Literal("passed"), Type.Literal("failed")]) },
+    closed,
+  ),
+  /** Fires when the value of this pool rises above its threshold. */
+  Type.Object({ threshold: Id }, closed),
+]);
+
+export const TriggerScope = Type.Union([
+  Type.Object({ kind: Type.Literal("self") }, closed),
+  Type.Object({ kind: Type.Literal("party") }, closed),
+  Type.Object(
+    { kind: Type.Literal("ally-aura"), range: Type.Number({ exclusiveMinimum: 0 }), unit: Label },
+    closed,
+  ),
+]);
+
+export const Trigger = Type.Object(
+  {
+    event: TriggerEvent,
+    scope: TriggerScope,
+    condition: Type.Union([Predicate, Type.Null()]),
+    type: Type.Union([Type.Literal("informational"), Type.Literal("cta")]),
+    cost: Type.Optional(Type.Object({ pool: Id, amount: Type.Integer({ minimum: 1 }) }, closed)),
+    text: Label,
+  },
+  closed,
+);
+
+const Ability = Type.Object(
+  { id: Id, label: Label, text: Type.Optional(Type.String()), triggers: Type.Array(Trigger) },
+  closed,
+);
+
+const Item = Type.Object(
+  {
+    id: Id,
+    label: Label,
+    kind: Type.Optional(Label),
+    traits: Type.Array(Id),
+    stats: Type.Optional(Type.Record(Type.String(), Type.String())),
+  },
+  closed,
+);
+
+const EntityType = Type.Object(
+  { id: Id, label: Label, attributes: Type.Array(Id), pools: Type.Array(Id) },
+  closed,
+);
+
+const Entity = Type.Object(
+  {
+    id: Id,
+    label: Label,
+    type: Id,
+    audience: Audience,
+    attributes: Type.Optional(Type.Record(Type.String(), Type.Integer())),
+    pools: Type.Optional(Type.Record(Type.String(), Type.Object({ max: Type.Integer({ minimum: 0 }) }, closed))),
+    keywords: Type.Array(Id),
+  },
+  closed,
+);
+
+/** A publicly visible field of a character. Every field except the name is optional on a character. */
+const CardField = Type.Object(
+  {
+    id: Id,
+    label: Label,
+    kind: Type.Union([
+      Type.Literal("text"),
+      Type.Literal("list"),
+      Type.Literal("image"),
+      /** Longer text the owner may hide. */
+      Type.Literal("intro"),
+    ]),
+  },
+  closed,
+);
+
+const Edge = Type.Object(
+  {
+    type: Type.Union([
+      Type.Literal("reference"),
+      Type.Literal("triggers"),
+      Type.Literal("prerequisite"),
+      Type.Literal("modifies"),
+    ]),
+    to: Id,
+  },
+  closed,
+);
+
+const RuleEntry = Type.Object(
+  {
+    id: Id,
+    title: Label,
+    audience: Audience,
+    summary: Type.String(),
+    text: Type.Optional(Type.String()),
+    page: Type.Optional(Type.Integer({ minimum: 1 })),
+    pageEnd: Type.Optional(Type.Integer({ minimum: 1 })),
+    edges: Type.Array(Edge),
+  },
+  closed,
+);
+
+export const SystemDefinition = Type.Object(
+  {
+    system: Type.Object({ id: Id, name: Label, schemaVersion: Type.Literal("0") }, closed),
+    attributes: Type.Array(Attribute),
+    skills: Type.Array(Skill),
+    pools: Type.Array(Pool),
+    conditions: Type.Array(Condition),
+    testCategories: Type.Array(TestCategory),
+    keywords: Type.Array(Keyword),
+    abilities: Type.Array(Ability),
+    items: Type.Array(Item),
+    entityTypes: Type.Array(EntityType),
+    entities: Type.Array(Entity),
+    cardFields: Type.Array(CardField),
+    ruleEntries: Type.Array(RuleEntry),
+  },
+  closed,
+);
+
+export type SystemDefinition = Static<typeof SystemDefinition>;
+export type Predicate = Static<typeof Predicate>;
+export type Trigger = Static<typeof Trigger>;
+export type Audience = Static<typeof Audience>;

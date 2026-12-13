@@ -1,0 +1,36 @@
+import { existsSync, readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { validateDefinition } from "../src/index.js";
+
+const read = (path: string): Record<string, unknown> =>
+  JSON.parse(readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8"));
+// Tests break the fragment in ways the types forbid.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = any;
+const fragment = (): Loose => structuredClone(read("fixtures/systems/d20-fragment.json"));
+
+test("accepts the second-system fragment", () => {
+  expect(validateDefinition(fragment())).toMatchObject({ ok: true });
+});
+
+test.each([
+  ["an unknown field", (d: Loose) => (d.pools[0].colour = "red"), /additional properties/],
+  ["a duplicate id", (d: Loose) => d.pools.push(d.pools[0]), /duplicate id "hit-points"/],
+  ["a trigger on an unknown test", (d: Loose) => (d.abilities[0].triggers[0].event.test = "nope"), /unknown testCategories/],
+  ["a cost on an informational trigger", (d: Loose) => (d.abilities[0].triggers[0].cost = { pool: "spell-slots", amount: 1 }), /only a cta/],
+  ["a predicate on an unknown keyword", (d: Loose) => (d.abilities[0].triggers[0].condition = { not: { keyword: { subject: "actor", has: "nope" } } }), /unknown keywords/],
+  ["a pool without a maximum", (d: Loose) => delete d.pools[0].maxFrom, /no maximum/],
+  ["an entity without an audience", (d: Loose) => delete d.entities[0].audience, /audience/],
+  ["an edge to nothing", (d: Loose) => (d.ruleEntries[0].edges[0].to = "nope"), /unknown edge target/],
+])("rejects %s", (_name, mutate, message) => {
+  const definition = fragment();
+  mutate(definition);
+  const result = validateDefinition(definition);
+  expect(result.ok ? "" : result.errors.join("\n")).toMatch(message);
+});
+
+// The first system's fragment is local data and is absent in CI.
+const local = "docs/private/fixtures/systems/wg-fragment.json";
+test.skipIf(!existsSync(new URL(`../../../${local}`, import.meta.url)))("accepts the local fragment", () => {
+  expect(validateDefinition(read(local))).toMatchObject({ ok: true });
+});

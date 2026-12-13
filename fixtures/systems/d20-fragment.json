@@ -1,17 +1,57 @@
 {
-  "system": { "id": "emberdeep", "name": "Emberdeep", "schemaVersion": "0-draft" },
+  "system": { "id": "emberdeep", "name": "Emberdeep", "schemaVersion": "0" },
   "attributes": [
-    { "id": "might", "label": "Might" },
-    { "id": "nimbleness", "label": "Nimbleness" },
-    { "id": "nerve", "label": "Nerve" }
+    { "id": "might", "label": "Might", "short": "MIG" },
+    { "id": "nimbleness", "label": "Nimbleness", "short": "NIM" },
+    { "id": "nerve", "label": "Nerve", "short": "NRV" }
   ],
+  "skills": [{ "id": "climb", "label": "Climb", "attribute": "might" }],
   "pools": [
-    { "id": "hit-points", "label": "Hit Points", "scope": "entity", "role": "harm", "min": 0, "maxFrom": "sheet", "reset": "long-rest" },
-    { "id": "spell-slots", "label": "Spell Slots", "scope": "entity", "role": "own", "min": 0, "maxFrom": "sheet", "reset": "long-rest" },
-    { "id": "resolve-dice", "label": "Resolve Dice", "scope": "party", "role": "party", "min": 0, "max": 5, "reset": "session-start" }
+    {
+      "id": "hit-points",
+      "label": "Hit Points",
+      "scope": "entity",
+      "role": "harm",
+      "mark": "slash",
+      "valueWord": "lost",
+      "min": 0,
+      "maxFrom": "sheet",
+      "thresholds": [{ "above": 10, "label": "Badly hurt" }],
+      "reset": "rest"
+    },
+    {
+      "id": "spell-slots",
+      "label": "Spell Slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "held",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest"
+    },
+    {
+      "id": "resolve-dice",
+      "label": "Resolve Dice",
+      "scope": "party",
+      "role": "party",
+      "valueWord": "held",
+      "min": 0,
+      "max": 5,
+      "reset": "session-start"
+    }
   ],
-  "conditions": [{ "id": "frightened", "label": "Frightened", "ruleEntry": "frightened" }],
-  "testCategories": [{ "id": "saving-throw", "label": "Saving Throw", "outcomes": ["passed", "failed"] }],
+  "conditions": [
+    {
+      "id": "frightened",
+      "label": "Frightened",
+      "ruleEntry": "frightened",
+      "modifiers": [{ "target": "nerve", "value": -1 }]
+    }
+  ],
+  "testCategories": [
+    { "id": "saving-throw", "label": "Saving Throw", "attribute": "nerve", "outcomes": ["passed", "failed"] },
+    { "id": "skill-test", "label": "Skill Test", "picksSkill": true, "outcomes": ["passed", "failed"] }
+  ],
   "keywords": [{ "id": "warden", "label": "WARDEN" }],
   "abilities": [
     {
@@ -19,16 +59,16 @@
       "label": "Lamplight Ward",
       "triggers": [
         {
-          "event": "saving-throw",
+          "event": { "test": "saving-throw", "on": "declared" },
           "scope": { "kind": "ally-aura", "range": 10, "unit": "m" },
           "condition": { "keyword": { "subject": "owner", "has": "warden" } },
           "type": "informational",
           "text": "Add 1d4 to the saving throw if within 10 m."
         },
         {
-          "event": "saving-throw",
+          "event": { "test": "saving-throw", "on": "failed" },
           "scope": { "kind": "self" },
-          "condition": { "pool": { "id": "spell-slots", "atLeast": 1 } },
+          "condition": { "pool": { "subject": "owner", "id": "spell-slots", "atLeast": 1 } },
           "type": "cta",
           "cost": { "pool": "spell-slots", "amount": 1 },
           "text": "Spend 1 spell slot to reroll the saving throw?"
@@ -36,20 +76,38 @@
       ]
     }
   ],
+  "items": [],
+  "entityTypes": [
+    { "id": "character", "label": "Character", "attributes": ["might", "nimbleness", "nerve"], "pools": ["hit-points", "spell-slots"] },
+    { "id": "creature", "label": "Creature", "attributes": [], "pools": ["hit-points"] }
+  ],
   "entities": [
-    { "id": "marsh-wight", "label": "Marsh Wight", "audience": "gm", "pools": { "hit-points": { "max": 22 } }, "keywords": [] }
+    {
+      "id": "marsh-wight",
+      "label": "Marsh Wight",
+      "type": "creature",
+      "audience": "gm",
+      "pools": { "hit-points": { "max": 22 } },
+      "keywords": []
+    }
+  ],
+  "cardFields": [
+    { "id": "portrait", "label": "Portrait", "kind": "image" },
+    { "id": "calling", "label": "Calling", "kind": "text" },
+    { "id": "keywords", "label": "Keywords", "kind": "list" },
+    { "id": "introduction", "label": "Introduction", "kind": "intro" }
   ],
   "ruleEntries": [
     {
       "id": "frightened",
       "title": "Frightened",
       "audience": "player",
-      "summary": "While frightened you roll attacks at a disadvantage.",
+      "summary": "While frightened your Nerve counts one lower.",
       "page": 2,
-      "edges": [{ "type": "reference", "to": "saving-throw" }]
+      "edges": [{ "type": "reference", "to": "saving-throw-rule" }]
     },
     {
-      "id": "saving-throw",
+      "id": "saving-throw-rule",
       "title": "Saving Throw",
       "audience": "player",
       "summary": "Roll a d20 and add the named attribute to resist a threat.",

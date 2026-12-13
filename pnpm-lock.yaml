@@ -160,7 +160,18 @@ importers:
         specifier: 3.4.1
         version: 3.4.1(typescript@6.0.3)
 
-  packages/shared: {}
+  packages/shared:
+    dependencies:
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      typebox:
+        specifier: 1.4.9
+        version: 1.4.9
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
 
 packages:
 
@@ -1285,6 +1296,9 @@ packages:
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
     engines: {node: '>= 0.8.0'}
+
+  typebox@1.4.9:
+    resolution: {integrity: sha512-ZGAzjd4RT7qn4w1XmZ/J9tp8xM3rhBUcdJICsFcDhuGIaptSNJ8wbkvWDmi/1Q5Tt7ci41J2Zo4TWibq5F+tsw==}
 
   typescript-eslint@8.75.0:
     resolution: {integrity: sha512-78XFXqlBBqxVTIeaGGx4bRah1MR7c+QOofHwMYbb7stqu81k1ZN05e9/jF6LocJO79iYbh8omJieVyybXbYmzQ==}
@@ -2483,6 +2497,8 @@ snapshots:
   type-check@0.4.0:
     dependencies:
       prelude-ls: 1.2.1
+
+  typebox@1.4.9: {}
 
   typescript-eslint@8.75.0(eslint@10.17.0)(typescript@6.0.3):
     dependencies:
