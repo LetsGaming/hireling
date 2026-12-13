@@ -1,0 +1,30 @@
+[project]
+name = "hireling-importer"
+version = "0.0.0"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+dependencies = [
+  "fastapi==0.168.0",
+  "uvicorn==0.56.0",
+  "pydantic==2.14.4",
+  "pymupdf==2.2.0",
+  "python-multipart>=0.0.20",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.7", "httpx>=0.28"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

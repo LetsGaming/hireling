@@ -1,0 +1,19 @@
+{
+  "name": "@hireling/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "fastify": "5.12.9"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16"
+  }
+}

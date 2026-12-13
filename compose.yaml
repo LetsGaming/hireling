@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: hireling
+      POSTGRES_USER: hireling
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hireling-dev}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hireling -d hireling"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  importer:
+    build: ./services/importer
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://hireling:${POSTGRES_PASSWORD:-hireling-dev}@postgres:5432/hireling
+      IMPORTER_URL: http://importer:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      importer:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - api
+
+volumes:
+  postgres-data:

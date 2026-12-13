@@ -5,3 +5,6 @@ node_modules/
 dist/
 .venv/
 *.tsbuildinfo
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
