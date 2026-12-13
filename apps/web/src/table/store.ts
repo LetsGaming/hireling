@@ -469,7 +469,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         const { reminders = [], tests = [], abilityRules = [] } = cached.view;
         state.base = { ...cached.view, reminders, tests, abilityRules };
         state.lobby = cached.lobby;
-        state.definition = cached.definition;
+        state.definition = cached.definition && complete(cached.definition);
         const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
         const own = unsent?.seat === cached.view.me.seat ? unsent : null;
         state.queue = (own?.queue ?? []).map((item) => ({ ...item, offline: true }));
@@ -544,6 +544,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 }
 
 export type SessionStore = ReturnType<typeof createSessionStore>;
+
+/** A copy cached by an earlier version lacks the newer lists. */
+function complete(definition: PublicDefinition): PublicDefinition {
+  const { skills = [], abilities = [], items = [], keywords = [] } = definition;
+  const testCategories = definition.testCategories.map((c) => ({ ...c, outcomes: c.outcomes ?? [] }));
+  return { ...definition, skills, abilities, items, keywords, testCategories };
+}
 
 function movedPools(command: Command): string[] {
   if (command.type !== "pool.change" && command.type !== "damage.log") return [];

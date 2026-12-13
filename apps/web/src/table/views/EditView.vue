@@ -18,20 +18,34 @@ const character = computed(() =>
 );
 
 const LISTS = [
-  { kind: "ability", key: "abilities", heading: "Abilities", add: "New ability" },
-  { kind: "item", key: "items", heading: "Items", add: "New item" },
+  { kind: "ability", key: "abilities", heading: "Abilities", add: "New ability", pick: "Ability from the rules" },
+  { kind: "item", key: "items", heading: "Items", add: "New item", pick: "Item from the rules" },
 ] as const;
 const typed = reactive({ ability: "", item: "" });
+/** The defined entry picked for each list; empty to write one's own. */
+const picked = reactive({ ability: "", item: "" });
+/** An ability is held once, so one already on the sheet is not offered again. */
+const defined = (of: CharacterView, kind: "ability" | "item") => {
+  if (kind === "item") return store.definition?.items ?? [];
+  const held = new Set(of.abilities?.map((a) => a.id));
+  return (store.definition?.abilities ?? []).filter((a) => !held.has(a.id));
+};
 
 const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
 const rules = (ability: string) =>
   store.view?.abilityRules.find((r) => r.character === character.value?.id && r.ability === ability);
 
 function add(of: CharacterView, kind: "ability" | "item") {
-  const label = typed[kind].trim();
+  const known = defined(of, kind).find((e) => e.id === picked[kind]);
+  const label = known?.label ?? typed[kind].trim();
   if (!label) return;
-  const sent = store.send({ type: "entry.add", character: of.id, kind, label }, { done: `${label} added`, short: label });
-  if (sent) typed[kind] = "";
+  const sent = store.send(
+    { type: "entry.add", character: of.id, kind, label, ...(known ? { ref: known.id } : {}) },
+    { done: `${label} added`, short: label },
+  );
+  if (!sent) return;
+  if (known) picked[kind] = "";
+  else typed[kind] = "";
 }
 
 function remove(of: CharacterView, kind: "ability" | "item", index: number, label: string) {
@@ -121,7 +135,27 @@ function setAttribute(of: CharacterView, attribute: { id: string; label: string 
           :data-add="list.kind"
           @submit.prevent="add(character, list.kind)"
         >
-          <label class="field">
+          <label
+            v-if="defined(character, list.kind).length"
+            class="field"
+          >
+            {{ list.pick }}
+            <select
+              v-model="picked[list.kind]"
+              :name="`known-${list.kind}`"
+            >
+              <option value="">Write your own</option>
+              <option
+                v-for="known in defined(character, list.kind)"
+                :key="known.id"
+                :value="known.id"
+              >{{ known.label }}</option>
+            </select>
+          </label>
+          <label
+            v-if="!picked[list.kind]"
+            class="field"
+          >
             {{ list.add }}
             <input
               v-model="typed[list.kind]"
@@ -131,7 +165,7 @@ function setAttribute(of: CharacterView, attribute: { id: string; label: string 
           <button
             type="submit"
             class="btn line"
-            :disabled="!store.online || !typed[list.kind].trim()"
+            :disabled="!store.online || !(picked[list.kind] || typed[list.kind].trim())"
           >
             Add<span class="sr">{{ ` ${list.kind}` }}</span>
           </button>

@@ -85,9 +85,7 @@ export function audienceName(audience: ShareAudience, names: Person[]): string {
 export const ownPicture = (url: string | undefined): string | undefined =>
   url && /^(\/(?!\/)|data:image\/)/.test(url) ? url : undefined;
 
-/** The definition endpoint also names the skills. A copy cached before it did has none. */
-export const skillsOf = (definition: PublicDefinition | null): { id: string; label: string }[] =>
-  (definition as { skills?: { id: string; label: string }[] } | null)?.skills ?? [];
+export const skillsOf = (definition: PublicDefinition | null): PublicDefinition["skills"] => definition?.skills ?? [];
 
 export const playerName = (lobby: Lobby | null, character: string): string | null =>
   lobby?.characters.find((c) => c.id === character)?.heldBy ?? null;

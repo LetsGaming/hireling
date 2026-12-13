@@ -26,7 +26,7 @@ export interface Draft {
   offer: boolean;
   costPool: string;
   costAmount: number | string;
-  /** "" always, "keep" the condition as it is, otherwise "pool:<id>" or "attribute:<id>". */
+  /** "" always, "keep" the condition as it is, otherwise "pool:", "attribute:" or "keyword:" and an id. */
   only: string;
   subject: "owner" | "actor";
   bound: "atLeast" | "atMost";
@@ -37,9 +37,10 @@ export interface Draft {
 
 type Condition = Pick<Draft, "only" | "subject" | "bound" | "value">;
 
-/** A condition on one value with one bound is what the form can write. */
-function simple(condition: Predicate): Condition | null {
-  const c = condition as { pool?: object; attribute?: object };
+/** A keyword, or one value with one bound, is what the form can write. */
+function simple(condition: Predicate): Partial<Condition> | null {
+  const c = condition as { pool?: object; attribute?: object; keyword?: { subject: "owner" | "actor"; has: string } };
+  if (c.keyword) return { only: `keyword:${c.keyword.has}`, subject: c.keyword.subject };
   const kind = c.pool ? "pool" : c.attribute ? "attribute" : null;
   if (!kind) return null;
   const bounds = c[kind] as { subject?: "owner" | "actor"; id: string; atLeast?: number; atMost?: number };
@@ -102,9 +103,12 @@ export function triggerOf(draft: Draft): Trigger | string {
   if (draft.only === "keep") condition = draft.kept;
   else if (draft.only) {
     const [type, of = ""] = draft.only.split(":");
-    if (!whole(draft.value)) return "Give the number the condition compares with.";
-    const bounds = { subject: draft.subject, id: of, [draft.bound]: Number(draft.value) };
-    condition = (type === "pool" ? { pool: bounds } : { attribute: bounds }) as Predicate;
+    if (type === "keyword") condition = { keyword: { subject: draft.subject, has: of } };
+    else {
+      if (!whole(draft.value)) return "Give the number the condition compares with.";
+      const bounds = { subject: draft.subject, id: of, [draft.bound]: Number(draft.value) };
+      condition = (type === "pool" ? { pool: bounds } : { attribute: bounds }) as Predicate;
+    }
   }
 
   const paid = draft.offer && draft.costPool !== "";

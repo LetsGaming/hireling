@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { TestView } from "@hireling/shared";
+import { computed } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { useSession } from "./session";
-import { OUTCOMES, record } from "./tests";
+import { outcomesFor, record } from "./tests";
 
 const { test, who } = defineProps<{ test: TestView; who: string }>();
 const store = useSession();
+const outcomes = computed(() => outcomesFor(store.definition, test.test));
 </script>
 
 <template>
@@ -15,7 +17,7 @@ const store = useSession();
     :aria-label="`Result for ${who}`"
   >
     <button
-      v-for="outcome in OUTCOMES"
+      v-for="outcome in outcomes"
       :key="outcome.id"
       type="button"
       class="btn line"

@@ -757,14 +757,27 @@ describe("declaring a test", () => {
     await flushPromises();
     await button(app, "Declare test").trigger("click");
     await app.get(".over input[value=table]").setValue(true);
-    await app.get(".over select").setValue("rowing");
     await button(app, /^Skill Test/).trigger("click");
+    expect(commands()).toHaveLength(1);
+    await button(app, /^Rowing/).trigger("click");
     expect(commands()[1]?.command).toEqual({
       type: "test.declare",
       who: { table: true },
       test: "skill-test",
       skill: "rowing",
     });
+  });
+
+  test("names a condition on the tests it changes and offers only the declared results", async () => {
+    const view = playerView();
+    (view.characters[0] as SessionView["characters"][number]).conditions = [{ instance: "c", condition: "shaken" }];
+    const { app } = await open("/play");
+    await arrive(view);
+    await button(app, "Declare test").trigger("click");
+    expect(button(app, /^Saving Throw/).text()).toContain("Shaken");
+    expect(button(app, /^Skill Test/).text()).not.toContain("Shaken");
+    await arrive({ ...view, tests: [declared({ test: "skill-test" })] });
+    expect(app.get(".over .open-test .outcomes").findAll("button").map((b) => b.text())).toEqual(["Passed", "Skip"]);
   });
 
   test("needs a connection", async () => {
@@ -821,6 +834,32 @@ describe("changing the sheet", () => {
     await nerve.get("input").setValue(4);
     await nerve.trigger("submit");
     expect(commands()[3]?.command).toEqual({ type: "attribute.set", character: "wren", attribute: "nerve", value: 4 });
+  });
+
+  test("adds a defined ability and item by their ids", async () => {
+    const { app } = await open("/edit");
+    await arrive(sheet());
+    await app.get("select[name=known-ability]").setValue("ferry-sense");
+    await app.get("[data-add=ability]").trigger("submit");
+    expect(commands()[0]?.command).toMatchObject({ type: "entry.add", label: "Ferry Sense", ref: "ferry-sense" });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    await app.get("select[name=known-item]").setValue("boat-hook");
+    await app.get("[data-add=item]").trigger("submit");
+    expect(commands()[1]?.command).toMatchObject({ kind: "item", label: "Boat hook", ref: "boat-hook" });
+  });
+
+  test("writes a keyword condition, also about whoever is testing", async () => {
+    const { app } = await open("/edit");
+    await arrive(sheet());
+    await button(app, /^Add a rule/).trigger("click");
+    await app.get("select[name=scope]").setValue("party");
+    await app.get("select[name=only]").setValue("keyword:warden");
+    await app.get("select[name=subject]").setValue("actor");
+    await app.get("textarea[name=text]").setValue("Stand firm.");
+    await app.get(".rule-form").trigger("submit");
+    expect(commands()[0]?.command).toMatchObject({
+      triggers: [{ condition: { keyword: { subject: "actor", has: "warden" } } }],
+    });
   });
 
   test("writes a rule and sets how loud it is", async () => {

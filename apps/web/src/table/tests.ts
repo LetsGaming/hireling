@@ -11,6 +11,12 @@ export const OUTCOMES: { id: Outcome; label: string; word: string; icon: IconNam
   { id: "skipped", label: "Skip", word: "Skipped", icon: "skip" },
 ];
 
+/** What the system lets this test end in, and leaving it open for good. */
+export function outcomesFor(definition: PublicDefinition | null, test: string): typeof OUTCOMES {
+  const declared: string[] | undefined = definition?.testCategories.find((c) => c.id === test)?.outcomes;
+  return OUTCOMES.filter((o) => o.id === "skipped" || (declared?.includes(o.id) ?? true));
+}
+
 export function testName(definition: PublicDefinition | null, test: string, skill?: string): string {
   const name = definition?.testCategories.find((c) => c.id === test)?.label ?? test;
   const used = skill === undefined ? undefined : skillsOf(definition).find((s) => s.id === skill)?.label;

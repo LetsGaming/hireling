@@ -19,13 +19,20 @@ const missing = ref("");
 const own = computed(() => definition.pools.filter((p) => p.scope === "entity"));
 /** Only the GM may tie a rule that reaches others to anyone else's values. */
 const open = computed(() => gm.value || draft.scope === "self");
+const keyword = computed(() => draft.only.startsWith("keyword:"));
+/** The moments a test offers, and the one an older rule already uses. */
+const moments = (test: PublicDefinition["testCategories"][number]) =>
+  (["declared", "passed", "failed"] as const).filter(
+    (on) => on === "declared" || test.outcomes.includes(on) || draft.when === `test:${test.id}:${on}`,
+  );
 const limits = computed(() => (open.value ? own.value.filter((p) => p.thresholds?.length) : []));
 
 watch(
-  () => draft.scope,
+  () => [draft.scope, draft.only],
   () => {
     if (open.value) return;
-    draft.subject = "owner";
+    // A keyword is on the public card, so anyone may ask for the tester's.
+    if (!keyword.value) draft.subject = "owner";
     if (draft.when.startsWith("limit:")) draft.when = draftOf(definition).when;
   },
 );
@@ -55,9 +62,11 @@ function save() {
           v-for="test in definition.testCategories"
           :key="test.id"
         >
-          <option :value="`test:${test.id}:declared`">{{ test.label }} declared</option>
-          <option :value="`test:${test.id}:passed`">{{ test.label }} passed</option>
-          <option :value="`test:${test.id}:failed`">{{ test.label }} failed</option>
+          <option
+            v-for="on in moments(test)"
+            :key="on"
+            :value="`test:${test.id}:${on}`"
+          >{{ test.label }} {{ on }}</option>
         </template>
         <option
           v-for="pool in limits"
@@ -174,6 +183,11 @@ function save() {
           :key="attribute.id"
           :value="`attribute:${attribute.id}`"
         >{{ attribute.label }} is</option>
+        <option
+          v-for="word in definition.keywords"
+          :key="word.id"
+          :value="`keyword:${word.id}`"
+        >Has {{ word.label }}</option>
       </select>
     </label>
     <div
@@ -181,7 +195,7 @@ function save() {
       class="pair"
     >
       <label
-        v-if="open"
+        v-if="open || keyword"
         class="field"
       >
         Of
@@ -193,7 +207,10 @@ function save() {
           <option value="actor">Whoever is testing</option>
         </select>
       </label>
-      <label class="field">
+      <label
+        v-if="!keyword"
+        class="field"
+      >
         Compare
         <select
           v-model="draft.bound"
@@ -203,7 +220,10 @@ function save() {
           <option value="atMost">At most</option>
         </select>
       </label>
-      <label class="field">
+      <label
+        v-if="!keyword"
+        class="field"
+      >
         Number
         <input
           v-model="draft.value"

@@ -1,7 +1,7 @@
 import type { Lobby, PublicDefinition, SessionView } from "@hireling/shared";
 
 /** Invented, and shaped like a system with two harm pools, a pool to spend and a party pool. */
-export const definition: PublicDefinition & { skills: { id: string; label: string }[] } = {
+export const definition: PublicDefinition = {
   system: { id: "demo", name: "Demo system" },
   attributes: [{ id: "nerve", label: "Nerve" }],
   skills: [{ id: "rowing", label: "Rowing" }],
@@ -24,9 +24,12 @@ export const definition: PublicDefinition & { skills: { id: string; label: strin
   ],
   conditions: [{ id: "shaken", label: "Shaken", modifiers: [{ target: "nerve", value: -1 }] }],
   testCategories: [
-    { id: "saving-throw", label: "Saving Throw" },
-    { id: "skill-test", label: "Skill Test" },
+    { id: "saving-throw", label: "Saving Throw", attribute: "nerve", outcomes: ["passed", "failed"] },
+    { id: "skill-test", label: "Skill Test", picksSkill: true, outcomes: ["passed"] },
   ],
+  abilities: [{ id: "ferry-sense", label: "Ferry Sense" }],
+  items: [{ id: "boat-hook", label: "Boat hook" }],
+  keywords: [{ id: "warden", label: "Warden" }],
   cardFields: [
     { id: "portrait", label: "Portrait", kind: "image" },
     { id: "calling", label: "Calling", kind: "text" },

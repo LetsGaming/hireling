@@ -112,13 +112,17 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return owner.rows.length > 0;
   }
 
+  const named = ({ id, label }: { id: string; label: string }) => ({ id, label });
+
   /** Names every field, so a new part of a definition stays on the server until someone lists it. */
   function publicDefinition(definition: SystemDefinition, gm: boolean) {
     return {
       system: { id: definition.system.id, name: definition.system.name },
       attributes: definition.attributes,
-      // Names the totals on a sheet, and nothing else about a skill.
-      skills: definition.skills.map(({ id, label }) => ({ id, label })),
+      skills: definition.skills.map(named),
+      abilities: definition.abilities.map(named),
+      items: definition.items.map(named),
+      keywords: definition.keywords.map(named),
       pools: definition.pools
         .filter((pool) => gm || pool.scope !== "gm")
         .map(({ thresholds, ...pool }) => ({
@@ -130,9 +134,15 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         label,
         ...(modifiers ? { modifiers } : {}),
       })),
-      testCategories: definition.testCategories.map(({ id, label }) => ({ id, label })),
+      testCategories: definition.testCategories.map(({ id, label, attribute, picksSkill, outcomes }) => ({
+        id,
+        label,
+        ...(attribute !== undefined ? { attribute } : {}),
+        ...(picksSkill !== undefined ? { picksSkill } : {}),
+        outcomes,
+      })),
       cardFields: definition.cardFields,
-    } satisfies PublicDefinition & { skills: { id: string; label: string }[] };
+    } satisfies PublicDefinition;
   }
 
   return {

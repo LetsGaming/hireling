@@ -243,14 +243,16 @@ test("the definition a table screen gets holds no rules or entities, and GM pool
   const player = await join(roomCode);
   const read = async (cookie: string) => (await app.inject({ url: "/api/table/definition", headers: { cookie } })).json();
   const seen = await read(player);
-  expect(Object.keys(seen).sort()).toEqual(["attributes", "cardFields", "conditions", "pools", "skills", "system", "testCategories"]);
+  expect(Object.keys(seen).sort()).toEqual(["abilities", "attributes", "cardFields", "conditions", "items", "keywords", "pools", "skills", "system", "testCategories"]);
   expect(JSON.stringify(seen)).not.toContain("Marsh Wight");
   expect(JSON.stringify(seen)).not.toContain("ruleEntry");
   expect(JSON.stringify(seen)).not.toContain("Gloom");
   await claim(owner, { gm: true });
   expect(JSON.stringify(await read(owner))).toContain("Gloom");
-  // A sheet prints skill totals by id, so the screen needs their names and nothing else about them.
-  expect(seen.skills).toEqual(definition.skills.map(({ id, label }) => ({ id, label })));
+  // Pickers need names, and nothing else about what they name.
+  for (const list of ["skills", "abilities", "items", "keywords"] as const) {
+    expect(seen[list]).toEqual(definition[list].map(({ id, label }) => ({ id, label })));
+  }
 });
 
 test("anyone may read which systems are installed, and the lobby names the table", async () => {

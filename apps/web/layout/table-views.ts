@@ -104,6 +104,13 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     },
   },
   "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare test") },
+  "sheet choosing a skill": {
+    url: "/play",
+    act: async (page) => {
+      await click(page, "Declare test");
+      await click(page, /^Skill Test/);
+    },
+  },
   "change the sheet": { url: "/edit", act: synced },
   "change the sheet, writing a rule": {
     url: "/edit",

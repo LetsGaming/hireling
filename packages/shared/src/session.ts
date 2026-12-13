@@ -242,7 +242,15 @@ export interface PublicDefinition {
     thresholds?: { above: number; label: string }[];
   })[];
   conditions: { id: string; label: string; modifiers?: { target: string; value: number }[] }[];
-  testCategories: { id: string; label: string }[];
+  testCategories: Pick<
+    SystemDefinition["testCategories"][number],
+    "id" | "label" | "attribute" | "picksSkill" | "outcomes"
+  >[];
+  /** Names only: enough to pick one, never its text or rules. */
+  skills: { id: string; label: string }[];
+  abilities: { id: string; label: string }[];
+  items: { id: string; label: string }[];
+  keywords: { id: string; label: string }[];
   cardFields: SystemDefinition["cardFields"];
 }
 

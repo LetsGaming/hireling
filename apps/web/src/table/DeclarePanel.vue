@@ -34,7 +34,8 @@ const ways = computed(() =>
 const way = ref(gm.value ? "table" : "me");
 const picked = ref("");
 const chosen = ref<string[]>([]);
-const skill = ref("");
+/** The test whose skill is being chosen. */
+const picking = ref("");
 
 const other = computed(() => others.value.find((c) => c.id === picked.value) ?? others.value[0]);
 const tested = computed(() => (way.value === "me" ? mine.value : way.value === "other" ? other.value : undefined));
@@ -46,15 +47,38 @@ const who = computed((): Who | null => {
 });
 
 /** What applies to whoever is testing, as far as this viewer may know it. */
-const applying = computed(() => (tested.value?.conditions ?? []).map((c) => conditionName(store.definition, c)));
-
-const choices = computed(() =>
-  (store.definition?.testCategories ?? []).map((category) => ({
-    id: category.id,
-    label: category.label,
-    disabled: !store.online || !who.value,
-  })),
+const held = computed(() => tested.value?.conditions ?? []);
+const modifiers = (condition: string | undefined) =>
+  store.definition?.conditions.find((c) => c.id === condition)?.modifiers ?? [];
+/** A condition that changes no number may bear on any test, so it is said once above them all. */
+const general = computed(() =>
+  held.value.filter((c) => !modifiers(c.condition).length).map((c) => conditionName(store.definition, c)),
 );
+const hint = (targets: (string | undefined)[]): string | undefined =>
+  held.value
+    .filter((c) => modifiers(c.condition).some((m) => targets.includes(m.target)))
+    .map((c) => conditionName(store.definition, c))
+    .join(", ") || undefined;
+
+const choices = computed(() => {
+  const disabled = !store.online || !who.value;
+  if (picking.value) {
+    return skillsOf(store.definition).map(({ id, label }) => ({ id, label, hint: hint([id, picking.value]), disabled }));
+  }
+  return (store.definition?.testCategories ?? []).map(({ id, label, attribute }) => ({
+    id,
+    label,
+    hint: hint([id, attribute]),
+    disabled,
+  }));
+});
+
+function choose(id: string) {
+  if (picking.value) return declare(picking.value, id);
+  const category = store.definition?.testCategories.find((c) => c.id === id);
+  if (category?.picksSkill && skillsOf(store.definition).length) picking.value = id;
+  else declare(id);
+}
 
 const stillOpen = computed(() =>
   gm.value
@@ -64,11 +88,11 @@ const stillOpen = computed(() =>
         .map((test) => ({ test, who: characters.value.find((c) => c.id === test.character)?.name ?? "" })),
 );
 
-function declare(test: string) {
+function declare(test: string, skill?: string) {
   if (!who.value) return;
-  const name = testName(store.definition, test, skill.value || undefined);
+  const name = testName(store.definition, test, skill);
   const sent = store.send(
-    { type: "test.declare", who: who.value, test, ...(skill.value ? { skill: skill.value } : {}) },
+    { type: "test.declare", who: who.value, test, ...(skill ? { skill } : {}) },
     { done: `${name} declared`, short: name },
   );
   if (sent) emit("close");
@@ -136,29 +160,25 @@ function declare(test: string) {
         {{ character.name }}
       </label>
     </fieldset>
-    <label
-      v-if="skillsOf(store.definition).length"
-      class="field"
-    >
-      Skill, if the test uses one
-      <select v-model="skill">
-        <option value="">None</option>
-        <option
-          v-for="item in skillsOf(store.definition)"
-          :key="item.id"
-          :value="item.id"
-        >{{ item.label }}</option>
-      </select>
-    </label>
     <p
-      v-if="applying.length"
+      v-if="general.length"
       class="sub"
     >
-      Applies now: {{ applying.join(", ") }}.
+      Applies now: {{ general.join(", ") }}.
     </p>
+    <template v-if="picking">
+      <h3>{{ testName(store.definition, picking) }}: which skill?</h3>
+      <button
+        type="button"
+        class="link"
+        @click="picking = ''"
+      >
+        Other tests
+      </button>
+    </template>
     <ChoiceList
       :choices="choices"
-      @choose="declare"
+      @choose="choose"
     />
     <template v-if="stillOpen.length">
       <h3>Without a result</h3>
