@@ -1,0 +1,210 @@
+import { type SystemDefinition, validateDefinition } from "@hireling/shared";
+import type { Db, Queryable } from "../db/db.js";
+import { createSystemStore, InvalidDefinitionError } from "../systems/store.js";
+import type { ImportDraft } from "./client.js";
+
+const LISTS = [
+  "attributes",
+  "skills",
+  "pools",
+  "conditions",
+  "testCategories",
+  "keywords",
+  "abilities",
+  "items",
+  "entityTypes",
+  "entities",
+  "cardFields",
+  "ruleEntries",
+] as const;
+
+export type ListName = (typeof LISTS)[number];
+export type Confidence = "high" | "check" | "low";
+export type ReviewStatus = "pending" | "accepted" | "skipped";
+
+export const isListName = (value: string): value is ListName => (LISTS as readonly string[]).includes(value);
+
+export interface ReviewEntry {
+  list: ListName;
+  id: string;
+  confidence: Confidence;
+  reason: string | null;
+  page: number | null;
+  audience: "player" | "gm";
+  status: ReviewStatus;
+  edited: boolean;
+  /** Withheld for GM-only entries unless the reviewer asked to see them. */
+  body: Record<string, unknown> | null;
+}
+
+export interface EntryFilter {
+  list?: ListName;
+  confidence?: Confidence;
+  status?: ReviewStatus;
+  revealGm?: boolean;
+}
+
+type Item = Record<string, unknown> & { id: string; audience?: "player" | "gm" };
+
+export class UnknownEntryError extends Error {}
+
+export function createReviewStore(db: Db) {
+  const systems = createSystemStore(db);
+
+  async function systemOf(jobId: string, source: Queryable = db): Promise<SystemDefinition["system"]> {
+    const { rows } = await source.query<{ system: SystemDefinition["system"] }>(
+      "SELECT system FROM import_jobs WHERE id = $1 AND system IS NOT NULL",
+      [jobId],
+    );
+    if (!rows[0]) throw new UnknownEntryError(jobId);
+    return rows[0].system;
+  }
+
+  return {
+    /** Stores a finished draft. Edits a reviewer made to this system before are applied again. */
+    async load(jobId: string, draft: ImportDraft): Promise<void> {
+      const definition = draft.definition as SystemDefinition;
+      const reports = new Map(draft.entries.map((e) => [`${e.list_name}/${e.id}`, e]));
+      await db.transaction(async (tx) => {
+        await tx.query("UPDATE import_jobs SET system = $2 WHERE id = $1", [
+          jobId,
+          JSON.stringify(definition.system),
+        ]);
+        await tx.query("DELETE FROM draft_entries WHERE job_id = $1", [jobId]);
+        const kept = await tx.query<{ list: string; id: string; body: Item }>(
+          "SELECT list, id, body FROM entry_edits WHERE system_id = $1",
+          [definition.system.id],
+        );
+        const edits = new Map(kept.rows.map((row) => [`${row.list}/${row.id}`, row.body]));
+
+        for (const list of LISTS) {
+          for (const item of (definition[list] ?? []) as Item[]) {
+            const key = `${list}/${item.id}`;
+            const report = reports.get(key);
+            const edit = edits.get(key);
+            const body = edit ?? item;
+            await tx.query(
+              `INSERT INTO draft_entries (job_id, list, id, confidence, reason, page, audience, status, edited, body)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+              [
+                jobId,
+                list,
+                item.id,
+                report?.confidence ?? "check",
+                report?.reason ?? null,
+                report?.page ?? null,
+                body.audience ?? "player",
+                edit ? "accepted" : "pending",
+                Boolean(edit),
+                JSON.stringify(body),
+              ],
+            );
+          }
+        }
+      });
+    },
+
+    async entries(jobId: string, filter: EntryFilter = {}): Promise<ReviewEntry[]> {
+      const { rows } = await db.query<ReviewEntry>(
+        `SELECT list, id, confidence, reason, page, audience, status, edited, body FROM draft_entries
+         WHERE job_id = $1
+           AND ($2::text IS NULL OR list = $2)
+           AND ($3::text IS NULL OR confidence = $3)
+           AND ($4::text IS NULL OR status = $4)
+         ORDER BY CASE confidence WHEN 'low' THEN 0 WHEN 'check' THEN 1 ELSE 2 END, list, page, id`,
+        [jobId, filter.list ?? null, filter.confidence ?? null, filter.status ?? null],
+      );
+      return rows.map((row) =>
+        row.audience === "gm" && !filter.revealGm ? { ...row, reason: null, body: null } : row,
+      );
+    },
+
+    async edit(jobId: string, list: ListName, id: string, body: Record<string, unknown>): Promise<void> {
+      const system = await systemOf(jobId);
+      const stored = { ...body, id };
+      await db.transaction(async (tx) => {
+        const updated = await tx.query(
+          `UPDATE draft_entries SET body = $4, edited = true, status = 'accepted', audience = $5
+           WHERE job_id = $1 AND list = $2 AND id = $3 RETURNING 1`,
+          [jobId, list, id, JSON.stringify(stored), body["audience"] === "gm" ? "gm" : "player"],
+        );
+        if (updated.rows.length === 0) throw new UnknownEntryError(`${list}/${id}`);
+        await tx.query(
+          `INSERT INTO entry_edits (system_id, list, id, body) VALUES ($1, $2, $3, $4)
+           ON CONFLICT (system_id, list, id) DO UPDATE SET body = excluded.body`,
+          [system.id, list, id, JSON.stringify(stored)],
+        );
+      });
+    },
+
+    async setStatus(jobId: string, list: ListName, id: string, status: ReviewStatus): Promise<void> {
+      const updated = await db.query(
+        "UPDATE draft_entries SET status = $4 WHERE job_id = $1 AND list = $2 AND id = $3 RETURNING 1",
+        [jobId, list, id, status],
+      );
+      if (updated.rows.length === 0) throw new UnknownEntryError(`${list}/${id}`);
+    },
+
+    /** Bulk accept. Only pending entries the importer is sure of. */
+    async acceptHighConfidence(jobId: string): Promise<number> {
+      const { rows } = await db.query(
+        `UPDATE draft_entries SET status = 'accepted'
+         WHERE job_id = $1 AND status = 'pending' AND confidence = 'high' RETURNING 1`,
+        [jobId],
+      );
+      return rows.length;
+    },
+
+    async counts(jobId: string): Promise<Record<ReviewStatus, number>> {
+      const { rows } = await db.query<{ status: ReviewStatus; n: number | string }>(
+        "SELECT status, count(*) AS n FROM draft_entries WHERE job_id = $1 GROUP BY status",
+        [jobId],
+      );
+      const counts = { pending: 0, accepted: 0, skipped: 0 };
+      for (const row of rows) counts[row.status] = Number(row.n);
+      return counts;
+    },
+
+    /** Turns the accepted entries into the next version of the system definition. */
+    async seed(jobId: string): Promise<{ systemId: string; version: number }> {
+      const system = await systemOf(jobId);
+      const { rows } = await db.query<{ list: ListName; body: Item }>(
+        "SELECT list, body FROM draft_entries WHERE job_id = $1 AND status = 'accepted' ORDER BY list, page, id",
+        [jobId],
+      );
+      const lists = Object.fromEntries(LISTS.map((list) => [list, [] as Item[]])) as Record<ListName, Item[]>;
+      for (const row of rows) lists[row.list].push(row.body);
+      const definition = withoutLinksToLeftOut({ system, ...lists } as unknown as SystemDefinition);
+      const result = validateDefinition(definition);
+      if (!result.ok) throw new InvalidDefinitionError(result.errors);
+      return systems.save(definition);
+    },
+  };
+}
+
+/** Links to entries the reviewer left out are dropped; anything structural stays and is validated. */
+function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
+  const rules = new Set(definition.ruleEntries.map(({ id }) => id));
+  const targets = new Set([...rules, ...definition.testCategories, ...definition.conditions].map((t) =>
+    typeof t === "string" ? t : t.id,
+  ));
+  const optionalRule = <T extends { ruleEntry?: string }>(item: T): T => {
+    if (item.ruleEntry === undefined || rules.has(item.ruleEntry)) return item;
+    const rest = { ...item };
+    delete rest.ruleEntry;
+    return rest;
+  };
+  return {
+    ...definition,
+    conditions: definition.conditions.map(optionalRule),
+    pools: definition.pools.map((pool) =>
+      pool.thresholds ? { ...pool, thresholds: pool.thresholds.map(optionalRule) } : pool,
+    ),
+    ruleEntries: definition.ruleEntries.map((entry) => ({
+      ...entry,
+      edges: entry.edges.filter((edge) => targets.has(edge.to)),
+    })),
+  };
+}
+
+export type ReviewStore = ReturnType<typeof createReviewStore>;

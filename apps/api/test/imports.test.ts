@@ -1,0 +1,142 @@
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { buildApp } from "../src/app.js";
+import { createAdminAuth } from "../src/auth/admin.js";
+import type { Db } from "../src/db/db.js";
+import type { Importer, ImportDraft, ImportJob } from "../src/imports/client.js";
+import { createSystemStore } from "../src/systems/store.js";
+import { testDb } from "./helpers.js";
+
+const fragment = JSON.parse(readFileSync(new URL("../../../fixtures/systems/d20-fragment.json", import.meta.url), "utf8"));
+
+const job = (status: ImportJob["status"]): ImportJob => ({
+  id: "j1",
+  profile: "synthetic",
+  status,
+  steps: [{ id: "read", label: "Read", state: status }],
+});
+const draft: ImportDraft = {
+  definition: fragment,
+  entries: [
+    ...["attributes", "skills", "pools", "conditions", "testCategories", "keywords", "abilities", "entityTypes", "entities", "cardFields"].flatMap(
+      (list) => (fragment[list] as { id: string }[]).map(({ id }) => ({ list_name: list, id, confidence: "high" as const })),
+    ),
+    { list_name: "ruleEntries", id: "frightened", confidence: "check", reason: "runs across a column", page: 2 },
+    { list_name: "ruleEntries", id: "saving-throw-rule", confidence: "high", page: 1 },
+  ],
+};
+
+let db: Db;
+let app: FastifyInstance;
+let dataDir: string;
+let cookie: string;
+let removed: string[];
+
+const importer: Importer = {
+  profiles: async () => [{ id: "synthetic", name: "Synthetic" }],
+  createJob: async () => job("queued"),
+  job: async () => job("done"),
+  draft: async () => draft,
+  remove: async (id) => void removed.push(id),
+};
+
+beforeEach(async () => {
+  removed = [];
+  db = await testDb();
+  dataDir = await mkdtemp(join(tmpdir(), "hireling-"));
+  app = await buildApp({ db, imports: { importer, dataDir } });
+  const auth = createAdminAuth(db);
+  const tokens = await auth.claim((await auth.issueSetupCode()) ?? "", "correct horse battery");
+  cookie = `hireling_admin=${tokens?.session}`;
+});
+afterEach(() => rm(dataDir, { recursive: true, force: true }));
+
+const call = (method: "GET" | "POST" | "PUT", url: string, payload?: object) =>
+  app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+
+function upload(content: string, headers: Record<string, string> = { cookie }) {
+  const boundary = "x-boundary";
+  const body = [
+    `--${boundary}\r\nContent-Disposition: form-data; name="profile"\r\n\r\nsynthetic\r\n`,
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="../../evil.pdf"\r\n`,
+    `Content-Type: application/pdf\r\n\r\n${content}\r\n--${boundary}--\r\n`,
+  ].join("");
+  return app.inject({
+    method: "POST",
+    url: "/api/admin/imports",
+    headers: { ...headers, "content-type": `multipart/form-data; boundary=${boundary}` },
+    payload: body,
+  });
+}
+
+async function imported(): Promise<string> {
+  const { id } = (await upload("%PDF-1.7 test")).json();
+  await call("GET", `/api/admin/imports/${id}`);
+  return `/api/admin/imports/${id}`;
+}
+
+test("only the admin can start or read an import", async () => {
+  expect((await upload("%PDF-1.7", {})).statusCode).toBe(401);
+  expect((await app.inject("/api/admin/import/profiles")).statusCode).toBe(401);
+  expect(await readdir(dataDir)).toEqual([]);
+});
+
+test("keeps the upload under its own name and refuses what is not a PDF", async () => {
+  expect((await upload("MZ not a pdf")).statusCode).toBe(415);
+  expect(await readdir(dataDir)).toEqual([]);
+  const { id } = (await upload("%PDF-1.7 test")).json();
+  expect(await readdir(dataDir)).toEqual([`${id}.pdf`]);
+});
+
+test("lists doubtful entries first and folds GM-only content until asked", async () => {
+  const base = await imported();
+  const entries = (await call("GET", `${base}/entries`)).json() as { id: string; audience: string; body: unknown }[];
+  expect(entries[0]?.id).toBe("frightened");
+  expect(entries.find((e) => e.id === "marsh-wight")).toMatchObject({ audience: "gm", body: null });
+  const revealed = (await call("GET", `${base}/entries?list=entities&revealGm=true`)).json();
+  expect(revealed[0].body.label).toBe("Marsh Wight");
+});
+
+test("bulk accepts the sure entries, then seeds only what was accepted", async () => {
+  const base = await imported();
+  const before = draft.entries.length;
+  expect((await call("POST", `${base}/accept-high`)).json()).toEqual({ accepted: before - 1 });
+  expect((await call("GET", base)).json().counts).toEqual({ pending: 1, accepted: before - 1, skipped: 0 });
+  expect((await call("POST", `${base}/seed`)).json()).toEqual({ systemId: "emberdeep", version: 1 });
+  const stored = await createSystemStore(db).load("emberdeep");
+  expect(stored?.ruleEntries.map((r) => r.id)).toEqual(["saving-throw-rule"]);
+  expect(stored?.conditions[0]?.ruleEntry).toBeUndefined();
+});
+
+test("refuses to seed entries that do not fit together", async () => {
+  const base = await imported();
+  await call("POST", `${base}/accept-high`);
+  await call("POST", `${base}/entries/attributes/nerve/status`, { status: "skipped" });
+  const response = await call("POST", `${base}/seed`);
+  expect(response.statusCode).toBe(422);
+  expect(response.json().details.join()).toContain("nerve");
+});
+
+test("a manual edit survives a second import of the same system", async () => {
+  const first = await imported();
+  const edited = { ...fragment.ruleEntries[0], summary: "Written by hand." };
+  expect((await call("PUT", `${first}/entries/ruleEntries/frightened`, edited)).statusCode).toBe(204);
+  const second = await imported();
+  const entries = (await call("GET", `${second}/entries?list=ruleEntries`)).json();
+  expect(entries.find((e: { id: string }) => e.id === "frightened")).toMatchObject({
+    edited: true,
+    status: "accepted",
+    body: { summary: "Written by hand." },
+  });
+});
+
+test("unknown jobs and entries are not found", async () => {
+  expect((await call("GET", "/api/admin/imports/nope")).statusCode).toBe(404);
+  const base = await imported();
+  expect((await call("POST", `${base}/entries/pools/nope/status`, { status: "accepted" })).statusCode).toBe(404);
+  expect((await call("PUT", `${base}/entries/nonsense/x`, {})).statusCode).toBe(404);
+});

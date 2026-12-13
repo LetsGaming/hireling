@@ -1,6 +1,7 @@
 import { buildApp } from "./app.js";
 import { createAdminAuth } from "./auth/admin.js";
 import { connectPostgres } from "./db/db.js";
+import { httpImporter } from "./imports/client.js";
 import { migrate } from "./db/migrations.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -13,6 +14,10 @@ const app = await buildApp({
   db,
   trustedProxies: process.env.TRUSTED_PROXIES?.split(",").filter(Boolean) ?? [],
   secureCookies: process.env.COOKIE_SECURE !== "false",
+  imports: {
+    importer: httpImporter(process.env.IMPORTER_URL ?? "http://127.0.0.1:8000"),
+    dataDir: process.env.DATA_DIR ?? "data",
+  },
 });
 await app.listen({ host: process.env.HOST ?? "127.0.0.1", port: Number(process.env.PORT ?? 3000) });
 

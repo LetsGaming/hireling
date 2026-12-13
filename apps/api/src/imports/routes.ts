@@ -1,0 +1,192 @@
+import { createHash } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { mkdir, open, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import multipart from "@fastify/multipart";
+import type { FastifyInstance, preHandlerHookHandler } from "fastify";
+import type { Db } from "../db/db.js";
+import { InvalidDefinitionError } from "../systems/store.js";
+import { type Importer, ImporterError } from "./client.js";
+import { createReviewStore, isListName, type ListName, UnknownEntryError } from "./review.js";
+
+const MAX_BYTES = 150 * 1024 * 1024;
+
+export interface ImportOptions {
+  db: Db;
+  importer: Importer;
+  /** Uploaded books are kept here. They never leave the instance. */
+  dataDir: string;
+  guard: preHandlerHookHandler;
+}
+
+interface JobRow {
+  id: string;
+  profile: string;
+  importer_job_id: string;
+  status: string;
+  error: string | null;
+  steps: unknown;
+}
+
+const ENUM = (...values: string[]) => ({ type: "string", enum: values }) as const;
+
+export async function registerImportRoutes(app: FastifyInstance, options: ImportOptions): Promise<void> {
+  const { db, importer, dataDir, guard } = options;
+  const review = createReviewStore(db);
+  await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 4 } });
+
+  app.addHook("onRoute", (route) => {
+    if (route.url.startsWith("/api/admin/import")) route.preHandler = [guard];
+  });
+
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof UnknownEntryError) return reply.code(404).send({ error: "Not found." });
+    if (error instanceof InvalidDefinitionError) {
+      return reply.code(422).send({ error: "The accepted entries do not fit together.", details: error.errors });
+    }
+    if (error instanceof ImporterError) return reply.code(502).send({ error: error.message });
+    throw error;
+  });
+
+  app.get("/api/admin/import/profiles", () => importer.profiles());
+
+  app.post("/api/admin/imports", async (request, reply) => {
+    const upload = await request.file();
+    const profile = upload?.fields["profile"];
+    if (!upload || !profile || Array.isArray(profile) || profile.type !== "field") {
+      return reply.code(400).send({ error: "Send a profile and then a PDF file." });
+    }
+    const id = crypto.randomUUID();
+    await mkdir(dataDir, { recursive: true });
+    const path = join(dataDir, `${id}.pdf`);
+    const hash = createHash("sha256");
+    const tee = new Transform({
+      transform(chunk: Buffer, _encoding, done) {
+        hash.update(chunk);
+        done(null, chunk);
+      },
+    });
+    await pipeline(upload.file, tee, createWriteStream(path));
+
+    const problem = upload.file.truncated ? 413 : (await isPdf(path)) ? null : 415;
+    if (problem) {
+      await rm(path, { force: true });
+      return reply.code(problem).send({ error: "Upload a PDF of at most 150 MB." });
+    }
+    try {
+      const job = await importer.createJob(path, String(profile.value));
+      await db.query(
+        `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, job.profile, job.id, path, hash.digest("hex"), job.status, JSON.stringify(job.steps)],
+      );
+      return reply.code(202).send({ id, status: job.status, steps: job.steps });
+    } catch (error) {
+      await rm(path, { force: true });
+      throw error;
+    }
+  });
+
+  app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
+    const { rows } = await db.query<JobRow>(
+      "SELECT id, profile, importer_job_id, status, error, steps FROM import_jobs WHERE id::text = $1",
+      [request.params.id],
+    );
+    const row = rows[0];
+    if (!row) throw new UnknownEntryError(request.params.id);
+    if (row.status === "queued" || row.status === "running") {
+      const job = await importer.job(row.importer_job_id);
+      // The draft is stored before the job is reported as done.
+      if (job.status === "done") await review.load(row.id, await importer.draft(row.importer_job_id));
+      await db.query("UPDATE import_jobs SET status = $2, error = $3, steps = $4 WHERE id = $1", [
+        row.id,
+        job.status,
+        job.error ?? null,
+        JSON.stringify(job.steps),
+      ]);
+      Object.assign(row, { status: job.status, error: job.error ?? null, steps: job.steps });
+    }
+    const counts = row.status === "done" ? await review.counts(row.id) : null;
+    return { id: row.id, profile: row.profile, status: row.status, error: row.error, steps: row.steps, counts };
+  });
+
+  app.get<{
+    Params: { id: string };
+    Querystring: { list?: string; confidence?: string; status?: string; revealGm?: boolean };
+  }>(
+    "/api/admin/imports/:id/entries",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            list: { type: "string" },
+            confidence: ENUM("high", "check", "low"),
+            status: ENUM("pending", "accepted", "skipped"),
+            revealGm: { type: "boolean" },
+          },
+        },
+      },
+    },
+    (request) => {
+      const { list, ...filter } = request.query;
+      return review.entries(request.params.id, {
+        ...(filter as Parameters<typeof review.entries>[1]),
+        ...(list ? { list: listName(list) } : {}),
+      });
+    },
+  );
+
+  app.put<{ Params: { id: string; list: string; entry: string }; Body: Record<string, unknown> }>(
+    "/api/admin/imports/:id/entries/:list/:entry",
+    { schema: { body: { type: "object" } } },
+    async (request, reply) => {
+      const { id, list, entry } = request.params;
+      await review.edit(id, listName(list), entry, request.body);
+      return reply.code(204).send();
+    },
+  );
+
+  app.post<{ Params: { id: string; list: string; entry: string }; Body: { status: "accepted" | "skipped" } }>(
+    "/api/admin/imports/:id/entries/:list/:entry/status",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["status"],
+          additionalProperties: false,
+          properties: { status: ENUM("pending", "accepted", "skipped") },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id, list, entry } = request.params;
+      await review.setStatus(id, listName(list), entry, request.body.status);
+      return reply.code(204).send();
+    },
+  );
+
+  app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-high", async (request) => ({
+    accepted: await review.acceptHighConfidence(request.params.id),
+  }));
+
+  app.post<{ Params: { id: string } }>("/api/admin/imports/:id/seed", (request) => review.seed(request.params.id));
+}
+
+function listName(value: string): ListName {
+  if (!isListName(value)) throw new UnknownEntryError(value);
+  return value;
+}
+
+async function isPdf(path: string): Promise<boolean> {
+  const handle = await open(path, "r");
+  try {
+    const { buffer } = await handle.read(Buffer.alloc(5), 0, 5, 0);
+    return buffer.toString("latin1") === "%PDF-";
+  } finally {
+    await handle.close();
+  }
+}

@@ -2,8 +2,10 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import { createAdminAuth } from "./auth/admin.js";
-import { registerAdminRoutes } from "./auth/routes.js";
+import { registerAdminRoutes, requireAdmin } from "./auth/routes.js";
 import type { Db } from "./db/db.js";
+import type { Importer } from "./imports/client.js";
+import { registerImportRoutes } from "./imports/routes.js";
 
 export interface AppOptions {
   db: Db;
@@ -11,9 +13,10 @@ export interface AppOptions {
   trustedProxies?: string[];
   /** Turn off only for a plain-HTTP instance on a private network. */
   secureCookies?: boolean;
+  imports?: { importer: Importer; dataDir: string };
 }
 
-export async function buildApp({ db, trustedProxies = [], secureCookies = true }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ db, trustedProxies = [], secureCookies = true, imports }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ trustProxy: trustedProxies.length > 0 ? trustedProxies : false });
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
@@ -22,6 +25,10 @@ export async function buildApp({ db, trustedProxies = [], secureCookies = true }
     await db.query("SELECT 1");
     return { status: "ok" };
   });
-  registerAdminRoutes(app, createAdminAuth(db), secureCookies);
+  const auth = createAdminAuth(db);
+  registerAdminRoutes(app, auth, secureCookies);
+  if (imports) {
+    await app.register((scope) => registerImportRoutes(scope, { db, ...imports, guard: requireAdmin(auth) }));
+  }
   return app;
 }

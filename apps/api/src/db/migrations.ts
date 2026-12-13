@@ -119,6 +119,43 @@ CREATE TABLE admin_devices (
 );
 `,
   },
+  {
+    id: 3,
+    sql: `
+CREATE TABLE import_jobs (
+  id uuid PRIMARY KEY,
+  profile text NOT NULL,
+  importer_job_id text NOT NULL,
+  path text NOT NULL,
+  sha256 text NOT NULL,
+  status text NOT NULL,
+  steps jsonb NOT NULL,
+  error text,
+  system jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE draft_entries (
+  job_id uuid NOT NULL REFERENCES import_jobs ON DELETE CASCADE,
+  list text NOT NULL,
+  id text NOT NULL,
+  confidence text NOT NULL,
+  reason text,
+  page integer,
+  audience text NOT NULL,
+  status text NOT NULL,
+  edited boolean NOT NULL,
+  body jsonb NOT NULL,
+  PRIMARY KEY (job_id, list, id)
+);
+CREATE TABLE entry_edits (
+  system_id text NOT NULL,
+  list text NOT NULL,
+  id text NOT NULL,
+  body jsonb NOT NULL,
+  PRIMARY KEY (system_id, list, id)
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
