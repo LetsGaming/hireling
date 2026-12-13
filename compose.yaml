@@ -15,6 +15,10 @@ services:
 
   importer:
     build: ./services/importer
+    environment:
+      HIRELING_IMPORTER_WORK_DIR: /work
+    volumes:
+      - imports:/work
 
   api:
     build:
@@ -48,3 +52,4 @@ services:
 volumes:
   postgres-data:
   books:
+  imports:

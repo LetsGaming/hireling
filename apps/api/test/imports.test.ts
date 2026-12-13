@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,6 +42,10 @@ const importer: Importer = {
   job: async () => job("done"),
   draft: async () => draft,
   remove: async (id) => void removed.push(id),
+  playerEdition: async (_id, target) => {
+    await writeFile(target, "%PDF-1.7 players");
+    return true;
+  },
 };
 
 beforeEach(async () => {
@@ -137,6 +141,7 @@ test("a manual edit survives a second import of the same system", async () => {
 test("the admin, and only the admin, can open the uploaded book", async () => {
   const base = await imported();
   expect((await call("GET", `${base}/book`)).body).toBe("%PDF-1.7 test");
+  expect((await call("GET", `${base}/book?edition=players`)).body).toBe("%PDF-1.7 players");
   expect((await app.inject(`${base}/book`)).statusCode).toBe(401);
 });
 

@@ -1,4 +1,7 @@
-import { openAsBlob } from "node:fs";
+import { createWriteStream, openAsBlob } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream } from "node:stream/web";
 import type { ImporterApi } from "@hireling/shared";
 
 export type ImportJob = ImporterApi["schemas"]["Job"];
@@ -11,6 +14,8 @@ export interface Importer {
   job(id: string): Promise<ImportJob>;
   draft(id: string): Promise<ImportDraft>;
   remove(id: string): Promise<void>;
+  /** Saves the copy without GM-only pages. False when the book has no page for players. */
+  playerEdition(id: string, target: string): Promise<boolean>;
 }
 
 export class ImporterError extends Error {
@@ -38,5 +43,12 @@ export function httpImporter(baseUrl: string): Importer {
     job: (id) => call(`/jobs/${encodeURIComponent(id)}`),
     draft: (id) => call(`/jobs/${encodeURIComponent(id)}/draft`),
     remove: (id) => call(`/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    async playerEdition(id, target) {
+      const response = await fetch(new URL(`/jobs/${encodeURIComponent(id)}/player-edition`, baseUrl));
+      if (response.status === 404) return false;
+      if (!response.ok || !response.body) throw new ImporterError(response.status);
+      await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(target));
+      return true;
+    },
   };
 }

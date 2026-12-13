@@ -99,7 +99,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     if (row.status === "queued" || row.status === "running") {
       const job = await importer.job(row.importer_job_id);
       // The draft is stored before the job is reported as done.
-      if (job.status === "done") await review.load(row.id, await importer.draft(row.importer_job_id));
+      if (job.status === "done") {
+        const edition = join(dataDir, `${row.id}.players.pdf`);
+        const made = await importer.playerEdition(row.importer_job_id, edition);
+        await db.query("UPDATE import_jobs SET player_path = $2 WHERE id = $1", [row.id, made ? edition : null]);
+        await review.load(row.id, await importer.draft(row.importer_job_id));
+      }
       await db.query("UPDATE import_jobs SET status = $2, error = $3, steps = $4 WHERE id = $1", [
         row.id,
         job.status,
@@ -112,14 +117,22 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     return { id: row.id, profile: row.profile, status: row.status, error: row.error, steps: row.steps, counts };
   });
 
-  // For the reviewer to check an entry against its page. Admin only: it holds the GM chapters.
-  app.get<{ Params: { id: string } }>("/api/admin/imports/:id/book", async (request, reply) => {
-    const { rows } = await db.query<{ path: string }>("SELECT path FROM import_jobs WHERE id::text = $1", [
-      request.params.id,
-    ]);
-    if (!rows[0]) throw new UnknownEntryError(request.params.id);
-    return reply.type("application/pdf").header("cache-control", "private, no-store").send(createReadStream(rows[0].path));
-  });
+  // For the reviewer to check an entry against its page. Admin only: the full file holds the GM
+  // chapters. `edition=players` shows what a player will get.
+  app.get<{ Params: { id: string }; Querystring: { edition?: "players" } }>(
+    "/api/admin/imports/:id/book",
+    { schema: { querystring: { type: "object", properties: { edition: ENUM("players") } } } },
+    async (request, reply) => {
+      const column = request.query.edition === "players" ? "player_path" : "path";
+      const { rows } = await db.query<{ file: string | null }>(
+        `SELECT ${column} AS file FROM import_jobs WHERE id::text = $1`,
+        [request.params.id],
+      );
+      const file = rows[0]?.file;
+      if (!file) throw new UnknownEntryError(request.params.id);
+      return reply.type("application/pdf").header("cache-control", "private, no-store").send(createReadStream(file));
+    },
+  );
 
   app.get<{
     Params: { id: string };

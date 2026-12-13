@@ -156,6 +156,10 @@ CREATE TABLE entry_edits (
 );
 `,
   },
+  {
+    id: 4,
+    sql: "ALTER TABLE import_jobs ADD COLUMN player_path text;",
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
