@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, onUnmounted, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
 import BottomNav from "../components/BottomNav.vue";
+import ReminderSlip from "../components/ReminderSlip.vue";
 import ScreenDock from "../components/ScreenDock.vue";
 import type { NavItem } from "../components/types";
 import ChangeStrip from "./ChangeStrip.vue";
+import ReminderList from "./ReminderList.vue";
+import ResultPanel from "./ResultPanel.vue";
 import SidePanel from "./SidePanel.vue";
+import { answer, slipFor } from "./reminders";
 import { useSession } from "./session";
 
 const {
@@ -52,7 +56,26 @@ const status = computed(() => {
   return { tone: "plain", icon: "offline", word: "Offline" } as const;
 });
 
-onUnmounted(() => store.read(false));
+onUnmounted(() => {
+  store.read(false);
+  store.remind(false);
+});
+
+/** A panel over the dock would take the field being typed in away, so it waits. */
+const typing = ref(false);
+const focusMoved = (target: EventTarget | null) => {
+  typing.value = target instanceof Element && target.matches("textarea, input:not([type=checkbox], [type=radio])");
+};
+
+const nudge = computed(() => (typing.value ? undefined : store.nudge));
+const slip = computed(() =>
+  nudge.value && store.view ? slipFor(nudge.value, store.view, store.definition, store.online) : undefined,
+);
+const position = computed(() => {
+  const count = store.view?.reminders.length ?? 0;
+  return count > 1 ? `1 of ${count}` : undefined;
+});
+const asking = computed(() => !typing.value && store.asking.length > 0);
 
 // A GM has no sheet, and a player no GM screen.
 watch(
@@ -72,10 +95,12 @@ watch(
     :subtitle="subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
-    :announcement="announcement"
+    :announcement="slip ? `Reminder: ${slip.title}` : announcement"
     :modal="store.reading || Boolean($slots['overlay'])"
     :sticky-head="stripInHead"
     skip-label="Go to the open panel"
+    @focusin="focusMoved($event.target)"
+    @focusout="focusMoved($event.relatedTarget)"
   >
     <template
       v-if="$slots['title']"
@@ -140,7 +165,7 @@ watch(
     <slot v-else />
 
     <template
-      v-if="store.reading || $slots['overlay']"
+      v-if="store.reading || $slots['overlay'] || store.reminding || slip || asking"
       #overlay
     >
       <SidePanel
@@ -159,9 +184,20 @@ watch(
         </ul>
       </SidePanel>
       <slot
-        v-else
+        v-else-if="$slots['overlay']"
         name="overlay"
       />
+      <ReminderList v-else-if="store.reminding" />
+      <ReminderSlip
+        v-else-if="slip && nudge"
+        :key="nudge.id"
+        v-bind="slip"
+        :position="position"
+        @answer="(id) => nudge && answer(store, nudge, id)"
+        @later="store.later(nudge.id)"
+        @keydown.esc="store.later(nudge.id)"
+      />
+      <ResultPanel v-else />
     </template>
     <template
       v-if="!stripInHead && store.status !== 'unseated'"

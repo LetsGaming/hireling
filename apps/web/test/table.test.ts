@@ -138,7 +138,7 @@ describe("the sheet", () => {
     await flushPromises();
     expect(app.get(".dock").text()).toContain("Spark −1 not sent:");
     await button(app, "Discard").trigger("click");
-    expect(app.find(".dock button").exists()).toBe(false);
+    expect(app.find(".dock .strip button").exists()).toBe(false);
   });
 
   test("adds a condition from the panel, which lies over the dock", async () => {
@@ -368,7 +368,7 @@ describe("what a player can tell from the sheet", () => {
     socket().receive({ type: "refused", id: commands()[0]?.id, reason });
     await flushPromises();
     expect(app.get(".dock").text()).toContain(message);
-    expect(app.findAll(".dock button").map((b) => b.text())).toEqual(retry ? ["Retry", "Discard"] : ["Discard"]);
+    expect(app.findAll(".dock .strip button").map((b) => b.text())).toEqual(retry ? ["Retry", "Discard"] : ["Discard"]);
   });
 
   test("offers no Retry while the pool is still at its limit", async () => {
@@ -378,9 +378,9 @@ describe("what a player can tell from the sheet", () => {
     socket().receive({ type: "refused", id: commands()[0]?.id, reason: "out-of-bounds" });
     await arrive(playerView({ vigour: 8 }));
     expect(app.get(".dock").text()).toContain("not sent: at its limit.");
-    expect(app.findAll(".dock button").map((b) => b.text())).toEqual(["Discard"]);
+    expect(app.findAll(".dock .strip button").map((b) => b.text())).toEqual(["Discard"]);
     await arrive(playerView({ vigour: 6 }));
-    expect(app.findAll(".dock button").map((b) => b.text())).toEqual(["Retry", "Discard"]);
+    expect(app.findAll(".dock .strip button").map((b) => b.text())).toEqual(["Retry", "Discard"]);
   });
 
   test("removes a note only after a second step", async () => {
@@ -637,5 +637,287 @@ describe("settings", () => {
     const intro = app.findAll(".setting").find((s) => s.text().includes("introduction"));
     await intro?.get("input").setValue(false);
     expect(commands()[0]?.command).toEqual({ type: "share.set", section: "intro", audience: "owner" });
+  });
+});
+
+const vow: SessionView["reminders"][number] = {
+  id: "r1",
+  ability: "Lamplight Vow",
+  actor: "Osk Ferrow",
+  type: "informational",
+  text: "Add a die to the roll.",
+  range: { distance: 10, unit: "m" },
+};
+const rekindle: SessionView["reminders"][number] = {
+  id: "r2",
+  ability: "Rekindle",
+  actor: "Wren Aldous",
+  type: "cta",
+  text: "Roll again?",
+  cost: { pool: "spark", amount: 1 },
+};
+
+const sheet = (): SessionView => {
+  const view = playerView();
+  const wren = view.characters[0] as SessionView["characters"][number];
+  wren.abilities = [{ id: "vow", label: "Lamplight Vow" }];
+  wren.items = [{ label: "Brass lamp" }];
+  view.abilityRules = [{ character: "wren", ability: "vow", setting: "always", triggers: [] }];
+  return view;
+};
+
+describe("reminders", () => {
+  test("asks about the range over the dock without blocking the sheet", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), reminders: [vow] });
+    expect(app.get(".over").text()).toContain("Lamplight Vow");
+    expect(app.get(".over").text()).toContain("Within 10 m?");
+    expect(app.get("main").attributes("inert")).toBeUndefined();
+    await button(app, "Not in range").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "reminder.answer", reminder: "r1", yes: false });
+    expect(app.find(".over").exists()).toBe(false);
+  });
+
+  test("pays a cost on confirm, and only dismisses what cannot be paid", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), reminders: [rekindle] });
+    await button(app, "Spend 1 Spark").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "reminder.answer", reminder: "r2", yes: true });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [3] });
+    await arrive(playerView());
+    expect(app.get(".dock").text()).toContain("Rekindle: 1 Spark spent");
+    const broke = { ...playerView(), reminders: [{ ...rekindle, id: "r3", cost: { pool: "spark", amount: 2 } }] };
+    await arrive(broke);
+    expect(app.get(".over").text()).toContain("Not enough Spark left.");
+    expect(app.findAll(".slip-answers button").map((b) => b.text())).toEqual(["Dismiss"]);
+  });
+
+  test("lists a quiet one without a slip", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), reminders: [{ ...vow, quiet: true }] });
+    expect(app.find(".over").exists()).toBe(false);
+    expect(app.get(".dock").text()).toContain("1 reminder waiting.");
+    await button(app, "Open").trigger("click");
+    expect(app.get(".over").text()).toContain("Add a die to the roll.");
+  });
+
+  test("keeps one that was put off, and says offline that answering needs a connection", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), reminders: [vow] });
+    await button(app, "Later").trigger("click");
+    expect(app.find(".over").exists()).toBe(false);
+    expect(app.get(".dock").text()).toContain("1 reminder waiting.");
+    await offline();
+    await button(app, "Open").trigger("click");
+    expect(app.get(".over").text()).toContain("Answering needs a connection.");
+    expect(app.find(".over .slip-answers").exists()).toBe(false);
+  });
+
+  test("shows after the app was opened again what arrived before", async () => {
+    const first = await open("/play");
+    await arrive({ ...playerView(), reminders: [vow] });
+    first.app.unmount();
+    const { app } = await open("/play");
+    expect(app.get(".over").text()).toContain("Lamplight Vow");
+  });
+});
+
+describe("declaring a test", () => {
+  const declared = (over: Partial<SessionView["tests"][number]> = {}): SessionView["tests"][number] => ({
+    id: "t1",
+    character: "wren",
+    test: "saving-throw",
+    mine: true,
+    ...over,
+  });
+
+  test("takes two taps for the own character, then offers the result", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await button(app, "Declare test").trigger("click");
+    await button(app, /^Saving Throw/).trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "test.declare", who: { character: "wren" }, test: "saving-throw" });
+    expect(app.find(".over").exists()).toBe(false);
+    await arrive({ ...playerView(), tests: [declared()] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    await flushPromises();
+    expect(app.get(".over").text()).toContain("Declared for Wren Aldous.");
+    await button(app, "Failed").trigger("click");
+    expect(commands().at(-1)?.command).toEqual({ type: "test.outcome", declared: "t1", outcome: "failed" });
+  });
+
+  test("declares for someone else and for the whole table, with a skill if one is used", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await button(app, "Declare test").trigger("click");
+    await app.get(".over input[value=other]").setValue(true);
+    await button(app, /^Saving Throw/).trigger("click");
+    expect(commands()[0]?.command).toMatchObject({ who: { character: "osk" } });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    await flushPromises();
+    await button(app, "Declare test").trigger("click");
+    await app.get(".over input[value=table]").setValue(true);
+    await app.get(".over select").setValue("rowing");
+    await button(app, /^Skill Test/).trigger("click");
+    expect(commands()[1]?.command).toEqual({
+      type: "test.declare",
+      who: { table: true },
+      test: "skill-test",
+      skill: "rowing",
+    });
+  });
+
+  test("needs a connection", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await offline();
+    expect(button(app, /^Declare test/).element.disabled).toBe(true);
+  });
+
+  test("shows the GM who declared, passed and failed, and sends to chosen players", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({
+      ...gmView(),
+      tests: [
+        declared({ mine: false, outcome: "passed" }),
+        declared({ id: "t2", character: "osk", mine: false, outcome: "failed" }),
+        declared({ id: "t3", mine: false }),
+      ],
+    });
+    const rows = app.findAll(".declared").map((row) => row.get(".declared-head").text());
+    expect(rows).toEqual(["Wren Aldous: Saving ThrowDeclared", "Osk Ferrow: Saving ThrowFailed", "Wren Aldous: Saving ThrowPassed"]);
+    await button(app, "Declare test").trigger("click");
+    await app.get(".over input[value=chosen]").setValue(true);
+    await app.get(".over input[value=osk]").setValue(true);
+    await button(app, /^Saving Throw/).trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "test.declare", who: { characters: ["osk"] }, test: "saving-throw" });
+  });
+});
+
+describe("changing the sheet", () => {
+  test("adds and removes entries and sets a maximum and a value", async () => {
+    const { app } = await open("/edit");
+    await arrive(sheet());
+    await app.get("[data-add=item] input").setValue("Rope");
+    await app.get("[data-add=item]").trigger("submit");
+    expect(commands()[0]?.command).toEqual({ type: "entry.add", character: "wren", kind: "item", label: "Rope" });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    await button(app, "Remove Brass lamp").trigger("click");
+    expect(commands()[1]?.command).toEqual({
+      type: "entry.remove",
+      character: "wren",
+      kind: "item",
+      index: 0,
+      label: "Brass lamp",
+    });
+    socket().receive({ type: "ack", id: commands()[1]?.id, positions: [2] });
+    const [vigour] = app.findAll("#maximums ~ form");
+    await vigour?.get("input").setValue(9);
+    await vigour?.trigger("submit");
+    expect(commands()[2]?.command).toEqual({ type: "pool.max", character: "wren", pool: "vigour", max: 9 });
+    socket().receive({ type: "ack", id: commands()[2]?.id, positions: [3] });
+    const nerve = app.get("#values ~ form");
+    await nerve.get("input").setValue(4);
+    await nerve.trigger("submit");
+    expect(commands()[3]?.command).toEqual({ type: "attribute.set", character: "wren", attribute: "nerve", value: 4 });
+  });
+
+  test("writes a rule and sets how loud it is", async () => {
+    const { app } = await open("/edit");
+    await arrive(sheet());
+    await app.get(".setting-pick").setValue("quiet");
+    expect(commands()[0]?.command).toEqual({
+      type: "reminder.setting",
+      character: "wren",
+      ability: "vow",
+      setting: "quiet",
+    });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    await flushPromises();
+    await button(app, /^Add a rule/).trigger("click");
+    await app.get("textarea[name=text]").setValue("Add a die.");
+    await app.get(".rule-form").trigger("submit");
+    expect(commands()[1]?.command).toEqual({
+      type: "triggers.set",
+      ability: "vow",
+      triggers: [
+        {
+          event: { test: "saving-throw", on: "declared" },
+          scope: { kind: "self" },
+          condition: null,
+          type: "informational",
+          text: "Add a die.",
+        },
+      ],
+    });
+  });
+
+  test("offers a player no threshold or other-character condition for a rule that reaches others", async () => {
+    const { app } = await open("/edit");
+    await arrive(sheet());
+    await button(app, /^Add a rule/).trigger("click");
+    const when = () => app.get("select[name=when]").findAll("option").map((o) => o.text());
+    await app.get("select[name=only]").setValue("pool:spark");
+    expect(when()).toContain("Daze goes above its limit");
+    expect(app.find("select[name=subject]").exists()).toBe(true);
+    await app.get("select[name=scope]").setValue("party");
+    expect(when()).not.toContain("Daze goes above its limit");
+    expect(app.find("select[name=subject]").exists()).toBe(false);
+  });
+
+  test("leaves a rule of the GM's alone", async () => {
+    const view = sheet();
+    view.abilityRules[0]?.triggers.push({
+      event: { test: "saving-throw", on: "declared" },
+      scope: { kind: "party" },
+      condition: { pool: { subject: "actor", id: "spark", atLeast: 1 } },
+      type: "informational",
+      text: "The GM wrote this.",
+    });
+    const { app } = await open("/edit");
+    await arrive(view);
+    expect(app.text()).toContain("Only the GM can change these rules.");
+    expect(app.findAll("button").filter((b) => /^(Add a rule|Edit|Remove rule)/.test(b.text()))).toEqual([]);
+  });
+
+  test("lets the GM change any character, and needs a connection", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/edit?character=osk");
+    await arrive(gmView());
+    expect(app.text()).toContain("Osk Ferrow");
+    await app.get("[data-add=ability] input").setValue("Ferry Sense");
+    await app.get("[data-add=ability]").trigger("submit");
+    expect(commands()[0]?.command).toMatchObject({ type: "entry.add", character: "osk", kind: "ability" });
+    await offline();
+    expect(app.get("[data-add=ability] button").element).toHaveProperty("disabled", true);
+    expect(app.text()).toContain("Changing the sheet needs a connection.");
+  });
+});
+
+describe("keeping the screen on", () => {
+  test("is off at first, holds a lock when asked, and is absent where it cannot be done", async () => {
+    const without = await open("/settings");
+    await arrive(playerView());
+    expect(without.app.text()).not.toContain("Keep the screen on");
+    without.app.unmount();
+
+    const release = vi.fn(async () => undefined);
+    const request = vi.fn(async () => ({ release }));
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+    const { device, startDevice } = await import("../src/table/device.ts");
+    startDevice();
+    const { app } = await open("/settings");
+    await arrive(playerView());
+    const box = app.findAll(".setting").find((s) => s.text().includes("Keep the screen on"))?.get("input");
+    expect((box?.element as HTMLInputElement).checked).toBe(false);
+    expect(request).not.toHaveBeenCalled();
+    await box?.setValue(true);
+    await flushPromises();
+    expect(request).toHaveBeenCalledWith("screen");
+    device.keepAwake = false;
+    await flushPromises();
+    expect(release).toHaveBeenCalled();
+    Reflect.deleteProperty(navigator, "wakeLock");
   });
 });

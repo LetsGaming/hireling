@@ -23,17 +23,24 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
   if (failed) {
     const more = store.failed.length > 1 ? ` ${store.failed.length - 1} more.` : "";
     const discard = { id: "discard", label: "Discard" };
+    const unpaid = failed.command.type === "reminder.answer" && failed.reason === "out-of-bounds";
     return {
-      message: `${failed.short} not sent: ${CAUSES[failed.reason] ?? "server error"}.${more}`,
+      message: `${failed.short} not sent: ${unpaid ? "not enough left" : (CAUSES[failed.reason] ?? "server error")}.${more}`,
       tone: "ink",
       icon: "no",
       actions: store.retryable(failed) ? [{ id: "retry", label: "Retry" }, discard] : [discard],
     };
   }
+  const reminders = store.view?.reminders.length ?? 0;
+  const open: StripAction[] = reminders ? [{ id: "open", label: "Open" }] : [];
   if (store.status === "offline") {
     const count = store.waiting;
     const waiting = count ? ` ${count} ${count === 1 ? "change" : "changes"} waiting.` : "";
-    return { message: `Offline.${waiting}`, tone: "plain", icon: "offline", actions: [] };
+    return { message: `Offline.${waiting}`, tone: "plain", icon: "offline", actions: open };
+  }
+  if (reminders) {
+    const message = `${reminders} ${reminders === 1 ? "reminder" : "reminders"} waiting.`;
+    return { message, tone: "ink", icon: "note", actions: store.last ? [...open, UNDO] : open };
   }
   if (store.unread) {
     const read: StripAction = { id: "read", label: "Read" };
@@ -48,6 +55,7 @@ function act(id: string) {
   const failed = store.failed[0];
   if (id === "undo") store.undo();
   else if (id === "read") store.read(true);
+  else if (id === "open") store.remind(true);
   else if (failed && id === "retry") store.retry(failed.id);
   else if (failed) store.discard(failed.id);
 }

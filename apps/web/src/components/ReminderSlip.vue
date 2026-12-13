@@ -56,6 +56,7 @@ function later(event: MouseEvent) {
       </h2>
       <span v-if="position">{{ position }}</span>
       <button
+        v-if="laterLabel"
         type="button"
         class="link"
         @click="later"

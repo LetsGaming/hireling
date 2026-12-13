@@ -5,6 +5,7 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ConditionChips from "../ConditionChips.vue";
 import ConditionPanel from "../ConditionPanel.vue";
+import DeclarePanel from "../DeclarePanel.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
 import SidePanel from "../SidePanel.vue";
@@ -15,6 +16,7 @@ import { poolItems, tagline } from "../sheet";
 const store = useSession();
 const adding = ref(false);
 const listing = ref(false);
+const declaring = ref(false);
 
 const character = computed(() => store.view?.characters.find((c) => c.mine));
 const target = computed<Target>(() => ({ kind: "character", id: character.value?.id ?? "" }));
@@ -107,6 +109,14 @@ const party = computed(() =>
         :character="character"
         label="Abilities, items and background"
       />
+      <p>
+        <RouterLink
+          class="link"
+          to="/edit"
+        >
+          Change the sheet and reminders
+        </RouterLink>
+      </p>
     </template>
     <p
       v-else
@@ -119,11 +129,29 @@ const party = computed(() =>
     </p>
 
     <template
-      v-if="adding || listing"
+      v-if="character && store.definition?.testCategories.length"
+      #action
+    >
+      <button
+        type="button"
+        class="btn primary"
+        :disabled="!store.online"
+        @click="declaring = true"
+      >
+        {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
+      </button>
+    </template>
+
+    <template
+      v-if="adding || listing || declaring"
       #overlay
     >
+      <DeclarePanel
+        v-if="declaring"
+        @close="declaring = false"
+      />
       <SidePanel
-        v-if="!adding"
+        v-else-if="!adding"
         title="Conditions"
         close-label="Close"
         @close="listing = false"

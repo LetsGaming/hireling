@@ -23,7 +23,10 @@ export const definition: PublicDefinition & { skills: { id: string; label: strin
     { id: "resolve-dice", label: "Resolve dice", scope: "party", role: "party", valueWord: "held", min: 0, max: 5, reset: "none" },
   ],
   conditions: [{ id: "shaken", label: "Shaken", modifiers: [{ target: "nerve", value: -1 }] }],
-  testCategories: [],
+  testCategories: [
+    { id: "saving-throw", label: "Saving Throw" },
+    { id: "skill-test", label: "Skill Test" },
+  ],
   cardFields: [
     { id: "portrait", label: "Portrait", kind: "image" },
     { id: "calling", label: "Calling", kind: "text" },

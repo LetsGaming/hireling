@@ -68,15 +68,15 @@ async function setPin() {
       </RouterLink>
     </template>
 
-    <label class="setting">
-      <span><b>Keep the screen on</b><br><span class="sub">{{
-        canKeepAwake() ? "So reminders are seen." : "Needs a secure connection and a browser that can do it."
-      }}</span></span>
+    <label
+      v-if="canKeepAwake()"
+      class="setting"
+    >
+      <span><b>Keep the screen on</b><br><span class="sub">So reminders are seen.</span></span>
       <input
         v-model="device.keepAwake"
         type="checkbox"
         class="tick"
-        :disabled="!canKeepAwake()"
       >
     </label>
     <label

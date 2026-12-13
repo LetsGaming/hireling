@@ -9,6 +9,7 @@ import SetupView from "./admin/views/SetupView.vue";
 import SignInView from "./admin/views/SignInView.vue";
 import UnreachableView from "./admin/views/UnreachableView.vue";
 import ClaimView from "./table/views/ClaimView.vue";
+import EditView from "./table/views/EditView.vue";
 import GmView from "./table/views/GmView.vue";
 import JoinView from "./table/views/JoinView.vue";
 import JournalView from "./table/views/JournalView.vue";
@@ -30,6 +31,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/campaigns/new", component: NewCampaignView, meta: { title: "Start a campaign" } },
       { path: "/play", component: PlayView, meta: { seat: "player", title: "Sheet" } },
       { path: "/party", component: PartyView, meta: { seat: "player", title: "Party" } },
+      { path: "/edit", component: EditView, meta: { title: "Change the sheet" } },
       { path: "/share", component: ShareView, meta: { seat: "player", title: "What I share" } },
       { path: "/journal", component: JournalView, meta: { seat: "player", title: "Journal" } },
       { path: "/gm", component: GmView, meta: { seat: "gm", title: "Table" } },

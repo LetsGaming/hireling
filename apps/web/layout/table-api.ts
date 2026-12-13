@@ -35,10 +35,34 @@ function view(seat: "player" | "gm"): SessionView {
         abilities: [{ id: "a", label: "Lamplight Vow", text: WORDS }],
         background: [{ heading: "Secrets", text: WORDS }],
         sharing: seat === "player" ? { "pool:vigour": "party" } : {},
+        items: [{ label: "Brass lamp with a shutter that sticks in wet weather" }],
       },
       { ...osk, abilities: [{ id: "a", label: "Ferry Sense" }] },
     ],
     npcs: seat === "gm" ? base.npcs : [{ id: "keeper", label: "Toll keeper" }],
+    abilityRules: [
+      {
+        character: wren.id,
+        ability: "a",
+        setting: "always",
+        triggers: [
+          {
+            event: { test: "saving-throw", on: "declared" },
+            scope: { kind: "ally-aura", range: 10, unit: "m" },
+            condition: null,
+            type: "informational",
+            text: WORDS,
+          },
+        ],
+      },
+    ],
+    tests:
+      seat === "gm"
+        ? [
+            { id: "t1", character: wren.id, test: "saving-throw", outcome: "passed", mine: false },
+            { id: "t2", character: osk.id, test: "skill-test", skill: "rowing", mine: false },
+          ]
+        : [],
     tally: seat === "gm" ? [] : [{ against: "Toll keeper", total: 12 }],
     facts: [{ id: "f1", text: WORDS, ...(seat === "gm" ? { to: ["seat-wren"] } : {}) }],
     notes: [

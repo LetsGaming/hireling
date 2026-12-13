@@ -6,6 +6,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import GmSeal from "../../components/GmSeal.vue";
 import ConditionChips from "../ConditionChips.vue";
 import ConditionPanel from "../ConditionPanel.vue";
+import DeclarePanel from "../DeclarePanel.vue";
 import JoinCode from "../JoinCode.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
@@ -13,6 +14,7 @@ import TableScreen from "../TableScreen.vue";
 import AddNpcForm from "../gm/AddNpcForm.vue";
 import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
+import TestList from "../gm/TestList.vue";
 import SceneSwitcher from "../SceneSwitcher.vue";
 import { useMedia } from "../media";
 import { useSession } from "../session";
@@ -23,6 +25,7 @@ const store = useSession();
 const roomy = useMedia("(min-width: 53.75em) and (min-height: 40em)");
 /** What the condition panel adds to. */
 const adding = ref<Target[] | null>(null);
+const declaring = ref(false);
 
 const characters = computed(() =>
   (store.view?.characters ?? []).map((character) => ({
@@ -152,11 +155,35 @@ const subtitle = computed(() => {
                 :character="character"
                 :label="`${character.name}'s sheet`"
               />
+              <RouterLink
+                class="link"
+                :to="{ path: '/edit', query: { character: character.id } }"
+              >
+                Change {{ character.name }}'s sheet and reminders
+              </RouterLink>
             </li>
           </ul>
         </section>
       </div>
       <div class="gm-column">
+        <section
+          v-if="store.definition?.testCategories.length"
+          class="gm-panel"
+          aria-labelledby="tests"
+        >
+          <h2 id="tests">
+            Tests
+          </h2>
+          <button
+            type="button"
+            class="btn line"
+            :disabled="!store.online || !characters.length"
+            @click="declaring = true"
+          >
+            {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
+          </button>
+          <TestList />
+        </section>
         <section
           class="gm-panel"
           aria-labelledby="shared"
@@ -214,10 +241,15 @@ const subtitle = computed(() => {
     </div>
 
     <template
-      v-if="adding"
+      v-if="adding || declaring"
       #overlay
     >
+      <DeclarePanel
+        v-if="declaring"
+        @close="declaring = false"
+      />
       <ConditionPanel
+        v-else-if="adding"
         :title="adding.length > 1 ? `Condition on ${adding.length}` : 'Add a condition'"
         :targets="adding"
         @close="adding = null"

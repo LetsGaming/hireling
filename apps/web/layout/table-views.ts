@@ -103,5 +103,26 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByText("Offline.", { exact: true })).toBeVisible();
     },
   },
+  "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare test") },
+  "change the sheet": { url: "/edit", act: synced },
+  "change the sheet, writing a rule": {
+    url: "/edit",
+    act: async (page) => {
+      await click(page, /^Add a rule/);
+      await page.locator("select[name=scope]").selectOption("ally-aura");
+      await page.locator("input[name=offer]").check();
+      await page.locator("select[name=cost-pool]").selectOption("spark");
+      await page.locator("select[name=only]").selectOption("pool:spark");
+    },
+  },
+  "GM changing a sheet": { url: "/edit?character=wren", scenario: gm, act: synced },
+  "GM declaring a test": {
+    url: "/gm",
+    scenario: gm,
+    act: async (page) => {
+      await click(page, "Declare test");
+      await page.getByRole("radio", { name: "Chosen players" }).check();
+    },
+  },
   "GM adding a condition": { url: "/gm", scenario: gm, act: (page) => click(page, /a condition to Osk/) },
 };

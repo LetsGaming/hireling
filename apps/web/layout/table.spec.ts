@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { open, screenChecks, SIZES } from "./checks.ts";
 import { mockTableApi } from "./table-api.ts";
 import { TABLE_VIEWS } from "./table-views.ts";
@@ -127,3 +127,78 @@ for (const size of [
   });
 }
 
+
+const REMINDER = {
+  id: "r1",
+  ability: "Lamplight Vow of the Seventh Stair",
+  actor: "Osk Ferrow",
+  type: "cta",
+  text: "Add a die to the roll while the lamp is lit, and say which side of the causeway you stand on.",
+  range: { distance: 10, unit: "m" },
+  cost: { pool: "spark", amount: 1 },
+} as const;
+
+/** Not a pointer click: that would scroll first, and a slip ignores taps for a moment after it appears. */
+const putOff = (page: Page) => page.getByRole("button", { name: "Later" }).dispatchEvent("click");
+
+for (const size of SIZES) {
+  test(`pools stay where they are when a reminder arrives, ${size.name}`, async ({ page }) => {
+    const table = await mockTableApi(page);
+    await open(page, "/play", size);
+    await expect(page.getByRole("button", { name: "Declare test" })).toBeVisible();
+    const hurt = page.getByRole("button", { name: /Hurt.*Vigour/ });
+    await hurt.scrollIntoViewIfNeeded();
+    const before = await hurt.boundingBox();
+    const dock = async () => (await page.locator(".dock").boundingBox())?.height;
+    const height = await dock();
+
+    table.push((view) => view.reminders.push({ ...REMINDER }));
+    await expect(page.locator(".over .slip")).toBeVisible();
+    expect(await hurt.boundingBox()).toEqual(before);
+    await expect(page.locator("main")).not.toHaveAttribute("inert");
+
+    await putOff(page);
+    await expect(page.getByText("1 reminder waiting.")).toBeVisible();
+    expect(await hurt.boundingBox()).toEqual(before);
+    // Below 19em the strip wraps, so only there may the dock grow.
+    if (size.width / size.text >= 19) expect(await dock()).toBe(height);
+  });
+}
+
+for (const size of SIZES) {
+  for (const [name, open_] of [
+    ["slip", async () => undefined],
+    [
+      "list",
+      async (page: Page) => {
+        await putOff(page);
+        // The result panel lies over the strip until it is closed.
+        await page.getByRole("button", { name: "Close" }).click();
+        await page.getByRole("button", { name: "Open" }).click();
+      },
+    ],
+    [
+      "result",
+      async (page: Page) => {
+        await putOff(page);
+      },
+    ],
+  ] as const) {
+    test.describe(`sheet with the reminder ${name}, ${size.name}`, () => {
+      test.beforeEach(async ({ page }) => {
+        const table = await mockTableApi(page);
+        await open(page, "/play", size);
+        await expect(page.getByRole("button", { name: "Declare test" })).toBeVisible();
+        table.push((view) => {
+          view.reminders.push({ ...REMINDER }, { ...REMINDER, id: "r2", quiet: true });
+          view.tests.push({ id: "t9", character: "wren", test: "saving-throw", mine: true });
+        });
+        await expect(page.locator(".over .slip")).toBeVisible();
+        // The second reminder is quiet, so putting off the first uncovers the result.
+        await open_(page);
+      });
+
+      screenChecks(size.width);
+    });
+  }
+}

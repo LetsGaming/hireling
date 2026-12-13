@@ -1,0 +1,24 @@
+import type { PublicDefinition, TestView } from "@hireling/shared";
+import type { IconName } from "../components/icons";
+import { skillsOf } from "./sheet";
+import type { SessionStore } from "./store";
+
+export type Outcome = NonNullable<TestView["outcome"]>;
+
+export const OUTCOMES: { id: Outcome; label: string; word: string; icon: IconName }[] = [
+  { id: "passed", label: "Passed", word: "Passed", icon: "ok" },
+  { id: "failed", label: "Failed", word: "Failed", icon: "no" },
+  { id: "skipped", label: "Skip", word: "Skipped", icon: "skip" },
+];
+
+export function testName(definition: PublicDefinition | null, test: string, skill?: string): string {
+  const name = definition?.testCategories.find((c) => c.id === test)?.label ?? test;
+  const used = skill === undefined ? undefined : skillsOf(definition).find((s) => s.id === skill)?.label;
+  return used ? `${name} (${used})` : name;
+}
+
+export function record(store: SessionStore, test: TestView, outcome: Outcome): void {
+  const name = testName(store.definition, test.test, test.skill);
+  const word = OUTCOMES.find((o) => o.id === outcome)?.word.toLowerCase() ?? outcome;
+  store.send({ type: "test.outcome", declared: test.id, outcome }, { done: `${name}: ${word}`, short: name });
+}

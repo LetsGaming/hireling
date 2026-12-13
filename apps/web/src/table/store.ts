@@ -30,6 +30,8 @@ interface Item extends Label {
   action: string;
   /** Made without a connection. */
   offline?: boolean;
+  /** Pools the server moves for a command that does not name them. */
+  spends?: string[];
 }
 
 export interface FailedItem extends Item {
@@ -94,6 +96,12 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     /** Something was revealed that has not been opened yet. */
     unread: false,
     reading: false,
+    /** The list of open reminders is showing. */
+    reminding: false,
+    /** Reminders put off on this device; they stay open. */
+    later: [] as string[],
+    /** Declarations that arrived and still wait to be asked about. */
+    asking: [] as string[],
     /** Changes that could not be delivered because the seat was gone. */
     dropped: 0,
   });
@@ -213,6 +221,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       notice: "",
       unread: false,
       reading: false,
+      reminding: false,
+      later: [],
+      asking: [],
     });
   }
 
@@ -245,8 +256,15 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       state.failed = [];
       state.last = null;
       state.notice = "";
+      state.later = [];
+      state.asking = [];
     } else if (before && next.me.kind === "player" && next.facts.some((f) => !before.facts.some((o) => o.id === f.id))) {
       state.unread = !state.reading;
+    }
+    if (before && before.me.seat === next.me.seat && next.me.kind === "player") {
+      const known = new Set(before.tests.map((t) => t.id));
+      const fresh = next.tests.filter((t) => t.mine && !t.outcome && !known.has(t.id)).map((t) => t.id);
+      if (fresh.length) state.asking = [...state.asking, ...fresh];
     }
     state.base = next;
     state.settling = [];
@@ -303,7 +321,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
           action: item.action,
           label: item.done,
           positions: [...(earlier?.positions ?? []), ...positions],
-          pools: [...(earlier?.pools ?? []), ...movedPools(item.command)],
+          pools: [...(earlier?.pools ?? []), ...movedPools(item.command), ...(item.spends ?? [])],
         };
       } else state.last = null;
     }
@@ -329,12 +347,27 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     pump();
   }
 
+  /** The reminder a command answers, and the answerer's own character. */
+  function offer(command: Command) {
+    if (command.type !== "reminder.answer" || !command.yes) return null;
+    const cost = state.base?.reminders.find((r) => r.id === command.reminder)?.cost;
+    const mine = state.base?.characters.find((c) => c.mine);
+    return cost && mine ? { cost, mine } : null;
+  }
+
+  function spentBy(command: Command): string[] | undefined {
+    const found = offer(command);
+    return found ? [`${found.mine.id}:${found.cost.pool}`] : undefined;
+  }
+
   /** Without an `action`, the command is a change of its own. */
   function enqueue(command: Command, label: Label, action?: string): boolean {
     const offline = state.status !== "synced";
     if (state.status === "unseated" || !state.base || (offline && !queueable(command))) return false;
     const id = newId();
-    state.queue.push({ id, command, action: action ?? id, ...label, ...(offline ? { offline } : {}) });
+    const spends = spentBy(command);
+    const extra = { ...(offline ? { offline } : {}), ...(spends ? { spends } : {}) };
+    state.queue.push({ id, command, action: action ?? id, ...label, ...extra });
     state.notice = "";
     persist();
     pump();
@@ -363,6 +396,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     /** False when sending a failed change again cannot succeed. */
     retryable({ command, reason }: FailedItem): boolean {
       if (FINAL.has(reason)) return false;
+      if (reason === "out-of-bounds" && command.type === "reminder.answer") {
+        const found = offer(command);
+        return Boolean(found && (found.mine.pools[found.cost.pool]?.value ?? 0) >= found.cost.amount);
+      }
       if (reason !== "out-of-bounds" || command.type !== "pool.change" || !state.base) return true;
       const target = command.target;
       const pools =
@@ -394,6 +431,29 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       state.reading = open;
       if (open) state.unread = false;
     },
+    get reminding() {
+      return state.reminding;
+    },
+    /** Opens or closes the list of open reminders. */
+    remind(open: boolean): void {
+      state.reminding = open;
+    },
+    /** The open reminder to draw attention to, if any. */
+    get nudge() {
+      return view.value?.reminders.find((r) => !r.quiet && !state.later.includes(r.id));
+    },
+    later(id: string): void {
+      state.later.push(id);
+    },
+    /** Declarations to ask the result of, the viewer's own character first. */
+    get asking() {
+      const open = view.value?.tests.filter((t) => !t.outcome && state.asking.includes(t.id)) ?? [];
+      const mine = view.value?.characters.find((c) => c.mine)?.id;
+      return [...open].sort((a, b) => Number(b.character === mine) - Number(a.character === mine));
+    },
+    stopAsking(): void {
+      state.asking = [];
+    },
     get dropped() {
       return state.dropped;
     },
@@ -405,7 +465,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       state.dropped = 0;
       const cached = read<Cache>(CACHE);
       if (cached) {
-        state.base = cached.view;
+        // A copy cached by an earlier version lacks the newer lists.
+        const { reminders = [], tests = [], abilityRules = [] } = cached.view;
+        state.base = { ...cached.view, reminders, tests, abilityRules };
         state.lobby = cached.lobby;
         state.definition = cached.definition;
         const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
@@ -503,6 +565,11 @@ function overlay(base: SessionView, items: Item[]): ShownView {
             : view.characters.find((c) => c.id === target.id)?.pools;
       const pool = pools?.[command.pool];
       if (pool) pool.value = Math.max(0, Math.min(pool.max, pool.value + command.delta));
+    } else if (command.type === "reminder.answer") {
+      view.reminders = view.reminders.filter((r) => r.id !== command.reminder);
+    } else if (command.type === "test.outcome") {
+      const test = view.tests.find((t) => t.id === command.declared);
+      if (test) test.outcome = command.outcome;
     } else if (command.type === "note.add") {
       view.notes.push({ id, text: command.text, author: view.me.seat, audience: command.audience, mine: true, waiting: true });
     } else if (command.type === "note.share") {

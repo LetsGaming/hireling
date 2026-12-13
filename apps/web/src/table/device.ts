@@ -39,12 +39,18 @@ function applyTheme(theme: Theme): void {
 /** Applies the stored choices and keeps them applied. Call once, in the browser. */
 export function startDevice(): void {
   let lock: { release(): Promise<void> } | null = null;
+  let latest = 0;
   const hold = async (): Promise<void> => {
-    await lock?.release().catch(() => undefined);
+    const turn = ++latest;
+    const held = lock;
     lock = null;
-    if (!device.keepAwake || !canKeepAwake() || document.visibilityState !== "visible") return;
+    await held?.release().catch(() => undefined);
+    if (turn !== latest || !device.keepAwake || !canKeepAwake() || document.visibilityState !== "visible") return;
     // Refused on low battery or an insecure origin; the setting then does nothing.
-    lock = await navigator.wakeLock.request("screen").catch(() => null);
+    const next = await navigator.wakeLock.request("screen").catch(() => null);
+    // A later change overtook this request.
+    if (turn !== latest) await next?.release().catch(() => undefined);
+    else lock = next;
   };
   watch(() => device.theme, applyTheme, { immediate: true });
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", colourBar);

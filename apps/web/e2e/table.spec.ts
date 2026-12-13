@@ -105,6 +105,35 @@ test("a GM and two players share a table", async ({ browser }) => {
   await expect(gm.page.locator(".npc")).toContainText("5/9");
   await osk.page.getByRole("link", { name: "Sheet" }).click();
 
+  // An ability written down at the table, with a reminder, is told to its owner on a declaration.
+  await wren.page.getByRole("link", { name: "Change the sheet and reminders" }).click();
+  await wren.page.getByLabel("New ability").fill("Lamp Vigil");
+  await wren.page.getByRole("button", { name: "Add ability" }).click();
+  await wren.page.getByRole("button", { name: "Add a rule to Lamp Vigil" }).click();
+  await wren.page.getByLabel("What it says").fill("Hold the lamp high.");
+  await wren.page.getByRole("button", { name: "Save the rule" }).click();
+  await expect(wren.page.getByText("Hold the lamp high.")).toBeVisible();
+  await wren.page.getByRole("link", { name: "Back to sheet" }).click();
+
+  const panel = (page: Page) => page.locator(".over");
+  await wren.page.getByRole("button", { name: "Declare test" }).click();
+  await wren.page.getByRole("button", { name: /^Saving Throw/ }).click();
+  await expect(panel(wren.page)).toContainText("Hold the lamp high.");
+  await wren.page.getByRole("button", { name: "Dismiss" }).dispatchEvent("click");
+  await expect(panel(wren.page)).toContainText("Declared for Wren.");
+  await wren.page.getByRole("button", { name: "Failed" }).click();
+  await expect(gm.page.locator(".declared")).toContainText(["Wren: Saving ThrowFailed"]);
+  expect(osk.received.join()).not.toContain("Hold the lamp high.");
+
+  // A test for the whole table reaches every phone.
+  await gm.page.getByRole("button", { name: "Declare test" }).click();
+  await gm.page.getByRole("button", { name: /^Saving Throw/ }).click();
+  await expect(panel(osk.page)).toContainText("Declared for Osk.");
+  await osk.page.getByRole("button", { name: "Close" }).click();
+  await wren.page.getByRole("button", { name: "Dismiss" }).dispatchEvent("click");
+  await expect(panel(wren.page)).toContainText("Declared for Wren.");
+  await wren.page.getByRole("button", { name: "Close" }).click();
+
   // The installed app opens without a network, shows the last view, and delivers what was changed.
   await wren.page.evaluate(() => navigator.serviceWorker.ready);
   await wren.context.setOffline(true);

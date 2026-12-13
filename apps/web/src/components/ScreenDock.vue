@@ -31,6 +31,17 @@
   display: grid;
   min-height: 3.25rem;
 }
+/* A short phone has to fit every pool above the dock. */
+@media (max-height: 44em) and (min-width: 20em) {
+  .dock {
+    gap: var(--space-1);
+    padding-block: 6px;
+  }
+  .dock-action,
+  .dock-action > .btn {
+    min-height: 3rem;
+  }
+}
 .dock-note {
   display: flex;
   align-items: center;

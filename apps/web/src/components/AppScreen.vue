@@ -32,7 +32,7 @@ const panel = useId();
 <template>
   <div
     class="screen"
-    :class="{ wide }"
+    :class="{ wide, loose: $slots.overlay && !modal }"
   >
     <p
       class="sr"
@@ -193,12 +193,20 @@ html:has(.over) {
 }
 /* Room to scroll the last rows above the panel. */
 .screen:has(.over) {
-  min-height: calc(100dvh + 8rem);
+  --over-room: 8rem;
+  min-height: calc(100dvh + var(--over-room));
+}
+/* What lies behind this panel can still be used, so all of it must scroll clear of the panel. */
+.screen.loose:has(.over) {
+  --over-room: 60dvh;
+}
+html:has(.screen.loose .over) {
+  scroll-padding-bottom: calc(60dvh + 5rem);
 }
 .screen:has(.over) .screen-main::after {
   content: "";
   flex: none;
-  height: 8rem;
+  height: var(--over-room);
 }
 /* 38em exceeds 609px only with enlarged text. */
 @media (min-height: 609px) and (max-height: 38em) {
@@ -211,7 +219,10 @@ html:has(.over) {
   }
   .screen:has(.over) {
     padding-bottom: 75dvh;
-    min-height: calc(175dvh + 8rem);
+    min-height: calc(175dvh + var(--over-room));
+  }
+  html:has(.screen.loose .over) {
+    scroll-padding-bottom: calc(75dvh + 1rem);
   }
 }
 @media (max-height: 19em) {
@@ -224,7 +235,10 @@ html:has(.over) {
   }
   .screen:has(.over) {
     padding-bottom: 75dvh;
-    min-height: calc(175dvh + 8rem);
+    min-height: calc(175dvh + var(--over-room));
+  }
+  html:has(.screen.loose .over) {
+    scroll-padding-bottom: calc(75dvh + 1rem);
   }
 }
 @media (max-height: 600px) {

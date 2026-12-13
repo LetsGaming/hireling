@@ -333,6 +333,7 @@ a.pool-title {
 /* A short phone has to fit every pool above the dock: the boxes share a line with the steps. */
 @media (max-height: 44em) and (min-width: 20em) {
   .pool {
+    padding-top: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -349,7 +350,7 @@ a.pool-title {
     column-gap: var(--space-3);
   }
   .pool-num {
-    font-size: 2rem;
+    font-size: 1.75rem;
   }
   .pool-step {
     grid-area: step;
