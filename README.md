@@ -23,6 +23,8 @@ pytest
 
 Run the whole stack with `docker compose up --build`, then open http://localhost:8080.
 
+Sign-in cookies are marked `Secure`, so reach the app over HTTPS (or `localhost`). To sign in over plain HTTP on a private network, start it with `COOKIE_SECURE=false`.
+
 ## Documents
 
 - [Technical spec](docs/TTRPG%20Session%20Companion%20%E2%80%94%20Technical%20Spec.md)

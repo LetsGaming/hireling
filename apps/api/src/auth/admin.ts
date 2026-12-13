@@ -3,15 +3,32 @@ import { digest, hashPassword, lockoutSeconds, newCode, newToken, verifyPassword
 
 const SESSION_HOURS = 12;
 
+export interface Tokens {
+  session: string;
+  /** Marks a browser that has signed in before. It keeps its own failure count. */
+  device: string;
+}
+
 export type LoginResult =
-  | { ok: true; token: string }
+  | ({ ok: true } & Tokens)
   | { ok: false; reason: "wrong-password" | "locked" | "no-admin" };
+
+interface Attempts {
+  failed_count: number;
+  locked_until: Date | null;
+}
 
 export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
   async function openSession(): Promise<string> {
     const token = newToken();
     const expires = new Date(now().getTime() + SESSION_HOURS * 3_600_000);
     await db.query("INSERT INTO admin_sessions (token_hash, expires_at) VALUES ($1, $2)", [digest(token), expires]);
+    return token;
+  }
+
+  async function rememberDevice(): Promise<string> {
+    const token = newToken();
+    await db.query("INSERT INTO admin_devices (token_hash) VALUES ($1)", [digest(token)]);
     return token;
   }
 
@@ -33,7 +50,7 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
     },
 
     /** Creates the admin. Only the holder of the setup code can do this, and only once. */
-    async claim(code: string, password: string): Promise<string | null> {
+    async claim(code: string, password: string): Promise<Tokens | null> {
       const passwordHash = await hashPassword(password);
       const claimed = await db.transaction(async (tx) => {
         const used = await tx.query("DELETE FROM setup_code WHERE code_hash = $1 RETURNING 1", [
@@ -46,25 +63,53 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
         );
         return created.rows.length > 0;
       });
-      return claimed ? openSession() : null;
+      return claimed ? { session: await openSession(), device: await rememberDevice() } : null;
     },
 
-    async login(password: string): Promise<LoginResult> {
-      const { rows } = await db.query<{ password_hash: string; failed_count: number; locked_until: Date | null }>(
-        "SELECT password_hash, failed_count, locked_until FROM admin",
-      );
-      const admin = rows[0];
-      if (!admin) return { ok: false, reason: "no-admin" };
-      if (admin.locked_until && admin.locked_until > now()) return { ok: false, reason: "locked" };
+    /**
+     * A known browser is counted on its own, so strangers failing on purpose cannot lock the admin
+     * out. Everyone else shares the account's count.
+     */
+    async login(password: string, device?: string): Promise<LoginResult> {
+      const outcome = await db.transaction(async (tx) => {
+        const admin = await tx.query<Attempts & { password_hash: string }>(
+          "SELECT password_hash, failed_count, locked_until FROM admin FOR UPDATE",
+        );
+        const account = admin.rows[0];
+        if (!account) return "no-admin" as const;
 
-      if (await verifyPassword(password, admin.password_hash)) {
-        await db.query("UPDATE admin SET failed_count = 0, locked_until = NULL");
-        return { ok: true, token: await openSession() };
-      }
-      const failed = admin.failed_count + 1;
-      const until = new Date(now().getTime() + lockoutSeconds(failed) * 1000);
-      await db.query("UPDATE admin SET failed_count = $1, locked_until = $2", [failed, until]);
-      return { ok: false, reason: "wrong-password" };
+        const known = device
+          ? (
+              await tx.query<Attempts>(
+                "SELECT failed_count, locked_until FROM admin_devices WHERE token_hash = $1 FOR UPDATE",
+                [digest(device)],
+              )
+            ).rows[0]
+          : undefined;
+        const counter = known ?? account;
+        if (counter.locked_until && counter.locked_until > now()) return "locked" as const;
+
+        const right = await verifyPassword(password, account.password_hash);
+        const failed = right ? 0 : counter.failed_count + 1;
+        const until = right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000);
+        if (known) {
+          await tx.query("UPDATE admin_devices SET failed_count = $2, locked_until = $3 WHERE token_hash = $1", [
+            digest(device as string),
+            failed,
+            until,
+          ]);
+        } else {
+          await tx.query("UPDATE admin SET failed_count = $1, locked_until = $2", [failed, until]);
+        }
+        return right ? (known ? ("known" as const) : ("new" as const)) : ("wrong-password" as const);
+      });
+
+      if (outcome !== "known" && outcome !== "new") return { ok: false, reason: outcome };
+      return {
+        ok: true,
+        session: await openSession(),
+        device: outcome === "known" ? (device as string) : await rememberDevice(),
+      };
     },
 
     async isSession(token: string | undefined): Promise<boolean> {

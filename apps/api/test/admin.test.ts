@@ -50,7 +50,10 @@ test("sign-in and sign-out", async () => {
   expect((await post("/api/admin/login", { password: "nope nope nope" })).statusCode).toBe(401);
   const signedIn = await post("/api/admin/login", { password });
   expect(signedIn.statusCode).toBe(204);
-  expect(signedIn.headers["set-cookie"]).toMatch(/HttpOnly.*SameSite=Strict|SameSite=Strict.*HttpOnly/);
+  expect(signedIn.cookies.map((c) => [c.httpOnly, c.sameSite])).toEqual([
+    [true, "Strict"],
+    [true, "Strict"],
+  ]);
   const cookie = sessionOf(signedIn);
   await post("/api/admin/logout", {}, cookie);
   expect((await state(cookie)).signedIn).toBe(false);
@@ -64,6 +67,30 @@ test("repeated failures lock the account, even for the right password, until the
   expect(await auth.login(password)).toEqual({ ok: false, reason: "locked" });
   time += 5_000;
   expect((await auth.login(password)).ok).toBe(true);
+});
+
+test("strangers failing on purpose cannot lock out a browser that signed in before", async () => {
+  const auth = createAdminAuth(db);
+  const tokens = await auth.claim(await setupCode(), password);
+  for (let i = 0; i < 6; i++) await auth.login("wrong wrong wrong");
+  expect(await auth.login(password)).toEqual({ ok: false, reason: "locked" });
+  expect((await auth.login(password, tokens?.device)).ok).toBe(true);
+});
+
+test("parallel guesses are all counted", async () => {
+  const auth = createAdminAuth(db);
+  await auth.claim(await setupCode(), password);
+  const results = await Promise.all(Array.from({ length: 8 }, () => auth.login("wrong wrong wrong")));
+  expect(results.filter((r) => !r.ok && r.reason === "wrong-password")).toHaveLength(3);
+});
+
+test("cookies are secure unless the operator turns that off", async () => {
+  const code = await setupCode();
+  const created = await post("/api/admin/setup", { code, password });
+  expect(created.cookies.map((c) => c.secure)).toEqual([true, true]);
+  const plain = await buildApp({ db, secureCookies: false });
+  const signedIn = await plain.inject({ method: "POST", url: "/api/admin/login", payload: { password } });
+  expect(signedIn.cookies.map((c) => c.secure)).toEqual([undefined, undefined]);
 });
 
 test("sign-in attempts are rate limited per address", async () => {

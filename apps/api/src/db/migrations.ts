@@ -109,6 +109,16 @@ CREATE TABLE files (
 );
 `,
   },
+  {
+    id: 2,
+    sql: `
+CREATE TABLE admin_devices (
+  token_hash text PRIMARY KEY,
+  failed_count integer NOT NULL DEFAULT 0,
+  locked_until timestamptz
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

@@ -1,23 +1,21 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { AdminAuth } from "./admin.js";
+import type { AdminAuth, Tokens } from "./admin.js";
 
 export const ADMIN_COOKIE = "hireling_admin";
+export const DEVICE_COOKIE = "hireling_admin_device";
 
 const PASSWORD = { type: "string", minLength: 10, maxLength: 200 } as const;
 
 // Per client address, on top of the per-account lockout.
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 
-function setSession(request: FastifyRequest, reply: FastifyReply, token: string): void {
-  reply.setCookie(ADMIN_COOKIE, token, {
-    path: "/api",
-    httpOnly: true,
-    sameSite: "strict",
-    secure: request.protocol === "https",
-  });
+function setCookies(reply: FastifyReply, tokens: Tokens, secure: boolean): void {
+  const options = { path: "/api", httpOnly: true, sameSite: "strict" as const, secure };
+  reply.setCookie(ADMIN_COOKIE, tokens.session, options);
+  reply.setCookie(DEVICE_COOKIE, tokens.device, { ...options, maxAge: 365 * 24 * 3600 });
 }
 
-export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth): void {
+export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secureCookies: boolean): void {
   app.get("/api/admin/state", async (request) => ({
     hasAdmin: await auth.hasAdmin(),
     signedIn: await auth.isSession(request.cookies[ADMIN_COOKIE]),
@@ -37,9 +35,9 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth): void
       },
     },
     async (request, reply) => {
-      const token = await auth.claim(request.body.code, request.body.password);
-      if (!token) return reply.code(403).send({ error: "The setup code is wrong or already used." });
-      setSession(request, reply, token);
+      const tokens = await auth.claim(request.body.code, request.body.password);
+      if (!tokens) return reply.code(403).send({ error: "The setup code is wrong or already used." });
+      setCookies(reply, tokens, secureCookies);
       return reply.code(204).send();
     },
   );
@@ -58,12 +56,12 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth): void
       },
     },
     async (request, reply) => {
-      const result = await auth.login(request.body.password);
+      const result = await auth.login(request.body.password, request.cookies[DEVICE_COOKIE]);
       if (!result.ok) {
         const status = result.reason === "locked" ? 429 : 401;
         return reply.code(status).send({ error: "Sign-in failed. Check the password or wait and try again." });
       }
-      setSession(request, reply, result.token);
+      setCookies(reply, result, secureCookies);
       return reply.code(204).send();
     },
   );

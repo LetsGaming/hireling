@@ -9,7 +9,11 @@ if (!databaseUrl) throw new Error("DATABASE_URL is not set.");
 const db = connectPostgres(databaseUrl);
 await migrate(db);
 
-const app = await buildApp({ db, trustedProxies: process.env.TRUSTED_PROXIES?.split(",").filter(Boolean) ?? [] });
+const app = await buildApp({
+  db,
+  trustedProxies: process.env.TRUSTED_PROXIES?.split(",").filter(Boolean) ?? [],
+  secureCookies: process.env.COOKIE_SECURE !== "false",
+});
 await app.listen({ host: process.env.HOST ?? "127.0.0.1", port: Number(process.env.PORT ?? 3000) });
 
 const setupCode = await createAdminAuth(db).issueSetupCode();

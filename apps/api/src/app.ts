@@ -9,9 +9,11 @@ export interface AppOptions {
   db: Db;
   /** Addresses of reverse proxies whose forwarded headers are believed. */
   trustedProxies?: string[];
+  /** Turn off only for a plain-HTTP instance on a private network. */
+  secureCookies?: boolean;
 }
 
-export async function buildApp({ db, trustedProxies = [] }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ db, trustedProxies = [], secureCookies = true }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ trustProxy: trustedProxies.length > 0 ? trustedProxies : false });
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
@@ -20,6 +22,6 @@ export async function buildApp({ db, trustedProxies = [] }: AppOptions): Promise
     await db.query("SELECT 1");
     return { status: "ok" };
   });
-  registerAdminRoutes(app, createAdminAuth(db));
+  registerAdminRoutes(app, createAdminAuth(db), secureCookies);
   return app;
 }
