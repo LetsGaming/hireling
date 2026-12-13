@@ -4,6 +4,7 @@ WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/web ./apps/web
+COPY docs/design-system/tokens.css ./docs/design-system/
 RUN pnpm install --frozen-lockfile --filter "@hireling/web..." \
  && pnpm --filter "@hireling/web..." run build
 

@@ -44,7 +44,7 @@ A pool's role and mark come from the system definition. Two harm pools on one sh
 
 **The note.** A reminder is a cream slip with an `on-note` border, the same in both themes. Nothing else uses `note`.
 
-**Type.** Alegreya carries names, headings, rule text and numbers. Alegreya Sans carries the interface. Both are under the SIL Open Font License and are served by the instance itself, never from a font CDN. All numbers use lining tabular digits (`font-variant-numeric: lining-nums tabular-nums`). Nothing on a phone screen is smaller than 16px. Sizes are written in `rem`, so the browser's text size setting works.
+**Type.** Alegreya carries names, headings, rule text and numbers. Alegreya Sans carries the interface. Both are under the SIL Open Font License and are served by the instance itself, never from a font CDN. All numbers use lining tabular digits (`font-variant-numeric: lining-nums tabular-nums`). Nothing on a phone screen is smaller than 16px. Type sizes in `tokens.css` are in `rem` (the tables give the value at the default 16px), so the browser's text size setting works.
 
 **Ink touches.** Ornament is sparse and drawn in `rule` or `soot`: a double rule under a screen header and a seal for GM only. No textures, no drop caps, no illustrations in the interface. Character portraits from a group's own sheets are content, not ornament.
 

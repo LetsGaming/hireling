@@ -7,13 +7,19 @@
     "build": "vite build",
     "typecheck": "vue-tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "test:layout": "vite build --mode gallery && playwright test",
     "dev": "vite"
   },
   "dependencies": {
+    "@fontsource/alegreya": "5.3.1",
+    "@fontsource/alegreya-sans": "5.3.1",
     "vue": "3.5.47"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@vitejs/plugin-vue": "6.1.1",
+    "@vue/test-utils": "2.6.0",
+    "happy-dom": "21.0.4",
     "vite": "8.4.2",
     "vue-tsc": "3.4.1"
   }

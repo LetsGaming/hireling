@@ -13,5 +13,5 @@ export default tseslint.config(
     languageOptions: { parserOptions: { parser: tseslint.parser }, globals: globals.browser },
   },
   { files: ["apps/web/**/*.ts"], languageOptions: { globals: globals.browser } },
-  { files: ["apps/api/**/*.ts", "scripts/**", "*.js"], languageOptions: { globals: globals.node } },
+  { files: ["apps/api/**/*.ts", "scripts/**", "packages/*/scripts/**", "*.js"], languageOptions: { globals: globals.node } },
 );

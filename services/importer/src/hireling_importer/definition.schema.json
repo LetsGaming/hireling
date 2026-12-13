@@ -1,0 +1,965 @@
+{
+  "type": "object",
+  "required": [
+    "system",
+    "attributes",
+    "skills",
+    "pools",
+    "conditions",
+    "testCategories",
+    "keywords",
+    "abilities",
+    "items",
+    "entityTypes",
+    "entities",
+    "cardFields",
+    "ruleEntries"
+  ],
+  "properties": {
+    "system": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "schemaVersion"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schemaVersion": {
+          "type": "string",
+          "const": "0"
+        }
+      },
+      "additionalProperties": false
+    },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "short": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "attribute"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attribute": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "pools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "scope",
+          "role",
+          "valueWord",
+          "min",
+          "reset"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "entity"
+              },
+              {
+                "type": "string",
+                "const": "party"
+              },
+              {
+                "type": "string",
+                "const": "gm"
+              }
+            ]
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "harm"
+              },
+              {
+                "type": "string",
+                "const": "own"
+              },
+              {
+                "type": "string",
+                "const": "party"
+              },
+              {
+                "type": "string",
+                "const": "gm"
+              }
+            ]
+          },
+          "mark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "slash"
+              },
+              {
+                "type": "string",
+                "const": "cross"
+              }
+            ]
+          },
+          "valueWord": {
+            "type": "string",
+            "minLength": 1
+          },
+          "min": {
+            "type": "integer"
+          },
+          "max": {
+            "type": "integer"
+          },
+          "maxFrom": {
+            "type": "string",
+            "const": "sheet"
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "above",
+                "label"
+              ],
+              "properties": {
+                "above": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ruleEntry": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "reset": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "none"
+              },
+              {
+                "type": "string",
+                "const": "session-start"
+              },
+              {
+                "type": "string",
+                "const": "rest"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "ruleEntry": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "modifiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "target",
+                "value"
+              ],
+              "properties": {
+                "target": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                "value": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "testCategories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "outcomes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attribute": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "picksSkill": {
+            "type": "boolean"
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "passed"
+                },
+                {
+                  "type": "string",
+                  "const": "failed"
+                }
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "keywords": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "abilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "triggers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string"
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "event",
+                "scope",
+                "condition",
+                "type",
+                "text"
+              ],
+              "properties": {
+                "event": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "test",
+                        "on"
+                      ],
+                      "properties": {
+                        "test": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "on": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "declared"
+                            },
+                            {
+                              "type": "string",
+                              "const": "passed"
+                            },
+                            {
+                              "type": "string",
+                              "const": "failed"
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "threshold"
+                      ],
+                      "properties": {
+                        "threshold": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "scope": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "self"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "party"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "range",
+                        "unit"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "const": "ally-aura"
+                        },
+                        "range": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "unit": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "condition": {
+                  "anyOf": [
+                    {
+                      "$defs": {
+                        "Predicate": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "required": [
+                                "all"
+                              ],
+                              "properties": {
+                                "all": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "Predicate"
+                                  },
+                                  "minItems": 1
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "any"
+                              ],
+                              "properties": {
+                                "any": {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "Predicate"
+                                  },
+                                  "minItems": 1
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "not"
+                              ],
+                              "properties": {
+                                "not": {
+                                  "$ref": "Predicate"
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "keyword"
+                              ],
+                              "properties": {
+                                "keyword": {
+                                  "type": "object",
+                                  "required": [
+                                    "subject",
+                                    "has"
+                                  ],
+                                  "properties": {
+                                    "subject": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "const": "owner"
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "actor"
+                                        }
+                                      ]
+                                    },
+                                    "has": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "pool"
+                              ],
+                              "properties": {
+                                "pool": {
+                                  "type": "object",
+                                  "required": [
+                                    "id"
+                                  ],
+                                  "properties": {
+                                    "subject": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "const": "owner"
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "actor"
+                                        }
+                                      ]
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                                    },
+                                    "atLeast": {
+                                      "type": "integer"
+                                    },
+                                    "atMost": {
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "required": [
+                                "attribute"
+                              ],
+                              "properties": {
+                                "attribute": {
+                                  "type": "object",
+                                  "required": [
+                                    "id"
+                                  ],
+                                  "properties": {
+                                    "subject": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "const": "owner"
+                                        },
+                                        {
+                                          "type": "string",
+                                          "const": "actor"
+                                        }
+                                      ]
+                                    },
+                                    "id": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                                    },
+                                    "atLeast": {
+                                      "type": "integer"
+                                    },
+                                    "atMost": {
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "additionalProperties": false
+                                }
+                              },
+                              "additionalProperties": false
+                            }
+                          ],
+                          "$id": "Predicate"
+                        }
+                      },
+                      "$ref": "Predicate"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "informational"
+                    },
+                    {
+                      "type": "string",
+                      "const": "cta"
+                    }
+                  ]
+                },
+                "cost": {
+                  "type": "object",
+                  "required": [
+                    "pool",
+                    "amount"
+                  ],
+                  "properties": {
+                    "pool": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "traits"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "traits": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          "stats": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "entityTypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "attributes",
+          "pools"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "type",
+          "audience",
+          "keywords"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "player"
+              },
+              {
+                "type": "string",
+                "const": "gm"
+              }
+            ]
+          },
+          "attributes": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {
+                "type": "integer"
+              }
+            }
+          },
+          "pools": {
+            "type": "object",
+            "patternProperties": {
+              "^.*$": {
+                "type": "object",
+                "required": [
+                  "max"
+                ],
+                "properties": {
+                  "max": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "cardFields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "text"
+              },
+              {
+                "type": "string",
+                "const": "list"
+              },
+              {
+                "type": "string",
+                "const": "image"
+              },
+              {
+                "type": "string",
+                "const": "intro"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "ruleEntries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "audience",
+          "summary",
+          "edges"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "audience": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "player"
+              },
+              {
+                "type": "string",
+                "const": "gm"
+              }
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageEnd": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "to"
+              ],
+              "properties": {
+                "type": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "reference"
+                    },
+                    {
+                      "type": "string",
+                      "const": "triggers"
+                    },
+                    {
+                      "type": "string",
+                      "const": "prerequisite"
+                    },
+                    {
+                      "type": "string",
+                      "const": "modifies"
+                    }
+                  ]
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

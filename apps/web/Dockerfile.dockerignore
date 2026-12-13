@@ -1,0 +1,9 @@
+# Replaces the root .dockerignore for this image: the build reads the design tokens from docs.
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+docs
+!docs/design-system/tokens.css
+.git
+.claude

@@ -1,0 +1,337 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import AppIcon from "./AppIcon.vue";
+import RoleIcon from "./RoleIcon.vue";
+import type { PoolRowProps } from "./types";
+
+const {
+  label,
+  value,
+  min = 0,
+  max = undefined,
+  role,
+  mark = undefined,
+  valueWord,
+  scopeLabel = undefined,
+  thresholds = [],
+  note = undefined,
+  href = undefined,
+  changed = false,
+  locked = false,
+} = defineProps<PoolRowProps>();
+
+const emit = defineEmits<{
+  step: [delta: -1 | 1];
+  /** `box` is the tapped box counted from 1, or undefined when no single box was hit. */
+  set: [box: number | undefined];
+}>();
+
+const atMin = computed(() => locked || value <= min);
+const atMax = computed(() => locked || (max !== undefined && value >= max));
+const word = computed(() =>
+  [valueWord, ...thresholds.map((threshold) => `${threshold.label} above ${threshold.above}`)].join(", "),
+);
+const limits = computed(() => new Set(thresholds.map((threshold) => threshold.above)));
+
+function pick(event: MouseEvent) {
+  const box = (event.target as Element).closest<HTMLElement>("[data-box]");
+  emit("set", box ? Number(box.dataset.box) : undefined);
+}
+</script>
+
+<template>
+  <li
+    class="pool"
+    :class="[`role-${role}`, { changed, locked }]"
+  >
+    <div class="pool-info">
+      <h2 class="pool-name">
+        <component
+          :is="href ? 'a' : 'span'"
+          class="pool-title"
+          :href="href"
+        >
+          <RoleIcon
+            :role="role"
+            :mark="mark"
+          />{{ label }}
+          <span
+            v-if="scopeLabel"
+            class="pool-scope"
+          >{{ scopeLabel }}</span>
+          <AppIcon
+            v-if="href"
+            name="go"
+            :size="14"
+          />
+        </component>
+      </h2>
+      <p class="pool-value">
+        <span class="pool-figure">
+          <span class="pool-num">{{ value }}</span><span
+            v-if="max !== undefined"
+            class="pool-max"
+          >/{{ max }}</span>
+        </span>
+        {{ " " }}<span class="pool-word">{{ word }}</span>
+      </p>
+    </div>
+    <div class="pool-step">
+      <template v-if="role === 'harm'">
+        <button
+          type="button"
+          class="step-btn"
+          :disabled="atMin"
+          @click="emit('step', -1)"
+        >
+          <AppIcon name="minus" />Heal<span class="sr">{{ ` ${label} by one` }}</span>
+        </button>
+        <button
+          type="button"
+          class="step-btn"
+          :disabled="atMax"
+          @click="emit('step', 1)"
+        >
+          <AppIcon name="plus" />Hurt<span class="sr">{{ `: ${label} by one` }}</span>
+        </button>
+      </template>
+      <template v-else>
+        <button
+          type="button"
+          class="step-btn square"
+          :disabled="atMin"
+          @click="emit('step', -1)"
+        >
+          <AppIcon name="minus" /><span class="sr">{{ `${label}: one less` }}</span>
+        </button>
+        <button
+          type="button"
+          class="step-btn square"
+          :disabled="atMax"
+          @click="emit('step', 1)"
+        >
+          <AppIcon name="plus" /><span class="sr">{{ `${label}: one more` }}</span>
+        </button>
+      </template>
+    </div>
+    <button
+      v-if="max !== undefined"
+      type="button"
+      class="track"
+      :disabled="locked"
+      @click="pick"
+    >
+      <span
+        class="boxes"
+        :class="{ cross: mark === 'cross' }"
+        aria-hidden="true"
+      >
+        <span
+          v-for="n in max"
+          :key="n"
+          class="box"
+          :class="{ on: n <= value, limit: limits.has(n) }"
+          :data-box="n"
+        />
+      </span>
+      <span class="sr">{{ `Set ${label}, now ${value} of ${max}` }}</span>
+    </button>
+    <p
+      v-if="note"
+      class="pool-note"
+    >
+      <AppIcon
+        name="down"
+        :size="16"
+      />{{ note }}
+    </p>
+  </li>
+</template>
+
+<style>
+.pool {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-top: var(--space-1);
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+}
+.pool.changed {
+  background: var(--paper-raised);
+  outline: 2px solid var(--ink);
+  border-radius: var(--radius-sheet);
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+.pool-info {
+  flex: 1 1 7.5rem;
+  min-width: 0;
+}
+.pool-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font: 700 1.0625rem/1.4 var(--font-sans);
+}
+.pool-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The link is 44px high and overlaps the value below it, so it must paint above it. */
+a.pool-title {
+  position: relative;
+  z-index: 1;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding-block: 10px;
+  margin: -4px 0 -16px;
+  color: inherit;
+  text-decoration: none;
+}
+.pool-scope {
+  font-weight: 400;
+}
+.pool-value {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1;
+}
+.pool-figure {
+  white-space: nowrap;
+}
+.pool-num {
+  font-size: 2.5rem;
+}
+.pool-max {
+  font-size: 1.5rem;
+  color: var(--soot);
+}
+.pool-word {
+  font: 500 1rem/1 var(--font-sans);
+  color: var(--soot);
+}
+.pool-note {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+  color: var(--soot);
+}
+.pool-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 4.75rem;
+  min-height: 3rem;
+  padding: 0 var(--space-2);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  font-weight: 700;
+}
+.step-btn.square {
+  min-width: 3rem;
+}
+.step-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+.step-btn:active:not(:disabled) {
+  background: var(--paper-sunken);
+}
+.track {
+  display: flex;
+  flex: 0 0 100%;
+  justify-content: flex-start;
+  align-items: center;
+  min-height: 3rem;
+  max-width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.track:disabled {
+  opacity: 0.55;
+}
+.role-harm .pool-name,
+.role-harm .boxes {
+  color: var(--wound);
+}
+.role-own .pool-name,
+.role-own .boxes {
+  color: var(--resource);
+}
+.role-party .pool-name,
+.role-party .boxes {
+  color: var(--party);
+}
+.role-gm .pool-name,
+.role-gm .boxes {
+  color: var(--gm);
+}
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.box {
+  width: var(--pool-box);
+  height: var(--pool-box);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-sheet);
+}
+.box.limit {
+  margin-right: var(--space-2);
+  box-shadow: 7px 0 0 -3px var(--ink);
+}
+.role-party .box {
+  border-radius: var(--radius-pill);
+}
+.role-gm .box {
+  transform: rotate(45deg) scale(0.76);
+}
+.role-harm .box.on {
+  border-color: currentColor;
+  background:
+    linear-gradient(to top left, transparent calc(50% - 3px), currentColor calc(50% - 2px), currentColor calc(50% + 2px), transparent calc(50% + 3px)),
+    color-mix(in srgb, currentColor 24%, transparent);
+}
+.role-harm .cross .box.on {
+  background:
+    linear-gradient(to top left, transparent calc(50% - 2px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 2px)),
+    linear-gradient(to top right, transparent calc(50% - 2px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 2px)),
+    color-mix(in srgb, currentColor 24%, transparent);
+}
+.role-own .box.on,
+.role-party .box.on,
+.role-gm .box.on {
+  border-color: currentColor;
+  background: currentColor;
+}
+@media (forced-colors: active) {
+  /* Keeps the fill, both harm marks and the threshold, which the system palette would drop. */
+  .pool .boxes {
+    color: CanvasText;
+  }
+  .pool .box {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+  .pool .box.limit {
+    box-shadow: 7px 0 0 -3px CanvasText;
+  }
+}
+</style>

@@ -1,8 +1,21 @@
 import { buildApp } from "./app.js";
+import { createAdminAuth } from "./auth/admin.js";
+import { connectPostgres } from "./db/db.js";
+import { migrate } from "./db/migrations.js";
 
-const app = buildApp();
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is not set.");
+
+const db = connectPostgres(databaseUrl);
+await migrate(db);
+
+const app = await buildApp({ db, trustedProxies: process.env.TRUSTED_PROXIES?.split(",").filter(Boolean) ?? [] });
 await app.listen({ host: process.env.HOST ?? "127.0.0.1", port: Number(process.env.PORT ?? 3000) });
 
+const setupCode = await createAdminAuth(db).issueSetupCode();
+// Printed on purpose: reading the server log is how the operator proves ownership of a new instance.
+if (setupCode) console.log(`No admin yet. One-time setup code: ${setupCode}`);
+
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => void app.close());
+  process.once(signal, () => void app.close().then(() => db.close()));
 }

@@ -9,6 +9,15 @@ permissions:
 jobs:
   typescript:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -22,6 +31,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - name: API tests against a real PostgreSQL server
+        run: pnpm --filter @hireling/api test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+      - run: pnpm --filter @hireling/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @hireling/web test:layout
 
   python:
     runs-on: ubuntu-latest

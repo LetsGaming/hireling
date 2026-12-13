@@ -1,0 +1,30 @@
+export const ICONS = {
+  harm: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M6 18 18 6"/>',
+  "harm-cross": '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M6 18 18 6M6 6l12 12"/>',
+  own: '<rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor"/>',
+  party: '<circle cx="12" cy="12" r="8" fill="currentColor"/>',
+  gm: '<path d="M12 3 21 12 12 21 3 12Z"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
+  ok: '<path d="m5 13 5 5L20 7"/>',
+  no: '<path d="M6 6l12 12M18 6 6 18"/>',
+  offline: '<path d="M7 18h10a4 4 0 0 0 1-8 6 6 0 0 0-10-3M4 4l16 16"/>',
+  ban: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  paper: '<path d="M6 3h9l3 3v15H6Z"/><path d="M15 3v3h3"/>',
+  shield: '<path d="M12 3 20 6v6c0 5-4 8-8 9-4-1-8-4-8-9V6Z"/>',
+  down: '<path d="M12 4v13M6 12l6 6 6-6"/>',
+  note: '<path d="M5 4h14v12l-4 4H5Z"/><path d="M15 20v-4h4"/>',
+  sheet: '<path d="M6 3h12v18H6Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  people:
+    '<circle cx="9" cy="9" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 6a3 3 0 0 1 0 6M18 14c2 1 3 3 3 6"/>',
+  book: '<path d="M12 6c-2-2-5-2-8-1v14c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1Zm0 0v14"/>',
+  log: '<path d="M5 4h14v16H5Z"/><path d="M9 4v16M12 9h4M12 13h4"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  dot: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+  go: '<path d="M9 5l7 7-7 7"/>',
+  undo: '<path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/>',
+} as const;
+
+export type IconName = keyof typeof ICONS;

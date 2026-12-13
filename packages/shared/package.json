@@ -12,13 +12,15 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate": "pnpm run build && node scripts/export-schema.mjs && openapi-typescript ../../services/importer/openapi.json -o src/importer-api.ts"
   },
   "dependencies": {
     "ajv": "8.20.0",
     "typebox": "1.4.9"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5"
+    "@types/node": "^24.19.5",
+    "openapi-typescript": "7.13.0"
   }
 }

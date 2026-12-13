@@ -1,0 +1,146 @@
+<script setup lang="ts">
+import { useId, watch } from "vue";
+import AppIcon from "./AppIcon.vue";
+import type { SlipAnswer } from "./types";
+
+const {
+  title,
+  text,
+  emphasis = undefined,
+  answers = [],
+  position = undefined,
+  laterLabel = "Later",
+  guardMs = 400,
+} = defineProps<{
+  title: string;
+  text: string;
+  emphasis?: string | undefined;
+  /** The first answer is the filled button. */
+  answers?: SlipAnswer[];
+  /** For example "1 of 2". */
+  position?: string | undefined;
+  laterLabel?: string;
+  /** Taps are ignored for this long after a new reminder appears. */
+  guardMs?: number;
+}>();
+
+const emit = defineEmits<{ answer: [id: string]; later: [] }>();
+const heading = useId();
+
+let shownAt = performance.now();
+watch(
+  () => `${title}\n${emphasis}\n${text}`,
+  () => (shownAt = performance.now()),
+);
+
+/** A keyboard activation has `detail` 0 and cannot be a stray tap. */
+const stray = (event: MouseEvent) => event.detail > 0 && performance.now() - shownAt < guardMs;
+
+function answer(id: string, event: MouseEvent) {
+  if (!stray(event)) emit("answer", id);
+}
+function later(event: MouseEvent) {
+  if (!stray(event)) emit("later");
+}
+</script>
+
+<template>
+  <section
+    class="slip"
+    :aria-labelledby="heading"
+  >
+    <div class="slip-head">
+      <AppIcon name="note" />
+      <h2 :id="heading">
+        {{ title }}
+      </h2>
+      <span v-if="position">{{ position }}</span>
+      <button
+        type="button"
+        class="link"
+        @click="later"
+      >
+        {{ laterLabel }}
+      </button>
+    </div>
+    <p><b v-if="emphasis">{{ emphasis }}</b> {{ text }}</p>
+    <div
+      v-if="answers.length"
+      class="slip-answers"
+    >
+      <button
+        v-for="(option, index) in answers"
+        :key="option.id"
+        type="button"
+        class="btn"
+        :class="index === 0 ? 'solid' : 'line'"
+        @click="answer(option.id, $event)"
+      >
+        {{ option.label }}
+      </button>
+    </div>
+  </section>
+</template>
+
+<style>
+.slip {
+  background: var(--note);
+  color: var(--on-note);
+  border: 2px solid var(--on-note);
+  border-radius: 4px;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  box-shadow: var(--shadow-lift);
+  overflow-wrap: anywhere;
+  animation: slip-rise 0.18s ease-out;
+}
+@keyframes slip-rise {
+  from {
+    transform: translateY(16px);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slip {
+    animation: none;
+  }
+}
+.slip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.slip-head h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.slip .link {
+  color: var(--on-note);
+}
+.slip p {
+  margin-bottom: 10px;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+}
+.slip :focus-visible {
+  outline-color: var(--on-note);
+}
+.slip-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.slip-answers .btn {
+  flex: 1 1 8rem;
+}
+.slip .btn.solid {
+  background: var(--on-note);
+  color: var(--note);
+}
+.slip .btn.line {
+  border-color: var(--on-note);
+  color: var(--on-note);
+}
+</style>

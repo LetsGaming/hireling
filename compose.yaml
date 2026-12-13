@@ -23,6 +23,8 @@ services:
     environment:
       DATABASE_URL: postgres://hireling:${POSTGRES_PASSWORD:-hireling-dev}@postgres:5432/hireling
       IMPORTER_URL: http://importer:8000
+      # The web container is the only client, over the private compose network.
+      TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
     depends_on:
       postgres:
         condition: service_healthy

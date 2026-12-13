@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { useId } from "vue";
+
+const {
+  title,
+  subtitle = undefined,
+  announcement = "",
+  skipLabel = "Go to the new message",
+  anchorBottom = true,
+} = defineProps<{
+  title: string;
+  subtitle?: string | undefined;
+  /** Read out by screen readers when it changes. */
+  announcement?: string;
+  skipLabel?: string;
+  /** Keeps the content next to the thumb, at the bottom of the screen. */
+  anchorBottom?: boolean;
+}>();
+
+const panel = useId();
+</script>
+
+<template>
+  <div class="screen">
+    <p
+      class="sr"
+      role="status"
+    >
+      {{ announcement }}
+    </p>
+    <a
+      v-if="$slots.overlay"
+      class="skip"
+      :href="`#${panel}`"
+    >{{ skipLabel }}</a>
+    <header class="screen-head">
+      <slot name="back" />
+      <div class="screen-titles">
+        <h1>{{ title }}</h1>
+        <p
+          v-if="subtitle"
+          class="sub"
+        >
+          {{ subtitle }}
+        </p>
+      </div>
+      <slot name="status" />
+    </header>
+    <main class="screen-main">
+      <div
+        v-if="anchorBottom"
+        class="screen-grow"
+      />
+      <slot />
+    </main>
+    <div class="screen-foot">
+      <div
+        class="dockwrap"
+        :class="{ covered: $slots.overlay }"
+      >
+        <slot name="dock" />
+        <div
+          v-if="$slots.overlay"
+          :id="panel"
+          class="over"
+          tabindex="-1"
+        >
+          <slot name="overlay" />
+        </div>
+      </div>
+      <slot name="nav" />
+    </div>
+  </div>
+</template>
+
+<style>
+.screen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 30rem;
+  margin: 0 auto;
+  background: radial-gradient(120% 55% at 50% 100%, var(--lantern-pool), transparent 70%);
+}
+.screen-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4) var(--space-2);
+  border-bottom: 3px double var(--rule);
+}
+.screen-titles {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.screen-main {
+  /* Keeps the raised pool name links below the dock and the panel. */
+  isolation: isolate;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 var(--space-4) var(--space-3);
+}
+.screen-main > * {
+  flex: none;
+}
+.screen-main > .screen-grow {
+  flex: 1 0 0;
+}
+.screen-foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--paper);
+}
+html:has(.screen) {
+  scroll-padding-bottom: 12rem;
+}
+html:has(.over) {
+  scroll-padding-bottom: 20rem;
+}
+.dockwrap {
+  position: relative;
+}
+/* Hidden, not removed: the dock keeps its height, so nothing above it moves. */
+.dockwrap.covered > .dock {
+  visibility: hidden;
+}
+.over {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 60dvh;
+  overflow: auto;
+  padding: 10px var(--space-4);
+  background: var(--paper-raised);
+  border-top: 1px solid var(--rule);
+}
+.skip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.skip:focus {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  padding: var(--space-3) var(--space-4);
+}
+/* Room to scroll the last rows above the panel. */
+.screen:has(.over) {
+  min-height: calc(100dvh + 8rem);
+}
+.screen:has(.over) .screen-main::after {
+  content: "";
+  flex: none;
+  height: 8rem;
+}
+/* 38em exceeds 609px only with enlarged text. */
+@media (min-height: 609px) and (max-height: 38em) {
+  .screen-foot {
+    position: static;
+  }
+  .over {
+    position: fixed;
+    max-height: 75dvh;
+  }
+  .screen:has(.over) {
+    padding-bottom: 75dvh;
+    min-height: calc(175dvh + 8rem);
+  }
+}
+@media (max-height: 19em) {
+  .screen-foot {
+    position: static;
+  }
+  .over {
+    position: fixed;
+    max-height: 75dvh;
+  }
+  .screen:has(.over) {
+    padding-bottom: 75dvh;
+    min-height: calc(175dvh + 8rem);
+  }
+}
+@media (max-height: 600px) {
+  .screen-foot:has(.bottom-nav) {
+    bottom: -3.75rem;
+  }
+}
+</style>
