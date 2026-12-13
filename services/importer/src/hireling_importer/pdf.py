@@ -105,7 +105,6 @@ _FILTERS = {
     "/LZWDecode",
     "/RunLengthDecode",
     "/CCITTFaxDecode",
-    "/JBIG2Decode",
     "/ASCII85Decode",
     "/ASCIIHexDecode",
 }
@@ -148,7 +147,9 @@ def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
     # Every picture of the file, not only those the page lists: they can be drawn indirectly.
     try:
         for xref in range(1, document.xref_length()):
-            if document.xref_get_key(xref, "Subtype") == ("name", "/Image"):
+            kind, value = document.xref_get_key(xref, "Subtype")
+            # A subtype given by reference could name anything, a picture included.
+            if kind == "xref" or value == "/Image":
                 _check_size(document, xref)
     except OversizedImage:
         return []

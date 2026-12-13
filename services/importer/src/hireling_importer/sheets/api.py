@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 
 from ..contract import Profile, SheetImport
+from ..isolation import run_isolated
 from . import IMPORTERS, SheetError, load_sheet_profile, read_sheets, shipped_sheet_profiles
 from .assemble import Definition, character
 
@@ -14,6 +15,11 @@ MAX_DEFINITION = 30 * 1024 * 1024
 
 log = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def _parse(data: bytes, profile, system: Definition) -> SheetImport:
+    """Runs in a child process."""
+    return SheetImport(characters=[character(sheet, system) for sheet in read_sheets(data, profile)])
 
 
 @router.get("/sheet-profiles")
@@ -49,12 +55,9 @@ def import_sheets(
         # The reason would quote the definition, which holds book text.
         raise HTTPException(422, "The system definition could not be read.") from None
 
-    def run() -> SheetImport:
-        return SheetImport(characters=[character(sheet, system) for sheet in read_sheets(data, loaded)])
-
     try:
         # PyMuPDF is not thread safe, so this shares the one worker with book imports.
-        return request.app.state.jobs.worker.submit(run).result()
+        return request.app.state.jobs.worker.submit(run_isolated, _parse, data, loaded, system).result()
     except SheetError:
         raise HTTPException(422, "This PDF does not match the sheet profile.") from None
     except Exception as failure:  # The message of a parser error can quote the sheet.

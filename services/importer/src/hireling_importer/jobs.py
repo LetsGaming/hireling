@@ -10,12 +10,14 @@ import shutil
 import tempfile
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from typing import BinaryIO
 
 from . import player_edition
 from .contract import Draft, Job, JobStatus, Step
 from .draft import STEPS, build_draft
+from .isolation import run_isolated
 from .profile import load_profile
 
 MAX_UPLOAD = 150 * 1024 * 1024
@@ -57,6 +59,27 @@ def _store(upload: BinaryIO, target: Path) -> None:
             out.write(chunk)
     if size == 0:
         raise UploadError(415, "The file is not a PDF.")
+
+
+def _progress(directory: Path, name: str) -> None:
+    state = directory / "job.json"
+    if not state.is_file():
+        return
+    job = Job.model_validate_json(state.read_text(encoding="utf-8"))
+    for step in job.steps:
+        if step.state == JobStatus.running:
+            step.state = JobStatus.done
+        if step.id == name:
+            step.state = JobStatus.running
+    _write(state, job.model_dump_json())
+
+
+def _parse(directory: Path, profile_name: str) -> None:
+    """Runs in a child process: reads the book and writes the draft and the player edition."""
+    profile = load_profile(profile_name)
+    draft = build_draft(directory / "source.pdf", profile, partial(_progress, directory))
+    player_edition.build(directory / "source.pdf", profile, directory / "players.pdf")
+    _write(directory / "draft.json", draft.model_dump_json())
 
 
 class Jobs:
@@ -133,27 +156,17 @@ class Jobs:
             shutil.rmtree(directory, ignore_errors=True)
             return
 
-        def progress(name: str) -> None:
-            for step in job.steps:
-                if step.state == JobStatus.running:
-                    step.state = JobStatus.done
-                if step.id == name:
-                    step.state = JobStatus.running
-            if self.get(job_id):
-                self._save(job)
-
         try:
             job.status = JobStatus.running
             self._save(job)
-            profile = load_profile(job.profile)
-            draft = build_draft(directory / "source.pdf", profile, progress)
-            player_edition.build(directory / "source.pdf", profile, directory / "players.pdf")
-            _write(directory / "draft.json", draft.model_dump_json())
+            run_isolated(_parse, directory, job.profile)
             error = None
-        except Exception as failure:  # Any parser failure must end the job, not the worker.
+        except Exception as failure:  # Any parser failure, or the death of its process, ends the job.
             # The message of a parser error can quote the book, so only its type is kept.
             log.error("import %s failed: %s", job_id, type(failure).__name__)
             error = "The book could not be read with this profile."
+        # The child recorded how far it got.
+        job = self.get(job_id) or job
         if self.get(job_id):
             self._finish(job, error)
         else:

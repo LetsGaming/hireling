@@ -192,7 +192,7 @@ def test_a_parser_failure_says_nothing_about_the_file(client, monkeypatch, caplo
     def fail(*_):
         raise RuntimeError("private words")
 
-    monkeypatch.setattr("hireling_importer.sheets.api.read_sheets", fail)
+    monkeypatch.setattr("hireling_importer.sheets.api.run_isolated", fail)
     response = post(client, SHEETS.read_bytes())
     assert response.status_code == 422
     assert "private words" not in response.text + caplog.text
