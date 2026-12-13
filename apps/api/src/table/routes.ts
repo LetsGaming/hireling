@@ -114,13 +114,30 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     },
   );
 
-  app.post<{ Body: { pin: string } }>(
+  app.post<{ Body: { pin: string; current?: string } }>(
     "/api/table/pin",
-    { ...STRICT, ...body(["pin"], { pin: { type: "string", minLength: 6, maxLength: 20 } }) },
+    {
+      ...STRICT,
+      ...body(["pin"], {
+        pin: { type: "string", minLength: 6, maxLength: 20 },
+        current: { type: "string", maxLength: 20 },
+      }),
+    },
     async (request, reply) => {
       const device = await seated(request, reply);
       if (!device) return reply;
-      await tables.setPin(device, request.body.pin);
+      await tables.setPin(device, request.body.pin, request.body.current);
+      return reply.code(204).send();
+    },
+  );
+
+  app.post<{ Body: { character: string } }>(
+    "/api/table/pin/reset",
+    { ...STRICT, ...body(["character"], { character: { type: "string", format: "uuid" } }) },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      if (!device) return reply;
+      await tables.resetPin(device, request.body.character, await auth.isSession(request.cookies[ADMIN_COOKIE]));
       return reply.code(204).send();
     },
   );

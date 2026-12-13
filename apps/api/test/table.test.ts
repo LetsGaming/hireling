@@ -217,3 +217,20 @@ test("a PIN is set by whoever holds the seat, never silently dropped", async () 
   expect((await lobby(second)).characters[0].pin).toBe(true);
   expect((await claim(second, { character, takeOver: true })).statusCode).toBe(403);
 });
+
+test("changing a PIN needs the old one, and the table's owner can reset it", async () => {
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  const lobby = (await app.inject({ url: "/api/table", headers: { cookie: owner } })).json();
+  const character = lobby.characters[0].id as string;
+  expect((await post("/api/table/pin", { pin: "123456" }, player)).statusCode).toBe(204);
+  expect((await post("/api/table/pin", { pin: "999999" }, player)).statusCode).toBe(403);
+  expect((await post("/api/table/pin", { pin: "999999", current: "000000" }, player)).statusCode).toBe(403);
+  expect((await post("/api/table/pin", { pin: "999999", current: "123456" }, player)).statusCode).toBe(204);
+
+  const stranger = await join(roomCode);
+  expect((await post("/api/table/pin/reset", { character }, stranger)).statusCode).toBe(403);
+  expect((await post("/api/table/pin/reset", { character }, owner)).statusCode).toBe(204);
+  expect((await claim(stranger, { character, takeOver: true })).statusCode).toBe(204);
+});

@@ -282,12 +282,39 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       }
     },
 
-    async setPin(device: Device, pin: string): Promise<void> {
-      if (!device.seatId) throw new TableError("not-allowed");
-      await db.query("UPDATE seats SET pin_hash = $2, failed_count = 0, locked_until = NULL WHERE id = $1", [
-        device.seatId,
-        await hashPassword(pin),
-      ]);
+    async setPin(device: Device, pin: string, current?: string): Promise<void> {
+      const seatId = device.seatId;
+      if (!seatId) throw new TableError("not-allowed");
+      // Counts failures and locks like any other PIN check. Passes when no PIN is set yet.
+      await checkPin(seatId, current);
+      const hash = await hashPassword(pin);
+      // Only while this device still holds the seat: it may have been taken over meanwhile.
+      const written = await db.query(
+        `UPDATE seats SET pin_hash = $2, failed_count = 0, locked_until = NULL
+         WHERE id = $1 AND EXISTS (SELECT 1 FROM devices WHERE token_hash = $3 AND seat_id = $1) RETURNING 1`,
+        [seatId, hash, device.tokenHash],
+      );
+      if (written.rows.length === 0) throw new TableError("not-allowed");
+    },
+
+    /** Recovery for a forgotten PIN, or one set by the wrong person. */
+    async resetPin(device: Device, character: string, admin: boolean): Promise<void> {
+      const allowed =
+        admin ||
+        (
+          await db.query(
+            `SELECT 1 FROM campaigns WHERE id = $1 AND owner_device = $2
+             UNION SELECT 1 FROM seats WHERE id = $3 AND campaign_id = $1 AND kind = 'gm'`,
+            [device.campaignId, device.tokenHash, device.seatId],
+          )
+        ).rows.length > 0;
+      if (!allowed) throw new TableError("not-allowed");
+      const reset = await db.query(
+        `UPDATE seats SET pin_hash = NULL, failed_count = 0, locked_until = NULL
+         WHERE campaign_id = $1 AND character_id = $2 RETURNING 1`,
+        [device.campaignId, character],
+      );
+      if (reset.rows.length === 0) throw new TableError("not-found");
     },
 
     async leave(device: Device): Promise<void> {
