@@ -134,6 +134,12 @@ test("a manual edit survives a second import of the same system", async () => {
   });
 });
 
+test("the admin, and only the admin, can open the uploaded book", async () => {
+  const base = await imported();
+  expect((await call("GET", `${base}/book`)).body).toBe("%PDF-1.7 test");
+  expect((await app.inject(`${base}/book`)).statusCode).toBe(401);
+});
+
 test("unknown jobs and entries are not found", async () => {
   expect((await call("GET", "/api/admin/imports/nope")).statusCode).toBe(404);
   const base = await imported();

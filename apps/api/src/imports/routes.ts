@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Transform } from "node:stream";
@@ -110,6 +110,15 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     }
     const counts = row.status === "done" ? await review.counts(row.id) : null;
     return { id: row.id, profile: row.profile, status: row.status, error: row.error, steps: row.steps, counts };
+  });
+
+  // For the reviewer to check an entry against its page. Admin only: it holds the GM chapters.
+  app.get<{ Params: { id: string } }>("/api/admin/imports/:id/book", async (request, reply) => {
+    const { rows } = await db.query<{ path: string }>("SELECT path FROM import_jobs WHERE id::text = $1", [
+      request.params.id,
+    ]);
+    if (!rows[0]) throw new UnknownEntryError(request.params.id);
+    return reply.type("application/pdf").header("cache-control", "private, no-store").send(createReadStream(rows[0].path));
   });
 
   app.get<{
