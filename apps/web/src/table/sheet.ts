@@ -1,0 +1,97 @@
+import type { CharacterView, ConditionInstance, PublicDefinition, ShareAudience, SessionView, Lobby } from "@hireling/shared";
+import type { PoolListItem } from "../components/types";
+
+type Pool = PublicDefinition["pools"][number];
+
+const SCOPE_LABEL: Partial<Record<Pool["scope"], string>> = { party: "party", gm: "GM only" };
+
+export const signed = (value: number): string => (value < 0 ? `−${-value}` : `+${value}`);
+
+/** The rows of the pools a viewer holds, in the order the system lists them. */
+export function poolItems(
+  definition: PublicDefinition,
+  pools: Record<string, { value: number; max: number }>,
+  { scopes, locked = false, changed = [], owner = "" }: { scopes: Pool["scope"][]; locked?: boolean; changed?: string[]; owner?: string },
+): PoolListItem[] {
+  return definition.pools.flatMap((pool) => {
+    const held = Object.hasOwn(pools, pool.id) && scopes.includes(pool.scope) ? pools[pool.id] : undefined;
+    if (!held) return [];
+    const over = pool.thresholds?.filter((t) => held.value > t.above).at(-1);
+    const note =
+      pool.role === "harm" && held.value >= held.max
+        ? "Full. Hurt is at its limit."
+        : over
+          ? `${over.label}. Above ${over.above}.`
+          : undefined;
+    return [
+      {
+        id: pool.id,
+        label: pool.label,
+        value: held.value,
+        max: held.max,
+        role: pool.role,
+        mark: pool.mark,
+        valueWord: pool.valueWord,
+        scopeLabel: SCOPE_LABEL[pool.scope],
+        thresholds: pool.thresholds,
+        note,
+        changed: changed.includes(`${owner}:${pool.id}`),
+        locked,
+      },
+    ];
+  });
+}
+
+/** The pool, its new value and what the value counts. */
+export const poolDone = (row: PoolListItem, next: number): string =>
+  `${row.label} now ${next} of ${row.max ?? next} ${row.valueWord}`;
+
+/** The name of a condition and what it does, in the system's words. */
+export function conditionName(definition: PublicDefinition | null, held: ConditionInstance): string {
+  if (held.text) return held.text;
+  const condition = definition?.conditions.find((c) => c.id === held.condition);
+  if (!condition) return "Condition";
+  const effects = (condition.modifiers ?? []).map((m) => {
+    const target = definition?.attributes.find((a) => a.id === m.target)?.label;
+    return target ? `${signed(m.value)} ${target}` : "";
+  });
+  return [condition.label, ...effects.filter(Boolean)].join(" ");
+}
+
+export interface Person {
+  seat: string;
+  name: string;
+}
+
+/** The other people at the table who can be named as readers, by their character. */
+export function people(view: SessionView | null): Person[] {
+  return (view?.characters ?? []).flatMap((c) => (c.seat && c.seat !== view?.me.seat ? [{ seat: c.seat, name: c.name }] : []));
+}
+
+export function audienceName(audience: ShareAudience, names: Person[]): string {
+  if (audience === "owner") return "Only you";
+  if (audience === "party") return "Party";
+  return audience.map((seat) => names.find((p) => p.seat === seat)?.name ?? "GM").join(", ");
+}
+
+export const playerName = (lobby: Lobby | null, character: string): string | null =>
+  lobby?.characters.find((c) => c.id === character)?.heldBy ?? null;
+
+/** The short text shown under a character's name: the first text field of the card. */
+export function tagline(definition: PublicDefinition | null, character: Pick<CharacterView, "fields">): string {
+  const field = definition?.cardFields.find((f) => f.kind === "text" && character.fields[f.id]);
+  return field ? [character.fields[field.id]].flat().join(", ") : "";
+}
+
+export const SECTION_LABELS: Record<string, string> = {
+  intro: "Introduction",
+  attributes: "Attributes",
+  abilities: "Abilities",
+  items: "Items",
+  background: "Background",
+};
+
+export function sectionLabel(definition: PublicDefinition | null, section: string): string {
+  if (!section.startsWith("pool:")) return SECTION_LABELS[section] ?? section;
+  return definition?.pools.find((pool) => `pool:${pool.id}` === section)?.label ?? section.slice(5);
+}

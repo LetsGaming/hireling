@@ -1,0 +1,16 @@
+import type { Target } from "@hireling/shared";
+import type { PoolListItem } from "../components/types";
+import { poolDone } from "./sheet";
+import type { SessionStore } from "./store";
+
+export function changePool(store: SessionStore, target: Target, row: PoolListItem, delta: number): void {
+  if (!delta) return;
+  const short = `${row.label} ${delta < 0 ? "−" : "+"}${Math.abs(delta)}`;
+  store.send({ type: "pool.change", target, pool: row.id, delta }, { done: poolDone(row, row.value + delta), short });
+}
+
+/** Tapping a box sets the value to it; tapping the last filled box empties it. */
+export function deltaFor(value: number, box: number | undefined): number {
+  if (box === undefined) return 0;
+  return (box === value ? box - 1 : box) - value;
+}

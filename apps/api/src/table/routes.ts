@@ -47,6 +47,13 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     return device;
   }
 
+  app.get("/api/systems", () => tables.systems());
+
+  app.get("/api/table/definition", async (request, reply) => {
+    const device = await seated(request, reply);
+    return device ? tables.definition(device) : reply;
+  });
+
   app.post("/api/admin/invites", { preHandler: requireAdmin(auth) }, async () => ({
     invite: await tables.createInvite(),
   }));

@@ -1,0 +1,187 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import TableScreen from "../TableScreen.vue";
+import { tableApi, words } from "../api";
+import { canKeepAwake, device } from "../device";
+import { useSession } from "../session";
+
+const PIN_LENGTH = 6;
+const store = useSession();
+
+const gm = computed(() => store.view?.me.kind === "gm");
+const mine = computed(() => store.view?.characters.find((c) => c.mine));
+const hasPin = computed(() => store.lobby?.characters.find((c) => c.mine)?.pin ?? false);
+const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
+
+const current = ref("");
+const pin = ref("");
+const again = ref("");
+const message = ref("");
+const busy = ref(false);
+
+function showIntro(on: boolean) {
+  store.send(
+    { type: "share.set", section: "intro", audience: on ? "party" : "owner" },
+    { done: on ? "Introduction shown" : "Introduction hidden", short: "Introduction" },
+  );
+}
+
+async function setPin() {
+  message.value =
+    pin.value.length < PIN_LENGTH
+      ? `Use at least ${PIN_LENGTH} characters.`
+      : pin.value === again.value
+        ? ""
+        : "The two PINs do not match.";
+  if (message.value) return;
+  busy.value = true;
+  try {
+    await tableApi.setPin(pin.value, current.value);
+    current.value = pin.value = again.value = "";
+    message.value = "PIN set.";
+    store.reload();
+  } catch (error) {
+    message.value = words(error);
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <TableScreen
+    title="Settings"
+    :subtitle="mine ? `This phone, ${mine.name}` : 'This device'"
+    :anchor-bottom="false"
+  >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        :to="gm ? '/gm' : '/play'"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">{{ gm ? "Back to the table" : "Back to sheet" }}</span>
+      </RouterLink>
+    </template>
+
+    <label class="setting">
+      <span><b>Keep the screen on</b><br><span class="sub">{{
+        canKeepAwake() ? "So reminders are seen." : "Needs a secure connection and a browser that can do it."
+      }}</span></span>
+      <input
+        v-model="device.keepAwake"
+        type="checkbox"
+        class="tick"
+        :disabled="!canKeepAwake()"
+      >
+    </label>
+    <label
+      v-if="mine"
+      class="setting"
+    >
+      <span><b>Show my introduction</b><br><span class="sub">{{
+        store.online ? "Others see it on your character card." : "Changing this needs a connection."
+      }}</span></span>
+      <input
+        type="checkbox"
+        class="tick"
+        :checked="introShown"
+        :disabled="!store.online"
+        @change="showIntro(($event.target as HTMLInputElement).checked)"
+      >
+    </label>
+    <label class="field gap">
+      Colours
+      <select v-model="device.theme">
+        <option value="system">Follow this phone</option>
+        <option value="dark">Tavern night</option>
+        <option value="light">Tavern day</option>
+      </select>
+    </label>
+
+    <form
+      class="form gap"
+      novalidate
+      @submit.prevent="setPin"
+    >
+      <label
+        v-if="hasPin"
+        class="field"
+      >
+        Current PIN
+        <input
+          v-model="current"
+          type="password"
+          inputmode="numeric"
+          maxlength="20"
+          autocomplete="current-password"
+        >
+      </label>
+      <label class="field">
+        New PIN, {{ PIN_LENGTH }} digits or more
+        <input
+          v-model="pin"
+          type="password"
+          inputmode="numeric"
+          maxlength="20"
+          autocomplete="new-password"
+        >
+      </label>
+      <label class="field">
+        New PIN again
+        <input
+          v-model="again"
+          type="password"
+          inputmode="numeric"
+          maxlength="20"
+          autocomplete="new-password"
+        >
+      </label>
+      <button
+        type="submit"
+        class="btn line"
+        :disabled="busy || !store.online"
+      >
+        {{ hasPin ? "Change PIN" : "Set PIN" }}
+      </button>
+      <p role="status">
+        {{ message }}
+      </p>
+      <p class="sub">
+        {{ hasPin ? "A PIN is set." : "No PIN set." }} The admin can reset a forgotten one.
+      </p>
+    </form>
+
+    <template #action>
+      <RouterLink
+        class="btn line"
+        to="/leave"
+      >
+        {{ gm ? "Leave the GM seat" : "Leave this character" }}
+      </RouterLink>
+    </template>
+  </TableScreen>
+</template>
+
+<style>
+.setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.setting > span {
+  min-width: 0;
+}
+.gap {
+  margin-top: var(--space-4);
+}
+</style>

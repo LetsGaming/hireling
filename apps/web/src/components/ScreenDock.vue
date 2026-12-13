@@ -3,7 +3,10 @@
     <div class="dock-status">
       <slot name="status" />
     </div>
-    <div class="dock-action">
+    <div
+      v-if="$slots.default"
+      class="dock-action"
+    >
       <slot />
     </div>
   </div>

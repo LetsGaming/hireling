@@ -6,7 +6,8 @@ const port = 4317;
 export default defineConfig({
   testDir: "layout",
   forbidOnly: !!process.env.CI,
-  use: { baseURL: `http://localhost:${port}`, ...(channel ? { channel } : {}) },
+  // The mocked server answers requests; a service worker would answer some of them first.
+  use: { baseURL: `http://localhost:${port}`, serviceWorkers: "block", ...(channel ? { channel } : {}) },
   webServer: {
     command: `vite preview --mode gallery --port ${port} --strictPort`,
     url: `http://localhost:${port}/gallery.html`,

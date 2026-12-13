@@ -1,0 +1,395 @@
+<script setup lang="ts">
+import type { Lobby, PublicDefinition } from "@hireling/shared";
+import { computed, onMounted, reactive, ref, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import ProblemNote from "../../admin/ProblemNote.vue";
+import AppIcon from "../../components/AppIcon.vue";
+import AppScreen from "../../components/AppScreen.vue";
+import ScreenDock from "../../components/ScreenDock.vue";
+import CharacterCard from "../CharacterCard.vue";
+import { type Claim, reasonOf, tableApi, words } from "../api";
+import { device } from "../device";
+import { resetSession } from "../session";
+
+const NEW = "new";
+const GM = "gm";
+
+const route = useRoute();
+const router = useRouter();
+const lobby = ref<Lobby | null>(null);
+const definition = ref<PublicDefinition | null>(null);
+const picked = ref("");
+const player = ref(device.playerName);
+const problem = ref("");
+const busy = ref(false);
+const pin = ref("");
+const name = ref("");
+const maxima = reactive<Record<string, number | string>>({});
+
+/** "list", "new", "pin" or "takeover", from the address so that Back works. */
+const step = computed(() => (typeof route.query["step"] === "string" ? route.query["step"] : "list"));
+const subject = computed(() => String(route.query["c"] ?? ""));
+const character = computed(() => lobby.value?.characters.find((c) => c.id === subject.value));
+
+const sheetPools = computed(() =>
+  (definition.value?.pools ?? []).filter((pool) => pool.scope === "entity" && pool.max === undefined),
+);
+
+async function load() {
+  try {
+    [lobby.value, definition.value] = await Promise.all([tableApi.lobby(), tableApi.definition()]);
+  } catch (error) {
+    if (reasonOf(error) === "Join with a room code first.") await router.replace("/join");
+    else problem.value = words(error);
+  }
+}
+onMounted(load);
+watch(step, () => {
+  problem.value = "";
+  pin.value = "";
+});
+
+const chosen = computed(() => {
+  if (picked.value === NEW) return "Create a character";
+  if (picked.value === GM) return "Run the game";
+  const found = lobby.value?.characters.find((c) => c.id === picked.value);
+  if (!found) return "Pick a character";
+  if (found.mine) return `Open ${found.name}`;
+  return found.heldBy ? `Take over ${found.name}` : `Play ${found.name}`;
+});
+
+async function claim(what: Omit<Claim, "playerName">) {
+  if (!player.value.trim()) {
+    problem.value = "Enter your name.";
+    return;
+  }
+  busy.value = true;
+  problem.value = "";
+  try {
+    await tableApi.claim({ playerName: player.value.trim(), ...what });
+    device.playerName = player.value.trim();
+    resetSession();
+    await router.push(what.gm ? "/gm" : "/play");
+  } catch (error) {
+    // Someone was faster: ask before taking it from them.
+    if (reasonOf(error) === "taken" && !what.takeOver) {
+      await router.push({ query: { step: "takeover", c: what.gm ? GM : (what.character ?? "") } });
+      await load();
+    } else problem.value = words(error);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function choose() {
+  if (picked.value === NEW) return router.push({ query: { step: NEW } });
+  if (picked.value === GM) return claim({ gm: true });
+  const found = lobby.value?.characters.find((c) => c.id === picked.value);
+  if (!found) return (problem.value = "Pick a character first.");
+  if (found.mine) return router.push("/play");
+  if (found.heldBy) return router.push({ query: { step: "takeover", c: found.id } });
+  return claim({ character: found.id });
+}
+
+function create() {
+  if (!name.value.trim()) return (problem.value = "Give the character a name.");
+  const pools: Record<string, number> = {};
+  for (const pool of sheetPools.value) {
+    const max = Number(maxima[pool.id]);
+    if (!Number.isInteger(max) || max < 1 || max > 999) {
+      return (problem.value = `Enter a maximum for ${pool.label}, from 1 to 999.`);
+    }
+    pools[pool.id] = max;
+  }
+  if (pin.value && pin.value.length < 6) return (problem.value = "A PIN has 6 characters or more.");
+  return claim({
+    newCharacter: { name: name.value.trim(), pools },
+    ...(pin.value ? { pin: pin.value } : {}),
+  });
+}
+
+const takeOver = () =>
+  claim(subject.value === GM ? { gm: true, takeOver: true } : { character: subject.value, takeOver: true });
+
+function withPin() {
+  if (!pin.value) return (problem.value = "Enter the PIN.");
+  return claim({ character: subject.value, pin: pin.value, takeOver: true });
+}
+
+const title = computed(() => {
+  if (step.value === "new") return "New character";
+  if (step.value === "pin") return character.value?.name ?? "Enter the PIN";
+  if (step.value === "takeover") return `Take over ${subject.value === GM ? "the GM seat" : (character.value?.name ?? "")}?`;
+  return "Who are you playing?";
+});
+const subtitle = computed(() => {
+  if (step.value === "pin" || step.value === "takeover") {
+    return character.value?.heldBy ? `Taken by ${character.value.heldBy}` : undefined;
+  }
+  const campaign = lobby.value?.campaign;
+  return campaign ? `${campaign.name}. Room code ${campaign.roomCode}` : undefined;
+});
+</script>
+
+<template>
+  <AppScreen
+    :title="title"
+    :subtitle="subtitle"
+    :anchor-bottom="step === 'pin' || step === 'takeover'"
+  >
+    <template
+      v-if="step !== 'list'"
+      #back
+    >
+      <RouterLink
+        class="iconlink"
+        to="/claim"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back to the characters</span>
+      </RouterLink>
+    </template>
+
+    <div class="claim">
+      <ProblemNote v-if="problem">
+        <p>{{ problem }}</p>
+        <button
+          v-if="!lobby"
+          type="button"
+          class="btn line"
+          @click="load"
+        >
+          Try again
+        </button>
+      </ProblemNote>
+      <p
+        v-if="!lobby && !problem"
+        role="status"
+      >
+        Reading the table.
+      </p>
+
+      <template v-else-if="lobby && step === 'list'">
+        <label class="field">
+          Your name
+          <input
+            v-model="player"
+            name="player"
+            maxlength="60"
+            autocomplete="nickname"
+          >
+        </label>
+        <ul class="cards">
+          <li
+            v-for="item in lobby.characters"
+            :key="item.id"
+          >
+            <CharacterCard
+              :name="item.name"
+              :fields="item.fields"
+              :definition="definition"
+              :intro="item.intro"
+              :portrait="item.portrait"
+              :state="item.mine ? 'On this phone' : item.heldBy ? `Taken by ${item.heldBy}` : 'Free'"
+              :icon="item.mine ? 'ok' : item.heldBy || item.pin ? 'lock' : 'dot'"
+              :held="!item.mine && item.heldBy !== null"
+              :selectable="item.mine || !item.pin"
+              :checked="picked === item.id"
+              @pick="picked = item.id"
+            />
+            <RouterLink
+              v-if="item.pin && !item.mine"
+              class="link"
+              :to="{ query: { step: 'pin', c: item.id } }"
+            >
+              This is mine, enter PIN<span class="sr">{{ ` for ${item.name}` }}</span>
+            </RouterLink>
+          </li>
+          <li>
+            <label
+              class="card choice-card"
+              :class="{ checked: picked === NEW }"
+            >
+              <input
+                type="radio"
+                name="character"
+                :checked="picked === NEW"
+                @change="picked = NEW"
+              >
+              <AppIcon name="plus" />New blank character
+            </label>
+          </li>
+          <li v-if="lobby.owner">
+            <label
+              class="card choice-card"
+              :class="{ checked: picked === GM }"
+            >
+              <input
+                type="radio"
+                name="character"
+                :checked="picked === GM"
+                @change="picked = GM"
+              >
+              <AppIcon
+                name="gm"
+                class="tone-gm"
+              />Run the game as GM
+            </label>
+          </li>
+        </ul>
+      </template>
+
+      <form
+        v-else-if="lobby && step === 'new'"
+        class="form"
+        novalidate
+        @submit.prevent="create"
+      >
+        <label class="field">
+          Your name
+          <input
+            v-model="player"
+            maxlength="60"
+            autocomplete="nickname"
+          >
+        </label>
+        <label class="field">
+          Character name
+          <input
+            v-model="name"
+            maxlength="60"
+          >
+        </label>
+        <label
+          v-for="pool in sheetPools"
+          :key="pool.id"
+          class="field"
+        >
+          {{ pool.label }}, maximum
+          <input
+            v-model="maxima[pool.id]"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="999"
+          >
+        </label>
+        <label class="field">
+          PIN, if you want one
+          <input
+            v-model="pin"
+            type="password"
+            inputmode="numeric"
+            maxlength="20"
+            autocomplete="new-password"
+          >
+          <span class="hint">6 digits or more. It keeps others from taking the character.</span>
+        </label>
+        <button
+          type="submit"
+          class="btn primary"
+          :disabled="busy"
+        >
+          Create and play
+        </button>
+      </form>
+
+      <form
+        v-else-if="lobby && step === 'pin'"
+        id="pin-form"
+        class="form"
+        novalidate
+        @submit.prevent="withPin"
+      >
+        <label class="field">
+          Your name
+          <input
+            v-model="player"
+            maxlength="60"
+            autocomplete="nickname"
+          >
+        </label>
+        <label class="field">
+          PIN
+          <input
+            v-model="pin"
+            type="password"
+            inputmode="numeric"
+            maxlength="20"
+            autocomplete="current-password"
+          >
+        </label>
+        <p class="sub">
+          Entering it moves this character to this phone. Without a PIN, ask the admin.
+        </p>
+      </form>
+
+      <template v-else-if="lobby && step === 'takeover'">
+        <label class="field">
+          Your name
+          <input
+            v-model="player"
+            maxlength="60"
+            autocomplete="nickname"
+          >
+        </label>
+        <p>The phone that holds it now is signed out of it.</p>
+      </template>
+    </div>
+
+    <template #dock>
+      <ScreenDock v-if="lobby && step !== 'new'">
+        <button
+          v-if="step === 'list'"
+          type="button"
+          class="btn primary"
+          :disabled="busy || !picked"
+          @click="choose"
+        >
+          {{ chosen }}
+        </button>
+        <button
+          v-else-if="step === 'pin'"
+          type="submit"
+          form="pin-form"
+          class="btn primary"
+          :disabled="busy"
+        >
+          Take this character
+        </button>
+        <button
+          v-else
+          type="button"
+          class="btn primary"
+          :disabled="busy"
+          @click="takeOver"
+        >
+          Take over
+        </button>
+      </ScreenDock>
+    </template>
+  </AppScreen>
+</template>
+
+<style>
+.claim {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.cards {
+  display: grid;
+  gap: var(--space-2);
+}
+.cards li > .link {
+  width: 100%;
+}
+.choice-card {
+  align-items: center;
+  min-height: 4rem;
+}
+</style>

@@ -48,8 +48,8 @@ export function screenChecks(width: number) {
   test("never fully hides a focused control", async ({ page }) => {
     const count = await page.evaluate(
       () =>
-        [...document.querySelectorAll("a[href], button:enabled, input, select, textarea")].filter((element) =>
-          element.checkVisibility({ visibilityProperty: true }),
+        [...document.querySelectorAll("a[href], button:enabled, input, select, textarea")].filter(
+          (element) => !element.closest("[inert]") && element.checkVisibility({ visibilityProperty: true }),
         ).length,
     );
     expect(count).toBeGreaterThan(0);

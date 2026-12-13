@@ -60,26 +60,4 @@ async function leave() {
   padding: var(--space-4) 0 var(--space-6);
   overflow-wrap: anywhere;
 }
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  font-weight: 500;
-}
-.hint {
-  color: var(--soot);
-  font-weight: 400;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
 </style>

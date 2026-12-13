@@ -1,0 +1,316 @@
+import type { Command, SessionView } from "@hireling/shared";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { createSessionStore, type SocketLike, uuid } from "../src/table/store.ts";
+import { definition, lobby, playerView } from "./table-data.ts";
+
+class FakeSocket implements SocketLike {
+  sent: { type: string; id?: string; command?: Command }[] = [];
+  closed = false;
+  onmessage: SocketLike["onmessage"] = null;
+  onclose: SocketLike["onclose"] = null;
+  send(data: string) {
+    this.sent.push(JSON.parse(data) as FakeSocket["sent"][number]);
+  }
+  close() {
+    this.closed = true;
+  }
+  receive(message: object) {
+    this.onmessage?.({ data: JSON.stringify(message) });
+  }
+  view(view: SessionView = playerView()) {
+    this.receive({ type: "view", revision: 1, view });
+  }
+  ack(positions = [1], id = this.commands().at(-1)?.id) {
+    this.receive({ type: "ack", id, positions });
+  }
+  drop(code = 1006) {
+    this.onclose?.({ code });
+  }
+  commands() {
+    return this.sent.filter((m) => m.type === "command");
+  }
+}
+
+const memory = () => {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  };
+};
+
+let sockets: FakeSocket[];
+let storage: ReturnType<typeof memory>;
+let ids = 0;
+
+function start() {
+  const store = createSessionStore({
+    connect: () => {
+      const socket = new FakeSocket();
+      sockets.push(socket);
+      return socket;
+    },
+    storage,
+    load: { lobby: async () => lobby(), definition: async () => definition },
+    newId: () => `id-${++ids}`,
+  });
+  store.start();
+  return store;
+}
+const socket = () => sockets.at(-1) as FakeSocket;
+const mine = (store: ReturnType<typeof start>, pool = "vigour") =>
+  store.view?.characters.find((c) => c.mine)?.pools[pool]?.value;
+const hurt = (delta = 1, pool = "vigour"): Command => ({
+  type: "pool.change",
+  target: { kind: "character", id: "wren" },
+  pool,
+  delta,
+});
+const label = { done: "Vigour now 3 of 8 lost", short: "Vigour +1" };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  sockets = [];
+  storage = memory();
+  ids = 0;
+});
+afterEach(() => vi.useRealTimers());
+
+describe("connection", () => {
+  test("is synced once the first view arrives", () => {
+    const store = start();
+    expect(store.status).toBe("connecting");
+    socket().view();
+    expect(store.status).toBe("synced");
+    expect(mine(store)).toBe(2);
+  });
+
+  test("pings every 10 seconds and reconnects when nothing answers", () => {
+    const store = start();
+    socket().view();
+    vi.advanceTimersByTime(10_000);
+    expect(socket().sent).toEqual([{ type: "ping" }]);
+    socket().receive({ type: "pong" });
+    vi.advanceTimersByTime(10_000);
+    expect(sockets).toHaveLength(1);
+    vi.advanceTimersByTime(10_000);
+    expect(socket().closed).toBe(true);
+    expect(store.status).toBe("offline");
+    vi.advanceTimersByTime(1000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  test("backs off between attempts and starts over after a view", () => {
+    start();
+    socket().drop();
+    vi.advanceTimersByTime(1000);
+    socket().drop();
+    vi.advanceTimersByTime(1999);
+    expect(sockets).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(3);
+    socket().view();
+    socket().drop();
+    vi.advanceTimersByTime(1000);
+    expect(sockets).toHaveLength(4);
+  });
+
+  test("resyncs on wake with a fresh socket, without showing offline", () => {
+    const store = start();
+    socket().view();
+    store.wake();
+    expect(sockets[0]?.closed).toBe(true);
+    expect(sockets).toHaveLength(2);
+    expect(store.status).toBe("synced");
+  });
+
+  test("stops and forgets everything when the seat is gone", () => {
+    const store = start();
+    socket().view();
+    socket().drop(4401);
+    expect(store.status).toBe("unseated");
+    expect(store.view).toBeNull();
+    expect([...storage.data.keys()]).toEqual([]);
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(1);
+  });
+
+  test("says how many unsent changes went with a lost seat", () => {
+    const store = start();
+    socket().view();
+    socket().drop();
+    store.send(hurt(), label);
+    vi.advanceTimersByTime(1000);
+    socket().drop(4401);
+    expect(store.dropped).toBe(1);
+  });
+
+  test("shows the last view of this phone when there is no network", () => {
+    const first = start();
+    socket().view();
+    first.stop();
+    const again = start();
+    expect(mine(again)).toBe(2);
+    socket().drop();
+    expect(again.status).toBe("offline");
+  });
+});
+
+describe("commands", () => {
+  test("sends one at a time, in order, each with its own id", () => {
+    const store = start();
+    socket().view();
+    store.send(hurt(), label);
+    store.send(hurt(), label);
+    expect(socket().commands()).toHaveLength(1);
+    socket().ack();
+    expect(socket().commands().map((m) => m.id)).toEqual(["id-1", "id-2"]);
+  });
+
+  test("shows a change at once and keeps it between the ack and the view", () => {
+    const store = start();
+    socket().view();
+    store.send(hurt(), label);
+    expect(mine(store)).toBe(3);
+    socket().ack();
+    expect(mine(store)).toBe(3);
+    socket().view(playerView({ vigour: 3 }));
+    expect(mine(store)).toBe(3);
+  });
+
+  test("offers undo after an ack, and undoes every position", () => {
+    const store = start();
+    socket().view();
+    store.send(hurt(), label);
+    socket().ack([4, 5]);
+    expect(store.last).toMatchObject({ label: label.done, pools: ["wren:vigour"] });
+    store.undo();
+    expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", position: 5 });
+    socket().ack([6]);
+    expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", position: 4 });
+    socket().ack([7]);
+    expect(store.last).toBeNull();
+    expect(store.notice).toBe("Undone.");
+  });
+
+  test("lists a refused command with Retry and Discard, and retries with the same id", () => {
+    const store = start();
+    socket().view();
+    store.send(hurt(), label);
+    const id = socket().commands()[0]?.id;
+    socket().receive({ type: "refused", id, reason: "out-of-bounds" });
+    expect(store.failed).toMatchObject([{ id, short: "Vigour +1", reason: "out-of-bounds" }]);
+    expect(mine(store)).toBe(2);
+    store.retry(id as string);
+    expect(socket().commands().at(-1)?.id).toBe(id);
+    socket().receive({ type: "refused", id, reason: "out-of-bounds" });
+    store.discard(id as string);
+    expect(store.failed).toEqual([]);
+  });
+
+  test("reports a refused undo without offering to retry it", () => {
+    const store = start();
+    socket().view();
+    store.send(hurt(), label);
+    socket().ack([1]);
+    store.undo();
+    socket().receive({ type: "refused", id: socket().commands().at(-1)?.id, reason: "not-found" });
+    expect(store.failed).toEqual([]);
+    expect(store.notice).toBe("That cannot be undone.");
+  });
+});
+
+describe("offline", () => {
+  const offline = () => {
+    const store = start();
+    socket().view();
+    socket().drop();
+    return store;
+  };
+  const reconnect = () => {
+    vi.advanceTimersByTime(1000);
+    socket().view();
+  };
+
+  test("queues own pools, notes and spends, and shows them", () => {
+    const store = offline();
+    expect(store.send(hurt(), label)).toBe(true);
+    expect(store.send(hurt(-1, "spark"), { done: "", short: "Spark -1" })).toBe(true);
+    expect(store.send({ type: "note.add", text: "Ask her", audience: "owner" }, { done: "", short: "Note" })).toBe(true);
+    expect(mine(store)).toBe(3);
+    expect(mine(store, "spark")).toBe(0);
+    expect(store.view?.notes.at(-1)).toMatchObject({ text: "Ask her", waiting: true });
+    expect(store.waiting).toBe(3);
+  });
+
+  test("refuses party pools, conditions, NPCs, reveals, sharing and undo", () => {
+    const store = offline();
+    const refused: Command[] = [
+      { type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: 1 },
+      { type: "pool.change", target: { kind: "character", id: "osk" }, pool: "vigour", delta: 1 },
+      { type: "condition.add", target: { kind: "character", id: "wren" }, condition: "shaken" },
+      { type: "npc.add", label: "Wight", count: 1, listed: false },
+      { type: "fact.add", text: "x", to: [] },
+      { type: "share.set", section: "intro", audience: "owner" },
+    ];
+    for (const command of refused) expect(store.send(command, label), command.type).toBe(false);
+    expect(store.waiting).toBe(0);
+  });
+
+  test("replays the queue once after reconnect, in order, with the original ids, across a reload", () => {
+    const first = offline();
+    first.send(hurt(), label);
+    first.send({ type: "note.add", text: "n", audience: "party" }, label);
+    first.stop();
+    const store = start();
+    expect(store.waiting).toBe(2);
+    expect(socket().commands()).toEqual([]);
+    socket().view();
+    socket().ack();
+    socket().ack();
+    expect(socket().commands().map((m) => [m.id, m.command?.type])).toEqual([
+      ["id-1", "pool.change"],
+      ["id-2", "note.add"],
+    ]);
+    expect(store.notice).toBe("Connected again. 2 changes sent.");
+    socket().drop();
+    reconnect();
+    expect(socket().commands()).toEqual([]);
+  });
+
+  test("sends a command whose answer was lost again with the same id", () => {
+    const store = start();
+    socket().view();
+    store.send(hurt(), label);
+    const id = socket().commands()[0]?.id;
+    socket().drop();
+    reconnect();
+    expect(socket().commands().map((m) => m.id)).toEqual([id]);
+  });
+
+  test("does not leave a party change unconfirmed without saying so", () => {
+    const store = start();
+    socket().view();
+    store.send({ type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: 1 }, label);
+    socket().drop();
+    expect(store.failed).toMatchObject([{ reason: "unconfirmed" }]);
+    reconnect();
+    expect(socket().commands()).toEqual([]);
+  });
+
+  test("never sends what was queued for another seat", () => {
+    const first = offline();
+    first.send(hurt(), label);
+    first.stop();
+    start();
+    socket().view(playerView({ seat: "seat-other" }));
+    expect(socket().commands()).toEqual([]);
+  });
+});
+
+test("ids are version 4 UUIDs without a secure page", () => {
+  expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(uuid()).not.toBe(uuid());
+});

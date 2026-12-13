@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["vite/client", "node"], "resolveJsonModule": true, "allowImportingTsExtensions": true, "noEmit": true },
-  "include": ["src", "test", "layout/*.ts", "vite.config.ts", "playwright.config.ts", "follow-system-theme.ts"]
+  "include": ["src", "test", "layout/*.ts", "e2e/*.spec.ts", "playwright.e2e.config.ts", "vite.config.ts", "playwright.config.ts", "follow-system-theme.ts"]
 }

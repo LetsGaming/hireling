@@ -1,0 +1,499 @@
+import type { Command, Lobby, PublicDefinition, SessionView } from "@hireling/shared";
+import { computed, reactive } from "vue";
+
+export interface SocketLike {
+  send(data: string): void;
+  close(): void;
+  onmessage: ((event: { data: unknown }) => void) | null;
+  onclose: ((event: { code: number }) => void) | null;
+}
+
+export interface StoreOptions {
+  connect: () => SocketLike;
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  load: { lobby(): Promise<Lobby>; definition(): Promise<PublicDefinition> };
+  newId?: () => string;
+}
+
+export type Status = "connecting" | "synced" | "offline" | "unseated";
+
+/** How a change is named: once it is done, and when it could not be sent. */
+export interface Label {
+  done: string;
+  short: string;
+}
+
+interface Item extends Label {
+  id: string;
+  command: Command;
+  /** Commands of one tap share this, so that one undo takes all of them back. */
+  action: string;
+  /** Made without a connection. */
+  offline?: boolean;
+}
+
+export interface FailedItem extends Item {
+  reason: string;
+}
+
+export interface LastChange {
+  action: string;
+  label: string;
+  positions: number[];
+  /** "<character or npc id>:<pool id>" of every pool the change moved. */
+  pools: string[];
+}
+
+export type ShownView = Omit<SessionView, "notes"> & { notes: (SessionView["notes"][number] & { waiting?: boolean })[] };
+
+const PING_MS = 10_000;
+const MAX_BACKOFF_MS = 30_000;
+/** How long an acknowledged change is still drawn while its view has not arrived. */
+const SETTLE_MS = 1000;
+const UNSEATED = 4401;
+const CACHE = "hireling.cache";
+const UNSENT = "hireling.unsent";
+
+interface Cache {
+  view: SessionView;
+  lobby: Lobby | null;
+  definition: PublicDefinition | null;
+}
+
+/** `crypto.randomUUID` exists only on secure pages; a private instance may be served over plain HTTP. */
+export function uuid(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = ((bytes[6] as number) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] as number) & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function createSessionStore({ connect, storage, load, newId = uuid }: StoreOptions) {
+  const read = <T>(key: string): T | null => {
+    try {
+      return JSON.parse(storage.getItem(key) ?? "null") as T | null;
+    } catch {
+      return null;
+    }
+  };
+
+  const state = reactive({
+    status: "connecting" as Status,
+    base: null as SessionView | null,
+    definition: null as PublicDefinition | null,
+    lobby: null as Lobby | null,
+    queue: [] as Item[],
+    settling: [] as Item[],
+    failed: [] as FailedItem[],
+    last: null as LastChange | null,
+    notice: "",
+    /** Something was revealed that has not been opened yet. */
+    unread: false,
+    reading: false,
+    /** Changes that could not be delivered because the seat was gone. */
+    dropped: 0,
+  });
+
+  let socket: SocketLike | null = null;
+  /** True once this connection has delivered a view; the server listens from then on. */
+  let ready = false;
+  let inflight: string | null = null;
+  let attempt = 0;
+  let awaiting = false;
+  let stopped = true;
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Changes made offline that this connection still has to deliver. */
+  let flushing = new Set<string>();
+  let flushed = 0;
+
+  const view = computed<ShownView | null>(() => {
+    if (!state.base) return null;
+    const pending = [...state.settling, ...state.queue];
+    return pending.length ? overlay(state.base, pending) : state.base;
+  });
+
+  const persist = (): void => {
+    const seat = state.base?.me.seat;
+    if (!seat) return;
+    const queue = state.queue.filter((item) => queueable(item.command));
+    if (queue.length || state.failed.length) storage.setItem(UNSENT, JSON.stringify({ seat, queue, failed: state.failed }));
+    else storage.removeItem(UNSENT);
+  };
+
+  const cache = (): void => {
+    if (!state.base) return;
+    const data: Cache = { view: state.base, lobby: state.lobby, definition: state.definition };
+    storage.setItem(CACHE, JSON.stringify(data));
+  };
+
+  /** Only the player's own pools, notes and spends may wait for a connection. */
+  function queueable(command: Command): boolean {
+    if (command.type === "note.add" || command.type === "note.share" || command.type === "note.remove") return true;
+    if (command.type !== "pool.change" || command.target.kind !== "character") return false;
+    const id = command.target.id;
+    return state.base?.characters.some((c) => c.mine && c.id === id) ?? false;
+  }
+
+  function reload(): void {
+    // Offline or refused, the cached copy stays; the socket says whether the seat is gone.
+    Promise.all([load.lobby(), load.definition()]).then(
+      ([lobby, definition]) => {
+        if (stopped) return;
+        state.lobby = lobby;
+        state.definition = definition;
+        cache();
+      },
+      () => undefined,
+    );
+  }
+
+  function open(): void {
+    clearTimeout(retryTimer);
+    const next = connect();
+    socket = next;
+    ready = false;
+    inflight = null;
+    awaiting = true;
+    next.onmessage = (event) => receive(JSON.parse(String(event.data)) as ServerMessage);
+    next.onclose = (event) => {
+      if (event.code === UNSEATED) return unseat();
+      lost();
+    };
+    clearInterval(heartbeat);
+    heartbeat = setInterval(() => {
+      if (awaiting) return lost();
+      awaiting = true;
+      if (ready) socket?.send('{"type":"ping"}');
+    }, PING_MS);
+  }
+
+  function close(): void {
+    clearInterval(heartbeat);
+    clearTimeout(retryTimer);
+    clearTimeout(settleTimer);
+    if (socket) {
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.close();
+      socket = null;
+    }
+    ready = false;
+    inflight = null;
+    state.settling = [];
+  }
+
+  function lost(): void {
+    close();
+    if (stopped) return;
+    state.status = "offline";
+    // What may not wait for a connection is reported, not sent later without the player knowing.
+    for (const item of state.queue.filter((i) => !queueable(i.command))) fail(item, "unconfirmed");
+    for (const item of state.queue) item.offline = true;
+    persist();
+    retryTimer = setTimeout(open, Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempt++));
+  }
+
+  function forget(): void {
+    storage.removeItem(CACHE);
+    storage.removeItem(UNSENT);
+    Object.assign(state, {
+      base: null,
+      definition: null,
+      lobby: null,
+      queue: [],
+      settling: [],
+      failed: [],
+      last: null,
+      notice: "",
+      unread: false,
+      reading: false,
+    });
+  }
+
+  function unseat(): void {
+    const unsent = state.queue.length + state.failed.length;
+    close();
+    stopped = true;
+    forget();
+    state.dropped = unsent;
+    state.status = "unseated";
+  }
+
+  type ServerMessage =
+    | { type: "view"; view: SessionView }
+    | { type: "ack"; id: string; positions: number[] }
+    | { type: "refused"; id: string; reason: string }
+    | { type: "pong" };
+
+  function receive(message: ServerMessage): void {
+    awaiting = false;
+    if (message.type === "view") arrived(message.view);
+    else if (message.type === "ack") acked(message.id, message.positions);
+    else if (message.type === "refused") refused(message.id, message.reason);
+  }
+
+  function arrived(next: SessionView): void {
+    const before = state.base;
+    if (before && before.me.seat !== next.me.seat) {
+      state.queue = [];
+      state.failed = [];
+      state.last = null;
+      state.notice = "";
+    } else if (before && next.me.kind === "player" && next.facts.some((f) => !before.facts.some((o) => o.id === f.id))) {
+      state.unread = !state.reading;
+    }
+    state.base = next;
+    state.settling = [];
+    state.status = "synced";
+    const people = (v: SessionView | null) => v?.characters.map((c) => `${c.id}:${c.seat}`).join() ?? "";
+    if (!ready) {
+      ready = true;
+      attempt = 0;
+      flushing = new Set(state.queue.filter((i) => i.offline).map((i) => i.id));
+      flushed = 0;
+      reload();
+    } else if (people(before) !== people(next)) reload();
+    cache();
+    persist();
+    pump();
+  }
+
+  function pump(): void {
+    const item = state.queue[0];
+    if (!ready || inflight || !item || !socket) return;
+    inflight = item.id;
+    socket.send(JSON.stringify({ type: "command", id: item.id, command: item.command }));
+  }
+
+  function take(id: string): Item | undefined {
+    const at = state.queue.findIndex((item) => item.id === id);
+    if (inflight === id) inflight = null;
+    return at < 0 ? undefined : state.queue.splice(at, 1)[0];
+  }
+
+  function delivered(id: string, ok: boolean): void {
+    if (!flushing.delete(id)) return;
+    if (ok) flushed += 1;
+    if (flushing.size === 0 && flushed > 0) {
+      state.notice = `Connected again. ${flushed} ${flushed === 1 ? "change" : "changes"} sent.`;
+      state.last = null;
+    }
+  }
+
+  function acked(id: string, positions: number[]): void {
+    const item = take(id);
+    if (!item) return;
+    state.settling.push(item);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => (state.settling = []), SETTLE_MS);
+    if (item.command.type === "undo") {
+      if (!state.queue.some((i) => i.command.type === "undo")) state.notice = "Undone.";
+    } else {
+      state.notice = "";
+      // A player cannot undo the removal of a note, so no Undo is offered for it.
+      if (item.command.type !== "note.remove" || state.base?.me.kind === "gm") {
+        const earlier = state.last?.action === item.action ? state.last : null;
+        state.last = {
+          action: item.action,
+          label: item.done,
+          positions: [...(earlier?.positions ?? []), ...positions],
+          pools: [...(earlier?.pools ?? []), ...movedPools(item.command)],
+        };
+      } else state.last = null;
+    }
+    delivered(id, true);
+    persist();
+    pump();
+  }
+
+  function fail(item: Item, reason: string): void {
+    take(item.id);
+    state.failed.push({ ...item, reason });
+  }
+
+  function refused(id: string, reason: string): void {
+    const item = state.queue.find((i) => i.id === id);
+    if (!item) return;
+    if (item.command.type === "undo") {
+      take(id);
+      state.notice = "That cannot be undone.";
+    } else fail(item, reason);
+    delivered(id, false);
+    persist();
+    pump();
+  }
+
+  /** Without an `action`, the command is a change of its own. */
+  function enqueue(command: Command, label: Label, action?: string): boolean {
+    const offline = state.status !== "synced";
+    if (state.status === "unseated" || !state.base || (offline && !queueable(command))) return false;
+    const id = newId();
+    state.queue.push({ id, command, action: action ?? id, ...label, ...(offline ? { offline } : {}) });
+    state.notice = "";
+    persist();
+    pump();
+    return true;
+  }
+
+  return {
+    get status() {
+      return state.status;
+    },
+    get online() {
+      return state.status === "synced";
+    },
+    get view() {
+      return view.value;
+    },
+    get definition() {
+      return state.definition;
+    },
+    get lobby() {
+      return state.lobby;
+    },
+    get failed() {
+      return state.failed;
+    },
+    get waiting() {
+      return state.queue.length;
+    },
+    get last() {
+      return state.last;
+    },
+    get notice() {
+      return state.notice;
+    },
+    get unread() {
+      return state.unread;
+    },
+    get reading() {
+      return state.reading;
+    },
+    /** Opens or closes the list of what was revealed. */
+    read(open: boolean): void {
+      state.reading = open;
+      if (open) state.unread = false;
+    },
+    get dropped() {
+      return state.dropped;
+    },
+
+    start(): void {
+      if (!stopped) return;
+      stopped = false;
+      state.status = "connecting";
+      state.dropped = 0;
+      const cached = read<Cache>(CACHE);
+      if (cached) {
+        state.base = cached.view;
+        state.lobby = cached.lobby;
+        state.definition = cached.definition;
+        const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
+        const own = unsent?.seat === cached.view.me.seat ? unsent : null;
+        state.queue = (own?.queue ?? []).map((item) => ({ ...item, offline: true }));
+        state.failed = own?.failed ?? [];
+      }
+      reload();
+      open();
+    },
+
+    stop(): void {
+      stopped = true;
+      close();
+    },
+
+    /** Leaves no copy of this seat's data on the device. */
+    reset(): void {
+      this.stop();
+      forget();
+    },
+
+    /** The app came back to the front or the network returned: fetch a fresh snapshot. */
+    wake(): void {
+      if (stopped) return;
+      attempt = 0;
+      close();
+      open();
+    },
+
+    /** The network is gone. */
+    drop(): void {
+      if (!stopped) lost();
+    },
+
+    reload,
+
+    /** Sends one change. Answers false when it needs a connection and there is none. */
+    send(command: Command, label: Label): boolean {
+      return enqueue(command, label);
+    },
+
+    /** Sends several commands as one change. */
+    sendAll(commands: Command[], label: Label): void {
+      const action = newId();
+      for (const command of commands) enqueue(command, label, action);
+    },
+
+    undo(): void {
+      const last = state.last;
+      if (!last || state.status !== "synced") return;
+      state.last = null;
+      const action = newId();
+      for (const position of [...last.positions].reverse()) {
+        enqueue({ type: "undo", position }, { done: "Undone.", short: "Undo" }, action);
+      }
+    },
+
+    retry(id: string): void {
+      const at = state.failed.findIndex((item) => item.id === id);
+      const item = state.failed[at];
+      if (!item || (state.status !== "synced" && !queueable(item.command))) return;
+      state.failed.splice(at, 1);
+      state.queue.push(item);
+      persist();
+      pump();
+    },
+
+    discard(id: string): void {
+      state.failed = state.failed.filter((item) => item.id !== id);
+      persist();
+    },
+  };
+}
+
+export type SessionStore = ReturnType<typeof createSessionStore>;
+
+function movedPools(command: Command): string[] {
+  if (command.type !== "pool.change" && command.type !== "damage.log") return [];
+  if (command.type === "damage.log") return command.npc ? [`${command.npc}:${command.pool}`] : [];
+  return [`${command.target.kind === "shared" ? "shared" : command.target.id}:${command.pool}`];
+}
+
+/** The server's view with this device's own unsent changes drawn on it. */
+function overlay(base: SessionView, items: Item[]): ShownView {
+  const view = JSON.parse(JSON.stringify(base)) as ShownView;
+  for (const { id, command } of items) {
+    if (command.type === "pool.change") {
+      const target = command.target;
+      const pools =
+        target.kind === "shared"
+          ? view.sharedPools
+          : target.kind === "npc"
+            ? view.npcs.find((n) => n.id === target.id)?.pools
+            : view.characters.find((c) => c.id === target.id)?.pools;
+      const pool = pools?.[command.pool];
+      if (pool) pool.value = Math.max(0, Math.min(pool.max, pool.value + command.delta));
+    } else if (command.type === "note.add") {
+      view.notes.push({ id, text: command.text, author: view.me.seat, audience: command.audience, mine: true, waiting: true });
+    } else if (command.type === "note.share") {
+      const note = view.notes.find((n) => n.id === command.note);
+      if (note) note.audience = command.audience;
+    } else if (command.type === "note.remove") {
+      view.notes = view.notes.filter((n) => n.id !== command.note);
+    }
+  }
+  return view;
+}

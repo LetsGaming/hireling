@@ -9,6 +9,7 @@ import { useExplain } from "../explain";
 import { focusOn } from "../focus";
 import { size } from "../format";
 import EarlierImports from "../EarlierImports.vue";
+import InviteMaker from "../InviteMaker.vue";
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
@@ -175,6 +176,7 @@ onUnmounted(cancel);
       v-if="!sending"
       :profiles="profiles ?? []"
     />
+    <InviteMaker v-if="!sending" />
   </AdminScreen>
 </template>
 

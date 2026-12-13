@@ -1,4 +1,5 @@
 import { type Static, Type } from "typebox";
+import type { SystemDefinition } from "./definition.js";
 
 /** Commands a client may send, and the view the server answers with. No game-specific meaning. */
 
@@ -140,4 +141,37 @@ export interface SessionView {
   tally: TallyView[];
   facts: { id: string; text: string; to?: string[] }[];
   notes: { id: string; text: string; author: string; audience?: ShareAudience; mine: boolean }[];
+}
+
+/** The parts of a system definition a table screen draws from. Never rule entries or entities. */
+export interface PublicDefinition {
+  system: { id: string; name: string };
+  attributes: SystemDefinition["attributes"];
+  pools: (Omit<SystemDefinition["pools"][number], "thresholds"> & {
+    thresholds?: { above: number; label: string }[];
+  })[];
+  conditions: { id: string; label: string; modifiers?: { target: string; value: number }[] }[];
+  testCategories: { id: string; label: string }[];
+  cardFields: SystemDefinition["cardFields"];
+}
+
+/** What a joined device sees before it has a seat, and what names the people at the table. */
+export interface Lobby {
+  campaign: { name: string; roomCode: string };
+  /** This device started the campaign, so it may take the GM seat. */
+  owner: boolean;
+  hasGm: boolean;
+  /** The seat this device holds. */
+  mine: string | null;
+  characters: {
+    id: string;
+    name: string;
+    fields: Record<string, string | string[]>;
+    portrait?: string;
+    intro?: string;
+    /** The player's name, while a device holds the seat. */
+    heldBy: string | null;
+    pin: boolean;
+    mine?: boolean;
+  }[];
 }

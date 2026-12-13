@@ -1,0 +1,189 @@
+<script setup lang="ts">
+import type { CharacterView } from "@hireling/shared";
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import RoleIcon from "../../components/RoleIcon.vue";
+import PoolBlock from "../PoolBlock.vue";
+import SheetDetails from "../SheetDetails.vue";
+import TableScreen from "../TableScreen.vue";
+import { useSession } from "../session";
+import { playerName, poolItems, sectionLabel } from "../sheet";
+
+const store = useSession();
+const router = useRouter();
+
+const party = computed(() =>
+  store.definition && store.view
+    ? poolItems(store.definition, store.view.sharedPools, {
+        scopes: ["party"],
+        owner: "shared",
+        changed: store.last?.pools ?? [],
+        locked: !store.online,
+      })
+    : [],
+);
+
+const mine = computed(() => store.view?.characters.find((c) => c.mine));
+
+const list = (words: string[]): string =>
+  words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? "");
+
+/** What arrived about someone else: a section that is not shared is not in the data at all. */
+function mate(character: CharacterView) {
+  const rows = store.definition ? poolItems(store.definition, character.pools, { scopes: ["entity"] }) : [];
+  const shared = [
+    ...rows.map((row) => row.label),
+    ...(["attributes", "abilities", "items", "background"] as const)
+      .filter((section) => character[section] !== undefined)
+      .map((section) => sectionLabel(store.definition, section).toLowerCase()),
+  ];
+  const player = playerName(store.lobby, character.id);
+  return {
+    character,
+    rows,
+    sub: `${player ? `${player}. ` : "Not on a phone. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
+    shared: shared.length > 0,
+  };
+}
+const mates = computed(() => (store.view?.characters ?? []).filter((c) => !c.mine).map(mate));
+
+const sharing = computed(() => {
+  const own = Object.entries(mine.value?.sharing ?? {})
+    .filter(([section, audience]) => section !== "intro" && audience !== "owner")
+    .map(
+      ([section, audience]) =>
+        `${sectionLabel(store.definition, section)} with ${audience === "party" ? "the party" : "chosen players"}`,
+    );
+  return own.length ? `You share ${list(own)}.` : "You share nothing beyond your card.";
+});
+
+const subtitle = computed(() => {
+  const all = store.lobby?.characters ?? [];
+  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} are on a phone now.` : undefined;
+});
+</script>
+
+<template>
+  <TableScreen
+    title="Party"
+    :subtitle="subtitle"
+    current="party"
+    :anchor-bottom="false"
+  >
+    <PoolBlock
+      v-if="party.length"
+      :rows="party"
+      :target="{ kind: 'shared' }"
+    />
+    <section
+      class="section"
+      aria-labelledby="mates"
+    >
+      <h2 id="mates">
+        What the others share with you
+      </h2>
+      <p
+        v-if="!mates.length"
+        class="sub"
+      >
+        Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
+      </p>
+      <ul class="mates">
+        <li
+          v-for="{ character, rows, sub, shared } in mates"
+          :key="character.id"
+        >
+          <div class="mate">
+            <div>
+              <h3>{{ character.name }}</h3>
+              <p class="sub">
+                {{ sub }}
+              </p>
+            </div>
+            <ul
+              v-if="rows.length"
+              class="mate-pools"
+            >
+              <li
+                v-for="row in rows"
+                :key="row.id"
+                :class="`tag tone-role-${row.role}`"
+              >
+                <RoleIcon
+                  :role="row.role"
+                  :mark="row.mark"
+                  :size="16"
+                />{{ row.label }} {{ row.value }} of {{ row.max }} {{ row.valueWord }}
+              </li>
+            </ul>
+            <span
+              v-else-if="!shared"
+              class="tag tone-plain"
+            ><AppIcon
+              name="lock"
+              :size="16"
+            />Private</span>
+          </div>
+          <p
+            v-if="character.intro"
+            class="sub"
+          >
+            {{ character.intro }}
+          </p>
+          <SheetDetails
+            :character="character"
+            :label="`Read what ${character.name} shares`"
+          />
+        </li>
+      </ul>
+    </section>
+    <p class="sub sharing">
+      {{ sharing }}
+    </p>
+
+    <template #action>
+      <button
+        type="button"
+        class="btn line"
+        :disabled="!mine"
+        @click="router.push('/share')"
+      >
+        Change what I share
+      </button>
+    </template>
+  </TableScreen>
+</template>
+
+<style>
+.mates > li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.mate {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.mate > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.mate-pools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.tone-role-harm {
+  color: var(--wound);
+}
+.tone-role-own {
+  color: var(--resource);
+}
+.sharing {
+  margin-block: var(--space-4) var(--space-3);
+}
+</style>

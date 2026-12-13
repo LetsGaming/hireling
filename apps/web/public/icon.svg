@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Hireling icon">
+<rect width="512" height="512" rx="112" fill="#1d1512"></rect>
+<circle cx="256" cy="300" r="150" fill="#ffb23e" opacity="0.14"></circle>
+<path d="M186 150a70 70 0 0 1 140 0" fill="none" stroke="#f6ead8" stroke-width="22" stroke-linecap="round"></path>
+<rect x="196" y="150" width="120" height="34" rx="10" fill="#f6ead8"></rect>
+<rect x="166" y="198" width="180" height="190" rx="26" fill="none" stroke="#f6ead8" stroke-width="22"></rect>
+<path d="M256 236c34 40 46 62 46 86a46 46 0 0 1-92 0c0-24 12-46 46-86z" fill="#ffb23e"></path>
+<rect x="150" y="402" width="212" height="30" rx="12" fill="#f6ead8"></rect>
+</svg>

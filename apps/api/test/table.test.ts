@@ -234,3 +234,27 @@ test("changing a PIN needs the old one, and the table's owner can reset it", asy
   expect((await post("/api/table/pin/reset", { character }, owner)).statusCode).toBe(204);
   expect((await claim(stranger, { character, takeOver: true })).statusCode).toBe(204);
 });
+
+test("the definition a table screen gets holds no rules or entities, and GM pools only for the GM", async () => {
+  expect((await app.inject("/api/table/definition")).statusCode).toBe(401);
+  const gmPool = { id: "gloom", label: "Gloom", scope: "gm", role: "gm", valueWord: "held", min: 0, max: 6, reset: "none" } as const;
+  await createSystemStore(db).save({ ...definition, pools: [...definition.pools, gmPool] });
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  const read = async (cookie: string) => (await app.inject({ url: "/api/table/definition", headers: { cookie } })).json();
+  const seen = await read(player);
+  expect(Object.keys(seen).sort()).toEqual(["attributes", "cardFields", "conditions", "pools", "system", "testCategories"]);
+  expect(JSON.stringify(seen)).not.toContain("Marsh Wight");
+  expect(JSON.stringify(seen)).not.toContain("ruleEntry");
+  expect(JSON.stringify(seen)).not.toContain("Gloom");
+  await claim(owner, { gm: true });
+  expect(JSON.stringify(await read(owner))).toContain("Gloom");
+});
+
+test("anyone may read which systems are installed, and the lobby names the table", async () => {
+  expect((await app.inject("/api/systems")).json()).toEqual([{ id: "emberdeep", name: "Emberdeep" }]);
+  const { owner, roomCode } = await campaign();
+  const lobby = async (cookie: string) => (await app.inject({ url: "/api/table", headers: { cookie } })).json();
+  expect(await lobby(owner)).toMatchObject({ campaign: { name: "Demo", roomCode }, owner: true });
+  expect(await lobby(await join(roomCode))).toMatchObject({ owner: false });
+});

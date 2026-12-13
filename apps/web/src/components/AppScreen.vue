@@ -8,6 +8,7 @@ const {
   skipLabel = "Go to the new message",
   anchorBottom = true,
   wide = false,
+  modal = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -18,6 +19,8 @@ const {
   anchorBottom?: boolean;
   /** For work that is also done on a laptop. */
   wide?: boolean;
+  /** The panel is a choice to be made first: what lies behind it cannot be reached. */
+  modal?: boolean;
 }>();
 
 const panel = useId();
@@ -39,10 +42,17 @@ const panel = useId();
       class="skip"
       :href="`#${panel}`"
     >{{ skipLabel }}</a>
-    <header class="screen-head">
+    <header
+      class="screen-head"
+      :inert="modal"
+    >
       <slot name="back" />
       <div class="screen-titles">
-        <h1>{{ title }}</h1>
+        <h1>
+          <slot name="title">
+            {{ title }}
+          </slot>
+        </h1>
         <p
           v-if="subtitle"
           class="sub"
@@ -52,7 +62,10 @@ const panel = useId();
       </div>
       <slot name="status" />
     </header>
-    <main class="screen-main">
+    <main
+      class="screen-main"
+      :inert="modal"
+    >
       <div
         v-if="anchorBottom"
         class="screen-grow"
@@ -74,7 +87,9 @@ const panel = useId();
           <slot name="overlay" />
         </div>
       </div>
-      <slot name="nav" />
+      <div :inert="modal">
+        <slot name="nav" />
+      </div>
     </div>
   </div>
 </template>
@@ -202,6 +217,10 @@ html:has(.over) {
 @media (max-height: 600px) {
   .screen-foot:has(.bottom-nav) {
     bottom: -3.75rem;
+  }
+  /* The navigation tucked away below the edge comes back while it has the focus. */
+  .screen-foot:has(.bottom-nav :focus-visible) {
+    bottom: 0;
   }
 }
 </style>

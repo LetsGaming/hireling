@@ -1,0 +1,221 @@
+<script setup lang="ts">
+import { computed, onUnmounted, watch } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+import AppIcon from "../components/AppIcon.vue";
+import AppScreen from "../components/AppScreen.vue";
+import BottomNav from "../components/BottomNav.vue";
+import ScreenDock from "../components/ScreenDock.vue";
+import type { NavItem } from "../components/types";
+import ChangeStrip from "./ChangeStrip.vue";
+import SidePanel from "./SidePanel.vue";
+import { useSession } from "./session";
+
+const {
+  title,
+  subtitle = undefined,
+  current = undefined,
+  wide = false,
+  anchorBottom = true,
+  announcement = "",
+} = defineProps<{
+  title: string;
+  subtitle?: string | undefined;
+  /** The section of the player's navigation; none hides it. */
+  current?: "sheet" | "party" | "journal" | undefined;
+  wide?: boolean;
+  anchorBottom?: boolean;
+  announcement?: string;
+}>();
+
+const store = useSession();
+const router = useRouter();
+
+const items: NavItem[] = [
+  { id: "sheet", label: "Sheet", href: "/play", icon: "sheet" },
+  { id: "party", label: "Party", href: "/party", icon: "people" },
+  { id: "journal", label: "Journal", href: "/journal", icon: "log" },
+];
+
+function go(id: string, event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  void router.push(items.find((item) => item.id === id)?.href ?? "/play");
+}
+
+const status = computed(() => {
+  if (store.failed.length) return { tone: "ink", icon: "no", word: "Unsent" } as const;
+  if (store.status === "synced") return { tone: "ok", icon: "ok", word: "Synced" } as const;
+  if (store.status === "connecting") return { tone: "plain", icon: "clock", word: "Connecting" } as const;
+  return { tone: "plain", icon: "offline", word: "Offline" } as const;
+});
+
+onUnmounted(() => store.read(false));
+
+// A GM has no sheet, and a player no GM screen.
+watch(
+  () => store.view?.me.kind,
+  (kind) => {
+    const route = router.currentRoute.value;
+    if (!kind || !route.meta["seat"] || route.meta["seat"] === kind) return;
+    void router.replace(kind === "gm" ? "/gm" : "/play");
+  },
+  { immediate: true },
+);
+</script>
+
+<template>
+  <AppScreen
+    :title="title"
+    :subtitle="subtitle"
+    :wide="wide"
+    :anchor-bottom="anchorBottom"
+    :announcement="announcement"
+    :modal="store.reading || Boolean($slots['overlay'])"
+    skip-label="Go to the open panel"
+  >
+    <template
+      v-if="$slots['title']"
+      #title
+    >
+      <slot name="title" />
+    </template>
+    <template
+      v-if="$slots['back']"
+      #back
+    >
+      <slot name="back" />
+    </template>
+    <template #status>
+      <span class="screen-status">
+        <slot name="actions" />
+        <span
+          class="tag"
+          :class="`tone-${status.tone}`"
+        ><AppIcon
+          :name="status.icon"
+          :size="16"
+        />{{ status.word }}</span>
+      </span>
+    </template>
+
+    <div
+      v-if="store.status === 'unseated'"
+      class="table-notice"
+    >
+      <h2>This phone holds no character</h2>
+      <p>It moved to another phone, was left, or this phone never joined.</p>
+      <p v-if="store.dropped">
+        {{ store.dropped }} unsent {{ store.dropped === 1 ? "change was" : "changes were" }} dropped with it.
+      </p>
+      <RouterLink
+        class="btn primary"
+        to="/claim"
+      >
+        Choose a character
+      </RouterLink>
+      <RouterLink
+        class="link"
+        to="/join"
+      >
+        Join with a room code
+      </RouterLink>
+    </div>
+    <p
+      v-else-if="!store.view || !store.definition"
+      class="table-notice sub"
+      role="status"
+    >
+      {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Reading the table." }}
+    </p>
+    <slot v-else />
+
+    <template
+      v-if="store.reading || $slots['overlay']"
+      #overlay
+    >
+      <SidePanel
+        v-if="store.reading"
+        title="What you know"
+        close-label="Close"
+        @close="store.read(false)"
+      >
+        <ul class="known">
+          <li
+            v-for="fact in store.view?.facts"
+            :key="fact.id"
+          >
+            {{ fact.text }}
+          </li>
+        </ul>
+      </SidePanel>
+      <slot
+        v-else
+        name="overlay"
+      />
+    </template>
+    <template
+      v-if="store.status !== 'unseated'"
+      #dock
+    >
+      <ScreenDock>
+        <template #status>
+          <ChangeStrip />
+        </template>
+        <template
+          v-if="$slots['action']"
+          #default
+        >
+          <slot name="action" />
+        </template>
+      </ScreenDock>
+    </template>
+    <template
+      v-if="current && store.status !== 'unseated'"
+      #nav
+    >
+      <BottomNav
+        :items="items"
+        :current="current"
+        @select="go"
+      />
+    </template>
+  </AppScreen>
+</template>
+
+<style>
+.screen-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+.known li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.table-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.iconlink {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  margin-left: calc(-1 * var(--space-3));
+  color: var(--ink);
+}
+</style>

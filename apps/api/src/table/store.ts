@@ -1,4 +1,4 @@
-import type { CharacterData, SystemDefinition } from "@hireling/shared";
+import type { CharacterData, Lobby, PublicDefinition, SystemDefinition } from "@hireling/shared";
 import { digest, hashPassword, lockoutSeconds, newCode, newToken, verifyPassword } from "../auth/secrets.js";
 import type { Db } from "../db/db.js";
 import type { Member } from "../session/channel.js";
@@ -104,7 +104,46 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     if (outcome !== "ok") throw new TableError(outcome);
   }
 
+  async function ownedBy(device: Device): Promise<boolean> {
+    const owner = await db.query("SELECT 1 FROM campaigns WHERE id = $1 AND owner_device = $2", [
+      device.campaignId,
+      device.tokenHash,
+    ]);
+    return owner.rows.length > 0;
+  }
+
+  /** Names every field, so a new part of a definition stays on the server until someone lists it. */
+  function publicDefinition(definition: SystemDefinition, gm: boolean): PublicDefinition {
+    return {
+      system: { id: definition.system.id, name: definition.system.name },
+      attributes: definition.attributes,
+      pools: definition.pools
+        .filter((pool) => gm || pool.scope !== "gm")
+        .map(({ thresholds, ...pool }) => ({
+          ...pool,
+          ...(thresholds ? { thresholds: thresholds.map(({ above, label }) => ({ above, label })) } : {}),
+        })),
+      conditions: definition.conditions.map(({ id, label, modifiers }) => ({
+        id,
+        label,
+        ...(modifiers ? { modifiers } : {}),
+      })),
+      testCategories: definition.testCategories.map(({ id, label }) => ({ id, label })),
+      cardFields: definition.cardFields,
+    };
+  }
+
   return {
+    /** The installed systems, by name. */
+    async systems(): Promise<{ id: string; name: string }[]> {
+      return (await db.query<{ id: string; name: string }>("SELECT id, name FROM systems ORDER BY name")).rows;
+    },
+
+    async definition(device: Device): Promise<PublicDefinition> {
+      const seat = await db.query("SELECT 1 FROM seats WHERE id = $1 AND kind = 'gm'", [device.seatId]);
+      return publicDefinition(await definitionOf(device.campaignId), seat.rows.length > 0);
+    },
+
     /** A one-time code that lets someone who is not the admin start a campaign. */
     async createInvite(): Promise<string> {
       const code = newCode(10);
@@ -185,7 +224,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     /** What someone who has joined sees before choosing: public cards and which seats are held. */
-    async lobby(device: Device) {
+    async lobby(device: Device): Promise<Lobby> {
       const session = await currentSession(device.campaignId);
       const seats = await db.query<{
         id: string;
@@ -202,7 +241,14 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       );
       // Projected for a viewer with no seat, so only what everyone may see can appear.
       const view = await sessions.view(session, { seat: "", kind: "player" });
+      const campaign = await db.query<{ name: string; room_code: string }>(
+        "SELECT name, room_code FROM campaigns WHERE id = $1",
+        [device.campaignId],
+      );
+      if (!campaign.rows[0]) throw new TableError("not-found");
       return {
+        campaign: { name: campaign.rows[0].name, roomCode: campaign.rows[0].room_code },
+        owner: await ownedBy(device),
         hasGm: seats.rows.some((seat) => seat.kind === "gm"),
         mine: device.seatId,
         characters: view.characters.map(({ id, name, fields, portrait, intro }) => {
@@ -215,6 +261,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
             ...(intro ? { intro } : {}),
             heldBy: seat?.held ? seat.display_name : null,
             pin: seat?.pin ?? false,
+            ...(seat && seat.id === device.seatId ? { mine: true } : {}),
           };
         }),
       };
@@ -225,14 +272,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const chosen = [claim.character, claim.newCharacter, claim.gm].filter(Boolean).length;
       if (chosen !== 1) throw new TableError("invalid");
 
-      if (claim.gm) {
-        const owner = await db.query("SELECT 1 FROM campaigns WHERE id = $1 AND owner_device = $2", [
-          device.campaignId,
-          device.tokenHash,
-        ]);
-        // The campaign's creator decides who runs it.
-        if (owner.rows.length === 0) throw new TableError("not-allowed");
-      }
+      // The campaign's creator decides who runs it.
+      if (claim.gm && !(await ownedBy(device))) throw new TableError("not-allowed");
 
       let characterId = claim.character ?? null;
       if (claim.newCharacter) characterId = crypto.randomUUID();

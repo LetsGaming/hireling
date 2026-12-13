@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { onMounted, ref } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import AppScreen from "../../components/AppScreen.vue";
+import ProblemNote from "../../admin/ProblemNote.vue";
+import { tableApi, words } from "../api";
+import { device } from "../device";
+import { resetSession } from "../session";
+
+const route = useRoute();
+const router = useRouter();
+const code = ref(typeof route.query["code"] === "string" ? route.query["code"].toUpperCase() : "");
+const name = ref(device.playerName);
+const problem = ref("");
+const busy = ref(false);
+/** Joining again gives up the seat this phone holds. */
+const seated = ref(false);
+
+onMounted(async () => {
+  seated.value = await tableApi.lobby().then(
+    (lobby) => lobby.mine !== null,
+    () => false,
+  );
+});
+
+async function join() {
+  problem.value = !code.value.trim() ? "Enter the room code." : !name.value.trim() ? "Enter your name." : "";
+  if (problem.value) return;
+  busy.value = true;
+  try {
+    await tableApi.join(code.value.trim());
+    resetSession();
+    device.playerName = name.value.trim();
+    await router.push("/claim");
+  } catch (error) {
+    problem.value = words(error);
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <AppScreen
+    title="Join a table"
+    subtitle="The room code is on your GM's screen."
+  >
+    <div
+      v-if="seated"
+      class="seated"
+    >
+      <p>This phone already holds a seat. Joining again gives it up.</p>
+      <RouterLink
+        class="btn line"
+        to="/play"
+      >
+        Open your sheet
+      </RouterLink>
+    </div>
+    <form
+      class="form join"
+      novalidate
+      @submit.prevent="join"
+    >
+      <label class="field">
+        Room code
+        <input
+          v-model="code"
+          name="code"
+          maxlength="20"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+        >
+      </label>
+      <label class="field">
+        Your name
+        <input
+          v-model="name"
+          name="player"
+          maxlength="60"
+          autocomplete="nickname"
+        >
+      </label>
+      <ProblemNote v-if="problem">
+        <p>{{ problem }}</p>
+      </ProblemNote>
+      <button
+        type="submit"
+        class="btn primary"
+        :disabled="busy"
+      >
+        Join
+      </button>
+    </form>
+  </AppScreen>
+</template>
+
+<style>
+.join,
+.seated {
+  padding-block: var(--space-4);
+}
+.seated {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+</style>

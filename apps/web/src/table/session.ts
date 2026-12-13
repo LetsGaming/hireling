@@ -1,0 +1,35 @@
+import { tableApi } from "./api";
+import { createSessionStore, type SessionStore, type SocketLike } from "./store";
+
+let store: SessionStore | undefined;
+
+/** The one store of this page, started on first use. */
+export function useSession(): SessionStore {
+  if (!store) {
+    const created = createSessionStore({
+      connect: () => {
+        const scheme = location.protocol === "https:" ? "wss" : "ws";
+        return new WebSocket(`${scheme}://${location.host}/api/table/socket`) as SocketLike;
+      },
+      storage: localStorage,
+      load: { lobby: tableApi.lobby, definition: tableApi.definition },
+    });
+    window.addEventListener("online", () => created.wake());
+    window.addEventListener("offline", () => created.drop());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") created.wake();
+    });
+    store = created;
+  }
+  store.start();
+  return store;
+}
+
+/** After leaving or claiming: the next screen must not show what the last seat could see. */
+export function resetSession(): void {
+  if (store) store.reset();
+  else {
+    localStorage.removeItem("hireling.cache");
+    localStorage.removeItem("hireling.unsent");
+  }
+}
