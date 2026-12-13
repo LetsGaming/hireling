@@ -1,0 +1,83 @@
+import re
+
+import pytest
+
+from hireling_importer.segment import segment
+
+
+@pytest.fixture(scope="module")
+def entries(book, profile):
+    return segment(book, profile)
+
+
+def one(entries, title):
+    found = [entry for entry in entries if entry.title == title]
+    assert len(found) == 1, [entry.title for entry in entries]
+    return found[0]
+
+
+def test_one_entry_per_heading(entries) -> None:
+    assert [entry.title for entry in entries if entry.chapter == 1] == [
+        "DAZE",
+        "STEADY BREATH",
+        "BREATHER",
+        "DREAD TESTS",
+        "HOLDING NERVE",
+        "CROWDS (BOXOUT)",
+        "SPENT",
+        "WHEN THE LAMP GOES OUT",
+    ]
+
+
+def test_a_section_runs_over_the_column_break(entries) -> None:
+    text = one(entries, "STEADY BREATH").text
+    assert "The Breath continues here after the column break." in text
+    assert "A Breather removes Daze" not in text
+
+
+def test_a_section_runs_past_a_boxout(entries) -> None:
+    text = one(entries, "DREAD TESTS").text
+    assert text.endswith("The test goes on in the next column.")
+    assert "A warden may hold the line" not in text
+
+
+def test_a_boxout_is_its_own_entry_under_its_section(entries) -> None:
+    box = one(entries, "HOLDING NERVE")
+    assert box.kind == "sidebar"
+    assert box.parent == one(entries, "DREAD TESTS").id
+    assert box.text.startswith("A warden may hold the line.")
+    assert one(entries, "SPENT").text.startswith("While Spent you cannot run.")
+
+
+def test_a_compound_word_keeps_its_hyphen_and_a_split_word_loses_it(entries) -> None:
+    text = one(entries, "WHEN THE LAMP GOES OUT").text
+    assert text == "Darkness falls on the causeway, and every causeway waits."
+
+
+def test_ids_are_unique_and_do_not_depend_on_titles(entries, book, profile) -> None:
+    ids = [entry.id for entry in entries]
+    assert len(set(ids)) == len(ids)
+    assert all(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", value) for value in ids)
+    assert one(entries, "DAZE").id == "p001-38-36"
+    assert [entry.id for entry in segment(book, profile)] == ids
+
+
+def test_pages_bookmarks_and_audience(entries) -> None:
+    daze = one(entries, "DAZE")
+    assert (daze.page, daze.page_end, daze.bookmarked) == (1, 1, True)
+    assert not one(entries, "HOLDING NERVE").bookmarked
+    assert {entry.audience for entry in entries if entry.page == 5} == {"gm"}
+    assert {entry.audience for entry in entries if entry.page != 5} == {"player"}
+
+
+def test_templates_keep_their_labels_on_their_own_lines(entries) -> None:
+    talent = one(entries, "LAMPLIGHT VOW (30 XP)")
+    assert talent.paragraphs == ["Keyword: WARDEN", "Effect: Allies within 10 m gain +2 dice on Dread Tests."]
+    assert one(entries, "SECOND WIND (20 XP)").paragraphs[-1] == "- A vow may be sworn once."
+
+
+def test_tables_hang_on_their_section_and_leave_the_prose(entries) -> None:
+    ranged = one(entries, "RANGED WEAPONS")
+    assert [len(table.rows) for table in ranged.tables] == [3]
+    assert ranged.text == ""
+    assert [table.title for table in one(entries, "ARMOUR").tables] == ["ARMOUR", "HEAVY ARMOUR"]

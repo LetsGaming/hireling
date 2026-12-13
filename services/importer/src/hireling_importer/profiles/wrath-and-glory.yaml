@@ -1,0 +1,66 @@
+id: wrath-and-glory
+name: Wrath & Glory
+page_offset: 1
+layout:
+  bottom: 730
+  right: 553
+  furniture:
+    - { font: DemocraticaOT-Bold, size: 14.2 }
+  bullet_fonts: [onlyskulls]
+headings:
+  - { font: PrioriSerifOT-Bold, size: 26, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 22, level: 2 }
+  - { font: PrioriSerifOT-Bold, size: 19, level: 3 }
+  - { font: PrioriSerifOT-Bold, size: 15, level: 4 }
+  - { font: CaxtonStd-Bold-SC700, size: 18, color: 0, level: 4 }
+  - { font: CaxtonStd-Bold, size: 18, level: 4 }
+  - { font: PrioriSerifOT-Bold, size: 12, level: 5 }
+box_headings:
+  - { font: CaxtonStd-Bold-SC700, size: 18 }
+bookmark_min_size: 10.5
+chapters:
+  - { number: 2, title: Character, pages: [17, 42], audience: player }
+  - { number: 3, title: Factions, pages: [43, 88], audience: player }
+  - { number: 4, title: Archetypes, pages: [89, 118], audience: player }
+  - { number: 5, title: Attributes & Skills, pages: [119, 128], audience: player }
+  - { number: 6, title: Talents, pages: [129, 146], audience: player }
+  - { number: 7, title: Advancement, pages: [147, 156], audience: player }
+  - { number: 8, title: Rules, pages: [157, 172], audience: player }
+  - { number: 9, title: Combat, pages: [173, 204], audience: player }
+  - { number: 10, title: Wargear, pages: [205, 252], audience: player }
+  - { number: 11, title: Psychic Powers, pages: [253, 296], audience: player }
+  - { number: 12, title: The Gilead System, pages: [297, 314], audience: player }
+  - { number: 13, title: Gamemaster, pages: [315, 322], audience: gm }
+  - { number: 14, title: Bestiary, pages: [323, 375], audience: gm }
+formats:
+  - kind: talent
+    labels: ["XP Cost:", "Requirements:", "Effect:"]
+  - kind: psychic-power
+    labels: ["XP Cost:", "DN:", "Activation:", "Duration:", "Range:", "Multi-target:", "Keywords:", "Effect:", "Potency:"]
+  - kind: gear
+    labels: ["Effect:", "Value:", "Rarity:", "Keywords:"]
+  - kind: archetype
+    labels: ["TIER", "SPECIES", "KEYWORDS:", "ATTRIBUTES:", "SKILLS:", "ARCHETYPE ABILITY:", "WARGEAR:", "INFLUENCE:"]
+terms:
+  capitalized: true
+  keyword: { font: CaxtonStd-Bold, size: 8.5, color: 7217187 }
+  page_reference: '\(p\.\s?(\d+)\)'
+vocabulary:
+  - { list: attributes, pages: [120, 121], heading: Attributes }
+  - { list: skills, pages: [122, 128], heading: Skills }
+  - { list: conditions, pages: [198, 201], heading: Conditions }
+  - { list: pools, pages: [194, 197], names: [Wounds, Shock] }
+  - { list: pools, pages: [157, 172], names: [Wrath, Glory, Ruin, Faith] }
+  - { list: pools, pages: [286, 287], names: [Corruption] }
+  - { list: testCategories, pages: [157, 204] }
+  - { list: keywords, pages: [376, 380] }
+tables:
+  - { kind: weapon-ranged, columns: [Name, Damage, AP, Salvo] }
+  - { kind: weapon-melee, columns: [Name, Damage, AP, Range] }
+  - { kind: armour, columns: [Name, AR] }
+  - { kind: gear, columns: [Ammo, Value, Rarity] }
+glossary:
+  index: { pages: [381, 384], note_font: Italic }
+  keyword_list:
+    pages: [376, 380]
+    term: { font: CaxtonStd-Bold, size: 8.5, color: 7217187 }

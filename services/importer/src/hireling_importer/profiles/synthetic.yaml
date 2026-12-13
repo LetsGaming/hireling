@@ -1,0 +1,44 @@
+id: synthetic
+name: Synthetic rules book
+layout:
+  bottom: 730
+  right: 570
+  furniture:
+    - { font: Helvetica-Bold, size: 14 }
+  bullet_fonts: [ZapfDingbats]
+headings:
+  - { font: Helvetica-Bold, size: 22, level: 2 }
+  - { font: Helvetica-Bold, size: 19, level: 3 }
+  - { font: Helvetica-Bold, size: 18, level: 3 }
+  - { font: Times-Bold, size: 12, level: 4 }
+box_headings:
+  - { font: Helvetica-Bold, size: 18 }
+bookmark_min_size: 10.5
+chapters:
+  - { number: 1, title: Rules, pages: [1, 2], audience: player }
+  - { number: 2, title: Wargear, pages: [3, 3], audience: player }
+  - { number: 3, title: Talents, pages: [4, 4], audience: player }
+  - { number: 4, title: Bestiary, pages: [5, 5], audience: gm }
+formats:
+  - kind: talent
+    title: '^(?P<name>.+) \((?P<cost>\d+) XP\)$'
+    labels: ["Keyword:", "Rank ", "Effect:"]
+  - kind: statblock
+    labels: ["Keywords:", "Guard:", "ATTACKS", "ABILITIES"]
+terms:
+  capitalized: true
+  keyword: { font: Times-Bold, size: 10 }
+  page_reference: '\(p\.\s?(\d+)\)'
+vocabulary:
+  - { list: conditions, pages: [1, 2], names: [Daze, Spent] }
+  - { list: pools, pages: [1, 2], names: [Vigour, Daze] }
+  - { list: keywords, pages: [6, 6] }
+tables:
+  - { kind: weapon-ranged, columns: [NAME, HARM, "REACH SHORT"] }
+  - { kind: weapon-ranged, columns: [NAME, HARM, REACH] }
+  - { kind: armour, columns: [NAME, WARD] }
+glossary:
+  index: { pages: [7, 7], note_font: Italic }
+  keyword_list:
+    pages: [6, 6]
+    term: { font: Times-Bold, size: 10 }

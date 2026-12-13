@@ -1,0 +1,261 @@
+"""Splits the chapters of a book into entries: one heading, its prose and its pages."""
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from typing import Literal
+
+from .layout import Block, Box, content_lines, matches, page_flow
+from .pdf import Document, Line, PageContent, read_page
+from .profile import Chapter, Profile
+from .tables import Table, extract_tables
+
+_INDENT = 6
+_PARAGRAPH_GAP = 0.6
+_HEADING_GAP = 0.8
+_BULLET = "- "
+
+
+@dataclass
+class Entry:
+    id: str
+    """Derived from the position of the heading, so two entries may share a title."""
+    title: str
+    chapter: int
+    audience: Literal["player", "gm"]
+    page: int
+    page_end: int
+    level: int
+    kind: Literal["chapter", "section", "sidebar"] = "section"
+    parent: str | None = None
+    bookmarked: bool = False
+    paragraphs: list[str] = field(default_factory=list)
+    tables: list[Table] = field(default_factory=list)
+    sidebars: list[str] = field(default_factory=list)
+    """Boxed text that has no title of its own."""
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.paragraphs)
+
+
+def normalise(title: str) -> str:
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", title).casefold())
+
+
+class _Words:
+    """Decides whether a hyphen at the end of a line belongs to the word."""
+
+    def __init__(self) -> None:
+        self.known: set[str] = set()
+
+    def learn(self, text: str) -> None:
+        # The last word of a line that ends in a hyphen is only half a word.
+        if text.endswith("-"):
+            text = text.rpartition(" ")[0]
+        self.known.update(word.casefold() for word in re.findall(r"[^\W\d_]+", text))
+
+    def join(self, head: str, tail: str) -> str:
+        if not head.endswith("-") or not head[-2:-1].isalpha():
+            return f"{head} {tail}"
+        first = re.search(r"[^\W\d_]+$", head[:-1])
+        second = re.match(r"[^\W\d_]+", tail)
+        if first and second and (first[0] + second[0]).casefold() in self.known:
+            return head[:-1] + tail
+        return head + tail
+
+
+class _Prose:
+    def __init__(self, profile: Profile, words: _Words) -> None:
+        self.bullet_fonts = profile.layout.bullet_fonts
+        self.words = words
+        self.labels = tuple(label for f in profile.formats for label in f.labels)
+        self.previous: Line | None = None
+
+    def add(self, paragraphs: list[str], line: Line) -> None:
+        text = line.text
+        bullet = line.spans[0].font in self.bullet_fonts
+        if bullet:
+            text = _BULLET + "".join(span.text for span in line.spans[1:]).strip()
+        previous, self.previous = self.previous, line
+        if paragraphs and paragraphs[-1] == _BULLET:
+            # The bullet glyph can be a line of its own beside its text.
+            paragraphs[-1] += text
+        elif (
+            not paragraphs
+            or previous is None
+            or bullet
+            or (self.labels and text.startswith(self.labels))
+            or self._breaks(previous, line)
+        ):
+            paragraphs.append(text)
+        else:
+            paragraphs[-1] = self.words.join(paragraphs[-1], text)
+
+    @staticmethod
+    def _breaks(previous: Line, line: Line) -> bool:
+        height = line.bbox[3] - line.bbox[1]
+        drop = line.bbox[1] - previous.bbox[1]
+        # A new column or page runs on, and so does a fragment on the same baseline.
+        if drop < height / 2:
+            return False
+        return line.bbox[1] - previous.bbox[3] > _PARAGRAPH_GAP * height or (
+            line.bbox[0] - previous.bbox[0] > _INDENT
+        )
+
+
+class _Segmenter:
+    def __init__(self, document: Document, profile: Profile) -> None:
+        self.document = document
+        self.profile = profile
+        self.entries: list[Entry] = []
+        self.words = _Words()
+        self.bookmarks: dict[int, dict[str, int]] = {}
+        for level, title, page in document.get_toc():
+            # A trailing remark in brackets is part of the bookmark, not of the printed heading.
+            for name in (title, re.sub(r"\s*\([^)]*\)\s*$", "", title)):
+                if normalise(name):
+                    self.bookmarks.setdefault(page, {})[normalise(name)] = level
+
+    def run(self) -> list[Entry]:
+        pages: dict[int, PageContent] = {}
+        for chapter in self.profile.chapters:
+            for number in range(chapter.pages[0], min(chapter.pages[1], self.document.page_count) + 1):
+                pages[number] = read_page(self.document, number)
+                for line in content_lines(pages[number], self.profile.layout):
+                    self.words.learn(line.text)
+        for chapter in self.profile.chapters:
+            self._chapter(chapter, pages)
+        return self.entries
+
+    def _chapter(self, chapter: Chapter, pages: dict[int, PageContent]) -> None:
+        # Nothing carries over between chapters, so one audience never receives another's text.
+        self.chapter = chapter
+        self.current: Entry | None = None
+        self.stack: list[Entry] = []
+        self.heading: tuple[Line, int] | None = None
+        self.prose = _Prose(self.profile, self.words)
+        for number in range(chapter.pages[0], chapter.pages[1] + 1):
+            if number not in pages:
+                break
+            self.number = number
+            tables = extract_tables(self.document, number, self.profile)
+            blocks = [Block(table.bbox, table) for table in tables]
+            for item in page_flow(pages[number], self.profile.layout, blocks):
+                if isinstance(item, Line):
+                    self._line(item)
+                    continue
+                self.heading = None
+                if isinstance(item, Box):
+                    self._box(item)
+                else:
+                    entry = self._open_current()
+                    entry.tables.append(item.payload)
+                    self._touch(entry)
+
+    def _level(self, line: Line) -> tuple[int, bool]:
+        """Heading level of a line, or 0, and whether a bookmark names it."""
+        level = next((h.level for h in self.profile.headings if matches(line, h)), 0)
+        bookmarks = self.bookmarks.get(line.spans[0].page, {})
+        key = normalise(line.text)
+        marked = key in bookmarks
+        size = max(span.size for span in line.spans)
+        if not level and marked and size >= self.profile.bookmark_min_size:
+            level = bookmarks[key]
+        return level, marked
+
+    def _new_entry(self, line: Line, title: str, level: int, parent: Entry | None) -> Entry:
+        page = line.spans[0].page
+        entry = Entry(
+            id=f"p{page:03d}-{int(line.bbox[0])}-{int(line.bbox[1])}",
+            title=title,
+            chapter=self.chapter.number,
+            audience=self.chapter.audience,
+            page=page,
+            page_end=page,
+            level=level,
+            parent=parent.id if parent else None,
+        )
+        self.entries.append(entry)
+        return entry
+
+    def _open_current(self) -> Entry:
+        """Content before the first heading of a chapter belongs to the chapter itself."""
+        if self.current is None:
+            self.current = Entry(
+                id=f"chapter-{self.chapter.number}",
+                title=self.chapter.title,
+                chapter=self.chapter.number,
+                audience=self.chapter.audience,
+                page=self.number,
+                page_end=self.number,
+                level=1,
+                kind="chapter",
+            )
+            self.entries.append(self.current)
+        return self.current
+
+    def _touch(self, entry: Entry) -> None:
+        entry.page_end = max(entry.page_end, self.number)
+
+    def _line(self, line: Line) -> None:
+        level, marked = self._level(line)
+        if not level:
+            self.heading = None
+            entry = self._open_current()
+            self.prose.add(entry.paragraphs, line)
+            self._touch(entry)
+            return
+        if self.heading and self._continues(self.heading, line, level):
+            self.current.title = self.words.join(self.current.title, line.text)
+            marks = self.bookmarks.get(self.number, {})
+            self.current.bookmarked |= marked or normalise(self.current.title) in marks
+        else:
+            while self.stack and self.stack[-1].level >= level:
+                self.stack.pop()
+            parent = self.stack[-1] if self.stack else None
+            self.current = self._new_entry(line, line.text, level, parent)
+            self.current.bookmarked = marked
+            self.stack.append(self.current)
+            self.prose.previous = None
+        self.heading = (line, level)
+
+    @staticmethod
+    def _continues(heading: tuple[Line, int], line: Line, level: int) -> bool:
+        previous, previous_level = heading
+        height = line.bbox[3] - line.bbox[1]
+        return (
+            level == previous_level
+            and line.spans[0].page == previous.spans[0].page
+            and -height < line.bbox[1] - previous.bbox[3] < _HEADING_GAP * height
+            and line.bbox[0] < previous.bbox[2]
+            and line.bbox[2] > previous.bbox[0]
+        )
+
+    def _box(self, box: Box) -> None:
+        styles = self.profile.box_headings
+        title = [line for line in box.items if any(matches(line, style) for style in styles)]
+        prose = _Prose(self.profile, self.words)
+        paragraphs: list[str] = []
+        for line in box.items:
+            if line not in title:
+                prose.add(paragraphs, line)
+        if not title:
+            entry = self._open_current()
+            entry.sidebars.append("\n".join(paragraphs))
+        else:
+            name = title[0].text
+            for line in title[1:]:
+                name = self.words.join(name, line.text)
+            level = self.current.level + 1 if self.current else 2
+            entry = self._new_entry(title[0], name, level, self.current)
+            entry.kind = "sidebar"
+            entry.paragraphs = paragraphs
+            marks = self.bookmarks.get(self.number, {})
+            entry.bookmarked = any(mark.startswith(normalise(name)) for mark in marks)
+        self._touch(entry)
+
+
+def segment(document: Document, profile: Profile) -> list[Entry]:
+    """Entries of every chapter in the profile, in reading order. Pages are 1-based PDF pages."""
+    return _Segmenter(document, profile).run()

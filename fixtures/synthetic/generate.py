@@ -12,12 +12,18 @@ PORTRAIT = (609, 765)
 LANDSCAPE = (1219, 794)
 LEFT, RIGHT, COLUMN = 38, 323, 248
 SERIF, BOLD, SANS_BOLD = "tiro", "tibo", "hebo"
+ITALIC, BULLET = "tiit", "zadb"
+TAB_X = 575
+BAND = ((0.88, 0.88, 0.89), (0.77, 0.78, 0.79))
+HEADER_FILL, BANNER_FILL = (0.3, 0.3, 0.31), (0.43, 0.13, 0.14)
 
 
 def new_page(doc, size=PORTRAIT, number=None):
     page = doc.new_page(width=size[0], height=size[1])
     if number is not None:
         page.insert_text((LEFT, 718), str(number), fontname=SANS_BOLD, fontsize=14)
+        # Thumb tabs at the outer edge, the kind of furniture that must not reach the text.
+        lines(page, TAB_X, 120, ["RULES", "GEAR", "FOES"], size=8, font=SANS_BOLD, leading=40)
     return page
 
 
@@ -59,6 +65,54 @@ def table(page, x, y, header, rows, widths, ruled):
     return y + (len(rows) + 1) * height
 
 
+def banded(page, x, y, title, header, rows, widths, sub_header=None):
+    """A table without rulings: a title banner, a header band and alternating row fills."""
+    height = 14
+
+    def band(top, cells, fill, font, colour, size=height):
+        cursor = x
+        for cell, width in zip(cells, widths):
+            page.draw_rect((cursor, top, cursor + width, top + size), color=None, fill=fill)
+            if cell:
+                page.insert_text((cursor + 3, top + 10), cell, fontname=font, fontsize=8, color=colour)
+            cursor += width
+
+    white = (1, 1, 1)
+    page.draw_rect((x, y, x + sum(widths), y + height), color=None, fill=BANNER_FILL)
+    page.insert_text((x + sum(widths) / 2 - 30, y + 10), title, fontname=BOLD, fontsize=10, color=white)
+    y += height
+    if sub_header:
+        cursor = x
+        for index, (cell, width) in enumerate(zip(header, widths)):
+            if sub_header[index] is None:
+                page.draw_rect((cursor, y, cursor + width, y + 2 * height), color=None, fill=HEADER_FILL)
+                page.insert_text((cursor + 3, y + 18), cell, fontname=BOLD, fontsize=8, color=white)
+            elif cell:
+                span = width + widths[index + 1]
+                page.draw_rect((cursor, y, cursor + span, y + height), color=None, fill=HEADER_FILL)
+                page.insert_text((cursor + 30, y + 10), cell, fontname=BOLD, fontsize=8, color=white)
+            if sub_header[index] is not None:
+                page.draw_rect((cursor, y + height, cursor + width, y + 2 * height), color=None, fill=HEADER_FILL)
+                page.insert_text(
+                    (cursor + 3, y + height + 10), sub_header[index], fontname=BOLD, fontsize=8, color=white
+                )
+            cursor += width
+        y += 2 * height
+    else:
+        band(y, header, HEADER_FILL, BOLD, white)
+        y += height
+    for index, cells in enumerate(rows):
+        band(y, cells, BAND[index % 2], SERIF, (0, 0, 0))
+        y += height
+    return y
+
+
+def boxout(page, x, top, bottom, title, *sentences):
+    page.draw_rect((x - 10, top, x + COLUMN, bottom), color=(0, 0, 0), fill=(0.93, 0.93, 0.9))
+    y = heading(page, x, top + 24, title, 18)
+    lines(page, x, y, prose(*sentences, width=46))
+
+
 FILLER = (
     "When the ember of a creature gutters, the keeper of the lamp notes it on the sheet.",
     "A Daze lasts until the creature takes a Breather.",
@@ -79,17 +133,20 @@ def rules_book():
     y = heading(page, RIGHT, y, "Breather")
     lines(page, RIGHT, y, prose("A Breather removes Daze. It does not restore Vigour.", *FILLER))
 
-    # Page 2: a boxout that must not be merged into the surrounding section.
+    # Page 2: boxouts inside both columns, a section that runs on above one, and a wrapped heading.
     page = new_page(doc, number=2)
     y = heading(page, LEFT, 60, "Dread Tests", 19)
     lines(page, LEFT, y, prose("Make a Dread Test when you see what should not be.", *FILLER))
-    page.draw_rect((RIGHT - 10, 90, RIGHT + COLUMN, 250), color=(0, 0, 0), fill=(0.93, 0.93, 0.9))
-    y = heading(page, RIGHT, 114, "Crowds (boxout)", 18)
-    lines(page, RIGHT, y, prose("A crowd acts as one.", FILLER[0], width=46))
+    boxout(page, LEFT, 300, 420, "Holding Nerve", "A warden may hold the line.", FILLER[0])
+    lines(page, RIGHT, 60, ["The test goes on in the next column."])
+    boxout(page, RIGHT, 90, 250, "Crowds (boxout)", "A crowd acts as one.", FILLER[0])
     y = heading(page, RIGHT, 300, "Spent")
     lines(page, RIGHT, y, prose("While Spent you cannot run.", *FILLER))
+    y = heading(page, RIGHT, 500, "When The Lamp", 19)
+    y = heading(page, RIGHT, y + 1, "Goes Out", 19)
+    lines(page, RIGHT, y, ["Darkness falls on the cause-", "way, and every causeway waits."])
 
-    # Page 3: weapons tables, one ruled and one zebra striped.
+    # Page 3: weapons and armour tables, ruled and zebra striped.
     page = new_page(doc, number=3)
     heading(page, LEFT, 60, "Ranged Weapons", 18)
     header = ["NAME", "HARM", "PIERCE", "REACH", "TRAITS"]
@@ -100,11 +157,22 @@ def rules_book():
         ["Fire pot", "8+2d", "0", "6/12/18", "Burst (3), Fire"],
     ], widths, ruled=True)
     heading(page, LEFT, 180, "Close Weapons", 18)
-    table(page, LEFT, 200, header, [
+    banded(page, LEFT, 200, "HAND ARMS", header, [
         ["Billhook", "5+2d", "0", "2", "Reach"],
         ["Cudgel", "3+1d", "0", "1", "Quiet"],
         ["Long knife", "4+1d", "0", "1", "Quiet, Parry"],
-    ], widths, ruled=False)
+    ], widths)
+    heading(page, LEFT, 320, "Thrown Weapons", 18)
+    banded(page, LEFT, 340, "THROWN ARMS", ["NAME", "HARM", "REACH", "", "TRAITS"], [
+        ["Javelin", "5+1d", "10", "20", "Quiet"],
+        ["Bola", "2+1d", "8", "16", "Snare"],
+    ], [150, 60, 60, 80, 180], sub_header=[None, None, "SHORT", "LONG", None])
+    heading(page, LEFT, 460, "Armour", 18)
+    y = banded(page, LEFT, 480, "ARMOUR", ["NAME", "WARD", "TRAITS"], [
+        ["Oiled coat", "1", "Quiet"],
+        ["Ring shirt", "2", "Loud"],
+    ], [200, 80, 250])
+    banded(page, LEFT, y, "HEAVY ARMOUR", ["NAME", "WARD", "TRAITS"], [["Lamp plate", "4", "Loud, Slow"]], [200, 80, 250])
 
     # Page 4: talent entries in a self-defined format.
     page = new_page(doc, number=4)
@@ -116,7 +184,9 @@ def rules_book():
     ):
         y = lines(page, LEFT, y, [f"{name.upper()} ({cost} XP)"], size=12, font=BOLD, leading=16)
         y = lines(page, LEFT, y, [needs], font=BOLD)
-        y = lines(page, LEFT, y, prose(effect)) + 18
+        y = lines(page, LEFT, y, prose(f"Effect: {effect}")) + 18
+    lines(page, LEFT, y, ["l"], size=8, font=BULLET)
+    lines(page, LEFT + 14, y, ["A vow may be sworn once."])
 
     # Page 5: statblock.
     page = new_page(doc, number=5)
@@ -132,11 +202,39 @@ def rules_book():
     # Page 6: keyword list. Page 7: index.
     page = new_page(doc, number=6)
     heading(page, LEFT, 60, "List of Keywords")
-    lines(page, LEFT, 100, ["MARSH", "UNDEAD", "WARDEN", "GUILD", "LAMPBORN"], size=10, font=BOLD, leading=14)
+    y = 100
+    for name, meaning in (
+        ("MARSH", "Born of the drowned flats."),
+        ("UNDEAD", "Has died once already."),
+        ("WARDEN", "Sworn to keep the lamps."),
+    ):
+        page.insert_text((LEFT, y), f"{name}:", fontname=BOLD, fontsize=10)
+        y = lines(page, LEFT + 80, y, [meaning], size=10)
+        y = lines(page, LEFT, y, ["Kept in the causeway rolls."], size=10) + 10
+    # A justified line delivers the words of a long name as separate fragments.
+    page.insert_text((RIGHT, 100), "GUILD", fontname=BOLD, fontsize=10)
+    page.insert_text((RIGHT + 60, 100), "OF LAMPS:", fontname=BOLD, fontsize=10)
+    lines(page, RIGHT, 114, ["Traders in oil and wick."], size=10)
+    page.insert_text((RIGHT, 144), "LAMPBORN:", fontname=BOLD, fontsize=10)
+    lines(page, RIGHT, 158, ["Raised beneath the beacons."], size=10)
+
     page = new_page(doc, number=7)
     heading(page, LEFT, 60, "Index")
-    lines(page, LEFT, 100, ["Breather, 1", "Crowds, 2", "Daze, 1, 5", "Dread Tests, 2", "Lamplight Vow, 4"])
-    lines(page, RIGHT, 100, ["Marsh Wight, 5", "Second Wind, 4", "Spent, 2", "Steady Breath, 1", "Weapons, 3"])
+    y = lines(page, LEFT, 100, ["D", "Breather ........ 1", "Crowds ........ 2", "Daze ........ 1, 5"], size=9)
+    y = lines(page, LEFT, y, ["Dread ........"], size=9, font=BOLD)
+    y = lines(page, LEFT, y, ["The fear of what waits below."], size=8, font=ITALIC)
+    y = lines(page, LEFT, y, ["Dread Tests ........ 1-2", "Lamplight Vow ........"], size=9)
+    lines(page, LEFT, y, ["........ 4"], size=9)
+    lines(page, RIGHT, 100, [
+        "Lamp ........ See Lamplight Vow",
+        "Marsh Wight ........ 3.",
+        "5",
+        "Second Wind ........ 4",
+        "Spent ........ 2, 5,",
+        "6",
+        "Steady Breath ........ 1",
+        "Weapons ........ 3",
+    ], size=9)
 
     doc.set_toc([
         [1, "Rules", 1], [2, "DAZE", 1], [2, "STEADY BREATH", 1], [2, "BREATHER", 1],
