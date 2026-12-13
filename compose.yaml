@@ -25,11 +25,11 @@ services:
       IMPORTER_URL: http://importer:8000
       # Set to false only to sign in over plain HTTP on a private network.
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # The web container is the only client, over the private compose network.
+      TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       DATA_DIR: /data
     volumes:
       - books:/data
-      # The web container is the only client, over the private compose network.
-      TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
     depends_on:
       postgres:
         condition: service_healthy
