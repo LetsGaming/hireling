@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pymupdf
 
-from hireling_importer.player_edition import build, gm_pages
+from hireling_importer.player_edition import build, player_pages
 from hireling_importer.profile import load_profile
 
 BOOK = Path(__file__).resolve().parents[3] / "fixtures/synthetic/rules-book.pdf"
@@ -32,9 +32,10 @@ def test_the_edition_holds_nothing_from_gm_pages(tmp_path: Path) -> None:
 
     with pymupdf.open(BOOK) as full, pymupdf.open(target) as edition:
         assert edition.page_count == full.page_count
-        for number in gm_pages(profile):
+        shown = player_pages(profile)
+        for number in set(range(1, full.page_count + 1)) - shown:
             assert "GM only" in edition[number - 1].get_text()
-            assert all(page not in gm_pages(profile) for _, _, page in edition.get_toc())
+        assert all(page in shown for _, _, page in edition.get_toc())
         assert edition[0].get_text() == full[0].get_text()
     assert SECRET not in everything(target)
 
@@ -42,7 +43,75 @@ def test_the_edition_holds_nothing_from_gm_pages(tmp_path: Path) -> None:
 def test_a_book_that_is_all_for_the_gm_has_no_edition(tmp_path: Path) -> None:
     profile = load_profile("synthetic")
     everything_is_gm = profile.model_copy(
-        update={"chapters": [profile.chapters[0].model_copy(update={"pages": (1, 999), "audience": "gm"})]}
+        update={"chapters": [profile.chapters[0].model_copy(update={"audience": "gm"})], "player_pages": []}
     )
     assert not build(BOOK, everything_is_gm, tmp_path / "players.pdf")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_page_the_profile_does_not_list_is_not_published(tmp_path: Path) -> None:
+    # Fail closed: a forgotten page range must hide the page, not reveal it. The synthetic
+    # index, which names a GM entry, is listed nowhere.
+    profile = load_profile("synthetic")
+    build(BOOK, profile, tmp_path / "players.pdf")
+    with pymupdf.open(tmp_path / "players.pdf") as edition:
+        assert "GM only" in edition[6].get_text()
+    assert "Marsh Wight" not in everything(tmp_path / "players.pdf")
+
+
+def _two_pages(profile):
+    first, gm = profile.chapters[0], profile.chapters[3]
+    return profile.model_copy(
+        update={
+            "player_pages": [],
+            "chapters": [
+                first.model_copy(update={"pages": (1, 1)}),
+                gm.model_copy(update={"pages": (2, 2)}),
+            ],
+        }
+    )
+
+
+def test_form_fields_do_not_carry_over(tmp_path: Path) -> None:
+    source = tmp_path / "form.pdf"
+    with pymupdf.open() as book:
+        book.new_page(), book.new_page()
+        for page, value in ((book[0], "open"), (book[1], "hidden-value")):
+            field = pymupdf.Widget()
+            field.field_type, field.field_name = pymupdf.PDF_WIDGET_TYPE_TEXT, f"f{page.number}"
+            field.rect, field.field_value = pymupdf.Rect(20, 20, 200, 40), value
+            page.add_widget(field)
+        book.save(source)
+
+    build(source, _two_pages(load_profile("synthetic")), tmp_path / "players.pdf")
+
+    with pymupdf.open(tmp_path / "players.pdf") as edition:
+        assert not edition.is_form_pdf
+    assert "hidden-value" not in everything(tmp_path / "players.pdf")
+
+
+def test_shared_resources_do_not_drag_gm_images_along(tmp_path: Path) -> None:
+    source = tmp_path / "shared.pdf"
+    with pymupdf.open() as book:
+        book.new_page(), book.new_page()
+        book[0].insert_text((50, 50), "for players")
+        # An image whose raw bytes are recognisable, drawn only on the GM page.
+        samples = b"SECRETPIXELS" * 16
+        image = pymupdf.Pixmap(pymupdf.csGRAY, 16, len(samples) // 16, samples, False)
+        book[1].insert_image(pymupdf.Rect(10, 10, 100, 100), pixmap=image)
+        shared = book.get_new_xref()
+        merged = [book.xref_get_key(page.xref, "Resources") for page in book]
+        fonts = book.xref_get_key(book[0].xref, "Resources/Font")[1]
+        images = book.xref_get_key(book[1].xref, "Resources/XObject")[1]
+        assert merged
+        book.update_object(shared, f"<< /Font {fonts} /XObject {images} >>")
+        for page in book:
+            book.xref_set_key(page.xref, "Resources", f"{shared} 0 R")
+        book.save(source)
+    assert "SECRETPIXELS" in everything(source)
+
+    build(source, _two_pages(load_profile("synthetic")), tmp_path / "players.pdf")
+
+    assert "SECRETPIXELS" not in everything(tmp_path / "players.pdf")
+    with pymupdf.open(tmp_path / "players.pdf") as edition:
+        assert "for players" in edition[0].get_text()

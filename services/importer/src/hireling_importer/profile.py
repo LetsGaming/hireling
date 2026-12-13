@@ -189,6 +189,9 @@ class Profile(Section):
     box_headings: list[Style] = []
     bookmark_min_size: float
     chapters: list[Chapter] = Field(min_length=1)
+    player_pages: list[tuple[int, int]] = Field(
+        [], description="PDF page ranges outside the chapters that the player edition may show."
+    )
     formats: list[Format] = []
     terms: Terms
     vocabulary: list[Anchor] = []
