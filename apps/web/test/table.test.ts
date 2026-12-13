@@ -51,9 +51,12 @@ beforeEach(() => {
     return new Response(status === 204 ? null : JSON.stringify(reply.body), { status });
   });
 });
-afterEach(() => {
+afterEach(async () => {
   mounted?.unmount();
   mounted = undefined;
+  // Each test loads its own store; a running one would keep reconnecting into the next test.
+  const { resetSession } = await import("../src/table/session.ts");
+  resetSession();
   vi.unstubAllGlobals();
 });
 
