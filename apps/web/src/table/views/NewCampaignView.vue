@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import { adminApi } from "../../admin/api";
 import AppScreen from "../../components/AppScreen.vue";
+import JoinCode from "../JoinCode.vue";
 import { reasonOf, tableApi, words } from "../api";
 import { resetSession } from "../session";
 
@@ -15,6 +16,8 @@ const system = ref("");
 const invite = ref("");
 const problem = ref("");
 const busy = ref(false);
+/** Set once the campaign exists. */
+const roomCode = ref("");
 
 async function load() {
   problem.value = "";
@@ -38,13 +41,13 @@ async function create() {
   if (problem.value) return;
   busy.value = true;
   try {
-    await tableApi.createCampaign({
+    const created = await tableApi.createCampaign({
       name: name.value.trim(),
       systemId: system.value,
       ...(signedIn.value ? {} : { invite: invite.value.trim() }),
     });
     resetSession();
-    await router.push("/claim");
+    roomCode.value = created.roomCode;
   } catch (error) {
     problem.value = reasonOf(error) === "not-allowed" ? "The invite code is wrong or already used." : words(error);
     busy.value = false;
@@ -59,7 +62,22 @@ async function create() {
     :anchor-bottom="false"
   >
     <div class="create">
-      <ProblemNote v-if="!systems && problem">
+      <div
+        v-if="roomCode"
+        class="created"
+      >
+        <h2>The campaign is ready</h2>
+        <p>Players join with this code. It is also on the GM screen.</p>
+        <JoinCode :code="roomCode" />
+        <button
+          type="button"
+          class="btn primary"
+          @click="router.push('/claim')"
+        >
+          Choose your seat
+        </button>
+      </div>
+      <ProblemNote v-else-if="!systems && problem">
         <p>{{ problem }}</p>
         <button
           type="button"
@@ -134,5 +152,10 @@ async function create() {
 .create {
   padding-block: var(--space-4);
   overflow-wrap: anywhere;
+}
+.created {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 </style>

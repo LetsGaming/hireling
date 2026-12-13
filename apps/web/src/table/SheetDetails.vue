@@ -4,7 +4,12 @@ import { computed } from "vue";
 import { useSession } from "./session";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
-const { character, label } = defineProps<{ character: CharacterView; label: string }>();
+const { character, label, level = 3 } = defineProps<{
+  character: CharacterView;
+  label: string;
+  /** The heading level of the parts, to fit the outline around them. */
+  level?: number;
+}>();
 const store = useSession();
 
 const attributes = computed(() =>
@@ -39,7 +44,9 @@ const any = computed(
       </div>
     </dl>
     <template v-if="character.abilities?.length">
-      <h3>Abilities</h3>
+      <component :is="`h${level}`">
+        Abilities
+      </component>
       <ul>
         <li
           v-for="ability in character.abilities"
@@ -53,7 +60,9 @@ const any = computed(
       </ul>
     </template>
     <template v-if="character.items?.length">
-      <h3>Items</h3>
+      <component :is="`h${level}`">
+        Items
+      </component>
       <ul>
         <li
           v-for="(item, index) in character.items"
@@ -64,7 +73,9 @@ const any = computed(
       </ul>
     </template>
     <template v-if="character.background?.length">
-      <h3>Background</h3>
+      <component :is="`h${level}`">
+        Background
+      </component>
       <div
         v-for="(part, index) in character.background"
         :key="index"
@@ -87,8 +98,9 @@ const any = computed(
   padding: var(--space-3) 0;
   cursor: pointer;
 }
-.details h3 {
+.details :is(h3, h4) {
   margin: var(--space-3) 0 var(--space-1);
+  font-size: 1.1875rem;
 }
 .attributes {
   display: flex;

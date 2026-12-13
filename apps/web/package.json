@@ -7,13 +7,14 @@
     "build": "vite build",
     "typecheck": "vue-tsc -p tsconfig.json --noEmit && vue-tsc -p e2e/tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:layout": "vite build --mode gallery && playwright test",
+    "test:layout": "vite build && vite build --mode gallery && playwright test",
     "dev": "vite",
     "test:e2e": "vite build && playwright test -c playwright.e2e.config.ts"
   },
   "dependencies": {
     "@fontsource/alegreya": "5.3.1",
     "@fontsource/alegreya-sans": "5.3.1",
+    "lean-qr": "2.7.4",
     "vue": "3.5.47",
     "vue-router": "5.7.1"
   },

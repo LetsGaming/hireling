@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import CopyButton from "../components/CopyButton.vue";
 import { adminApi } from "./api";
 import { useExplain } from "./explain";
 
@@ -46,6 +47,11 @@ async function make() {
       </template>
       {{ problem }}
     </p>
+    <CopyButton
+      v-if="invite"
+      :text="invite"
+      label="Copy the invite code"
+    />
   </section>
 </template>
 

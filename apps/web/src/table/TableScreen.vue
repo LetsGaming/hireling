@@ -17,6 +17,7 @@ const {
   wide = false,
   anchorBottom = true,
   announcement = "",
+  stripInHead = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -25,6 +26,8 @@ const {
   wide?: boolean;
   anchorBottom?: boolean;
   announcement?: string;
+  /** A wide screen shows the last change and Undo in the header and has no dock. */
+  stripInHead?: boolean;
 }>();
 
 const store = useSession();
@@ -71,6 +74,7 @@ watch(
     :anchor-bottom="anchorBottom"
     :announcement="announcement"
     :modal="store.reading || Boolean($slots['overlay'])"
+    :sticky-head="stripInHead"
     skip-label="Go to the open panel"
   >
     <template
@@ -89,12 +93,17 @@ watch(
       <span class="screen-status">
         <slot name="actions" />
         <span
+          v-if="store.status !== 'unseated'"
           class="tag"
           :class="`tone-${status.tone}`"
         ><AppIcon
           :name="status.icon"
           :size="16"
         />{{ status.word }}</span>
+        <ChangeStrip
+          v-if="stripInHead && store.status !== 'unseated'"
+          class="head-strip"
+        />
       </span>
     </template>
 
@@ -154,7 +163,7 @@ watch(
       />
     </template>
     <template
-      v-if="store.status !== 'unseated'"
+      v-if="!stripInHead && store.status !== 'unseated'"
       #dock
     >
       <ScreenDock>
@@ -189,6 +198,19 @@ watch(
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2) var(--space-3);
+}
+/* The strip takes what the title and the tabs leave: a longer message wraps inside it and moves nothing. */
+.screen-head.sticky .screen-titles {
+  flex: 0 1 auto;
+}
+.screen-head.sticky .screen-status {
+  flex: 1 1 36rem;
+  flex-wrap: nowrap;
+  padding-left: var(--space-4);
+}
+.head-strip {
+  flex: 1 1 0;
+  min-width: 14rem;
 }
 .known li {
   padding: var(--space-2) 0;

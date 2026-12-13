@@ -36,6 +36,9 @@ export interface FailedItem extends Item {
   reason: string;
 }
 
+/** Answers that stay the same however often the change is sent. */
+const FINAL = new Set(["not-found", "not-allowed", "invalid"]);
+
 export interface LastChange {
   action: string;
   label: string;
@@ -356,6 +359,20 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     },
     get failed() {
       return state.failed;
+    },
+    /** False when sending a failed change again cannot succeed. */
+    retryable({ command, reason }: FailedItem): boolean {
+      if (FINAL.has(reason)) return false;
+      if (reason !== "out-of-bounds" || command.type !== "pool.change" || !state.base) return true;
+      const target = command.target;
+      const pools =
+        target.kind === "shared"
+          ? state.base.sharedPools
+          : (target.kind === "npc" ? state.base.npcs : state.base.characters).find((e) => e.id === target.id)?.pools;
+      const pool = pools?.[command.pool];
+      if (!pool) return false;
+      const next = pool.value + command.delta;
+      return next >= 0 && next <= pool.max;
     },
     get waiting() {
       return state.queue.length;

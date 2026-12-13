@@ -54,7 +54,11 @@ A pool's role and mark come from the system definition. Two harm pools on one sh
 
 ## Patterns
 
-**Pool row.** Name with role shape, then the value in `numeral` with its maximum and a word ("2/8 lost", "1/2 held"), then the step buttons beside them, then the boxes (`pool-box` each) underneath. Harm pools say "Hurt" and "Heal"; other pools use plus and minus. Tapping the boxes sets the value. A threshold is a heavier mark between two boxes and is named in the word. Disable a step button at its bound.
+**Pool row.** Name with role shape, then the value in `numeral` with its maximum and a word ("2/8 lost", "1/2 held"), then the step buttons beside them, then the boxes (`pool-box` each) underneath. Harm pools say "Hurt" and "Heal"; other pools use plus and minus. Tapping the boxes sets the value. A threshold is a heavier mark between two boxes and is named in the word: "limit 4: spent" while it lies ahead, the state itself once it is crossed. Above 30 boxes a row draws none and the number stands alone. The boxes are for pointing; the step buttons are the keyboard way. Disable a step button at its bound.
+
+On a short screen the boxes share a line with the step buttons, so that every pool fits above the dock.
+
+**Conditions on the sheet.** A compact strip of chips above the pools, with "What you know" at its end once something was revealed. The end is held open, so its arrival moves nothing.
 
 **Dock.** The bottom of a phone screen holds one status line and the primary action, at a height that never changes. Panels (a reminder, a test result) lie over the dock and grow upward. Pools never move because a message arrived.
 

@@ -188,6 +188,9 @@ importers:
       '@fontsource/alegreya-sans':
         specifier: 5.3.1
         version: 5.3.1
+      lean-qr:
+        specifier: 2.7.4
+        version: 2.7.4
       vue:
         specifier: 3.5.47
         version: 3.5.47(typescript@6.0.3)
@@ -2395,6 +2398,10 @@ packages:
 
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
+
+  lean-qr@2.7.4:
+    resolution: {integrity: sha512-tlMPFfqhAAZN7+j/djRSvl/2+AYT2+7RRuyq8bvcbV8gMiENiscquQ9WTfCSyeEdxsVaEB+tU7e9nFZC63BFnQ==}
+    hasBin: true
 
   leven@3.1.0:
     resolution: {integrity: sha512-qsda+H8jTaUaN/x5vzW2rzc+8Rw4TAQ/4KjB46IwK5VH+IlVeeeje/EoZRpiXvIqjFgK84QffqPztGI3VBLG1A==}
@@ -5787,6 +5794,8 @@ snapshots:
   keyv@5.6.0:
     dependencies:
       '@keyv/serialize': 1.1.1
+
+  lean-qr@2.7.4: {}
 
   leven@3.1.0: {}
 

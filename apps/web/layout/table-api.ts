@@ -8,6 +8,10 @@ export interface TableScenario {
   offline?: boolean;
   /** The server refuses every command. */
   refuse?: boolean;
+  /** Further untouched entries in the GM's roster. */
+  npcs?: number;
+  /** Keeps only so many of the player's conditions. */
+  conditions?: number;
 }
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
@@ -32,6 +36,8 @@ function view(seat: "player" | "gm"): SessionView {
       },
       { ...osk, abilities: [{ id: "a", label: "Ferry Sense" }] },
     ],
+    npcs: seat === "gm" ? base.npcs : [{ id: "keeper", label: "Toll keeper" }],
+    tally: seat === "gm" ? [] : [{ against: "Toll keeper", total: 12 }],
     facts: [{ id: "f1", text: WORDS, ...(seat === "gm" ? { to: ["seat-wren"] } : {}) }],
     notes: [
       ...base.notes,
@@ -42,7 +48,7 @@ function view(seat: "player" | "gm"): SessionView {
 }
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { owner: true, mine: "seat-gm" }
@@ -92,7 +98,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
         ),
       );
     });
-    socket.send(JSON.stringify({ type: "view", revision: 1, view: view(seat) }));
+    const shown = view(seat);
+    const mine = shown.characters[0];
+    if (mine && conditions !== undefined) mine.conditions = mine.conditions?.slice(0, conditions) ?? [];
+    for (let n = 1; n <= npcs; n++) {
+      shown.npcs.push({ id: `x${n}`, label: `Extra ${n}`, listed: false, pools: { vigour: { value: 0, max: 6 } }, conditions: [] });
+    }
+    socket.send(JSON.stringify({ type: "view", revision: 1, view: shown }));
     if (offline) setTimeout(() => void socket.close(), 200);
   });
 }

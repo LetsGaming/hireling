@@ -20,6 +20,7 @@ onMounted(async () => {
 <template>
   <AppScreen title="Hireling">
     <div class="start">
+      <p>Hireling keeps track, reminds and looks things up at your table. The dice stay in your hands.</p>
       <RouterLink
         v-if="seat"
         class="btn primary"

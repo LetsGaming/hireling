@@ -52,7 +52,7 @@ const party = computed(() =>
         class="title-link"
         to="/settings"
       >
-        {{ character.name }}<span class="sr">, settings</span>
+        <span class="title-name">{{ character.name }}</span><span class="sr">, settings</span>
         <AppIcon
           name="go"
           :size="16"
@@ -61,20 +61,33 @@ const party = computed(() =>
     </template>
 
     <template v-if="character">
-      <!-- Always the same height, so that a reveal never moves the pools. -->
-      <button
-        type="button"
-        class="known-row"
-        :disabled="!store.view?.facts.length"
-        @click="store.read(true)"
+      <!-- Above the pools, and the entry's width is held open: nothing here shifts them when it appears. -->
+      <section
+        class="sheet-strip"
+        aria-labelledby="conditions"
       >
-        <span>What you know</span>
-        <span class="sub">{{ store.view?.facts.length || "Nothing yet" }}<AppIcon
-          v-if="store.view?.facts.length"
-          name="go"
-          :size="16"
-        /></span>
-      </button>
+        <h2
+          id="conditions"
+          class="sr"
+        >
+          Conditions
+        </h2>
+        <ConditionChips
+          :conditions="character.conditions ?? []"
+          :target="target"
+          @add="adding = true"
+        />
+        <div class="known-slot">
+          <button
+            v-if="store.view?.facts.length"
+            type="button"
+            class="known"
+            @click="store.read(true)"
+          >
+            <span>What you know</span> <b>{{ store.view.facts.length }}</b>
+          </button>
+        </div>
+      </section>
       <div>
         <PoolBlock
           :rows="own"
@@ -86,19 +99,6 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
-      <section
-        class="section"
-        aria-labelledby="conditions"
-      >
-        <h2 id="conditions">
-          Conditions
-        </h2>
-        <ConditionChips
-          :conditions="character.conditions ?? []"
-          :target="target"
-          @add="adding = true"
-        />
-      </section>
       <SheetDetails
         :character="character"
         label="Abilities, items and background"
@@ -131,7 +131,9 @@ const party = computed(() =>
 .title-link {
   position: relative;
   z-index: 1;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 2.75rem;
   min-height: 2.75rem;
   padding-block: 7px;
@@ -141,29 +143,65 @@ const party = computed(() =>
   overflow-wrap: anywhere;
 }
 .title-link .icon {
-  display: inline;
-  vertical-align: middle;
-  margin-left: 6px;
+  flex: none;
 }
-.known-row {
+.title-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+}
+.sheet-strip {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
-  width: 100%;
-  min-height: 3rem;
-  padding: 0;
-  text-align: left;
-  background: none;
-  border: 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
-  font-weight: 700;
 }
-.known-row .sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 400;
+.sheet-strip .chips {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-strip .chip {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 10px;
+  text-align: left;
+  font-size: 1rem;
+}
+/* A long free text is cut after two lines here; screen readers get all of it. */
+.sheet-strip .chip-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.15;
+}
+.known-slot {
+  flex: 0 0 5rem;
+  display: flex;
+  min-height: 2.75rem;
+}
+.known {
+  flex: 1;
+  min-width: 2.75rem;
+  padding: 0;
+  font-weight: 700;
+  line-height: 1.15;
+  background: var(--paper-raised);
+  border: 2px solid var(--party);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 19em) {
+  .sheet-strip {
+    flex-wrap: wrap;
+  }
+  .sheet-strip .chips {
+    flex-basis: 100%;
+  }
 }
 </style>

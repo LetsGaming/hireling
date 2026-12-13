@@ -181,64 +181,69 @@ const subtitle = computed(() => {
             autocomplete="nickname"
           >
         </label>
-        <ul class="cards">
-          <li
-            v-for="item in lobby.characters"
-            :key="item.id"
-          >
-            <CharacterCard
-              :name="item.name"
-              :fields="item.fields"
-              :definition="definition"
-              :intro="item.intro"
-              :portrait="item.portrait"
-              :state="item.mine ? 'On this phone' : item.heldBy ? `Taken by ${item.heldBy}` : 'Free'"
-              :icon="item.mine ? 'ok' : item.heldBy || item.pin ? 'lock' : 'dot'"
-              :held="!item.mine && item.heldBy !== null"
-              :selectable="item.mine || !item.pin"
-              :checked="picked === item.id"
-              @pick="picked = item.id"
-            />
-            <RouterLink
-              v-if="item.pin && !item.mine"
-              class="link"
-              :to="{ query: { step: 'pin', c: item.id } }"
+        <fieldset class="choices">
+          <legend class="sr">
+            Who are you playing?
+          </legend>
+          <ul class="cards">
+            <li
+              v-for="item in lobby.characters"
+              :key="item.id"
             >
-              This is mine, enter PIN<span class="sr">{{ ` for ${item.name}` }}</span>
-            </RouterLink>
-          </li>
-          <li>
-            <label
-              class="card choice-card"
-              :class="{ checked: picked === NEW }"
-            >
-              <input
-                type="radio"
-                name="character"
-                :checked="picked === NEW"
-                @change="picked = NEW"
+              <CharacterCard
+                :name="item.name"
+                :fields="item.fields"
+                :definition="definition"
+                :intro="item.intro"
+                :portrait="item.portrait"
+                :state="item.mine ? 'On this phone' : item.heldBy ? `Taken by ${item.heldBy}` : 'Free'"
+                :icon="item.mine ? 'ok' : item.heldBy || item.pin ? 'lock' : 'dot'"
+                :held="!item.mine && item.heldBy !== null"
+                :selectable="item.mine || !item.pin"
+                :checked="picked === item.id"
+                @pick="picked = item.id"
+              />
+              <RouterLink
+                v-if="item.pin && !item.mine"
+                class="link"
+                :to="{ query: { step: 'pin', c: item.id } }"
               >
-              <AppIcon name="plus" />New blank character
-            </label>
-          </li>
-          <li v-if="lobby.owner">
-            <label
-              class="card choice-card"
-              :class="{ checked: picked === GM }"
-            >
-              <input
-                type="radio"
-                name="character"
-                :checked="picked === GM"
-                @change="picked = GM"
+                This is mine, enter PIN<span class="sr">{{ ` for ${item.name}` }}</span>
+              </RouterLink>
+            </li>
+            <li>
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === NEW }"
               >
-              <AppIcon
-                name="gm"
-                class="tone-gm"
-              />Run the game as GM
-            </label>
-          </li>
-        </ul>
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === NEW"
+                  @change="picked = NEW"
+                >
+                <AppIcon name="plus" />New blank character
+              </label>
+            </li>
+            <li v-if="lobby.owner">
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === GM }"
+              >
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === GM"
+                  @change="picked = GM"
+                >
+                <AppIcon
+                  name="gm"
+                  class="tone-gm"
+                />Run the game as GM
+              </label>
+            </li>
+          </ul>
+        </fieldset>
       </template>
 
       <form
@@ -380,6 +385,12 @@ const subtitle = computed(() => {
   gap: var(--space-4);
   padding-block: var(--space-3);
   overflow-wrap: anywhere;
+}
+.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .cards {
   display: grid;

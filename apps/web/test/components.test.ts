@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { h } from "vue";
+import { h, nextTick } from "vue";
 import AppScreen from "../src/components/AppScreen.vue";
 import BottomNav from "../src/components/BottomNav.vue";
 import ChoiceList from "../src/components/ChoiceList.vue";
@@ -31,6 +31,17 @@ describe("PoolRow", () => {
 
   test("names other steps as one less and one more", () => {
     expect(names(mount(PoolRow, { props: own })).slice(0, 2)).toEqual(["Spark: one less", "Spark: one more"]);
+  });
+
+  test("keeps the boxes out of the tab order, since the steps cover the keyboard", () => {
+    expect(mount(PoolRow, { props: harm }).get(".track").attributes("tabindex")).toBe("-1");
+  });
+
+  test("draws no boxes where there would be too many to read", () => {
+    expect(mount(PoolRow, { props: { ...harm, max: 30 } }).findAll(".box")).toHaveLength(30);
+    const big = mount(PoolRow, { props: { ...harm, max: 38 } });
+    expect(big.find(".boxes").exists()).toBe(false);
+    expect(big.text()).toContain("2/38");
   });
 
   test("emits the step and the tapped box", async () => {
@@ -64,9 +75,9 @@ describe("PoolRow", () => {
     expect(row.emitted("set")).toBeUndefined();
   });
 
-  test("names the threshold in the word and marks the box before it", () => {
+  test("names the threshold as a limit and marks the box before it", () => {
     const row = mount(PoolRow, { props: { ...harm, thresholds: [{ above: 4, label: "Spent" }] } });
-    expect(row.text()).toContain("lost, Spent above 4");
+    expect(row.text()).toContain("lost, limit 4: spent");
     expect(row.findAll(".box").map((box) => box.classes("limit"))).toEqual([false, false, false, true, false, false]);
   });
 
@@ -172,4 +183,18 @@ test("AppScreen covers the dock with the panel and links to it", async () => {
   expect(covered.find(".dockwrap.covered .docked").exists()).toBe(true);
   expect(covered.get(".skip").attributes("href")).toBe(`#${covered.get(".over").attributes("id")}`);
   expect(covered.get("[role=status]").text()).toBe("Reminder");
+});
+
+describe("the phone's colours", () => {
+  test("follow the chosen theme into the browser bar", async () => {
+    document.head.innerHTML =
+      '<meta name="theme-color" content=""><style>:root{--paper:#101010}:root[data-theme="light"]{--paper:#f0f0f0}</style>';
+    const { device, startDevice } = await import("../src/table/device.ts");
+    startDevice();
+    const colour = () => document.querySelector('meta[name="theme-color"]')?.getAttribute("content");
+    expect(colour()).toBe("#101010");
+    device.theme = "light";
+    await nextTick();
+    expect(colour()).toBe("#f0f0f0");
+  });
 });

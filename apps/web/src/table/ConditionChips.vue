@@ -32,10 +32,14 @@ function remove(held: ConditionInstance) {
       :disabled="!store.online"
       @click="remove(held)"
     >
-      {{ conditionName(store.definition, held) }}<AppIcon
+      <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
         name="no"
+        class="remove"
         :size="16"
-      /><span class="sr">{{ who ? `: remove from ${who}` : ": remove" }}</span>
+      /><span
+        v-if="store.online"
+        class="sr"
+      >{{ who ? `: remove from ${who}` : ": remove" }}</span>
     </button>
     <button
       type="button"
@@ -43,10 +47,19 @@ function remove(held: ConditionInstance) {
       :disabled="!store.online"
       @click="emit('add')"
     >
-      <AppIcon
-        name="plus"
-        :size="18"
-      />Add<span class="sr">{{ who ? ` a condition to ${who}` : " a condition" }}</span>
+      <template v-if="store.online">
+        <AppIcon
+          name="plus"
+          :size="18"
+        /><span>Add<span class="sr">{{ who ? ` a condition to ${who}` : " a" }}</span>{{ who ? "" : " " }}<span
+          v-if="!who"
+          :class="{ sr: conditions.length }"
+        >condition</span></span>
+      </template>
+      <template v-else>
+        <span class="sr">{{ who ? `Add a condition to ${who}` : "Add a condition" }}: </span>
+        <span class="add-why">needs a connection</span>
+      </template>
     </button>
   </div>
 </template>
@@ -73,5 +86,17 @@ function remove(held: ConditionInstance) {
 .chip.add {
   background: none;
   border-style: dashed;
+}
+/* Offline the chips still say what applies, so only the way to remove one goes. */
+.chip:disabled {
+  opacity: 1;
+}
+.chip:disabled .remove {
+  visibility: hidden;
+}
+.add-why {
+  max-width: 6.5rem;
+  line-height: 1.15;
+  color: var(--soot);
 }
 </style>

@@ -2,19 +2,24 @@
 import type { Target } from "@hireling/shared";
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
 import GmSeal from "../../components/GmSeal.vue";
 import ConditionChips from "../ConditionChips.vue";
 import ConditionPanel from "../ConditionPanel.vue";
+import JoinCode from "../JoinCode.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
 import AddNpcForm from "../gm/AddNpcForm.vue";
 import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
+import { useMedia } from "../media";
 import { useSession } from "../session";
 import { playerName, poolItems } from "../sheet";
 
 const store = useSession();
+/** Where the header has room for the last change and stays in view. */
+const roomy = useMedia("(min-width: 53.75em) and (min-height: 40em)");
 /** What the condition panel adds to. */
 const adding = ref<Target[] | null>(null);
 
@@ -29,6 +34,7 @@ const characters = computed(() =>
           owner: character.id,
           changed: store.last?.pools ?? [],
           locked: !store.online,
+          level: 4,
         })
       : [],
   })),
@@ -41,6 +47,7 @@ const shared = computed(() =>
         owner: "shared",
         changed: store.last?.pools ?? [],
         locked: !store.online,
+        level: 3,
       })
     : [],
 );
@@ -57,14 +64,20 @@ const subtitle = computed(() => {
     :subtitle="subtitle"
     :anchor-bottom="false"
     wide
+    :strip-in-head="roomy"
   >
     <template #actions>
-      <RouterLink
-        class="link"
-        to="/settings"
+      <nav
+        class="sections"
+        aria-label="Sections"
       >
-        Settings
-      </RouterLink>
+        <RouterLink to="/gm">
+          Session
+        </RouterLink>
+        <RouterLink to="/settings">
+          Settings
+        </RouterLink>
+      </nav>
     </template>
 
     <div class="gm-grid">
@@ -77,6 +90,10 @@ const subtitle = computed(() => {
             <h2 id="scene">
               The scene
             </h2>
+            <span
+              v-if="!store.online"
+              class="sub"
+            >Changes need a connection</span>
             <GmSeal />
           </div>
           <NpcRoster @condition="(targets) => (adding = targets)" />
@@ -117,6 +134,7 @@ const subtitle = computed(() => {
                 @add="adding = [target]"
               />
               <SheetDetails
+                :level="4"
                 :character="character"
                 :label="`${character.name}'s sheet`"
               />
@@ -145,6 +163,37 @@ const subtitle = computed(() => {
             Reveal
           </h2>
           <RevealPanel />
+        </section>
+        <section
+          class="gm-panel"
+          aria-labelledby="table"
+        >
+          <h2 id="table">
+            Table
+          </h2>
+          <ul class="table-list">
+            <li
+              v-for="{ character, player } in characters"
+              :key="character.id"
+            >
+              <span>{{ character.name }}</span>
+              <span
+                class="tag"
+                :class="player ? 'tone-ink' : 'tone-plain'"
+              ><AppIcon
+                :name="player ? 'ok' : 'paper'"
+                :size="16"
+              />{{ player ? "On a phone" : "Not on a phone" }}</span>
+            </li>
+          </ul>
+          <details
+            v-if="store.lobby"
+            class="details"
+            :open="!characters.some((c) => c.player)"
+          >
+            <summary>Join by QR code</summary>
+            <JoinCode :code="store.lobby.campaign.roomCode" />
+          </details>
         </section>
       </div>
     </div>
@@ -176,6 +225,43 @@ const subtitle = computed(() => {
     grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
     gap: var(--space-6);
   }
+}
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.sections a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  min-width: 3rem;
+  padding: 0 var(--space-3);
+  color: var(--soot);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+.sections a[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+@media (forced-colors: active) {
+  .sections a {
+    border-color: Canvas;
+  }
+  .sections a[aria-current="page"] {
+    border-color: Highlight;
+  }
+}
+.table-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  border-bottom: 1px solid var(--rule);
 }
 .gm-column {
   display: grid;

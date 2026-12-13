@@ -2,6 +2,7 @@
 import { computed } from "vue";
 import AppIcon from "./AppIcon.vue";
 import RoleIcon from "./RoleIcon.vue";
+import { MAX_BOXES } from "./boxes";
 import type { PoolRowProps } from "./types";
 
 const {
@@ -18,6 +19,7 @@ const {
   href = undefined,
   changed = false,
   locked = false,
+  level = 2,
 } = defineProps<PoolRowProps>();
 
 const emit = defineEmits<{
@@ -28,8 +30,13 @@ const emit = defineEmits<{
 
 const atMin = computed(() => locked || value <= min);
 const atMax = computed(() => locked || (max !== undefined && value >= max));
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+/** A limit still ahead is named as one; only a crossed threshold reads as a state. */
 const word = computed(() =>
-  [valueWord, ...thresholds.map((threshold) => `${threshold.label} above ${threshold.above}`)].join(", "),
+  [
+    valueWord,
+    ...thresholds.map((t) => (value > t.above ? `${t.label}: above ${t.above}` : `limit ${t.above}: ${lower(t.label)}`)),
+  ].join(", "),
 );
 const limits = computed(() => new Set(thresholds.map((threshold) => threshold.above)));
 
@@ -45,7 +52,10 @@ function pick(event: MouseEvent) {
     :class="[`role-${role}`, { changed, locked }]"
   >
     <div class="pool-info">
-      <h2 class="pool-name">
+      <component
+        :is="`h${level}`"
+        class="pool-name"
+      >
         <component
           :is="href ? 'a' : 'span'"
           class="pool-title"
@@ -65,7 +75,7 @@ function pick(event: MouseEvent) {
             :size="14"
           />
         </component>
-      </h2>
+      </component>
       <p class="pool-value">
         <span class="pool-figure">
           <span class="pool-num">{{ value }}</span><span
@@ -114,10 +124,12 @@ function pick(event: MouseEvent) {
         </button>
       </template>
     </div>
+    <!-- For pointing only: the steps beside it do the same from a keyboard. -->
     <button
-      v-if="max !== undefined"
+      v-if="max !== undefined && max <= MAX_BOXES"
       type="button"
       class="track"
+      tabindex="-1"
       :disabled="locked"
       @click="pick"
     >
@@ -214,7 +226,7 @@ a.pool-title {
   color: var(--soot);
 }
 .pool-word {
-  font: 500 1rem/1 var(--font-sans);
+  font: 500 1rem/1.3 var(--font-sans);
   color: var(--soot);
 }
 .pool-note {
@@ -320,6 +332,49 @@ a.pool-title {
 .role-gm .box.on {
   border-color: currentColor;
   background: currentColor;
+}
+/* A short phone has to fit every pool above the dock: the boxes share a line with the steps. */
+@media (max-height: 44em) and (min-width: 20em) {
+  .pool {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "info info"
+      "track step"
+      "note note";
+    column-gap: var(--space-2);
+  }
+  .pool-info {
+    grid-area: info;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-3);
+  }
+  .pool-num {
+    font-size: 2rem;
+  }
+  .pool-step {
+    grid-area: step;
+    justify-self: end;
+  }
+  .pool > .track {
+    grid-area: track;
+    min-height: 2.75rem;
+  }
+  .pool-note {
+    grid-area: note;
+  }
+  .pool .step-btn {
+    min-height: 2.75rem;
+  }
+  .pool .boxes {
+    gap: 2px;
+  }
+  .pool .box {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
 }
 @media (forced-colors: active) {
   /* Keeps the fill, both harm marks and the threshold, which the system palette would drop. */

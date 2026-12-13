@@ -8,20 +8,26 @@ import { useSession } from "./session";
 const store = useSession();
 
 const UNDO: StripAction = { id: "undo", label: "Undo", icon: "undo" };
+/** Kept to a few words: a longer line would make the dock grow and move what is above it. */
+const CAUSES: Record<string, string> = {
+  "not-found": "it is gone",
+  "not-allowed": "not allowed",
+  invalid: "rejected",
+  "out-of-bounds": "at its limit",
+  unconfirmed: "no connection",
+};
 
 /** One line: a failed send first, then the connection, then what was just done. */
 const line = computed((): { message: string; tone: StripTone; icon?: IconName; actions: StripAction[] } => {
   const failed = store.failed[0];
   if (failed) {
     const more = store.failed.length > 1 ? ` ${store.failed.length - 1} more.` : "";
+    const discard = { id: "discard", label: "Discard" };
     return {
-      message: `${failed.short} not sent.${more}`,
+      message: `${failed.short} not sent: ${CAUSES[failed.reason] ?? "server error"}.${more}`,
       tone: "ink",
       icon: "no",
-      actions: [
-        { id: "retry", label: "Retry" },
-        { id: "discard", label: "Discard" },
-      ],
+      actions: store.retryable(failed) ? [{ id: "retry", label: "Retry" }, discard] : [discard],
     };
   }
   if (store.status === "offline") {
@@ -30,8 +36,8 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
     return { message: `Offline.${waiting}`, tone: "plain", icon: "offline", actions: [] };
   }
   if (store.unread) {
-    const actions: StripAction[] = [{ id: "read", label: "Read" }];
-    return { message: "Something was revealed to you.", tone: "ink", icon: "note", actions };
+    const read: StripAction = { id: "read", label: "Read" };
+    return { message: "Revealed to you.", tone: "ink", icon: "note", actions: store.last ? [read, UNDO] : [read] };
   }
   if (store.notice) return { message: store.notice, tone: "ok", icon: "ok", actions: [] };
   if (store.last) return { message: store.last.label, tone: "ok", icon: "ok", actions: [UNDO] };

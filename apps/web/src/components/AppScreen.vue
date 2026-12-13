@@ -9,6 +9,7 @@ const {
   anchorBottom = true,
   wide = false,
   modal = false,
+  stickyHead = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -21,6 +22,8 @@ const {
   wide?: boolean;
   /** The panel is a choice to be made first: what lies behind it cannot be reached. */
   modal?: boolean;
+  /** The header holds controls that must stay in reach while the page scrolls. */
+  stickyHead?: boolean;
 }>();
 
 const panel = useId();
@@ -44,6 +47,7 @@ const panel = useId();
     >{{ skipLabel }}</a>
     <header
       class="screen-head"
+      :class="{ sticky: stickyHead }"
       :inert="modal"
     >
       <slot name="back" />
@@ -114,6 +118,15 @@ const panel = useId();
   gap: var(--space-3);
   padding: 10px var(--space-4) var(--space-2);
   border-bottom: 3px double var(--rule);
+}
+.screen-head.sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+}
+html:has(.screen-head.sticky) {
+  scroll-padding-top: 8rem;
 }
 .screen-titles {
   flex: 1 1 9rem;

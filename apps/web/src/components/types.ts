@@ -24,6 +24,8 @@ export interface PoolRowProps {
   href?: string | undefined;
   changed?: boolean | undefined;
   locked?: boolean | undefined;
+  /** The heading level of the pool's name, to fit the outline it sits in. */
+  level?: number | undefined;
 }
 
 export interface PoolListItem extends PoolRowProps {

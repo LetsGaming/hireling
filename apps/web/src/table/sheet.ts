@@ -11,18 +11,18 @@ export const signed = (value: number): string => (value < 0 ? `−${-value}` : `
 export function poolItems(
   definition: PublicDefinition,
   pools: Record<string, { value: number; max: number }>,
-  { scopes, locked = false, changed = [], owner = "" }: { scopes: Pool["scope"][]; locked?: boolean; changed?: string[]; owner?: string },
+  {
+    scopes,
+    locked = false,
+    changed = [],
+    owner = "",
+    level,
+  }: { scopes: Pool["scope"][]; locked?: boolean; changed?: string[]; owner?: string; level?: number },
 ): PoolListItem[] {
   return definition.pools.flatMap((pool) => {
     const held = Object.hasOwn(pools, pool.id) && scopes.includes(pool.scope) ? pools[pool.id] : undefined;
     if (!held) return [];
-    const over = pool.thresholds?.filter((t) => held.value > t.above).at(-1);
-    const note =
-      pool.role === "harm" && held.value >= held.max
-        ? "Full. Hurt is at its limit."
-        : over
-          ? `${over.label}. Above ${over.above}.`
-          : undefined;
+    const note = pool.role === "harm" && held.value >= held.max ? "Full. Hurt is at its limit." : undefined;
     return [
       {
         id: pool.id,
@@ -37,6 +37,7 @@ export function poolItems(
         note,
         changed: changed.includes(`${owner}:${pool.id}`),
         locked,
+        level,
       },
     ];
   });

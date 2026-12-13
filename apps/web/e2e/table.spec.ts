@@ -2,6 +2,22 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 
 const SECRET = "The bell under the toll house is hollow.";
 
+/** The WCAG contrast of an element's text on its own background. */
+async function contrast(page: Page, selector: string): Promise<number> {
+  return page.locator(selector).evaluate((element) => {
+    const light = (colour: string) => {
+      const [r, g, b] = (colour.match(/[\d.]+/g) ?? []).map(Number).map((channel) => {
+        const share = channel / 255;
+        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    const style = getComputedStyle(element);
+    const [high, low] = [light(style.color), light(style.backgroundColor)].sort((a, b) => b - a) as [number, number];
+    return (high + 0.05) / (low + 0.05);
+  });
+}
+
 /** A device of its own, with everything its socket receives. */
 async function phone(browser: Browser) {
   const context = await browser.newContext();
@@ -33,6 +49,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByLabel("Campaign name").fill("End to end");
   await gm.page.getByLabel("Invite code").fill(invite);
   await gm.page.getByRole("button", { name: "Start the campaign" }).click();
+  await expect(gm.page.getByRole("img", { name: /QR code to join/ })).toBeVisible();
+  await gm.page.getByRole("button", { name: "Choose your seat" }).click();
   await gm.page.getByLabel("Your name").fill("Gwen");
   await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();
   await gm.page.getByRole("button", { name: "Run the game" }).click();
@@ -60,9 +78,32 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByRole("button", { name: "Resolve Dice: one more" }).click();
   await expect(osk.page.locator(".pool").filter({ hasText: "Resolve Dice" })).toContainText("1/5");
   await expect(osk.page.getByText(SECRET)).toHaveCount(0);
-  await expect(osk.page.getByRole("button", { name: /What you know/ })).toBeDisabled();
+  await expect(osk.page.getByRole("button", { name: /What you know/ })).toHaveCount(0);
   expect(osk.received.join()).not.toContain(SECRET);
   expect(wren.received.join()).toContain(SECRET);
+
+  // A name the GM lists can be picked by a player, who then sees only their own hits.
+  await gm.page.getByLabel("Name", { exact: true }).fill("Toll keeper");
+  await gm.page.getByLabel("Hit Points, maximum").fill("9");
+  await gm.page.getByRole("checkbox", { name: "Players see the name" }).check();
+  await gm.page.getByRole("button", { name: "Add to the scene" }).click();
+  await gm.page.getByRole("checkbox", { name: "Toll keeper" }).check();
+  await gm.page.getByRole("button", { name: "3", exact: true }).click();
+  // In the built app, the styles of the screen must win over the base button.
+  expect(await contrast(gm.page, ".num-btn[aria-pressed='true']")).toBeGreaterThan(4.5);
+  await gm.page.getByRole("button", { name: "Log 3 damage on 1" }).click();
+  await expect(gm.page.locator(".npc")).toContainText("3/9");
+
+  await osk.page.getByRole("link", { name: "Party" }).click();
+  await expect(osk.page.getByText("In the scene: Toll keeper.")).toBeVisible();
+  await expect(osk.page.getByText("Nothing logged yet.")).toBeVisible();
+  await osk.page.getByRole("button", { name: "Log damage" }).click();
+  await osk.page.getByRole("radio", { name: "Toll keeper" }).check();
+  await osk.page.getByRole("button", { name: "2", exact: true }).click();
+  await osk.page.getByRole("button", { name: "Log 2 damage" }).click();
+  await expect(osk.page.locator(".hit-total")).toHaveText(/Toll keeper\s*2/);
+  await expect(gm.page.locator(".npc")).toContainText("5/9");
+  await osk.page.getByRole("link", { name: "Sheet" }).click();
 
   // The installed app opens without a network, shows the last view, and delivers what was changed.
   await wren.page.evaluate(() => navigator.serviceWorker.ready);

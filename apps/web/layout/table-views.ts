@@ -63,6 +63,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   },
   "no seat": { url: "/play", scenario: unjoined },
   party: { url: "/party", act: synced },
+  "party with the damage panel": { url: "/party", act: (page) => click(page, "Log damage") },
   "what I share": {
     url: "/share",
     act: async (page) => {
@@ -84,6 +85,14 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     act: async (page) => {
       await page.getByRole("checkbox", { name: "Wight 2" }).check();
       await page.getByRole("checkbox", { name: "Toll keeper" }).check();
+    },
+  },
+  "GM offline": { url: "/gm", scenario: { seat: "gm", offline: true } },
+  "sheet offline with conditions": {
+    url: "/play",
+    scenario: { offline: true },
+    act: async (page) => {
+      await expect(page.getByText("Offline.", { exact: true })).toBeVisible();
     },
   },
   "GM adding a condition": { url: "/gm", scenario: gm, act: (page) => click(page, /a condition to Osk/) },

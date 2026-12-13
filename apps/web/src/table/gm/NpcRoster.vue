@@ -1,38 +1,27 @@
 <script setup lang="ts">
 import type { Command, NpcView, Target } from "@hireling/shared";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
+import { MAX_BOXES } from "../../components/boxes";
+import AmountPicker from "../AmountPicker.vue";
 import { deltaFor } from "../pools";
 import { useSession } from "../session";
 import { conditionName } from "../sheet";
-
-const AMOUNTS = [1, 2, 3, 4, 5];
-/** Above this a row of boxes no longer reads, and the number stands alone. */
-const MAX_BOXES = 30;
 
 const emit = defineEmits<{ condition: [targets: Target[]] }>();
 const store = useSession();
 
 const npcs = computed(() => store.view?.npcs ?? []);
 const selected = ref<string[]>([]);
-const amount = ref(1);
-const other = ref<number | string>("");
+const hit = ref(1);
+const picker = useTemplateRef<InstanceType<typeof AmountPicker>>("picker");
 
 const chosen = computed(() => npcs.value.filter((npc) => selected.value.includes(npc.id)));
-const hit = computed(() => {
-  const typed = Number(other.value);
-  return Number.isInteger(typed) && typed >= 1 && typed <= 999 ? typed : amount.value;
-});
 
 /** Damage is counted on the harm pool an entity has in this system. */
 const harm = computed(() => store.definition?.pools.find((p) => p.scope === "entity" && p.role === "harm"));
 const poolOf = (npc: NpcView) => Object.entries(npc.pools ?? {})[0];
 const poolLabel = (id: string) => store.definition?.pools.find((p) => p.id === id)?.label ?? id;
-
-function pick(amountPicked: number) {
-  amount.value = amountPicked;
-  other.value = "";
-}
 
 function damage() {
   const pool = harm.value;
@@ -95,12 +84,13 @@ function removeCondition(npc: NpcView, instance: string, name: string) {
   );
 }
 
-/** Keys work while the damage bar has focus: 1 to 5 set the amount, Enter logs it. */
+/** While something is selected, 1 to 5 set the amount and Enter logs it, from anywhere in the roster. */
 function keys(event: KeyboardEvent) {
-  const target = event.target as HTMLElement;
-  if (target.tagName === "INPUT" || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target as HTMLInputElement;
+  if (!chosen.value.length || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "checkbox") return;
   const number = Number(event.key);
-  if (AMOUNTS.includes(number)) pick(number);
+  if (number >= 1 && number <= 5) picker.value?.pick(number);
   // On a button, Enter presses that button.
   else if (event.key === "Enter" && target.tagName !== "BUTTON") damage();
 }
@@ -116,7 +106,10 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
 </script>
 
 <template>
-  <div class="npcs">
+  <div
+    class="npcs"
+    @keydown="keys"
+  >
     <p
       v-if="!npcs.length"
       class="sub"
@@ -178,6 +171,7 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
               :size="16"
             />Down<AppIcon
               name="no"
+              class="remove"
               :size="16"
             /><span class="sr">{{ `: remove from ${npc.label}` }}</span>
           </button>
@@ -199,10 +193,12 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
           :key="id"
           class="npc-pool"
         >
+          <!-- For pointing only: the steps beside it do the same from a keyboard. -->
           <button
             v-if="pool.max <= MAX_BOXES"
             type="button"
             class="track"
+            tabindex="-1"
             :disabled="!store.online"
             @click="correct(npc, $event)"
           >
@@ -244,36 +240,13 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
     <div
       v-if="chosen.length"
       class="hit"
-      @keydown="keys"
     >
       <p><b>{{ chosen.length }} selected.</b> One attack, logged on each.</p>
-      <div
-        class="amounts"
-        role="group"
-        aria-label="Damage to each"
-      >
-        <button
-          v-for="n in AMOUNTS"
-          :key="n"
-          type="button"
-          class="btn line num-btn"
-          :aria-pressed="hit === n"
-          :aria-keyshortcuts="String(n)"
-          @click="pick(n)"
-        >
-          {{ n }}
-        </button>
-        <label class="field other">
-          Other
-          <input
-            v-model="other"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max="999"
-          >
-        </label>
-      </div>
+      <AmountPicker
+        ref="picker"
+        v-model="hit"
+        label="Damage to each"
+      />
       <button
         type="button"
         class="btn primary"
@@ -302,6 +275,9 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
           :size="18"
         />Condition on {{ chosen.length }}
       </button>
+      <p class="sub keys">
+        While something is selected: 1 to 5 set the amount, Enter logs it. Ctrl+Z undoes.
+      </p>
     </div>
   </div>
 </template>
@@ -313,11 +289,11 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
   gap: var(--space-3);
 }
 .npc {
+  --pool-box: 1.25rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) 0;
+  gap: 0 var(--space-2);
   border-bottom: 1px solid var(--rule);
 }
 .npc .pick {
@@ -326,8 +302,13 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  min-height: 3rem;
+  min-height: 2.75rem;
   overflow-wrap: anywhere;
+}
+.npc .chip {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 var(--space-3);
 }
 .npc.down .npc-name {
   color: var(--soot);
@@ -338,14 +319,22 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
 }
 .npc-pool {
   display: flex;
-  flex: 1 1 100%;
+  flex: 0 1 auto;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
+  margin-left: auto;
 }
 .npc-pool .track {
-  flex: 1 1 8rem;
-  min-width: 3rem;
+  flex: 0 1 auto;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+.npc .step-btn {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
 }
 .npc .count {
   font: 700 1.25rem/1 var(--font-serif);
@@ -355,39 +344,42 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
   border-top: 1px solid var(--rule);
   background: var(--paper-raised);
 }
 .hit > p,
-.amounts {
+.hit > .amounts {
   flex: 1 1 100%;
 }
-.amounts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2);
+.hit > .btn {
+  flex: 1 1 auto;
+  min-height: 3rem;
+  padding-inline: var(--space-3);
 }
-.num-btn {
-  min-width: 3.25rem;
+/* A short screen or enlarged text would be all bar, so there it stays in the page. */
+@media (min-height: 34em) {
+  .npcs .hit {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+  }
+  .screen:has(.screen-foot .dock) .npcs .hit {
+    /* The dock: one status line, its padding and its rule. */
+    bottom: calc(3rem + 21px);
+  }
+  html:has(.hit) {
+    scroll-padding-bottom: 20rem;
+  }
 }
-.num-btn[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
-.field.other {
-  width: 6rem;
+/* Keys: of no use to a thumb, and a narrow bar has no room for the hint. */
+@media (hover: none), (max-width: 40em) {
+  .hit .keys {
+    display: none;
+  }
 }
 @media (forced-colors: active) {
-  .num-btn[aria-pressed="true"] {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-    border-color: Highlight;
-  }
   .npc .box.on {
     forced-color-adjust: none;
     background: CanvasText;

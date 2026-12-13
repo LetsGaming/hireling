@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { CharacterView } from "@hireling/shared";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import RoleIcon from "../../components/RoleIcon.vue";
+import DamageLog from "../DamageLog.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
@@ -58,6 +59,11 @@ const sharing = computed(() => {
   return own.length ? `You share ${list(own)}.` : "You share nothing beyond your card.";
 });
 
+const logging = ref(false);
+const tally = computed(() => store.view?.tally ?? []);
+const inScene = computed(() => list((store.view?.npcs ?? []).map((npc) => npc.label)));
+const canLog = computed(() => store.definition?.pools.some((p) => p.scope === "entity" && p.role === "harm"));
+
 const subtitle = computed(() => {
   const all = store.lobby?.characters ?? [];
   return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} are on a phone now.` : undefined;
@@ -76,6 +82,35 @@ const subtitle = computed(() => {
       :rows="party"
       :target="{ kind: 'shared' }"
     />
+    <section
+      class="section dealt"
+      aria-labelledby="dealt"
+    >
+      <h2 id="dealt">
+        {{ store.view?.hasGm ? "Damage you dealt" : "Damage the party dealt" }}
+      </h2>
+      <p
+        v-if="inScene"
+        class="sub"
+      >
+        In the scene: {{ inScene }}.
+      </p>
+      <p
+        v-if="!tally.length"
+        class="sub"
+      >
+        Nothing logged yet.
+      </p>
+      <ul v-else>
+        <li
+          v-for="entry in tally"
+          :key="entry.against"
+          class="hit-total"
+        >
+          <span>{{ entry.against }}</span><b>{{ entry.total }}</b>
+        </li>
+      </ul>
+    </section>
     <section
       class="section"
       aria-labelledby="mates"
@@ -132,6 +167,7 @@ const subtitle = computed(() => {
             {{ character.intro }}
           </p>
           <SheetDetails
+            :level="4"
             :character="character"
             :label="`Read what ${character.name} shares`"
           />
@@ -143,14 +179,32 @@ const subtitle = computed(() => {
     </p>
 
     <template #action>
-      <button
-        type="button"
-        class="btn line"
-        :disabled="!mine"
-        @click="router.push('/share')"
-      >
-        Change what I share
-      </button>
+      <div class="party-actions">
+        <button
+          v-if="canLog"
+          type="button"
+          class="btn primary"
+          :disabled="!store.online"
+          @click="logging = true"
+        >
+          {{ store.online ? "Log damage" : "Log damage: needs a connection" }}
+        </button>
+        <button
+          type="button"
+          class="btn line"
+          :disabled="!mine"
+          @click="router.push('/share')"
+        >
+          Change what I share
+        </button>
+      </div>
+    </template>
+
+    <template
+      v-if="logging"
+      #overlay
+    >
+      <DamageLog @close="logging = false" />
     </template>
   </TableScreen>
 </template>
@@ -182,6 +236,22 @@ const subtitle = computed(() => {
 }
 .tone-role-own {
   color: var(--resource);
+}
+.party-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.party-actions .btn {
+  flex: 1 1 7rem;
+}
+.hit-total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
 }
 .sharing {
   margin-block: var(--space-4) var(--space-3);

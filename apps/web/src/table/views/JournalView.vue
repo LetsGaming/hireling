@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AudiencePicker from "../AudiencePicker.vue";
 import TableScreen from "../TableScreen.vue";
@@ -46,7 +46,19 @@ function share(note: ShownView["notes"][number], to: ShareAudience) {
   );
 }
 
+/** The note whose removal is being asked about: removal cannot be taken back. */
+const removing = ref("");
+const entries = useTemplateRef<HTMLElement>("entries");
+
+/** The buttons swap places, so the focus is put on the harmless one. */
+async function ask(id: string) {
+  removing.value = id;
+  await nextTick();
+  entries.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
+}
+
 function remove(note: ShownView["notes"][number]) {
+  removing.value = "";
   store.send({ type: "note.remove", note: note.id }, { done: "Note removed", short: "Removing a note" });
 }
 </script>
@@ -63,7 +75,10 @@ function remove(note: ShownView["notes"][number]) {
     >
       No notes yet. A new note is only yours until you share it.
     </p>
-    <ul class="entries">
+    <ul
+      ref="entries"
+      class="entries"
+    >
       <li
         v-for="note in notes"
         :key="note.id"
@@ -94,41 +109,68 @@ function remove(note: ShownView["notes"][number]) {
             legend="Who can see this note?"
             @update:model-value="(to) => share(note, to)"
           />
+          <div
+            v-if="removing === note.id"
+            class="confirm"
+            role="group"
+            aria-label="Remove this note?"
+          >
+            <p>Remove this note? It cannot be brought back.</p>
+            <button
+              type="button"
+              class="btn destructive"
+              @click="remove(note)"
+            >
+              Remove
+            </button>
+            <button
+              type="button"
+              class="btn line"
+              data-keep
+              @click="removing = ''"
+            >
+              Keep it
+            </button>
+          </div>
           <button
+            v-else
             type="button"
             class="btn destructive"
-            @click="remove(note)"
+            @click="ask(note.id)"
           >
             Remove note
           </button>
         </details>
       </li>
     </ul>
-    <form
-      class="compose"
-      @submit.prevent="add"
-    >
-      <AudiencePicker
-        v-model="audience"
-        :people="others"
-        legend="Who can see the new note?"
-      />
-      <div class="add-note">
-        <label class="field">
-          Add a note
-          <input
-            v-model="text"
-            maxlength="2000"
+
+    <template #action>
+      <form
+        class="compose"
+        @submit.prevent="add"
+      >
+        <AudiencePicker
+          v-model="audience"
+          :people="others"
+          legend="Who can see the new note?"
+        />
+        <div class="add-note">
+          <label class="field">
+            Add a note
+            <input
+              v-model="text"
+              maxlength="2000"
+            >
+          </label>
+          <button
+            type="submit"
+            class="btn line"
           >
-        </label>
-        <button
-          type="submit"
-          class="btn line"
-        >
-          Add
-        </button>
-      </div>
-    </form>
+            Add
+          </button>
+        </div>
+      </form>
+    </template>
   </TableScreen>
 </template>
 
@@ -155,11 +197,28 @@ function remove(note: ShownView["notes"][number]) {
 .entries .details > :not(summary) {
   margin-bottom: var(--space-2);
 }
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.confirm p {
+  flex: 1 1 100%;
+}
 .compose {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding-top: var(--space-4);
+  min-width: 0;
+}
+html:has(.compose) {
+  scroll-padding-bottom: 22rem;
+}
+/* The composer is tall: on a short screen or with enlarged text it goes back into the page. */
+@media (max-height: 37em) {
+  .screen-foot:has(.compose) {
+    position: static;
+  }
 }
 .add-note {
   display: flex;

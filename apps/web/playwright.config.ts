@@ -1,16 +1,25 @@
 import { defineConfig } from "@playwright/test";
 
 const channel = process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI ? undefined : "msedge");
-const port = 4317;
+const gallery = "http://localhost:4317";
+const app = "http://localhost:4316";
 
 export default defineConfig({
   testDir: "layout",
   forbidOnly: !!process.env.CI,
   // The mocked server answers requests; a service worker would answer some of them first.
-  use: { baseURL: `http://localhost:${port}`, serviceWorkers: "block", ...(channel ? { channel } : {}) },
-  webServer: {
-    command: `vite preview --mode gallery --port ${port} --strictPort`,
-    url: `http://localhost:${port}/gallery.html`,
-    reuseExistingServer: false,
-  },
+  use: { serviceWorkers: "block", ...(channel ? { channel } : {}) },
+  // The screens are checked in the build that ships: the gallery's bundle orders its styles differently.
+  projects: [
+    { name: "gallery", testMatch: "layout.spec.ts", use: { baseURL: gallery } },
+    { name: "app", testIgnore: "layout.spec.ts", use: { baseURL: app } },
+  ],
+  webServer: [
+    {
+      command: "vite preview --mode gallery --port 4317 --strictPort",
+      url: `${gallery}/gallery.html`,
+      reuseExistingServer: false,
+    },
+    { command: "vite preview --port 4316 --strictPort", url: app, reuseExistingServer: false },
+  ],
 });

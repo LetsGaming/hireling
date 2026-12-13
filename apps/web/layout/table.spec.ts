@@ -49,12 +49,51 @@ for (const size of SIZES) {
   });
 }
 
-test("the GM's keys set the amount and log it from the damage bar", async ({ page }) => {
+test("the GM's keys set the amount and log it from the roster", async ({ page }) => {
   await mockTableApi(page, { seat: "gm" });
   await page.setViewportSize(LAPTOP);
   await page.goto("/gm");
   await page.getByRole("checkbox", { name: "Wight 2" }).check();
-  await page.getByRole("button", { name: "2", exact: true }).focus();
   await page.keyboard.press("3");
   await expect(page.getByRole("button", { name: "Log 3 damage on 1" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+});
+
+for (const size of [LAPTOP, { name: "360px", width: 360, height: 640, text: 16 }]) {
+  test(`the damage bar is on screen as soon as a row of a long roster is selected, ${size.name}`, async ({ page }) => {
+    await mockTableApi(page, { seat: "gm", npcs: 12 });
+    await open(page, "/gm", size);
+    await page.getByRole("checkbox", { name: "Extra 1", exact: true }).check();
+    await expect(page.getByRole("button", { name: /^Log 1 damage/ })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test("a roster row is one line on a laptop", async ({ page }) => {
+  await mockTableApi(page, { seat: "gm" });
+  await open(page, "/gm", LAPTOP);
+  const heights = await page.locator(".npc").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+  expect(Math.max(...heights)).toBeLessThanOrEqual(50);
+});
+
+test("every pool and the conditions are in the first screen of a short phone", async ({ page }) => {
+  // A two-line name and one condition; a sheet with more than that may scroll.
+  await mockTableApi(page, { conditions: 1 });
+  await open(page, "/play", { width: 360, height: 640, text: 16 });
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  const dock = (await page.locator(".dock").boundingBox())?.y ?? 0;
+  for (const part of [page.locator(".sheet-strip"), ...(await page.locator(".pool").all())]) {
+    const box = await part.boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= dock + 0.5, JSON.stringify(box)).toBeTruthy();
+  }
+});
+
+test("the party pool stays put when the damage panel opens", async ({ page }) => {
+  await mockTableApi(page);
+  await open(page, "/party", { width: 390, height: 844, text: 16 });
+  const step = page.getByRole("button", { name: "Resolve dice: one more" });
+  const before = await step.boundingBox();
+  await page.getByRole("button", { name: "Log damage" }).click();
+  await expect(page.locator(".over")).toBeVisible();
+  expect(await step.boundingBox()).toEqual(before);
 });
