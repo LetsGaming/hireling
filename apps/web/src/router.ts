@@ -13,14 +13,14 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
     routes: [
-      { path: "/", name: "home", component: HomeView },
+      { path: "/", name: "home", component: HomeView, meta: { title: "Start" } },
       { path: "/admin", redirect: { name: "import" } },
-      { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup" } },
-      { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in" } },
-      { path: "/admin/unreachable", name: "unreachable", component: UnreachableView },
-      { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin" } },
-      { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin" } },
-      { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin" } },
+      { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup", title: "Set up this instance" } },
+      { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in", title: "Admin sign-in" } },
+      { path: "/admin/unreachable", name: "unreachable", component: UnreachableView, meta: { title: "Server not reachable" } },
+      { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin", title: "Upload a rulebook" } },
+      { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin", title: "Reading the book" } },
+      { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the draft" } },
       { path: "/:rest(.*)*", redirect: "/" },
     ],
   });
@@ -41,6 +41,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       return { name: "sign-in", query: gate === "admin" ? { next: to.fullPath } : {} };
     }
     return gate === "admin" ? true : (safeNext(to.query["next"]) ?? { name: "import" });
+  });
+
+  router.afterEach((to) => {
+    // The server-side render in the tests has no document.
+    if (typeof document !== "undefined") document.title = `${String(to.meta["title"])} | Hireling`;
   });
 
   return router;

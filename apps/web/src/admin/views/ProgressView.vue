@@ -136,6 +136,8 @@ onUnmounted(() => {
       v-if="job"
       :id="id"
       :running="running"
+      :finished="job.status === 'done'"
+      :file-name="job.fileName"
       @removed="removed"
     />
     <div class="actions">

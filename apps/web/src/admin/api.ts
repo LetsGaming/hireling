@@ -1,4 +1,4 @@
-import type { ReviewEntry, ReviewStatus } from "./entries";
+import type { ReviewEntry, ReviewStatus, SeedProblem } from "./entries";
 
 export interface Step {
   id: string;
@@ -13,6 +13,10 @@ export interface Job {
   error: string | null;
   steps: Step[];
   counts: Record<ReviewStatus, number> | null;
+  /** The uploaded file's name, for display only. */
+  fileName: string | null;
+  /** Whether there is a copy of the book without its GM pages. */
+  playerEdition: boolean;
 }
 
 export interface Profile {
@@ -26,6 +30,7 @@ export interface ImportSummary {
   /** As last seen: an unfinished import moves on only when its own progress is asked for. */
   status: Step["state"];
   createdAt: string;
+  fileName: string | null;
 }
 
 export const MAX_BOOK_BYTES = 150 * 1024 * 1024;
@@ -35,7 +40,7 @@ export class ApiError extends Error {
     /** 0 when the server did not answer at all. */
     readonly status: number,
     message: string,
-    readonly details: string[] = [],
+    readonly problems: SeedProblem[] = [],
     readonly retryAfter: number | null = null,
   ) {
     super(message);
@@ -44,17 +49,30 @@ export class ApiError extends Error {
 
 interface Options {
   json?: unknown;
-  form?: FormData;
   signal?: AbortSignal;
 }
 
-async function request<T = void>(method: string, path: string, { json, form, signal }: Options = {}): Promise<T> {
+const NO_ANSWER = "The server does not answer.";
+
+function failure(status: number, text: string, retryAfter: string | null): ApiError {
+  let body: { error?: string; problems?: SeedProblem[]; statusCode?: number } = {};
+  try {
+    body = JSON.parse(text) as typeof body;
+  } catch {
+    // A proxy answers with a page of its own.
+  }
+  // The framework's own errors carry only the name of the status code.
+  const message = (!body.statusCode && body.error) || `The server answered ${status}.`;
+  const wait = Number(retryAfter);
+  return new ApiError(status, message, body.problems ?? [], wait > 0 ? wait : null);
+}
+
+async function request<T = void>(method: string, path: string, { json, signal }: Options = {}): Promise<T> {
   const init: RequestInit = { method };
   if (json !== undefined) {
     init.headers = { "content-type": "application/json" };
     init.body = JSON.stringify(json);
   }
-  if (form) init.body = form;
   if (signal) init.signal = signal;
 
   let response: Response;
@@ -62,20 +80,29 @@ async function request<T = void>(method: string, path: string, { json, form, sig
     response = await fetch(path, init);
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new ApiError(0, "The server does not answer.");
+    throw new ApiError(0, NO_ANSWER);
   }
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as {
-      error?: string;
-      details?: string[];
-      statusCode?: number;
-    };
-    // The framework's own errors carry only the name of the status code.
-    const message = (!body.statusCode && body.error) || `The server answered ${response.status}.`;
-    const wait = Number(response.headers.get("retry-after"));
-    throw new ApiError(response.status, message, body.details ?? [], wait > 0 ? wait : null);
-  }
+  if (!response.ok) throw failure(response.status, await response.text(), response.headers.get("retry-after"));
   return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+/** `fetch` reports no upload progress, so the book is sent with XMLHttpRequest. */
+function send<T>(path: string, form: FormData, signal: AbortSignal, progress: (share: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    signal.addEventListener("abort", () => xhr.abort());
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) progress(event.loaded / event.total);
+    };
+    xhr.onabort = () => reject(signal.reason as Error);
+    xhr.onerror = () => reject(new ApiError(0, NO_ANSWER));
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText) as T);
+      else reject(failure(xhr.status, xhr.responseText, xhr.getResponseHeader("retry-after")));
+    };
+    xhr.open("POST", path);
+    xhr.send(form);
+  });
 }
 
 const job = (id: string) => `/api/admin/imports/${encodeURIComponent(id)}`;
@@ -88,12 +115,12 @@ export const adminApi = {
   signIn: (password: string) => request("POST", "/api/admin/login", { json: { password } }),
   signOut: () => request("POST", "/api/admin/logout"),
   profiles: () => request<Profile[]>("GET", "/api/admin/import/profiles"),
-  upload(profile: string, file: File, signal: AbortSignal) {
+  upload(profile: string, file: File, signal: AbortSignal, progress: (share: number) => void) {
     const form = new FormData();
     // The API reads only the fields that come before the file.
     form.append("profile", profile);
     form.append("file", file);
-    return request<{ id: string }>("POST", "/api/admin/imports", { form, signal });
+    return send<{ id: string }>("/api/admin/imports", form, signal, progress);
   },
   imports: () => request<ImportSummary[]>("GET", "/api/admin/imports"),
   remove: (id: string) => request("DELETE", job(id)),
@@ -109,5 +136,7 @@ export const adminApi = {
   acceptHigh: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-high`),
   acceptGmUnseen: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-gm-unseen`),
   seed: (id: string) => request<{ systemId: string; version: number }>("POST", `${job(id)}/seed`),
-  bookUrl: (id: string, page: number) => `${job(id)}/book#page=${page}`,
+  /** The full file holds the GM chapters. Page numbers are the same in the copy for players. */
+  bookUrl: (id: string, page: number, edition?: "players") =>
+    `${job(id)}/book${edition ? `?edition=${edition}` : ""}#page=${page}`,
 };

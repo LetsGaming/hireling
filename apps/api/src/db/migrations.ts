@@ -161,6 +161,10 @@ CREATE TABLE entry_edits (
     sql: "ALTER TABLE import_jobs ADD COLUMN player_path text;",
   },
   {
+    id: 5,
+    sql: "ALTER TABLE import_jobs ADD COLUMN file_name text;",
+  },
+  {
     id: 6,
     sql: `
 CREATE TABLE invites (

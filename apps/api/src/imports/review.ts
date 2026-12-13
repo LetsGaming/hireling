@@ -1,6 +1,6 @@
-import { type SystemDefinition, validateDefinition } from "@hireling/shared";
+import { type Issue, type SystemDefinition, validateDefinition } from "@hireling/shared";
 import type { Db, Queryable } from "../db/db.js";
-import { createSystemStore, InvalidDefinitionError } from "../systems/store.js";
+import { createSystemStore } from "../systems/store.js";
 import type { ImportDraft } from "./client.js";
 
 const LISTS = [
@@ -48,6 +48,23 @@ export interface EntryFilter {
 type Item = Record<string, unknown> & { id: string; audience?: "player" | "gm" };
 
 export class UnknownEntryError extends Error {}
+
+/** Why a seed was refused, for the interface to put into words. */
+export type SeedProblem =
+  /** Something about a GM entry. It says no more, because anything more would tell what the entry is. */
+  | { code: "gm" }
+  | { code: "system" }
+  | { code: "shape"; list: ListName; id: string; field: string | null }
+  | { code: "duplicate-id" | "no-maximum" | "cost-without-action"; list: ListName; id: string }
+  | { code: "missing-outcome"; list: ListName; id: string; targetId: string; outcome: string }
+  /** Without a target when the target is a GM entry. */
+  | { code: "unknown-reference"; list: ListName; id: string; targetLists?: ListName[]; targetId?: string };
+
+export class SeedRefusedError extends Error {
+  constructor(readonly problems: SeedProblem[]) {
+    super("The accepted entries do not fit together.");
+  }
+}
 
 export function createReviewStore(db: Db) {
   const systems = createSystemStore(db);
@@ -110,14 +127,25 @@ export function createReviewStore(db: Db) {
         `SELECT list, id, confidence, reason, page, audience, status, edited, body FROM draft_entries
          WHERE job_id = $1
            AND ($2::text IS NULL OR list = $2)
+           AND ($2::text IS NULL OR $5::text IS NOT NULL OR $6::boolean OR audience <> 'gm')
            AND ($3::text IS NULL OR confidence = $3)
            AND ($4::text IS NULL OR status = $4)
            AND ($5::text IS NULL OR id = $5)
-         ORDER BY CASE confidence WHEN 'low' THEN 0 WHEN 'check' THEN 1 ELSE 2 END, list, page, id`,
-        [jobId, filter.list ?? null, filter.confidence ?? null, filter.status ?? null, filter.id ?? null],
+         ORDER BY CASE confidence WHEN 'low' THEN 0 WHEN 'check' THEN 1 ELSE 2 END,
+           audience = 'gm',
+           CASE WHEN audience = 'gm' THEN md5(list || '/' || id) END,
+           list, page, id`,
+        [
+          jobId,
+          filter.list ?? null,
+          filter.confidence ?? null,
+          filter.status ?? null,
+          filter.id ?? null,
+          filter.revealGm === true,
+        ],
       );
       return rows.map((row) =>
-        row.audience === "gm" && !filter.revealGm ? { ...row, reason: null, body: null } : row,
+        row.audience === "gm" && !filter.revealGm ? { ...row, reason: null, page: null, body: null } : row,
       );
     },
 
@@ -189,22 +217,38 @@ export function createReviewStore(db: Db) {
       const definition = withoutLinksToLeftOut({ system, ...lists } as unknown as SystemDefinition);
       const result = validateDefinition(definition);
       if (!result.ok) {
-        // An error can name an entry, and a GM entry's id tells what it is.
-        const hidden = await db.query<{ id: string }>(
-          "SELECT id FROM draft_entries WHERE job_id = $1 AND audience = 'gm'",
+        const gm = await db.query<{ list: ListName; id: string }>(
+          "SELECT list, id FROM draft_entries WHERE job_id = $1 AND audience = 'gm'",
           [jobId],
         );
-        const secret = new Set(hidden.rows.map((row) => row.id));
-        throw new InvalidDefinitionError(result.errors.map((message) => maskIds(message, secret)));
+        const hidden = new Set(gm.rows.map((row) => `${row.list}/${row.id}`));
+        throw new SeedRefusedError(seedProblems(result.issues, lists, hidden));
       }
       return systems.save(definition);
     },
   };
 }
 
-/** Ids are slugs, so each one in a message is a whole word or a quoted word. */
-const maskIds = (message: string, secret: Set<string>): string =>
-  message.replace(/[a-z0-9]+(-[a-z0-9]+)*/g, (word) => (secret.has(word) ? "(GM entry)" : word));
+function seedProblems(issues: Issue[], lists: Record<ListName, Item[]>, hidden: Set<string>): SeedProblem[] {
+  const problems = issues.map((issue): SeedProblem => {
+    if (issue.code === "shape") {
+      const [, list = "", index, field = null] = issue.path.split("/");
+      const id = isListName(list) ? lists[list][Number(index)]?.id : undefined;
+      if (!isListName(list) || id === undefined) return { code: "system" };
+      if (hidden.has(`${list}/${id}`)) return { code: "gm" };
+      const missing = /required property '(\w+)'/.exec(issue.message)?.[1] ?? null;
+      return { code: "shape", list, id, field: field ?? missing };
+    }
+    if (hidden.has(`${issue.list}/${issue.id}`)) return { code: "gm" };
+    if (issue.code === "unknown-reference" && issue.targetLists.some((l) => hidden.has(`${l}/${issue.targetId}`))) {
+      return { code: issue.code, list: issue.list, id: issue.id };
+    }
+    return issue;
+  });
+  const distinct = [...new Map(problems.map((problem) => [JSON.stringify(problem), problem])).values()];
+  // Last, so that its place among the others tells nothing.
+  return distinct.sort((a, b) => Number(a.code === "gm") - Number(b.code === "gm"));
+}
 
 /** Links to entries the reviewer left out are dropped; anything structural stays and is validated. */
 function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {

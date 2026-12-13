@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
-import { adminApi } from "./api";
+import BookLink from "./BookLink.vue";
 import {
   describe,
   entryTitle,
@@ -13,13 +13,16 @@ import {
   toFields,
 } from "./entries";
 import EntryMeta from "./EntryMeta.vue";
+import { focusOn } from "./focus";
 import ProblemNote from "./ProblemNote.vue";
+import RowsEditor from "./RowsEditor.vue";
 
 /** Already shown in the heading and the line under it. */
 const HEADED = new Set(["id", "title", "label", "audience"]);
 
-const { jobId, entry, busy, problem, gmPending, save } = defineProps<{
+const { jobId, entry, busy, problem, gmPending, playerEdition, save } = defineProps<{
   jobId: string;
+  playerEdition: boolean;
   /** With its body only if the reviewer may see it. */
   entry: ReviewEntry;
   busy: boolean;
@@ -30,25 +33,52 @@ const { jobId, entry, busy, problem, gmPending, save } = defineProps<{
 }>();
 const emit = defineEmits<{ open: []; acceptUnopened: []; leave: []; accept: []; skip: []; back: [] }>();
 
+const root = ref<HTMLElement>();
 const fields = ref<Field[] | null>(null);
-const unreadable = ref("");
+/** The fields as editing began, to tell whether anything was changed. */
+const before = ref("");
+const invalid = ref<{ at: string; problem: string } | null>(null);
 const asking = ref(false);
 const shown = computed(() => Object.entries(entry.body ?? {}).filter(([key]) => !HEADED.has(key)));
 
-function edit() {
+const FIRST_CONTROL = "form :is(input, select, textarea, [data-add])";
+
+async function edit() {
   fields.value = toFields(entry.body ?? {});
-  unreadable.value = "";
+  before.value = JSON.stringify(fields.value);
+  invalid.value = null;
+  await focusOn(FIRST_CONTROL, root.value);
+}
+
+async function close(focus: string) {
+  fields.value = null;
+  await focusOn(focus, root.value);
 }
 
 async function submit() {
   const parsed = fromFields(entry.body ?? {}, fields.value ?? []);
-  unreadable.value = "problem" in parsed ? parsed.problem : "";
-  if ("body" in parsed && (await save(parsed.body))) fields.value = null;
+  invalid.value = "problem" in parsed ? parsed : null;
+  if ("at" in parsed) await focusOn(`[name="${parsed.at}"]`, root.value);
+  else if (await save(parsed.body)) await close("h2");
 }
+
+async function ask(value: boolean) {
+  asking.value = value;
+  await focusOn(value ? "[data-safe]" : "[data-ask]", root.value);
+}
+
+defineExpose({
+  isDirty: () => !!fields.value && JSON.stringify(fields.value) !== before.value,
+  discard: () => (fields.value = null),
+  focusForm: () => focusOn(FIRST_CONTROL, root.value),
+});
 </script>
 
 <template>
-  <article class="detail-entry">
+  <article
+    ref="root"
+    class="detail-entry"
+  >
     <button
       type="button"
       class="link detail-back"
@@ -93,7 +123,8 @@ async function submit() {
         <button
           type="button"
           class="btn line"
-          @click="asking = false"
+          data-safe
+          @click="ask(false)"
         >
           Keep reviewing
         </button>
@@ -122,7 +153,8 @@ async function submit() {
           type="button"
           class="btn line"
           :disabled="busy || !gmPending"
-          @click="asking = true"
+          data-ask
+          @click="ask(true)"
         >
           Accept unopened
         </button>
@@ -154,6 +186,7 @@ async function submit() {
           type="button"
           class="btn line"
           :disabled="busy"
+          data-edit
           @click="edit"
         >
           Edit
@@ -162,20 +195,13 @@ async function submit() {
       <p v-if="entry.reason">
         Why to check: {{ entry.reason }}
       </p>
-      <div
+      <BookLink
         v-if="entry.page"
-        class="actions"
-      >
-        <a
-          class="link"
-          :href="adminApi.bookUrl(jobId, entry.page)"
-          target="_blank"
-          rel="noopener"
-        ><AppIcon
-          name="external"
-          :size="18"
-        />Open PDF page {{ entry.page }} in the book (new tab)</a>
-      </div>
+        :job-id="jobId"
+        :page="entry.page"
+        :gm="entry.audience === 'gm'"
+        :player-edition="playerEdition"
+      />
 
       <form
         v-if="fields"
@@ -183,45 +209,65 @@ async function submit() {
         novalidate
         @submit.prevent="submit"
       >
-        <label
+        <template
           v-for="field in fields"
           :key="field.key"
-          class="field"
         >
-          {{ field.label }}
-          <textarea
-            v-if="field.kind === 'long' || field.kind === 'json'"
-            v-model="field.value"
-            :name="field.key"
-            :rows="field.kind === 'long' ? 6 : 4"
-            :spellcheck="field.kind === 'long'"
+          <RowsEditor
+            v-if="field.shape && field.rows"
+            v-model:rows="field.rows"
+            :field-key="field.key"
+            :label="field.label"
+            :shape="field.shape"
+            :invalid="invalid"
           />
-          <select
-            v-else-if="field.kind === 'audience'"
-            v-model="field.value"
-            :name="field.key"
-          >
-            <option value="player">Players</option>
-            <option value="gm">GM only</option>
-          </select>
-          <select
-            v-else-if="field.kind === 'boolean'"
-            v-model="field.value"
-            :name="field.key"
-          >
-            <option value="true">Yes</option>
-            <option value="false">No</option>
-          </select>
-          <input
+          <label
             v-else
-            v-model="field.value"
-            :name="field.key"
-            :inputmode="field.kind === 'number' ? 'numeric' : undefined"
+            class="field"
           >
-        </label>
-        <ProblemNote v-if="unreadable">
-          <p>{{ unreadable }}</p>
-        </ProblemNote>
+            {{ field.label }}
+            <textarea
+              v-if="field.kind === 'long' || field.kind === 'json'"
+              v-model="field.value"
+              :name="field.key"
+              :rows="field.kind === 'long' ? 6 : 4"
+              :spellcheck="field.kind === 'long'"
+              :aria-invalid="invalid?.at === field.key || undefined"
+            />
+            <select
+              v-else-if="field.kind === 'audience'"
+              v-model="field.value"
+              :name="field.key"
+            >
+              <option value="player">Players</option>
+              <option value="gm">GM only</option>
+            </select>
+            <select
+              v-else-if="field.kind === 'boolean'"
+              v-model="field.value"
+              :name="field.key"
+            >
+              <option value="true">Yes</option>
+              <option value="false">No</option>
+            </select>
+            <input
+              v-else
+              v-model="field.value"
+              :name="field.key"
+              :inputmode="field.kind === 'number' ? 'numeric' : undefined"
+              :aria-invalid="invalid?.at === field.key || undefined"
+            >
+            <span
+              v-if="field.example"
+              class="hint"
+            >Written as JSON. Example: {{ field.example }}</span>
+            <span
+              v-if="invalid?.at === field.key"
+              class="field-problem"
+              role="alert"
+            >{{ invalid.problem }}</span>
+          </label>
+        </template>
         <div class="actions">
           <button
             type="submit"
@@ -233,7 +279,7 @@ async function submit() {
           <button
             type="button"
             class="btn line"
-            @click="fields = null"
+            @click="close('[data-edit]')"
           >
             Discard changes
           </button>
@@ -274,6 +320,13 @@ async function submit() {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.field-problem {
+  font-weight: 700;
+}
+.detail-entry [aria-invalid="true"] {
+  border-color: var(--ink);
+  border-style: dashed;
 }
 .fold {
   display: flex;

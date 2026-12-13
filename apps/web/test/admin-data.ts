@@ -23,7 +23,7 @@ export function reviewEntries(): ReviewEntry[] {
           id: item.id,
           confidence: doubt?.confidence ?? ("high" as const),
           reason: gm ? null : (doubt?.reason ?? null),
-          page: doubt?.page ?? (typeof body["page"] === "number" ? body["page"] : null),
+          page: gm ? null : (doubt?.page ?? (typeof body["page"] === "number" ? body["page"] : null)),
           audience: gm ? ("gm" as const) : ("player" as const),
           status: "pending" as const,
           edited: false,

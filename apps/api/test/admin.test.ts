@@ -64,7 +64,7 @@ test("repeated failures lock the account, even for the right password, until the
   const auth = createAdminAuth(db, () => new Date(time));
   await auth.claim(await setupCode(), password);
   for (let i = 0; i < 4; i++) await auth.login("wrong wrong wrong");
-  expect(await auth.login(password)).toEqual({ ok: false, reason: "locked" });
+  expect(await auth.login(password)).toEqual({ ok: false, reason: "locked", retryAfter: 1 });
   time += 5_000;
   expect((await auth.login(password)).ok).toBe(true);
 });
@@ -73,7 +73,7 @@ test("strangers failing on purpose cannot lock out a browser that signed in befo
   const auth = createAdminAuth(db);
   const tokens = await auth.claim(await setupCode(), password);
   for (let i = 0; i < 6; i++) await auth.login("wrong wrong wrong");
-  expect(await auth.login(password)).toEqual({ ok: false, reason: "locked" });
+  expect(await auth.login(password)).toMatchObject({ ok: false, reason: "locked" });
   expect((await auth.login(password, tokens?.device)).ok).toBe(true);
 });
 
@@ -97,4 +97,13 @@ test("sign-in attempts are rate limited per address", async () => {
   const codes: number[] = [];
   for (let i = 0; i < 12; i++) codes.push((await post("/api/admin/login", { password: "x" })).statusCode);
   expect(codes.at(-1)).toBe(429);
+});
+
+test("a locked sign-in says how long to wait", async () => {
+  await createAdminAuth(db).claim(await setupCode(), password);
+  for (let i = 0; i < 6; i++) await createAdminAuth(db).login("wrong wrong wrong");
+  const refused = await post("/api/admin/login", { password });
+  expect(refused.statusCode).toBe(429);
+  expect(Number(refused.headers["retry-after"])).toBeGreaterThan(0);
+  expect(Number(refused.headers["retry-after"])).toBeLessThanOrEqual(8);
 });

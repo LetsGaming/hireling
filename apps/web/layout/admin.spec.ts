@@ -36,6 +36,21 @@ test("nothing GM-only is requested before the reviewer opens it", async ({ page 
   expect(revealing).toHaveLength(1);
 });
 
+test("browser back asks before unsaved changes are lost", async ({ page }) => {
+  await mockAdminApi(page);
+  await page.goto("/admin/imports/j1/review");
+  await page.getByRole("button", { name: /A very long name/ }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.locator("textarea[name=summary]").fill("Half written.");
+  await page.goBack();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(page).toHaveURL(/entry=1$/);
+  await expect(page.locator("textarea[name=summary]")).toHaveValue("Half written.");
+  await page.goBack();
+  await page.getByRole("button", { name: "Discard changes and leave" }).click();
+  await expect(page).toHaveURL(/review$/);
+});
+
 test("the current entry stays marked in forced colours", async ({ page }) => {
   await mockAdminApi(page);
   await page.emulateMedia({ forcedColors: "active" });

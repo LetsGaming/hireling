@@ -7,9 +7,8 @@ import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
-import { InvalidDefinitionError } from "../systems/store.js";
 import { type Importer, ImporterError } from "./client.js";
-import { createReviewStore, isListName, type ListName, UnknownEntryError } from "./review.js";
+import { createReviewStore, isListName, type ListName, SeedRefusedError, UnknownEntryError } from "./review.js";
 
 const MAX_BYTES = 150 * 1024 * 1024;
 
@@ -28,6 +27,8 @@ interface JobRow {
   status: string;
   error: string | null;
   steps: unknown;
+  file_name: string | null;
+  player_path: string | null;
 }
 
 const ENUM = (...values: string[]) => ({ type: "string", enum: values }) as const;
@@ -35,7 +36,12 @@ const ENUM = (...values: string[]) => ({ type: "string", enum: values }) as cons
 export async function registerImportRoutes(app: FastifyInstance, options: ImportOptions): Promise<void> {
   const { db, importer, dataDir, guard } = options;
   const review = createReviewStore(db);
-  await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 4 } });
+  const uploads = {
+    limits: { fileSize: MAX_BYTES, files: 1, fields: 4 },
+    // Browsers send the file name as UTF-8. The parser takes this option, but the plugin's types omit it.
+    defParamCharset: "utf8",
+  };
+  await app.register(multipart, uploads);
 
   app.addHook("onRoute", (route) => {
     if (route.url.startsWith("/api/admin/import")) route.preHandler = [guard];
@@ -43,8 +49,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof UnknownEntryError) return reply.code(404).send({ error: "Not found." });
-    if (error instanceof InvalidDefinitionError) {
-      return reply.code(422).send({ error: "The accepted entries do not fit together.", details: error.errors });
+    if (error instanceof SeedRefusedError) {
+      return reply.code(422).send({ error: "The accepted entries do not fit together.", problems: error.problems });
     }
     if (error instanceof ImporterError) return reply.code(502).send({ error: error.message });
     throw error;
@@ -78,9 +84,9 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     try {
       const job = await importer.createJob(path, String(profile.value));
       await db.query(
-        `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [id, job.profile, job.id, path, hash.digest("hex"), job.status, JSON.stringify(job.steps)],
+        `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps, file_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [id, job.profile, job.id, path, hash.digest("hex"), job.status, JSON.stringify(job.steps), displayName(upload.filename)],
       );
       return reply.code(202).send({ id, status: job.status, steps: job.steps });
     } catch (error) {
@@ -91,7 +97,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   app.get("/api/admin/imports", async () => {
     const { rows } = await db.query(
-      `SELECT id, profile, status, created_at AS "createdAt" FROM import_jobs ORDER BY created_at DESC`,
+      `SELECT id, profile, status, file_name AS "fileName", created_at AS "createdAt"
+       FROM import_jobs ORDER BY created_at DESC`,
     );
     return rows;
   });
@@ -129,7 +136,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
     const { rows } = await db.query<JobRow>(
-      "SELECT id, profile, importer_job_id, status, error, steps FROM import_jobs WHERE id::text = $1",
+      `SELECT id, profile, importer_job_id, status, error, steps, file_name, player_path
+       FROM import_jobs WHERE id::text = $1`,
       [request.params.id],
     );
     const row = rows[0];
@@ -140,7 +148,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       if (job.status === "done") {
         const edition = join(dataDir, `${row.id}.players.pdf`);
         const made = await importer.playerEdition(row.importer_job_id, edition);
-        await db.query("UPDATE import_jobs SET player_path = $2 WHERE id = $1", [row.id, made ? edition : null]);
+        row.player_path = made ? edition : null;
+        await db.query("UPDATE import_jobs SET player_path = $2 WHERE id = $1", [row.id, row.player_path]);
         await review.load(row.id, await importer.draft(row.importer_job_id));
       }
       await db.query("UPDATE import_jobs SET status = $2, error = $3, steps = $4 WHERE id = $1", [
@@ -152,7 +161,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       Object.assign(row, { status: job.status, error: job.error ?? null, steps: job.steps });
     }
     const counts = row.status === "done" ? await review.counts(row.id) : null;
-    return { id: row.id, profile: row.profile, status: row.status, error: row.error, steps: row.steps, counts };
+    const { id, profile, status, error, steps, file_name: fileName } = row;
+    return { id, profile, status, error, steps, counts, fileName, playerEdition: row.player_path !== null };
   });
 
   // For the reviewer to check an entry against its page. Admin only: the full file holds the GM
@@ -243,6 +253,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 function listName(value: string): ListName {
   if (!isListName(value)) throw new UnknownEntryError(value);
   return value;
+}
+
+/** For display only: the name never becomes a path and never reaches the importer. */
+function displayName(name: string): string | null {
+  const last = name.split(/[\\/]/).pop() ?? "";
+  return Array.from(last.replace(/\p{C}/gu, "").trim()).slice(0, 200).join("") || null;
 }
 
 async function isPdf(path: string): Promise<boolean> {

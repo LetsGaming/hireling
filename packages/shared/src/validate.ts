@@ -3,19 +3,73 @@ import { type Predicate, SystemDefinition } from "./definition.js";
 
 const validateShape = new Ajv({ allErrors: true, strict: false }).compile(SystemDefinition);
 
+export type ListName = (typeof LISTS)[number];
+
+/** One thing wrong with a definition, in parts, so that an interface can say it in its own words. */
+export type Issue =
+  | { code: "shape"; path: string; message: string }
+  | ({ list: ListName; id: string } & (
+      | { code: "duplicate-id" }
+      | { code: "no-maximum" }
+      | { code: "cost-without-action" }
+      | { code: "missing-outcome"; targetId: string; outcome: string }
+      | { code: "unknown-reference"; targetLists: ListName[]; targetId: string }
+    ));
+
 export type ValidationResult =
   | { ok: true; definition: SystemDefinition }
-  | { ok: false; errors: string[] };
+  | { ok: false; errors: string[]; issues: Issue[] };
 
 /** Checks the shape of a definition and that every reference in it points at something. */
 export function validateDefinition(input: unknown): ValidationResult {
   if (!validateShape(input)) {
-    const errors = (validateShape.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message ?? "is invalid"}`);
-    return { ok: false, errors };
+    return failed(
+      (validateShape.errors ?? []).map((e) => ({
+        code: "shape",
+        path: e.instancePath,
+        message: e.message ?? "is invalid",
+      })),
+    );
   }
   const definition = input as SystemDefinition;
-  const errors = [...duplicateIds(definition), ...danglingReferences(definition)];
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, definition };
+  const issues = [...duplicateIds(definition), ...danglingReferences(definition)];
+  return issues.length > 0 ? failed(issues) : { ok: true, definition };
+}
+
+const failed = (issues: Issue[]): ValidationResult => ({ ok: false, errors: issues.map(sentence), issues });
+
+const NOUNS: Record<ListName, string> = {
+  attributes: "attribute",
+  skills: "skill",
+  pools: "pool",
+  conditions: "condition",
+  testCategories: "test",
+  keywords: "keyword",
+  abilities: "ability",
+  items: "item",
+  entityTypes: "entity type",
+  entities: "entity",
+  cardFields: "card field",
+  ruleEntries: "rule",
+};
+
+function sentence(issue: Issue): string {
+  if (issue.code === "shape") return `${issue.path || "/"} ${issue.message}`;
+  if (issue.code === "duplicate-id") return `${issue.list}: duplicate id "${issue.id}"`;
+  const where = `${NOUNS[issue.list]} ${issue.id}`;
+  switch (issue.code) {
+    case "no-maximum":
+      return `${where}: no maximum`;
+    case "cost-without-action":
+      return `${where}: only a cta trigger can have a cost`;
+    case "missing-outcome":
+      return `${where}: test "${issue.targetId}" has no outcome "${issue.outcome}"`;
+    case "unknown-reference": {
+      const [first] = issue.targetLists;
+      if (issue.targetLists.length === 1) return `${where}: unknown ${first} id "${issue.targetId}"`;
+      return `${where}: unknown ${issue.list === "conditions" ? "modifier" : "edge"} target "${issue.targetId}"`;
+    }
+  }
 }
 
 const LISTS = [
@@ -33,99 +87,108 @@ const LISTS = [
   "ruleEntries",
 ] as const;
 
-function duplicateIds(definition: SystemDefinition): string[] {
+function duplicateIds(definition: SystemDefinition): Issue[] {
   return LISTS.flatMap((list) => {
     const seen = new Set<string>();
-    return definition[list].flatMap(({ id }) => {
+    return definition[list].flatMap(({ id }): Issue[] => {
       if (!seen.has(id)) {
         seen.add(id);
         return [];
       }
-      return [`${list}: duplicate id "${id}"`];
+      return [{ code: "duplicate-id", list, id }];
     });
   });
 }
 
-function danglingReferences(definition: SystemDefinition): string[] {
+type Need = (lists: ListName | ListName[], id: string | undefined) => void;
+
+function danglingReferences(definition: SystemDefinition): Issue[] {
   const ids = Object.fromEntries(
     LISTS.map((list) => [list, new Set(definition[list].map(({ id }) => id))]),
-  ) as Record<(typeof LISTS)[number], Set<string>>;
-  const errors: string[] = [];
-  const need = (list: (typeof LISTS)[number], id: string | undefined, where: string): void => {
-    if (id !== undefined && !ids[list].has(id)) errors.push(`${where}: unknown ${list} id "${id}"`);
-  };
+  ) as Record<ListName, Set<string>>;
+  const issues: Issue[] = [];
+  const from =
+    (list: ListName, id: string): Need =>
+    (lists, targetId) => {
+      const targetLists = typeof lists === "string" ? [lists] : lists;
+      if (targetId !== undefined && !targetLists.some((target) => ids[target].has(targetId))) {
+        issues.push({ code: "unknown-reference", list, id, targetLists, targetId });
+      }
+    };
 
-  for (const skill of definition.skills) need("attributes", skill.attribute, `skill ${skill.id}`);
+  for (const skill of definition.skills) from("skills", skill.id)("attributes", skill.attribute);
 
   for (const pool of definition.pools) {
-    for (const threshold of pool.thresholds ?? []) need("ruleEntries", threshold.ruleEntry, `pool ${pool.id}`);
-    if (pool.max === undefined && pool.maxFrom === undefined) errors.push(`pool ${pool.id}: no maximum`);
+    for (const threshold of pool.thresholds ?? []) from("pools", pool.id)("ruleEntries", threshold.ruleEntry);
+    if (pool.max === undefined && pool.maxFrom === undefined) {
+      issues.push({ code: "no-maximum", list: "pools", id: pool.id });
+    }
   }
 
   for (const condition of definition.conditions) {
-    need("ruleEntries", condition.ruleEntry, `condition ${condition.id}`);
-    for (const { target } of condition.modifiers ?? []) {
-      if (!ids.attributes.has(target) && !ids.skills.has(target) && !ids.testCategories.has(target)) {
-        errors.push(`condition ${condition.id}: unknown modifier target "${target}"`);
-      }
-    }
+    const need = from("conditions", condition.id);
+    need("ruleEntries", condition.ruleEntry);
+    for (const { target } of condition.modifiers ?? []) need(["attributes", "skills", "testCategories"], target);
   }
 
-  for (const test of definition.testCategories) need("attributes", test.attribute, `test ${test.id}`);
+  for (const test of definition.testCategories) from("testCategories", test.id)("attributes", test.attribute);
 
   for (const ability of definition.abilities) {
-    const where = `ability ${ability.id}`;
+    const need = from("abilities", ability.id);
     for (const trigger of ability.triggers) {
       if ("test" in trigger.event) {
-        need("testCategories", trigger.event.test, where);
-        const { on } = trigger.event;
-        const test = definition.testCategories.find(({ id }) => id === (trigger.event as { test: string }).test);
+        const { on, test: testId } = trigger.event;
+        need("testCategories", testId);
+        const test = definition.testCategories.find(({ id }) => id === testId);
         if (on !== "declared" && test && !test.outcomes.includes(on)) {
-          errors.push(`${where}: test "${test.id}" has no outcome "${on}"`);
+          issues.push({
+            code: "missing-outcome",
+            list: "abilities",
+            id: ability.id,
+            targetId: test.id,
+            outcome: on,
+          });
         }
       } else {
-        need("pools", trigger.event.threshold, where);
+        need("pools", trigger.event.threshold);
       }
-      need("pools", trigger.cost?.pool, where);
-      if (trigger.cost && trigger.type !== "cta") errors.push(`${where}: only a cta trigger can have a cost`);
-      if (trigger.condition) checkPredicate(trigger.condition, where, need);
+      need("pools", trigger.cost?.pool);
+      if (trigger.cost && trigger.type !== "cta") {
+        issues.push({ code: "cost-without-action", list: "abilities", id: ability.id });
+      }
+      if (trigger.condition) checkPredicate(trigger.condition, need);
     }
   }
 
-  for (const item of definition.items) for (const trait of item.traits) need("keywords", trait, `item ${item.id}`);
+  for (const item of definition.items) for (const trait of item.traits) from("items", item.id)("keywords", trait);
 
   for (const type of definition.entityTypes) {
-    for (const id of type.attributes) need("attributes", id, `entity type ${type.id}`);
-    for (const id of type.pools) need("pools", id, `entity type ${type.id}`);
+    const need = from("entityTypes", type.id);
+    for (const id of type.attributes) need("attributes", id);
+    for (const id of type.pools) need("pools", id);
   }
 
   for (const entity of definition.entities) {
-    const where = `entity ${entity.id}`;
-    need("entityTypes", entity.type, where);
-    for (const id of Object.keys(entity.attributes ?? {})) need("attributes", id, where);
-    for (const id of Object.keys(entity.pools ?? {})) need("pools", id, where);
-    for (const id of entity.keywords) need("keywords", id, where);
+    const need = from("entities", entity.id);
+    need("entityTypes", entity.type);
+    for (const id of Object.keys(entity.attributes ?? {})) need("attributes", id);
+    for (const id of Object.keys(entity.pools ?? {})) need("pools", id);
+    for (const id of entity.keywords) need("keywords", id);
   }
 
   for (const entry of definition.ruleEntries) {
-    for (const edge of entry.edges) {
-      const known = ids.ruleEntries.has(edge.to) || ids.testCategories.has(edge.to) || ids.conditions.has(edge.to);
-      if (!known) errors.push(`rule ${entry.id}: unknown edge target "${edge.to}"`);
-    }
+    const need = from("ruleEntries", entry.id);
+    for (const edge of entry.edges) need(["ruleEntries", "testCategories", "conditions"], edge.to);
   }
 
-  return errors;
+  return issues;
 }
 
-function checkPredicate(
-  predicate: Predicate,
-  where: string,
-  need: (list: "keywords" | "pools" | "attributes", id: string, where: string) => void,
-): void {
-  if ("all" in predicate) for (const p of predicate.all) checkPredicate(p as Predicate, where, need);
-  else if ("any" in predicate) for (const p of predicate.any) checkPredicate(p as Predicate, where, need);
-  else if ("not" in predicate) checkPredicate(predicate.not as Predicate, where, need);
-  else if ("keyword" in predicate) need("keywords", predicate.keyword.has, where);
-  else if ("pool" in predicate) need("pools", predicate.pool.id, where);
-  else need("attributes", predicate.attribute.id, where);
+function checkPredicate(predicate: Predicate, need: Need): void {
+  if ("all" in predicate) for (const p of predicate.all) checkPredicate(p as Predicate, need);
+  else if ("any" in predicate) for (const p of predicate.any) checkPredicate(p as Predicate, need);
+  else if ("not" in predicate) checkPredicate(predicate.not as Predicate, need);
+  else if ("keyword" in predicate) need("keywords", predicate.keyword.has);
+  else if ("pool" in predicate) need("pools", predicate.pool.id);
+  else need("attributes", predicate.attribute.id);
 }

@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from "vue";
+import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
 import { adminApi, ApiError } from "../api";
 import {
+  distinctTitle,
   entryTitle,
+  explainProblems,
   type Filters,
   LISTS,
   matches,
-  namedIn,
   nextPending,
   plural,
   type ReviewEntry,
@@ -18,6 +19,7 @@ import {
 import EntryDetail from "../EntryDetail.vue";
 import EntryMeta from "../EntryMeta.vue";
 import { useExplain } from "../explain";
+import { focusOn } from "../focus";
 import ProblemNote from "../ProblemNote.vue";
 
 /** A whole book has too many entries to draw at once on a phone. */
@@ -29,6 +31,7 @@ const router = useRouter();
 const explain = useExplain();
 
 const entries = ref<ReviewEntry[] | null>(null);
+const playerEdition = ref(false);
 /** The one GM-only entry the reviewer opened. It is dropped as soon as another entry is chosen. */
 const revealed = ref<ReviewEntry | null>(null);
 const filters = reactive<Filters>({ list: "", confidence: "", status: "" });
@@ -38,9 +41,12 @@ const problem = ref("");
 const entryProblem = ref("");
 const notice = ref("");
 const asking = ref<"bulk" | "seed" | null>(null);
-const refusal = ref<{ message: string; details: string[]; named: number[] } | null>(null);
+const refusal = ref<{ message: string; lines: string[]; named: number[] } | null>(null);
 const seeded = ref<{ systemId: string; version: number } | null>(null);
 const pane = ref<HTMLElement>();
+const detail = useTemplateRef("detail");
+/** Answers the navigation that waits while the reviewer decides about unsaved changes. */
+const leaving = ref<((leave: boolean) => void) | null>(null);
 
 // The position, not the id: an id in the address bar would name a GM-only entry.
 const selected = computed(() => {
@@ -52,7 +58,7 @@ const current = computed(() => {
   const entry = selected.value === null ? undefined : entries.value?.[selected.value];
   if (!entry) return null;
   return revealed.value?.list === entry.list && revealed.value.id === entry.id
-    ? { ...entry, body: revealed.value.body, reason: revealed.value.reason }
+    ? { ...entry, body: revealed.value.body, reason: revealed.value.reason, page: revealed.value.page }
     : entry;
 });
 const listed = computed(() =>
@@ -63,7 +69,8 @@ const rows = computed(() =>
   (entries.value ?? []).flatMap((entry, index) => (page.value.includes(index) ? [{ index, entry }] : [])),
 );
 const kinds = computed(() => {
-  const present = new Set<string>(entries.value?.map((entry) => entry.list));
+  const readable = entries.value?.filter((entry) => entry.audience !== "gm");
+  const present = new Set<string>(readable?.map((entry) => entry.list));
   return Object.entries(LISTS).filter(([name]) => present.has(name));
 });
 const counts = computed(() => {
@@ -74,6 +81,8 @@ const counts = computed(() => {
 const sure = computed(() => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence === "high"));
 const gmAmong = (list: ReviewEntry[]) => list.filter((e) => e.audience === "gm").length;
 const gmPending = computed(() => gmAmong((entries.value ?? []).filter((e) => e.status === "pending")));
+const previous = computed(() => listed.value.findLast((i) => selected.value !== null && i < selected.value));
+const following = computed(() => listed.value.find((i) => selected.value !== null && i > selected.value));
 
 watch(filters, () => (limit.value = CHUNK));
 watch(selected, () => {
@@ -86,7 +95,10 @@ async function load() {
   try {
     const job = await adminApi.job(id);
     if (job.status !== "done") await router.replace({ name: "progress", params: { id } });
-    else entries.value = await adminApi.entries(id);
+    else {
+      playerEdition.value = job.playerEdition;
+      entries.value = await adminApi.entries(id);
+    }
   } catch (error) {
     problem.value = explain(error);
   }
@@ -96,11 +108,53 @@ async function select(index: number | null) {
   const from = selected.value;
   const query = index === null ? {} : { entry: String(index) };
   // Opening from the list adds a history step, so the phone's back button returns to the list.
-  await router[from === null ? "push" : "replace"]({ query });
-  await nextTick();
-  if (index !== null) pane.value?.querySelector<HTMLElement>("h2")?.focus();
-  else document.querySelector<HTMLElement>(`[data-entry="${from}"]`)?.focus();
+  const failure = await router[from === null ? "push" : "replace"]({ query });
+  if (failure) return;
+  if (index !== null) await focusOn("h2", pane.value);
+  else await focusOn(`[data-entry="${from}"]`);
 }
+
+async function go(index: number | undefined) {
+  if (index === undefined) return;
+  if (!page.value.includes(index)) limit.value = listed.value.indexOf(index) + CHUNK;
+  await select(index);
+}
+
+/** Reads the entries again and keeps each at its place, so the selected one stays selected. */
+async function reload() {
+  const key = (entry: ReviewEntry) => `${entry.list}/${entry.id}`;
+  const places = new Map(entries.value?.map((entry, index) => [key(entry), index]));
+  const fresh = await adminApi.entries(id);
+  const place = (entry: ReviewEntry) => places.get(key(entry)) ?? fresh.length;
+  entries.value = fresh.sort((a, b) => place(a) - place(b));
+}
+
+function mayLeave(): boolean | Promise<boolean> {
+  if (!detail.value?.isDirty()) return true;
+  leaving.value?.(false);
+  return new Promise((resolve) => {
+    leaving.value = resolve;
+    void focusOn("[data-keep]", pane.value);
+  });
+}
+
+async function answer(leave: boolean) {
+  const resolve = leaving.value;
+  leaving.value = null;
+  if (leave) detail.value?.discard();
+  else await detail.value?.focusForm();
+  resolve?.(leave);
+}
+
+onBeforeRouteUpdate(mayLeave);
+onBeforeRouteLeave(mayLeave);
+
+/** Closing or reloading the tab can only be asked about by the browser itself. */
+function warn(event: BeforeUnloadEvent) {
+  if (detail.value?.isDirty()) event.preventDefault();
+}
+onMounted(() => window.addEventListener("beforeunload", warn));
+onUnmounted(() => window.removeEventListener("beforeunload", warn));
 
 function nextAfter(index: number) {
   const next = nextPending(entries.value ?? [], listed.value, index);
@@ -120,6 +174,7 @@ async function act(work: () => Promise<void>): Promise<boolean> {
     return true;
   } catch (error) {
     entryProblem.value = explain(error);
+    await focusOn(".problem", pane.value);
     return false;
   } finally {
     busy.value = false;
@@ -132,7 +187,10 @@ const open = () =>
     if (!entry) return;
     const found = await adminApi.revealEntry(id, entry);
     // The reviewer may have moved on while the request was under way.
-    if (current.value?.id === found.id && current.value.list === found.list) revealed.value = found;
+    if (current.value?.id === found.id && current.value.list === found.list) {
+      revealed.value = found;
+      await focusOn("h2", pane.value);
+    }
   });
 
 async function setStatus(status: ReviewStatus) {
@@ -146,17 +204,28 @@ async function setStatus(status: ReviewStatus) {
     entry.status = status;
     seeded.value = null;
   });
-  if (saved && next !== undefined && selected.value === index) await select(next);
+  if (!saved || selected.value !== index) return;
+  if (next !== undefined) await select(next);
+  else await focusOn("h2", pane.value);
 }
 
 async function save(body: Record<string, unknown>): Promise<boolean> {
   const entry = selected.value === null ? undefined : entries.value?.[selected.value];
-  if (!entry) return false;
+  const opened = current.value;
+  if (!entry || !opened) return false;
+  const { page: at, reason } = opened;
   return act(async () => {
     await adminApi.edit(id, entry, body);
-    const audience = body["audience"] === "gm" ? "gm" : "player";
-    Object.assign(entry, { audience, status: "accepted", edited: true, body: audience === "gm" ? null : body });
-    if (audience === "gm") revealed.value = { ...entry, body };
+    const gm = body["audience"] === "gm";
+    Object.assign(entry, {
+      audience: gm ? "gm" : "player",
+      status: "accepted",
+      edited: true,
+      body: gm ? null : body,
+      page: gm ? null : at,
+      reason: gm ? null : reason,
+    });
+    if (gm) revealed.value = { ...entry, body, page: at, reason };
     seeded.value = null;
   });
 }
@@ -171,28 +240,31 @@ async function finishing(work: () => Promise<void>) {
     await work();
   } catch (error) {
     if (error instanceof ApiError && error.status === 422) {
-      refusal.value = {
-        message: error.message,
-        details: error.details,
-        named: namedIn(error.details, entries.value ?? []),
-      };
+      refusal.value = { message: error.message, ...explainProblems(error.problems, entries.value ?? []) };
     } else problem.value = explain(error);
   } finally {
     busy.value = false;
   }
+  await focusOn(refusal.value ? ".refusal" : problem.value ? ".page-problem" : ".notice");
+}
+
+async function ask(value: "bulk" | "seed" | null) {
+  const was = asking.value;
+  asking.value = value;
+  await focusOn(value ? ".toolbar [data-safe]" : `[data-ask="${was}"]`);
 }
 
 const acceptSure = () =>
   finishing(async () => {
     const { accepted } = await adminApi.acceptHigh(id);
-    entries.value = await adminApi.entries(id);
+    await reload();
     notice.value = `${plural(accepted, "entry", "entries")} accepted.`;
   });
 
 async function acceptUnopened() {
   await finishing(async () => {
     const { accepted } = await adminApi.acceptGmUnseen(id);
-    entries.value = await adminApi.entries(id);
+    await reload();
     notice.value = `${plural(accepted, "GM-only entry", "GM-only entries")} accepted unopened.`;
     seeded.value = null;
   });
@@ -204,18 +276,11 @@ const seed = () =>
     seeded.value = await adminApi.seed(id);
   });
 
-const finish = () => (counts.value.pending ? (asking.value = "seed") : seed());
+const finish = () => (counts.value.pending ? ask("seed") : seed());
 
-/** The entries the refusal names, each with a title that tells it apart. */
-const namedEntries = computed(() => {
-  const named = (entries.value ?? []).flatMap((entry, index) =>
-    refusal.value?.named.includes(index) ? [{ index, list: entry.list, title: entryTitle(entry) }] : [],
-  );
-  return named.map(({ index, list, title }) => ({
-    index,
-    name: named.filter((other) => other.title === title).length > 1 ? `${title} (${LISTS[list][0].toLowerCase()})` : title,
-  }));
-});
+const namedEntries = computed(() =>
+  (refusal.value?.named ?? []).map((index) => ({ index, name: distinctTitle(entries.value ?? [], index) })),
+);
 
 async function show(index: number) {
   clearFilters();
@@ -237,8 +302,12 @@ onMounted(load);
     title="Review the draft"
     wide
     sign-out
+    :before-sign-out="mayLeave"
   >
-    <ProblemNote v-if="problem">
+    <ProblemNote
+      v-if="problem"
+      class="page-problem"
+    >
       <p>{{ problem }}</p>
       <button
         v-if="!entries"
@@ -280,7 +349,8 @@ onMounted(load);
             type="button"
             class="btn line"
             :disabled="busy || !sure.length"
-            @click="asking = 'bulk'"
+            data-ask="bulk"
+            @click="ask('bulk')"
           >
             Accept {{ sure.length }} high-confidence
           </button>
@@ -288,6 +358,7 @@ onMounted(load);
             type="button"
             class="btn line"
             :disabled="busy"
+            data-ask="seed"
             @click="finish"
           >
             Finish and seed
@@ -321,7 +392,8 @@ onMounted(load);
             <button
               type="button"
               class="btn line"
-              @click="asking = null"
+              data-safe
+              @click="ask(null)"
             >
               Keep reviewing
             </button>
@@ -332,6 +404,7 @@ onMounted(load);
       <p
         class="notice"
         role="status"
+        tabindex="-1"
       >
         <template v-if="seeded">
           <AppIcon name="ok" /> Saved {{ seeded.systemId }}, version {{ seeded.version }}.
@@ -346,14 +419,17 @@ onMounted(load);
           <AppIcon name="ok" /> {{ notice }}
         </template>
       </p>
-      <ProblemNote v-if="refusal">
+      <ProblemNote
+        v-if="refusal"
+        class="refusal"
+      >
         <p>{{ refusal.message }}</p>
         <ul class="errors">
           <li
-            v-for="(detail, index) in refusal.details"
+            v-for="(line, index) in refusal.lines"
             :key="index"
           >
-            {{ detail }}
+            {{ line }}
           </li>
         </ul>
         <div class="actions">
@@ -459,9 +535,56 @@ onMounted(load);
           ref="pane"
           class="detail"
         >
+          <ProblemNote
+            v-if="leaving"
+            class="unsaved"
+          >
+            <p>This entry has unsaved changes.</p>
+            <div class="actions">
+              <button
+                type="button"
+                class="btn primary"
+                data-keep
+                @click="answer(false)"
+              >
+                Keep editing
+              </button>
+              <button
+                type="button"
+                class="btn destructive"
+                @click="answer(true)"
+              >
+                Discard changes and leave
+              </button>
+            </div>
+          </ProblemNote>
+          <nav
+            v-if="current"
+            class="step-entries"
+            aria-label="Previous and next entry"
+          >
+            <button
+              type="button"
+              class="btn line"
+              :disabled="previous === undefined"
+              @click="go(previous)"
+            >
+              Previous entry
+            </button>
+            <button
+              type="button"
+              class="btn line"
+              :disabled="following === undefined"
+              @click="go(following)"
+            >
+              Next entry
+            </button>
+          </nav>
           <EntryDetail
             v-if="current"
-            :key="selected!"
+            :key="`${current.list}/${current.id}`"
+            ref="detail"
+            :player-edition="playerEdition"
             :job-id="id"
             :entry="current"
             :busy="busy"
@@ -573,7 +696,21 @@ onMounted(load);
   font: 700 1.1875rem/1.3 var(--font-serif);
 }
 .detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
+}
+.detail > * {
+  flex: none;
+}
+.step-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.step-entries > .btn {
+  flex: 1 1 8rem;
 }
 .detail-empty {
   display: none;
@@ -594,7 +731,9 @@ onMounted(load);
   .review.has-selection > .review-list {
     display: flex;
   }
-  .review:not(.has-selection) > .detail,
+  .review:not(.has-selection) > .detail {
+    display: flex;
+  }
   .detail-empty {
     display: block;
   }

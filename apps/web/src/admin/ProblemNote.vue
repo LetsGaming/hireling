@@ -6,6 +6,7 @@ import AppIcon from "../components/AppIcon.vue";
   <div
     class="problem"
     role="alert"
+    tabindex="-1"
   >
     <AppIcon name="no" />
     <div class="problem-body">

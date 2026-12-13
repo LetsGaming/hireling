@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onUnmounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError } from "../api";
+import { plural } from "../entries";
+import { focusOn } from "../focus";
+import { clock } from "../format";
 import { safeNext } from "../next";
 
 const route = useRoute();
@@ -13,16 +16,44 @@ const password = ref("");
 const problem = ref("");
 const locked = ref(false);
 const busy = ref(false);
+/** Set while the server has said how long it refuses further attempts. */
+const waiting = ref(false);
+const ready = ref("");
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function duration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return [minutes && plural(minutes, "minute"), rest && plural(rest, "second")].filter(Boolean).join(" ");
+}
+
+async function reopen() {
+  waiting.value = false;
+  locked.value = false;
+  problem.value = "";
+  ready.value = "You can try again now.";
+  await focusOn("input[name=password]");
+}
+
+function hold(seconds: number) {
+  waiting.value = true;
+  timer = setTimeout(reopen, seconds * 1000);
+}
+
+onUnmounted(() => clearTimeout(timer));
 
 function words(error: unknown): string {
   if (!(error instanceof ApiError)) return "Sign-in failed.";
   if (error.status === 401) return "Wrong password. Each failure makes the next wait longer.";
   if (error.status !== 429) return error.message;
-  const wait = error.retryAfter ? `${error.retryAfter} seconds` : "a while";
-  return `Too many attempts. Sign-in is locked. Wait ${wait}, then try again.`;
+  if (!error.retryAfter) return "Too many attempts. Sign-in is locked. Wait a while, then try again.";
+  const until = clock(new Date(Date.now() + error.retryAfter * 1000));
+  return `Too many attempts. Sign-in is locked for ${duration(error.retryAfter)}, until ${until}. Then try again.`;
 }
 
 async function submit() {
+  if (waiting.value) return;
+  ready.value = "";
   locked.value = false;
   problem.value = password.value ? "" : "Enter the password.";
   if (problem.value) return;
@@ -33,6 +64,8 @@ async function submit() {
   } catch (error) {
     locked.value = error instanceof ApiError && error.status === 429;
     problem.value = words(error);
+    if (error instanceof ApiError && error.status === 429 && error.retryAfter) hold(error.retryAfter);
+    await focusOn(".problem");
   } finally {
     busy.value = false;
   }
@@ -64,10 +97,13 @@ async function submit() {
           /> {{ problem }}
         </p>
       </ProblemNote>
+      <p role="status">
+        {{ ready }}
+      </p>
       <button
         type="submit"
         class="btn primary"
-        :disabled="busy"
+        :disabled="busy || waiting"
       >
         Sign in
       </button>

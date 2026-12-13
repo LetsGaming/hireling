@@ -43,6 +43,19 @@ export const VIEWS: Record<string, View> = {
     },
   },
   "removing an earlier import": { url: "/admin/import", act: (page) => click(page, "Remove import") },
+  "sending a book": {
+    url: "/admin/import",
+    scenario: { stuck: true },
+    act: async (page) => {
+      await page.locator("input[type=file]").setInputFiles({
+        name: "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.7"),
+      });
+      await click(page, "Upload and read");
+      await expect(page.getByRole("button", { name: "Cancel upload" })).toBeVisible();
+    },
+  },
   "cancelling a running import": {
     url: "/admin/imports/j1",
     scenario: { job: "running" },
@@ -63,6 +76,37 @@ export const VIEWS: Record<string, View> = {
   "review entry being edited": {
     url: `${REVIEW}?entry=1`,
     act: (page) => click(page, "Edit"),
+  },
+  "full book behind its warning": {
+    url: `${REVIEW}?entry=1`,
+    scenario: { playerEdition: false },
+    act: (page) => click(page, "Open the full book"),
+  },
+  "unsaved changes": {
+    url: `${REVIEW}?entry=1`,
+    act: async (page) => {
+      await click(page, "Edit");
+      await page.locator("textarea[name=summary]").fill("Half written.");
+      await click(page, "Next entry");
+      await expect(page.getByRole("button", { name: "Keep editing" })).toBeVisible();
+    },
+  },
+  "rows with a problem": {
+    url: `${REVIEW}?entry=1`,
+    act: async (page) => {
+      await click(page, "Edit");
+      await click(page, "Add link");
+      await click(page, "Save and accept");
+      await expect(page.locator("[aria-invalid=true]")).toBeFocused();
+    },
+  },
+  "unreachable after a retry": {
+    url: "/admin/unreachable",
+    scenario: { down: true },
+    act: async (page) => {
+      await click(page, "Try again");
+      await expect(page.getByText("Still no answer")).toBeVisible();
+    },
   },
   "folded GM-only entry": { url: `${REVIEW}?entry=0` },
   "accepting GM entries unopened": { url: `${REVIEW}?entry=0`, act: (page) => click(page, "Accept unopened") },

@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { computed, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { adminApi, ApiError } from "./api";
 import { useExplain } from "./explain";
+import { focusOn } from "./focus";
 import ProblemNote from "./ProblemNote.vue";
 
-const { id, running } = defineProps<{
+const { id, running, finished, fileName } = defineProps<{
   id: string;
+  fileName: string | null;
+  /** A finished draft holds review work, so removing it asks for the name. */
+  finished: boolean;
   /** An unfinished import is cancelled, a finished one removed. */
   running: boolean;
 }>();
@@ -18,15 +22,20 @@ const asking = ref(false);
 const busy = ref(false);
 const problem = ref("");
 
+const typed = ref("");
+const name = computed(() => fileName ?? "unnamed book");
+const confirmed = computed(() => !finished || typed.value.trim() === name.value.trim());
+
 async function ask(value: boolean) {
   asking.value = value;
   problem.value = "";
-  await nextTick();
+  typed.value = "";
   // The safe answer gets the focus.
-  root.value?.querySelector<HTMLElement>("[data-safe]")?.focus();
+  await focusOn("[data-safe]", root.value);
 }
 
 async function remove() {
+  if (!confirmed.value) return;
   busy.value = true;
   problem.value = "";
   try {
@@ -35,7 +44,10 @@ async function remove() {
   } catch (error) {
     // Someone else removed it first, which is what was wanted.
     if (error instanceof ApiError && error.status === 404) emit("removed");
-    else problem.value = explain(error);
+    else {
+      problem.value = explain(error);
+      await focusOn(".problem", root.value);
+    }
   } finally {
     busy.value = false;
   }
@@ -52,14 +64,31 @@ async function remove() {
     </ProblemNote>
     <template v-if="asking">
       <p>
-        {{ running ? "Cancel this import?" : "Remove this import?" }}
-        The book and its draft are deleted. Seeded systems stay.
+        {{ running ? `Cancel the import of "${name}"?` : `Remove "${name}"?` }}
+        The book and its draft are deleted.
+        <template v-if="finished">
+          All review work on this draft is lost.
+        </template>
+        Seeded systems stay.
       </p>
+      <label
+        v-if="finished"
+        class="field"
+      >
+        Type {{ name }} to confirm
+        <input
+          v-model="typed"
+          name="confirm"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        >
+      </label>
       <div class="actions">
         <button
           type="button"
           class="btn destructive"
-          :disabled="busy"
+          :disabled="busy || !confirmed"
           @click="remove"
         >
           <AppIcon name="no" />{{ running ? "Yes, cancel it" : "Yes, remove it" }}

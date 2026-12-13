@@ -34,3 +34,29 @@ const local = "docs/private/fixtures/systems/wg-fragment.json";
 test.skipIf(!existsSync(new URL(`../../../${local}`, import.meta.url)))("accepts the local fragment", () => {
   expect(validateDefinition(read(local))).toMatchObject({ ok: true });
 });
+
+test("describes each problem in parts, beside its sentence", () => {
+  const definition = fragment();
+  definition.skills[0].attribute = "nope";
+  definition.ruleEntries[0].edges[0].to = "gone";
+  delete definition.pools[0].maxFrom;
+  const result = validateDefinition(definition);
+  expect(result.ok ? [] : result.issues).toEqual([
+    { code: "unknown-reference", list: "skills", id: "climb", targetLists: ["attributes"], targetId: "nope" },
+    { code: "no-maximum", list: "pools", id: "hit-points" },
+    {
+      code: "unknown-reference",
+      list: "ruleEntries",
+      id: "frightened",
+      targetLists: ["ruleEntries", "testCategories", "conditions"],
+      targetId: "gone",
+    },
+  ]);
+});
+
+test("places a shape problem by its path", () => {
+  const definition = fragment();
+  delete definition.entities[0].audience;
+  const result = validateDefinition(definition);
+  expect(result.ok ? [] : result.issues).toContainEqual(expect.objectContaining({ code: "shape", path: "/entities/0" }));
+});

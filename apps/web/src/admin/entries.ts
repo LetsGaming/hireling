@@ -1,3 +1,5 @@
+import { asRows, fromRows, type Row, type Shape } from "./shapes";
+
 export type Confidence = "high" | "check" | "low";
 export type ReviewStatus = "pending" | "accepted" | "skipped";
 
@@ -45,8 +47,9 @@ export function entryTitle({ body, id }: ReviewEntry): string {
   return typeof name === "string" && name ? name : id;
 }
 
+/** The kind of a GM-only entry is not told, so no kind matches it. */
 export const matches = (entry: ReviewEntry, { list, confidence, status }: Filters) =>
-  (!list || entry.list === list) &&
+  (!list || (entry.audience !== "gm" && entry.list === list)) &&
   (!confidence || entry.confidence === confidence) &&
   (!status || entry.status === status);
 
@@ -58,19 +61,78 @@ export function nextPending(entries: ReviewEntry[], shown: number[], current: nu
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-const word = (id: string) => new RegExp(`(?<![a-z0-9-])${id.replace(/[^a-z0-9-]/g, "")}(?![a-z0-9-])`, "g");
+/** Why a seed was refused, as the API describes it. */
+export type SeedProblem =
+  | { code: "gm" }
+  | { code: "system" }
+  | { code: "shape"; list: ListName; id: string; field: string | null }
+  | { code: "duplicate-id" | "no-maximum" | "cost-without-action"; list: ListName; id: string }
+  | { code: "missing-outcome"; list: ListName; id: string; targetId: string; outcome: string }
+  | { code: "unknown-reference"; list: ListName; id: string; targetLists?: ListName[]; targetId?: string };
 
-/** Indexes of the entries that validation messages name. */
-export const namedIn = (messages: string[], entries: ReviewEntry[]): number[] =>
-  entries.flatMap((entry, index) => (messages.some((m) => m.match(word(entry.id))) ? [index] : []));
+/** An entry's title, with its kind when another readable entry has the same title. */
+export function distinctTitle(entries: ReviewEntry[], index: number): string {
+  const entry = entries[index];
+  if (!entry) return "";
+  const title = entryTitle(entry);
+  const shared = entry.body && entries.some((other, i) => i !== index && other.body && entryTitle(other) === title);
+  return shared ? `${title} (${LISTS[entry.list][0].toLowerCase()})` : title;
+}
 
-export type FieldKind = "text" | "long" | "number" | "boolean" | "json" | "audience";
+/** The problems in plain words, and the indexes of the entries they name. */
+export function explainProblems(problems: SeedProblem[], entries: ReviewEntry[]) {
+  const named = new Set<number>();
+  const readable = (lists: ListName[], id: string) =>
+    entries.findIndex((entry) => lists.includes(entry.list) && entry.id === id && entry.body);
+  const name = (index: number, fallback: string) => {
+    if (index < 0) return fallback;
+    named.add(index);
+    return distinctTitle(entries, index);
+  };
+  const lines = problems.map((problem) => {
+    if (problem.code === "gm") return "A GM-only entry does not fit with the accepted entries.";
+    if (problem.code === "system") return "The draft's own description is not filled in correctly.";
+    const subject = name(readable([problem.list], problem.id), "An entry");
+    switch (problem.code) {
+      case "shape": {
+        const field = problem.field ? fieldLabel(problem.field) : "one value";
+        return `${subject}: ${field} is not filled in correctly. Edit it.`;
+      }
+      case "duplicate-id":
+        return `${subject} is in the draft twice. Skip one of them.`;
+      case "no-maximum":
+        return `${subject} has no maximum. Edit it.`;
+      case "cost-without-action":
+        return `${subject} has a cost on a trigger that only informs. Edit its triggers.`;
+      case "missing-outcome": {
+        const test = name(readable(["testCategories"], problem.targetId), problem.targetId);
+        return `${subject} reacts to "${problem.outcome}" of ${test}, which has no such result. Edit one of them.`;
+      }
+      case "unknown-reference": {
+        const { targetId, targetLists = [] } = problem;
+        if (targetId === undefined) return `${subject} refers to an entry that is not accepted. Edit or skip it.`;
+        const target = readable(targetLists, targetId);
+        if (target < 0) return `${subject} refers to "${targetId}", which is not in the draft. Edit or skip it.`;
+        const needed = name(target, targetId);
+        return `${subject} needs ${needed}, which is not accepted. Accept ${needed}, or edit ${subject}.`;
+      }
+    }
+  });
+  return { lines, named: [...named].sort((a, b) => a - b) };
+}
+
+export type FieldKind = "text" | "long" | "number" | "boolean" | "rows" | "json" | "audience";
 
 export interface Field {
   key: string;
   label: string;
   kind: FieldKind;
   value: string;
+  /** For `rows` only. */
+  shape?: Shape;
+  rows?: Row[];
+  /** For `json` only: text of the right form. */
+  example?: string;
 }
 
 /** An entry's own page numbers are the ones printed in the book; `ReviewEntry.page` counts PDF pages. */
@@ -92,28 +154,58 @@ function kindOf(key: string, value: unknown): FieldKind {
   return PROSE_KEYS.has(key) || value.length > 60 || value.includes("\n") ? "long" : "text";
 }
 
+const TRIGGER = {
+  event: { test: "a-test-id", on: "declared" },
+  scope: { kind: "self" },
+  condition: null,
+  type: "informational",
+  text: "What applies.",
+};
+
+function exampleFor(key: string, value: unknown): string {
+  if (key === "triggers") return JSON.stringify([TRIGGER]);
+  return Array.isArray(value) ? '[{"name": "value"}]' : '{"name": "value"}';
+}
+
 export const toFields = (body: Record<string, unknown>): Field[] =>
   Object.entries(body)
     .filter(([key]) => key !== "id")
     .map(([key, value]) => {
+      const label = key === "edges" ? "Links" : fieldLabel(key);
       const kind = kindOf(key, value);
-      return {
-        key,
-        label: fieldLabel(key),
-        kind,
-        value: kind === "json" ? JSON.stringify(value, null, 2) : String(value),
-      };
+      if (kind !== "json") return { key, label, kind, value: String(value) };
+      const known = asRows(key, value);
+      if (known) return { key, label, kind: "rows", value: "", ...known };
+      return { key, label, kind, value: JSON.stringify(value, null, 2), example: exampleFor(key, value) };
     });
 
-export type Parsed = { body: Record<string, unknown> } | { problem: string };
+export type Parsed =
+  | { body: Record<string, unknown> }
+  /** `at` is the name of the control that holds the problem. */
+  | { problem: string; at: string };
 
 const shapeOf = (value: unknown) => (Array.isArray(value) ? "list" : value === null ? "null" : typeof value);
 
+const WANTED: Record<string, string> = {
+  list: "this must be a list, in [ ].",
+  object: "this must be named values, in { }.",
+};
+
 export function fromFields(original: Record<string, unknown>, fields: Field[]): Parsed {
   const body = { ...original };
-  for (const { key, label, kind, value } of fields) {
-    if (kind === "number") {
-      if (!value.trim() || !Number.isFinite(Number(value))) return { problem: `${label}: enter a number.` };
+  for (const { key, label, kind, value, shape, rows } of fields) {
+    const fail = (problem: string) => ({ problem: `${label}: ${problem}`, at: key });
+    if (kind === "rows" && shape && rows) {
+      const read = fromRows(shape, rows);
+      if ("problem" in read) {
+        return {
+          problem: `${label}, row ${read.row + 1}, ${read.column.label}: ${read.problem}`,
+          at: `${key}.${read.row}.${read.column.key}`,
+        };
+      }
+      body[key] = read.value;
+    } else if (kind === "number") {
+      if (!value.trim() || !Number.isFinite(Number(value))) return fail("enter a number.");
       body[key] = Number(value);
     } else if (kind === "boolean") {
       body[key] = value === "true";
@@ -122,11 +214,10 @@ export function fromFields(original: Record<string, unknown>, fields: Field[]): 
       try {
         parsed = JSON.parse(value);
       } catch {
-        return { problem: `${label}: this is not valid JSON.` };
+        return fail("this is not valid JSON. Check the brackets, commas and quotes.");
       }
-      if (shapeOf(parsed) !== shapeOf(original[key])) {
-        return { problem: `${label}: keep it a ${shapeOf(original[key])}.` };
-      }
+      const wanted = shapeOf(original[key]);
+      if (shapeOf(parsed) !== wanted) return fail(WANTED[wanted] ?? `this must stay ${wanted}.`);
       body[key] = parsed;
     } else {
       body[key] = value;

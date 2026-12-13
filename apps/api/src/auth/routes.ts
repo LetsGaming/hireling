@@ -58,6 +58,7 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secur
     async (request, reply) => {
       const result = await auth.login(request.body.password, request.cookies[DEVICE_COOKIE]);
       if (!result.ok) {
+        if (result.reason === "locked") reply.header("retry-after", result.retryAfter);
         const status = result.reason === "locked" ? 429 : 401;
         return reply.code(status).send({ error: "Sign-in failed. Check the password or wait and try again." });
       }

@@ -36,7 +36,7 @@ let dataDir: string;
 let cookie: string;
 let removed: string[];
 
-const importer: Importer = {
+const makeImporter = (): Importer => ({
   profiles: async () => [{ id: "synthetic", name: "Synthetic" }],
   createJob: async () => job("queued"),
   job: async () => job("done"),
@@ -46,10 +46,12 @@ const importer: Importer = {
     await writeFile(target, "%PDF-1.7 players");
     return true;
   },
-};
+});
+let importer: Importer;
 
 beforeEach(async () => {
   removed = [];
+  importer = makeImporter();
   db = await testDb();
   dataDir = await mkdtemp(join(tmpdir(), "hireling-"));
   app = await buildApp({ db, imports: { importer, dataDir } });
@@ -62,11 +64,11 @@ afterEach(() => rm(dataDir, { recursive: true, force: true }));
 const call = (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: object) =>
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
-function upload(content: string, headers: Record<string, string> = { cookie }) {
+function upload(content: string, headers: Record<string, string> = { cookie }, fileName = "../../evil.pdf") {
   const boundary = "x-boundary";
   const body = [
     `--${boundary}\r\nContent-Disposition: form-data; name="profile"\r\n\r\nsynthetic\r\n`,
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="../../evil.pdf"\r\n`,
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${fileName}"\r\n`,
     `Content-Type: application/pdf\r\n\r\n${content}\r\n--${boundary}--\r\n`,
   ].join("");
   return app.inject({
@@ -116,13 +118,30 @@ test("bulk accepts the sure entries, then seeds only what was accepted", async (
   expect(stored?.conditions[0]?.ruleEntry).toBeUndefined();
 });
 
-test("refuses to seed entries that do not fit together", async () => {
+const refusal = async (base: string) => {
+  const response = await call("POST", `${base}/seed`);
+  expect(response.statusCode).toBe(422);
+  return response.json() as { error: string; problems: Record<string, unknown>[] };
+};
+
+test("refuses to seed entries that do not fit together, and says which in parts", async () => {
   const base = await imported();
   await call("POST", `${base}/accept-high`);
   await call("POST", `${base}/entries/attributes/nerve/status`, { status: "skipped" });
-  const response = await call("POST", `${base}/seed`);
-  expect(response.statusCode).toBe(422);
-  expect(response.json().details.join()).toContain("nerve");
+  expect((await refusal(base)).problems).toContainEqual({
+    code: "unknown-reference",
+    list: "testCategories",
+    id: "saving-throw",
+    targetLists: ["attributes"],
+    targetId: "nerve",
+  });
+});
+
+test("places a badly shaped entry and its field", async () => {
+  const base = await imported();
+  await call("PUT", `${base}/entries/attributes/nerve`, { label: "Nerve", short: 3 });
+  await call("POST", `${base}/accept-high`);
+  expect((await refusal(base)).problems).toContainEqual({ code: "shape", list: "attributes", id: "nerve", field: "short" });
 });
 
 test("a manual edit survives a second import of the same system", async () => {
@@ -154,14 +173,64 @@ test("GM entries can be taken in without being read", async () => {
   expect((await call("GET", `${base}/entries?status=pending&list=ruleEntries`)).json()).toHaveLength(1);
 });
 
-test("a refused seed does not name GM entries", async () => {
+test("a refused seed says nothing about what a GM entry is or refers to", async () => {
   const base = await imported();
   await call("POST", `${base}/accept-high`);
   await call("POST", `${base}/entries/pools/hit-points/status`, { status: "skipped" });
-  const response = await call("POST", `${base}/seed`);
-  expect(response.statusCode).toBe(422);
-  expect(response.body).toContain("(GM entry)");
-  expect(response.body).not.toContain("marsh-wight");
+  await call("POST", `${base}/entries/entityTypes/creature/status`, { status: "skipped" });
+  const { problems } = await refusal(base);
+  expect(problems.at(-1)).toEqual({ code: "gm" });
+  expect(problems.filter((p) => p["code"] === "gm")).toHaveLength(1);
+  expect(JSON.stringify(problems)).not.toMatch(/marsh-wight|entities/);
+});
+
+test("leaves out the target of a reference when a GM entry has its id", async () => {
+  const base = await imported();
+  await call("PUT", `${base}/entries/attributes/nerve`, { label: "Nerve", audience: "gm" });
+  await call("POST", `${base}/entries/attributes/nerve/status`, { status: "skipped" });
+  await call("POST", `${base}/accept-high`);
+  const { problems } = await refusal(base);
+  expect(problems).toContainEqual({ code: "unknown-reference", list: "testCategories", id: "saving-throw" });
+  expect(JSON.stringify(problems)).not.toContain("nerve");
+});
+
+test("a hidden entry carries no page, reason or body and no kind filter finds it", async () => {
+  const base = await imported();
+  await call("PUT", `${base}/entries/ruleEntries/frightened`, { ...fragment.ruleEntries[0], audience: "gm" });
+  const all = (await call("GET", `${base}/entries`)).json() as Record<string, unknown>[];
+  expect(all.find((e) => e["id"] === "frightened")).toMatchObject({ reason: null, page: null, body: null });
+  const listed = async (query: string) =>
+    ((await call("GET", `${base}/entries?${query}`)).json() as { id: string }[]).map((e) => e.id);
+  expect(await listed("list=ruleEntries")).toEqual(["saving-throw-rule"]);
+  expect(await listed("list=entities")).toEqual([]);
+  expect(await listed("list=entities&revealGm=true")).toEqual(["marsh-wight"]);
+  const one = (await call("GET", `${base}/entries/ruleEntries/frightened?revealGm=true`)).json();
+  expect(one).toMatchObject({ page: 2, reason: "runs across a column" });
+});
+
+test("hidden entries are not placed by their kind", async () => {
+  const base = await imported();
+  const lists = ((await call("GET", `${base}/entries`)).json() as { confidence: string; audience: string }[])
+    .filter((e) => e.confidence === "high");
+  // Behind every readable entry of the same confidence, so its neighbours say nothing about it.
+  expect(lists.at(-1)?.audience).toBe("gm");
+});
+
+test("keeps the file name for display only, and says whether there is a copy for players", async () => {
+  const { id } = (await upload("%PDF-1.7 test", { cookie }, "..\\..\\Regelwerk Übersicht.pdf")).json();
+  expect(await readdir(dataDir)).toEqual([`${id}.pdf`]);
+  expect((await call("GET", "/api/admin/imports")).json()[0].fileName).toBe("Regelwerk Übersicht.pdf");
+  expect((await call("GET", `/api/admin/imports/${id}`)).json()).toMatchObject({
+    fileName: "Regelwerk Übersicht.pdf",
+    playerEdition: true,
+  });
+});
+
+test("says when a book has no copy for players", async () => {
+  importer.playerEdition = async () => false;
+  const { id } = (await upload("%PDF-1.7 test")).json();
+  expect((await call("GET", `/api/admin/imports/${id}`)).json().playerEdition).toBe(false);
+  expect((await call("GET", `/api/admin/imports/${id}/book?edition=players`)).statusCode).toBe(404);
 });
 
 test("one entry can be revealed on its own", async () => {

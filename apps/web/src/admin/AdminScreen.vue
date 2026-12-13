@@ -3,8 +3,10 @@ import { useRouter } from "vue-router";
 import AppScreen from "../components/AppScreen.vue";
 import { adminApi } from "./api";
 
-const { title, subtitle = undefined, wide = false, signOut = false } = defineProps<{
+const { title, subtitle = undefined, wide = false, signOut = false, beforeSignOut = undefined } = defineProps<{
   title: string;
+  /** Answers false to keep the reader on the page. */
+  beforeSignOut?: () => boolean | Promise<boolean>;
   subtitle?: string;
   wide?: boolean;
   signOut?: boolean;
@@ -12,6 +14,7 @@ const { title, subtitle = undefined, wide = false, signOut = false } = definePro
 const router = useRouter();
 
 async function leave() {
+  if (beforeSignOut && !(await beforeSignOut())) return;
   // A failed request leaves the session in place, and the gate then keeps the reader signed in.
   await adminApi.signOut().catch(() => undefined);
   await router.push({ name: "sign-in" });

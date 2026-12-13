@@ -6,6 +6,8 @@ import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError, MAX_BOOK_BYTES, type Profile } from "../api";
 import { useExplain } from "../explain";
+import { focusOn } from "../focus";
+import { size } from "../format";
 import EarlierImports from "../EarlierImports.vue";
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
@@ -17,6 +19,7 @@ const profile = ref("");
 const file = ref<File | null>(null);
 const problem = ref("");
 const sending = ref<AbortController | null>(null);
+const percent = ref(0);
 
 async function loadProfiles() {
   problem.value = "";
@@ -37,11 +40,15 @@ async function submit() {
   if (sending.value) return;
   const book = file.value;
   problem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
-  if (!book || problem.value) return;
+  if (!book || problem.value) return focusOn(".problem");
   const controller = new AbortController();
   sending.value = controller;
+  percent.value = 0;
+  void focusOn("[data-cancel]");
   try {
-    const { id } = await adminApi.upload(profile.value, book, controller.signal);
+    const { id } = await adminApi.upload(profile.value, book, controller.signal, (share) => {
+      percent.value = Math.floor(share * 100);
+    });
     await router.push({ name: "progress", params: { id } });
   } catch (error) {
     if (!controller.signal.aborted) {
@@ -50,11 +57,17 @@ async function submit() {
   } finally {
     if (sending.value === controller) sending.value = null;
   }
+  if (problem.value) await focusOn(".problem");
 }
 
 function cancel() {
   sending.value?.abort();
   sending.value = null;
+}
+
+async function stop() {
+  cancel();
+  await focusOn("[type=submit]");
 }
 
 onMounted(loadProfiles);
@@ -116,6 +129,10 @@ onUnmounted(cancel);
           :disabled="!!sending"
           @change="choose"
         >
+        <span
+          v-if="file"
+          class="chosen"
+        >{{ file.name }}, {{ size(file.size) }}</span>
         <span class="hint">A PDF of at most 150 MB.</span>
       </label>
       <ProblemNote v-if="problem">
@@ -126,15 +143,25 @@ onUnmounted(cancel);
         class="form"
       >
         <p role="status">
-          <AppIcon name="clock" /> Sending the book. Keep this page open.
+          <AppIcon name="clock" /> {{ percent < 100 ? "Sending the book." : "Sent. The server is checking the file." }}
+          Keep this page open.
         </p>
-        <button
-          type="button"
-          class="btn line"
-          @click="cancel"
-        >
-          Cancel upload
-        </button>
+        <progress
+          :value="percent"
+          max="100"
+          aria-label="Upload"
+        />
+        <div class="actions">
+          <button
+            type="button"
+            class="btn line"
+            data-cancel
+            @click="stop"
+          >
+            Cancel upload
+          </button>
+          <span v-if="file">{{ percent }}% of {{ size(file.size) }}</span>
+        </div>
       </div>
       <button
         v-else
@@ -150,3 +177,13 @@ onUnmounted(cancel);
     />
   </AdminScreen>
 </template>
+
+<style>
+.chosen {
+  font-weight: 400;
+}
+progress {
+  width: 100%;
+  accent-color: var(--lantern);
+}
+</style>

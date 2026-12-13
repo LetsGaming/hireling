@@ -11,7 +11,9 @@ export interface Tokens {
 
 export type LoginResult =
   | ({ ok: true } & Tokens)
-  | { ok: false; reason: "wrong-password" | "locked" | "no-admin" };
+  | { ok: false; reason: "wrong-password" | "no-admin" }
+  /** `retryAfter` is in whole seconds. */
+  | { ok: false; reason: "locked"; retryAfter: number };
 
 interface Attempts {
   failed_count: number;
@@ -87,7 +89,8 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
             ).rows[0]
           : undefined;
         const counter = known ?? account;
-        if (counter.locked_until && counter.locked_until > now()) return "locked" as const;
+        const left = (counter.locked_until?.getTime() ?? 0) - now().getTime();
+        if (left > 0) return { retryAfter: Math.ceil(left / 1000) };
 
         const right = await verifyPassword(password, account.password_hash);
         const failed = right ? 0 : counter.failed_count + 1;
@@ -104,6 +107,7 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
         return right ? (known ? ("known" as const) : ("new" as const)) : ("wrong-password" as const);
       });
 
+      if (typeof outcome === "object") return { ok: false, reason: "locked", ...outcome };
       if (outcome !== "known" && outcome !== "new") return { ok: false, reason: outcome };
       return {
         ok: true,

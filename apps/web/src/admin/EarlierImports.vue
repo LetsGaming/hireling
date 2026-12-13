@@ -5,6 +5,7 @@ import AppIcon from "../components/AppIcon.vue";
 import type { IconName } from "../components/icons";
 import { adminApi, type ImportSummary, type Profile } from "./api";
 import { useExplain } from "./explain";
+import { focusOn } from "./focus";
 import ProblemNote from "./ProblemNote.vue";
 import RemoveImport from "./RemoveImport.vue";
 
@@ -32,7 +33,14 @@ async function load() {
   }
 }
 
-const drop = (id: string) => (imports.value = imports.value.filter((item) => item.id !== id));
+const root = ref<HTMLElement>();
+
+async function drop(id: string) {
+  imports.value = imports.value.filter((item) => item.id !== id);
+  // The focused button left with its row.
+  await focusOn("h2", root.value);
+  if (!imports.value.length) await focusOn("input[type=file]");
+}
 
 onMounted(load);
 </script>
@@ -50,9 +58,13 @@ onMounted(load);
   </ProblemNote>
   <section
     v-if="imports.length"
+    ref="root"
     aria-labelledby="earlier"
   >
-    <h2 id="earlier">
+    <h2
+      id="earlier"
+      tabindex="-1"
+    >
       Earlier imports
     </h2>
     <ul class="imports">
@@ -64,8 +76,9 @@ onMounted(load);
           class="link"
           :to="{ name: 'progress', params: { id: item.id } }"
         >
-          {{ name(item.profile) }}, {{ when(item.createdAt) }}
+          {{ item.fileName ?? "unnamed book" }}
         </RouterLink>
+        <span class="sub">{{ name(item.profile) }}, {{ when(item.createdAt) }}</span>
         <span class="tag"><AppIcon
           :name="STATES[item.status].icon"
           :size="18"
@@ -73,6 +86,8 @@ onMounted(load);
         <RemoveImport
           :id="item.id"
           :running="item.status === 'queued' || item.status === 'running'"
+          :finished="item.status === 'done'"
+          :file-name="item.fileName"
           @removed="drop(item.id)"
         />
       </li>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import GmSeal from "../components/GmSeal.vue";
 import type { IconName } from "../components/icons";
@@ -15,14 +16,19 @@ const STATUS: Record<ReviewStatus, { word: string; icon: IconName; tone: string 
   skipped: { word: "Skipped", icon: "skip", tone: "ink" },
 };
 
-defineProps<{ entry: ReviewEntry }>();
+const { entry } = defineProps<{ entry: ReviewEntry }>();
+/** A GM-only entry that was not opened tells only how sure the importer is and where the review stands. */
+const hidden = computed(() => !entry.body);
 </script>
 
 <template>
   <span class="meta">
-    <span class="tag">{{ LISTS[entry.list][0] }}</span>
     <span
-      v-if="entry.page"
+      v-if="!hidden"
+      class="tag"
+    >{{ LISTS[entry.list][0] }}</span>
+    <span
+      v-if="!hidden && entry.page"
       class="tag"
     >PDF page {{ entry.page }}</span>
     <span class="tag tone-ink"><AppIcon
@@ -38,7 +44,7 @@ defineProps<{ entry: ReviewEntry }>();
       :size="16"
     />{{ STATUS[entry.status].word }}</span>
     <span
-      v-if="entry.edited"
+      v-if="!hidden && entry.edited"
       class="tag"
     >Edited</span>
     <GmSeal v-if="entry.audience === 'gm'" />

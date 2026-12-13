@@ -17,6 +17,44 @@ interface Call {
 }
 
 let calls: Call[] = [];
+let lastUpload: FakeXhr["upload"] | undefined;
+
+/** Sends through the stubbed fetch, and lets a test report upload progress. */
+class FakeXhr {
+  upload: { onprogress: ((event: object) => void) | null } = { onprogress: null };
+  status = 0;
+  responseText = "";
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onabort: (() => void) | null = null;
+  private headers = new Headers();
+  private controller = new AbortController();
+  private method = "";
+  private url = "";
+  open(method: string, url: string) {
+    this.method = method;
+    this.url = url;
+  }
+  send(body: FormData) {
+    lastUpload = this.upload;
+    void fetch(this.url, { method: this.method, body, signal: this.controller.signal }).then(
+      async (response) => {
+        this.status = response.status;
+        this.headers = response.headers;
+        this.responseText = await response.text();
+        this.onload?.();
+      },
+      () => (this.controller.signal.aborted ? undefined : this.onerror?.()),
+    );
+  }
+  abort() {
+    this.controller.abort();
+    this.onabort?.();
+  }
+  getResponseHeader(name: string) {
+    return this.headers.get(name);
+  }
+}
 let mounted: VueWrapper | undefined;
 
 afterEach(() => {
@@ -27,10 +65,11 @@ afterEach(() => {
 });
 
 const signedIn: Record<string, Handler> = { "GET /api/admin/state": { body: { hasAdmin: true, signedIn: true } } };
-const done = { id: "j1", profile: "synthetic", status: "done", error: null, steps: steps("done", "done", "done", "done", "done"), counts: { pending: 16, accepted: 0, skipped: 0 } };
+const done = { id: "j1", profile: "synthetic", status: "done", error: null, steps: steps("done", "done", "done", "done", "done"), counts: { pending: 16, accepted: 0, skipped: 0 }, fileName: "rules.pdf", playerEdition: true };
 
 function mockApi(routes: Record<string, Handler>) {
   calls = [];
+  vi.stubGlobal("XMLHttpRequest", FakeXhr);
   vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
     const url = new URL(input, "http://localhost");
     const method = init.method ?? "GET";
@@ -100,6 +139,40 @@ describe("gate", () => {
   });
 });
 
+describe("unreachable", () => {
+  test("disables the button while checking and says when there was still no answer", async () => {
+    let answer: (() => void) | undefined;
+    let slow = false;
+    const { app } = await open("/admin", {
+      "GET /api/admin/state": () =>
+        new Promise<Reply>((_resolve, reject) => {
+          answer = () => reject(new TypeError("offline"));
+          if (!slow) answer();
+        }),
+    });
+    slow = true;
+    await click(app, "Try again");
+    expect(button(app, "Checking").element.disabled).toBe(true);
+    answer?.();
+    await flushPromises();
+    answer?.();
+    await flushPromises();
+    expect(app.get("[role=status].result").text()).toMatch(/Still no answer at \d\d:\d\d:\d\d/);
+    expect(button(app, "Try again").element.disabled).toBe(false);
+    expect(document.activeElement).toBe(button(app, "Try again").element);
+  });
+});
+
+test("names each page in the browser title", async () => {
+  const { router } = await open("/admin/sign-in", { "GET /api/admin/state": { body: { hasAdmin: true, signedIn: false } } });
+  expect(document.title).toBe("Admin sign-in | Hireling");
+  await router.push("/");
+  expect(document.title).toBe("Start | Hireling");
+  const titles = router.getRoutes().flatMap((route) => (route.name ? [route.meta["title"]] : []));
+  expect(titles.every(Boolean)).toBe(true);
+  expect(new Set(titles).size).toBe(titles.length);
+});
+
 describe("setup", () => {
   const fresh: Record<string, Handler> = { "GET /api/admin/state": { body: { hasAdmin: false, signedIn: false } } };
   const fill = async (app: VueWrapper, code: string, password: string, repeat: string) => {
@@ -164,6 +237,20 @@ describe("sign-in", () => {
     expect(await attempt(429)).toContain("Too many attempts");
     mounted?.unmount();
     expect(await attempt(429, { "retry-after": "42" })).toContain("42 seconds");
+  });
+
+  test("shows when the lock ends and opens the button again then", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.setSystemTime(new Date(2026, 0, 1, 12, 0, 0));
+    const text = await attempt(429, { "retry-after": "42" });
+    expect(text).toContain("until 12:00:42");
+    const signIn = () => button(mounted as VueWrapper, "Sign in").element;
+    expect(signIn().disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(42_000);
+    await flushPromises();
+    expect(signIn().disabled).toBe(false);
+    expect(mounted?.find("[role=alert]").exists()).toBe(false);
+    expect(mounted?.text()).toContain("You can try again now");
   });
 
   test("goes back to the page that asked, and only to an admin page", async () => {
@@ -245,6 +332,32 @@ describe("upload", () => {
     expect(router.currentRoute.value.name).toBe("import");
   });
 
+  test("shows the whole name and size of the chosen file", async () => {
+    const { app } = await open("/admin/import", profiles);
+    await choose(app, new File([new Uint8Array(3 * 1024 * 1024)], "a-long-name-of-a-book.pdf"));
+    expect(app.get(".chosen").text()).toBe("a-long-name-of-a-book.pdf, 3.0 MB");
+  });
+
+  test("shows how far the upload is, and keeps the focus on the way out", async () => {
+    let finish: ((reply: Reply) => void) | undefined;
+    const { app } = await open("/admin/import", {
+      ...profiles,
+      "POST /api/admin/imports": () => new Promise<Reply>((resolve) => (finish = resolve)),
+    });
+    await choose(app, new File([new Uint8Array(2 * 1024 * 1024)], "book.pdf"));
+    await submit(app);
+    expect(document.activeElement?.textContent?.trim()).toBe("Cancel upload");
+    lastUpload?.onprogress?.({ lengthComputable: true, loaded: 45, total: 100 });
+    await flushPromises();
+    expect(app.text()).toContain("45% of 2.0 MB");
+    expect(app.get("progress").attributes("value")).toBe("45");
+    finish?.({ status: 500, body: { error: "Down." } });
+    await flushPromises();
+    await flushPromises();
+    expect(app.get("[role=alert]").text()).toContain("Down.");
+    expect(document.activeElement).toBe(app.get("[role=alert]").element);
+  });
+
   test("offers to try again when the profiles cannot be read", async () => {
     let up = false;
     const { app } = await open("/admin/import", {
@@ -262,7 +375,7 @@ describe("upload", () => {
 describe("earlier imports", () => {
   const listed = [
     { id: "j2", profile: "synthetic", status: "running", createdAt: "2026-12-12T10:00:00Z" },
-    { id: "j1", profile: "synthetic", status: "done", createdAt: "2026-12-11T10:00:00Z" },
+    { id: "j1", profile: "synthetic", status: "done", createdAt: "2026-12-11T10:00:00Z", fileName: "rules.pdf" },
   ];
   const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> => ({
     ...signedIn,
@@ -281,13 +394,21 @@ describe("earlier imports", () => {
     expect(items(app)[1]?.get("a").attributes("href")).toBe("/admin/imports/j1");
   });
 
-  test("removes one only after a confirmation", async () => {
+  test("removes a finished draft only once its file name is typed", async () => {
     const { app } = await open("/admin/import", routes({ "DELETE /api/admin/imports/j1": {} }));
+    expect(items(app)[1]?.get("a").text()).toBe("rules.pdf");
     await click(app, "Remove import");
     await click(app, "Keep it");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(0);
-    await click(app, "Remove import");
-    expect(app.text()).toContain("Seeded systems stay");
+    await items(app)[1]?.get("button").trigger("click");
+    await flushPromises();
+    expect(items(app)[1]?.text()).toContain('Remove "rules.pdf"?');
+    expect(items(app)[1]?.text()).toContain("review work");
+    expect(items(app)[1]?.text()).toContain("Seeded systems stay");
+    expect(button(app, "Yes, remove it").element.disabled).toBe(true);
+    await items(app)[1]?.get("input").setValue("rules");
+    expect(button(app, "Yes, remove it").element.disabled).toBe(true);
+    await items(app)[1]?.get("input").setValue("rules.pdf");
     await click(app, "Yes, remove it");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(1);
     expect(items(app)).toHaveLength(1);
@@ -378,7 +499,7 @@ describe("review", () => {
     [`GET ${base}`]: { body: done },
     [`GET ${base}/entries`]: () => ({ body: structuredClone(entries) }),
     [`GET ${base}/entries/entities/marsh-wight`]: () => ({
-      body: { ...entries.find((e) => e.id === "marsh-wight"), body: gmBody, reason: "statblock split over two columns" },
+      body: { ...entries.find((e) => e.id === "marsh-wight"), body: gmBody, reason: "statblock split over two columns", page: 5 },
     }),
     ...extra,
   });
@@ -463,12 +584,130 @@ describe("review", () => {
     expect(button(app, "Accept unopened").element.disabled).toBe(true);
   });
 
-  test("links the page in the book", async () => {
+  test("links a player entry to the copy for players", async () => {
     const { app } = await review("?entry=1");
     const link = detail(app).get("a[target=_blank]");
-    expect(link.attributes("href")).toBe(`${base}/book#page=2`);
+    expect(link.attributes("href")).toBe(`${base}/book?edition=players#page=2`);
+    expect(detail(app).findAll("a[target=_blank]")).toHaveLength(1);
     expect(link.text()).toContain("PDF page 2");
     expect(detail(app).get("dl").text()).toContain("Printed page2");
+  });
+
+  test("links the full book only for a GM entry that was opened", async () => {
+    const { app } = await review("?entry=0");
+    expect(app.html()).not.toContain("/book");
+    await click(app, "Open anyway");
+    expect(detail(app).get("a[target=_blank]").attributes("href")).toBe(`${base}/book#page=5`);
+  });
+
+  test("warns before the full book when there is no copy for players", async () => {
+    const { app } = await review("?entry=1", { [`GET ${base}`]: { body: { ...done, playerEdition: false } } });
+    expect(app.html()).not.toContain("/book");
+    await click(app, "Open the full book");
+    expect(detail(app).text()).toContain("GM chapters");
+    expect(document.activeElement?.textContent?.trim()).toBe("Keep it closed");
+    expect(detail(app).get("a[target=_blank]").attributes("href")).toBe(`${base}/book#page=2`);
+  });
+
+  test("shows of a folded entry only confidence, status and the seal", async () => {
+    const stale = reviewEntries().map((e) => (e.audience === "gm" ? { ...e, page: 5, edited: true } : e));
+    const { app } = await review("?entry=0", {}, stale);
+    for (const text of [rows(app)[0] ?? "", detail(app).get(".meta").text()]) {
+      expect(text).toContain("Low confidence");
+      expect(text).toContain("Pending");
+      expect(text).toContain("GM only");
+      expect(text).not.toMatch(/Entity|PDF page|Edited/);
+    }
+    const [kind] = app.findAll("select");
+    expect(kind?.text()).not.toContain("Entities");
+    await kind?.setValue("ruleEntries");
+    expect(rows(app).join()).not.toContain("GM-only");
+  });
+
+  test("moves to the heading after opening, to a field on edit and to the error on failure", async () => {
+    const { app } = await review("?entry=0", {
+      [`POST ${base}/entries/entities/marsh-wight/status`]: { status: 500, body: { error: "Down." } },
+    });
+    await click(app, "Open anyway");
+    expect(document.activeElement?.textContent).toBe("Marsh Wight");
+    await click(app, "Accept");
+    expect(document.activeElement?.textContent).toContain("Down.");
+    await click(app, "Edit");
+    expect(document.activeElement).toBe(detail(app).get("form input").element);
+  });
+
+  test("moves to the safe answer of a question and back", async () => {
+    const { app } = await review("?entry=0");
+    const focused = () => document.activeElement?.textContent?.trim();
+    for (const name of [/high-confidence/, "Finish and seed", "Accept unopened"]) {
+      await click(app, name);
+      expect(focused()).toBe("Keep reviewing");
+      await click(app, "Keep reviewing");
+      expect(focused()).toBe(button(app, name).text());
+    }
+  });
+
+  test("goes to the previous and next entry of the list", async () => {
+    const { app } = await review("?entry=0");
+    expect(button(app, "Previous entry").element.disabled).toBe(true);
+    await click(app, "Next entry");
+    expect(detail(app).get("h2").text()).toBe("Frightened");
+    await click(app, "Previous entry");
+    expect(detail(app).get("h2").text()).toBe("GM-only entry");
+  });
+
+  test("asks before unsaved changes are lost", async () => {
+    const { app, router } = await review("?entry=1", { "GET /api/admin/import/profiles": { body: [] } });
+    const change = async () => {
+      await click(app, "Edit");
+      await detail(app).get("textarea[name=summary]").setValue("Half written.");
+    };
+    await change();
+    for (const leave of [
+      () => app.findAll(".entry-row")[0]?.trigger("click"),
+      () => button(app, "Back to the list").trigger("click"),
+      () => void router.push({ name: "import" }),
+    ]) {
+      await leave();
+      await flushPromises();
+      expect(app.text()).toContain("unsaved changes");
+      await click(app, "Keep editing");
+      expect(router.currentRoute.value.fullPath).toBe("/admin/imports/j1/review?entry=1");
+      expect(detail(app).get<HTMLTextAreaElement>("textarea[name=summary]").element.value).toBe("Half written.");
+    }
+    await app.findAll(".entry-row")[0]?.trigger("click");
+    await flushPromises();
+    await click(app, "Discard changes and leave");
+    expect(detail(app).get("h2").text()).toBe("GM-only entry");
+    expect(sent("PUT", `${base}/entries/ruleEntries/frightened`)).toHaveLength(0);
+  });
+
+  test("leaves an untouched edit without asking", async () => {
+    const { app } = await review("?entry=1");
+    await click(app, "Edit");
+    await click(app, "Next entry");
+    expect(app.text()).not.toContain("unsaved changes");
+    expect(detail(app).get("h2").text()).not.toBe("Frightened");
+  });
+
+  test("edits links in rows, not as code", async () => {
+    const { app } = await review("?entry=1", { [`PUT ${base}/entries/ruleEntries/frightened`]: {} });
+    await click(app, "Edit");
+    expect(detail(app).find("textarea[name=edges]").exists()).toBe(false);
+    await click(app, "Add link");
+    await detail(app).get("form").trigger("submit");
+    await flushPromises();
+    const empty = detail(app).get("[aria-invalid=true]");
+    expect(empty.attributes("name")).toBe("edges.1.to");
+    expect(document.activeElement).toBe(empty.element);
+    expect(detail(app).get("[role=alert]").text()).toContain("Links, row 2");
+    await empty.setValue("saving-throw");
+    await detail(app).get("form").trigger("submit");
+    await flushPromises();
+    expect(json(sent("PUT", `${base}/entries/ruleEntries/frightened`)[0]).edges).toEqual([
+      { type: "reference", to: "saving-throw-rule" },
+      { type: "reference", to: "saving-throw" },
+    ]);
   });
 
   test("accepts and skips, then moves to the next pending entry", async () => {
@@ -508,13 +747,23 @@ describe("review", () => {
     expect(rows(app)[1]).toContain("Accepted");
   });
 
-  test("does not send an edit it cannot read", async () => {
-    const { app } = await review("?entry=1");
+  test("does not send an edit it cannot read, and marks the field", async () => {
+    const at = reviewEntries().findIndex((e) => e.id === "lamplight-ward");
+    const { app } = await review(`?entry=${at}`);
     await click(app, "Edit");
-    await detail(app).get("textarea[name=edges]").setValue("[{");
-    await detail(app).get("form").trigger("submit");
-    await flushPromises();
-    expect(detail(app).get("[role=alert]").text()).toContain("Edges");
+    const field = detail(app).get("textarea[name=triggers]");
+    expect(detail(app).text()).toContain("Example:");
+    for (const [value, words] of [
+      ["[{", "not valid JSON"],
+      ['{"a": 1}', "must be a list"],
+    ]) {
+      await field.setValue(value);
+      await detail(app).get("form").trigger("submit");
+      await flushPromises();
+      expect(detail(app).get("[role=alert]").text()).toMatch(new RegExp(`Triggers: .*${words}`));
+      expect(field.attributes("aria-invalid")).toBe("true");
+      expect(document.activeElement).toBe(field.element);
+    }
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
@@ -549,13 +798,17 @@ describe("review", () => {
     expect(button(app, "Accept 0 high-confidence").element.disabled).toBe(true);
   });
 
-  test("warns about what is left out, then shows the seed errors", async () => {
+  test("warns about what is left out, then says in words what does not fit", async () => {
     const { app } = await review("", {
       [`POST ${base}/seed`]: {
         status: 422,
         body: {
           error: "The accepted entries do not fit together.",
-          details: ['skill climb: unknown attributes id "might"', 'entity (GM entry): unknown entityTypes id "creature"'],
+          problems: [
+            { code: "unknown-reference", list: "skills", id: "climb", targetLists: ["attributes"], targetId: "might" },
+            { code: "unknown-reference", list: "testCategories", id: "saving-throw" },
+            { code: "gm" },
+          ],
         },
       },
     });
@@ -563,10 +816,14 @@ describe("review", () => {
     expect(app.text()).toContain(`${reviewEntries().length} pending entries will be left out`);
     expect(sent("POST", `${base}/seed`)).toHaveLength(0);
     await click(app, "Yes, seed now");
-    const alert = app.get("[role=alert]").text();
-    expect(alert).toContain("do not fit together");
-    expect(alert).toContain('unknown attributes id "might"');
-    expect(alert).toContain("entity (GM entry)");
+    const alert = app.get("[role=alert]");
+    expect(document.activeElement).toBe(alert.element);
+    expect(alert.findAll("li").map((li) => li.text())).toEqual([
+      "Climb needs Might, which is not accepted. Accept Might, or edit Climb.",
+      "Saving Throw (test category) refers to an entry that is not accepted. Edit or skip it.",
+      "A GM-only entry does not fit with the accepted entries.",
+    ]);
+    expect(alert.findAll("button")).toHaveLength(3);
     await click(app, "Show Might");
     expect(detail(app).get("h2").text()).toBe("Might");
   });
