@@ -202,6 +202,9 @@ class Profile(Section):
     test_rules: dict[str, TestRule] = {}
     edge_patterns: list[EdgePattern] = []
     item_trait_columns: list[str] = []
+    card_fields: list[dict[str, str]] = Field(
+        [], description="The publicly visible fields of a character of this system: id, label, kind."
+    )
     quick_reference: str | None = Field(
         None, description="Column header of the tables whose rows read: name, then a short explanation."
     )

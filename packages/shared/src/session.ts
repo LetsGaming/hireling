@@ -88,6 +88,8 @@ export interface CharacterData {
   portrait?: string;
   intro?: string;
   attributes: Record<string, number>;
+  /** Skill id to its total. */
+  skills?: Record<string, number>;
   abilities: { id: string; label: string; text?: string }[];
   items: { id?: string; label: string }[];
   /** Owner-only text such as secrets and objectives. */
@@ -105,6 +107,7 @@ export interface CharacterView {
   portrait?: string;
   intro?: string;
   attributes?: Record<string, number>;
+  skills?: Record<string, number>;
   abilities?: CharacterData["abilities"];
   items?: CharacterData["items"];
   background?: CharacterData["background"];

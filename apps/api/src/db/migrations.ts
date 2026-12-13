@@ -176,6 +176,17 @@ CREATE UNIQUE INDEX seats_one_gm ON seats (campaign_id) WHERE kind = 'gm';
 ALTER TABLE campaigns ADD COLUMN owner_device text;
 `,
   },
+  {
+    id: 7,
+    sql: `
+CREATE TABLE sheet_imports (
+  id uuid PRIMARY KEY,
+  campaign_id uuid NOT NULL REFERENCES campaigns ON DELETE CASCADE,
+  characters jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

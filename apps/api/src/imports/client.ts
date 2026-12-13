@@ -7,9 +7,12 @@ import type { ImporterApi } from "@hireling/shared";
 export type ImportJob = ImporterApi["schemas"]["Job"];
 export type ImportDraft = ImporterApi["schemas"]["Draft"];
 export type ImportProfile = ImporterApi["schemas"]["Profile"];
+export type SheetImport = ImporterApi["schemas"]["SheetImport"];
 
 export interface Importer {
   profiles(): Promise<ImportProfile[]>;
+  sheetProfiles(): Promise<ImportProfile[]>;
+  sheets(path: string, definition: unknown, profile: string): Promise<SheetImport>;
   createJob(path: string, profile: string): Promise<ImportJob>;
   job(id: string): Promise<ImportJob>;
   draft(id: string): Promise<ImportDraft>;
@@ -33,6 +36,14 @@ export function httpImporter(baseUrl: string): Importer {
 
   return {
     profiles: () => call("/profiles"),
+    sheetProfiles: () => call("/sheet-profiles"),
+    async sheets(path, definition, profile) {
+      const form = new FormData();
+      form.set("profile", profile);
+      form.set("definition", new Blob([JSON.stringify(definition)], { type: "application/json" }), "definition.json");
+      form.set("file", await openAsBlob(path, { type: "application/pdf" }), "sheets.pdf");
+      return call("/sheets", { method: "POST", body: form });
+    },
     async createJob(path, profile) {
       const form = new FormData();
       form.set("profile", profile);

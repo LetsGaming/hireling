@@ -108,3 +108,10 @@ glossary:
   keyword_list:
     pages: [376, 380]
     term: { font: CaxtonStd-Bold, size: 8.5, color: 7217187 }
+
+card_fields:
+  - { id: portrait, label: Portrait, kind: image }
+  - { id: archetype, label: Archetype, kind: text }
+  - { id: homeworld, label: Homeworld, kind: text }
+  - { id: keywords, label: Keywords, kind: list }
+  - { id: introduction, label: Introduction, kind: intro }

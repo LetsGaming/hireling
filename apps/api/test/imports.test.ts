@@ -38,6 +38,8 @@ let removed: string[];
 
 const makeImporter = (): Importer => ({
   profiles: async () => [{ id: "synthetic", name: "Synthetic" }],
+  sheetProfiles: async () => [],
+  sheets: async () => ({ characters: [] }),
   createJob: async () => job("queued"),
   job: async () => job("done"),
   draft: async () => draft,

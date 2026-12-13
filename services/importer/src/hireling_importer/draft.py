@@ -196,6 +196,8 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     link(nodes, Mentions(glossary, names, nodes), profile)
     found += _rule_entries(entries, nodes, profile)
 
+    found += [Found("cardFields", dict(field)) for field in profile.card_fields]
+
     progress("check")
     definition = {
         "system": {"id": profile.id, "name": profile.name, "schemaVersion": "0"},

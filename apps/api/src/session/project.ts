@@ -63,6 +63,7 @@ function characterView(id: string, character: CharacterState, viewer: Viewer): C
     ...(data.portrait ? { portrait: data.portrait } : {}),
     ...(data.intro && intro ? { intro: data.intro } : {}),
     ...(may("attributes") ? { attributes: { ...data.attributes } } : {}),
+    ...(may("attributes") && data.skills ? { skills: { ...data.skills } } : {}),
     ...(may("abilities") ? { abilities: structuredClone(data.abilities) } : {}),
     ...(may("items") ? { items: structuredClone(data.items) } : {}),
     ...(may("background") ? { background: structuredClone(data.background) } : {}),

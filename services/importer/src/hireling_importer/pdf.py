@@ -90,18 +90,44 @@ def open_pdf_bytes(data: bytes) -> Document:
     return pymupdf.open(stream=data, filetype="pdf")
 
 
+# A small file can claim any size for a picture, and decoding it allocates that much memory.
+_MAX_PIXELS = 40_000_000
+
+
+class OversizedImage(ValueError):
+    pass
+
+
+def _check_size(document: Document, xref: int) -> None:
+    """Reads the declared size from the object, without decoding anything."""
+    sizes = [document.xref_get_key(xref, key) for key in ("Width", "Height")]
+    if all(kind == "int" for kind, _ in sizes) and int(sizes[0][1]) * int(sizes[1][1]) > _MAX_PIXELS:
+        raise OversizedImage(f"object {xref}")
+
+
 def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
     """Each picture of a page as its object number and where it lies."""
+    # Locating the pictures decodes them, so one oversized picture rules out the whole page.
+    try:
+        for image in document[number - 1].get_images(full=True):
+            for xref in image[:2]:
+                if xref:
+                    _check_size(document, xref)
+    except OversizedImage:
+        return []
     infos = document[number - 1].get_image_info(xrefs=True)
     return [(info["xref"], tuple(info["bbox"])) for info in infos if info["xref"]]
 
 
 def image_png(document: Document, xref: int, max_side: int, max_bytes: int) -> bytes:
     """A picture with its transparency, scaled down until it fits both limits."""
+    _check_size(document, xref)
+    kind, value = document.xref_get_key(xref, "SMask")
+    if kind == "xref":
+        _check_size(document, int(value.split()[0]))
     picture = pymupdf.Pixmap(document, xref)
     if picture.colorspace is None or picture.colorspace.n != 3:
         picture = pymupdf.Pixmap(pymupdf.csRGB, picture)
-    kind, value = document.xref_get_key(xref, "SMask")
     if kind == "xref":
         mask = pymupdf.Pixmap(document, int(value.split()[0]))
         if (mask.width, mask.height) == (picture.width, picture.height):

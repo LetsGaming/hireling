@@ -1,10 +1,12 @@
 import copy
+from pathlib import Path
 
 import pytest
+import yaml
 from conftest import BOOK
 
 from hireling_importer.draft import build_draft
-from hireling_importer.profile import Anchor
+from hireling_importer.profile import Anchor, load_profile
 from hireling_importer.segment import segment
 from hireling_importer.validate import validate_definition
 from hireling_importer.vocabulary import vocabulary
@@ -146,3 +148,17 @@ def test_members_can_be_the_sections_below_a_heading(book, profile) -> None:
     anchor = Anchor(list="conditions", pages=(1, 2), heading="Dread Tests")
     changed = profile.model_copy(update={"vocabulary": [anchor]})
     assert [f.id for f in vocabulary(segment(book, profile), changed)] == ["holding-nerve", "crowds-boxout"]
+
+
+PROFILES = Path(__file__).resolve().parents[1] / "src/hireling_importer/profiles"
+
+
+def test_card_fields_match_the_labels_the_sheet_profile_reads() -> None:
+    for book, sheets in (("synthetic", "synthetic"), ("wrath-and-glory", "wrath-and-glory-premade")):
+        declared = {field["id"] for field in load_profile(book).card_fields}
+        layout = PROFILES / "sheets" / f"{sheets}.yaml"
+        read = {
+            label["id"]
+            for label in yaml.safe_load(layout.read_text(encoding="utf-8"))["cover"]["fields"]["labels"]
+        }
+        assert read <= declared, book

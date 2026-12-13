@@ -3,6 +3,7 @@ import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import { createAdminAuth } from "./auth/admin.js";
 import { registerAdminRoutes, requireAdmin } from "./auth/routes.js";
+import { registerCharacterRoutes, registerPortraitRoute } from "./characters/routes.js";
 import type { Db } from "./db/db.js";
 import { registerChannel } from "./session/channel.js";
 import { createSessions } from "./session/service.js";
@@ -36,6 +37,12 @@ export async function buildApp({ db, trustedProxies = [], secureCookies = true, 
   const tables = createTables(db, sessions);
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
   await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies }));
+  registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
+  if (imports) {
+    await app.register((scope) =>
+      registerCharacterRoutes(scope, { db, sessions, ...imports, guard: requireAdmin(auth) }),
+    );
+  }
   if (imports) {
     await app.register((scope) => registerImportRoutes(scope, { db, ...imports, guard: requireAdmin(auth) }));
   }

@@ -73,3 +73,10 @@ edge_patterns:
   - { type: triggers, before: '(?i)\bwhen you [^.]{0,40}$' }
   - { type: modifies, before: '(?i)\bdice on [^.]{0,30}$' }
 item_trait_columns: [TRAITS]
+
+card_fields:
+  - { id: portrait, label: Portrait, kind: image }
+  - { id: calling, label: Calling, kind: text }
+  - { id: home, label: Home, kind: text }
+  - { id: keywords, label: Keywords, kind: list }
+  - { id: introduction, label: Introduction, kind: intro }
