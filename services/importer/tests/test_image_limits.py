@@ -48,4 +48,3 @@ def test_a_size_that_is_not_a_positive_whole_number_is_refused(tmp_path, value: 
         book.xref_set_key(xref, "Width", value)
         with pytest.raises(OversizedImage):
             image_png(book, xref, 512, 400_000)
-
