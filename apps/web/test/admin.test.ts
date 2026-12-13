@@ -1,0 +1,606 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createMemoryHistory } from "vue-router";
+import App from "../src/App.vue";
+import type { ReviewEntry } from "../src/admin/entries.ts";
+import { createAppRouter } from "../src/router.ts";
+import { gmBody, reviewEntries, steps } from "./admin-data.ts";
+
+type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
+type Handler = Reply | ((url: URL, init: RequestInit) => Reply | Promise<Reply>);
+interface Call {
+  method: string;
+  path: string;
+  search: string;
+  init: RequestInit;
+}
+
+let calls: Call[] = [];
+let mounted: VueWrapper | undefined;
+
+afterEach(() => {
+  mounted?.unmount();
+  mounted = undefined;
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const signedIn: Record<string, Handler> = { "GET /api/admin/state": { body: { hasAdmin: true, signedIn: true } } };
+const done = { id: "j1", profile: "synthetic", status: "done", error: null, steps: steps("done", "done", "done", "done", "done"), counts: { pending: 16, accepted: 0, skipped: 0 } };
+
+function mockApi(routes: Record<string, Handler>) {
+  calls = [];
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+    const url = new URL(input, "http://localhost");
+    const method = init.method ?? "GET";
+    calls.push({ method, path: url.pathname, search: url.search, init });
+    const key = `${method} ${url.pathname}`;
+    const handler = routes[key] ?? (key === "GET /api/admin/imports" ? { body: [] } : undefined);
+    if (!handler) throw new Error(`no handler for ${method} ${url.pathname}`);
+    const reply = typeof handler === "function" ? await handler(url, init) : handler;
+    const status = reply.status ?? (reply.body === undefined ? 204 : 200);
+    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+      status,
+      headers: { "content-type": "application/json", ...reply.headers },
+    });
+  });
+}
+
+async function open(path: string, routes: Record<string, Handler>) {
+  mockApi(routes);
+  const router = createAppRouter(createMemoryHistory());
+  await router.push(path);
+  await router.isReady();
+  mounted = mount(App, { global: { plugins: [router] }, attachTo: document.body });
+  await flushPromises();
+  return { app: mounted, router };
+}
+
+const button = (app: VueWrapper, name: string | RegExp) => {
+  const found = app
+    .findAll("button")
+    .find((b) => (typeof name === "string" ? b.text() === name : name.test(b.text())));
+  if (!found) throw new Error(`no button ${name}: ${app.findAll("button").map((b) => b.text()).join(" | ")}`);
+  return found;
+};
+const click = async (app: VueWrapper, name: string | RegExp) => {
+  await button(app, name).trigger("click");
+  await flushPromises();
+};
+const submit = async (app: VueWrapper) => {
+  await app.get("form").trigger("submit");
+  await flushPromises();
+};
+const sent = (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path);
+const json = (call: Call | undefined) => JSON.parse(String(call?.init.body));
+
+describe("gate", () => {
+  test("sends a new instance to setup", async () => {
+    const { router } = await open("/admin", { "GET /api/admin/state": { body: { hasAdmin: false, signedIn: false } } });
+    expect(router.currentRoute.value.name).toBe("setup");
+  });
+
+  test("sends a signed-out admin to sign-in and remembers the target", async () => {
+    const { router } = await open("/admin/imports/j1", {
+      "GET /api/admin/state": { body: { hasAdmin: true, signedIn: false } },
+    });
+    expect(router.currentRoute.value.name).toBe("sign-in");
+    expect(router.currentRoute.value.query["next"]).toBe("/admin/imports/j1");
+  });
+
+  test("says so when the server does not answer", async () => {
+    const { app } = await open("/admin", {
+      "GET /api/admin/state": () => {
+        throw new TypeError("offline");
+      },
+    });
+    expect(app.text()).toContain("The server does not answer");
+    expect(button(app, "Try again")).toBeTruthy();
+  });
+});
+
+describe("setup", () => {
+  const fresh: Record<string, Handler> = { "GET /api/admin/state": { body: { hasAdmin: false, signedIn: false } } };
+  const fill = async (app: VueWrapper, code: string, password: string, repeat: string) => {
+    const [a, b, c] = app.findAll("input");
+    await a?.setValue(code);
+    await b?.setValue(password);
+    await c?.setValue(repeat);
+    await submit(app);
+  };
+
+  test("checks the password length and the repeat before asking the server", async () => {
+    const { app } = await open("/admin/setup", fresh);
+    await fill(app, "ABC", "short", "short");
+    expect(app.get("[role=alert]").text()).toContain("at least 10 characters");
+    await fill(app, "ABC", "long enough one", "long enough two");
+    expect(app.get("[role=alert]").text()).toContain("do not match");
+    expect(sent("POST", "/api/admin/setup")).toHaveLength(0);
+  });
+
+  test("shows a wrong code", async () => {
+    const { app } = await open("/admin/setup", {
+      ...fresh,
+      "POST /api/admin/setup": { status: 403, body: { error: "The setup code is wrong or already used." } },
+    });
+    await fill(app, "ABC", "long enough one", "long enough one");
+    expect(app.get("[role=alert]").text()).toContain("wrong or already used");
+  });
+
+  test("creates the admin and goes on to the upload", async () => {
+    let admin = false;
+    const { app, router } = await open("/admin/setup", {
+      "GET /api/admin/state": () => ({ body: { hasAdmin: admin, signedIn: admin } }),
+      "POST /api/admin/setup": () => {
+        admin = true;
+        return {};
+      },
+      "GET /api/admin/import/profiles": { body: [] },
+    });
+    await fill(app, " abc ", "long enough one", "long enough one");
+    expect(json(sent("POST", "/api/admin/setup")[0])).toEqual({ code: "abc", password: "long enough one" });
+    expect(router.currentRoute.value.name).toBe("import");
+  });
+});
+
+describe("sign-in", () => {
+  const out: Record<string, Handler> = { "GET /api/admin/state": { body: { hasAdmin: true, signedIn: false } } };
+  const attempt = async (status: number, headers: Record<string, string> = {}) => {
+    const { app } = await open("/admin/sign-in", {
+      ...out,
+      "POST /api/admin/login": { status, headers, body: { error: "Sign-in failed." } },
+    });
+    await app.get("input[type=password]").setValue("whatever it is");
+    await submit(app);
+    return app.get("[role=alert]").text();
+  };
+
+  test("names a wrong password", async () => {
+    expect(await attempt(401)).toContain("Wrong password");
+  });
+
+  test("names the locked state, with the wait when the server says", async () => {
+    expect(await attempt(429)).toContain("Too many attempts");
+    mounted?.unmount();
+    expect(await attempt(429, { "retry-after": "42" })).toContain("42 seconds");
+  });
+
+  test("goes back to the page that asked, and only to an admin page", async () => {
+    for (const [next, name] of [
+      ["/admin/imports/j1", "progress"],
+      ["//elsewhere.example", "import"],
+    ]) {
+      let session = false;
+      const { app, router } = await open(`/admin/sign-in?next=${next}`, {
+        "GET /api/admin/state": () => ({ body: { hasAdmin: true, signedIn: session } }),
+        "POST /api/admin/login": () => {
+          session = true;
+          return {};
+        },
+        "GET /api/admin/imports/j1": { body: done },
+        "GET /api/admin/import/profiles": { body: [] },
+      });
+      await app.get("input[type=password]").setValue("correct horse battery");
+      await submit(app);
+      expect(router.currentRoute.value.name).toBe(name);
+      mounted?.unmount();
+    }
+  });
+});
+
+describe("upload", () => {
+  const profiles: Record<string, Handler> = {
+    ...signedIn,
+    "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic rules book" }] },
+  };
+  const choose = async (app: VueWrapper, file = new File(["%PDF-1.7"], "book.pdf", { type: "application/pdf" })) => {
+    const input = app.get<HTMLInputElement>("input[type=file]");
+    Object.defineProperty(input.element, "files", { value: [file], configurable: true });
+    await input.trigger("change");
+  };
+
+  test("asks for a file first", async () => {
+    const { app } = await open("/admin/import", profiles);
+    expect(app.get("option").text()).toBe("Synthetic rules book");
+    await submit(app);
+    expect(app.get("[role=alert]").text()).toContain("Choose a PDF");
+  });
+
+  test("sends the profile before the file and follows the job", async () => {
+    const { app, router } = await open("/admin/import", {
+      ...profiles,
+      "POST /api/admin/imports": { status: 202, body: { id: "j1", status: "queued", steps: steps() } },
+      "GET /api/admin/imports/j1": { body: done },
+    });
+    await choose(app);
+    await submit(app);
+    const form = sent("POST", "/api/admin/imports")[0]?.init.body as FormData;
+    expect([...form.keys()]).toEqual(["profile", "file"]);
+    expect(router.currentRoute.value.path).toBe("/admin/imports/j1");
+  });
+
+  test("shows the reason the server gives for a refused file", async () => {
+    const { app } = await open("/admin/import", {
+      ...profiles,
+      "POST /api/admin/imports": { status: 415, body: { error: "Upload a PDF of at most 150 MB." } },
+    });
+    await choose(app);
+    await submit(app);
+    expect(app.get("[role=alert]").text()).toContain("at most 150 MB");
+  });
+
+  test("can cancel while the book is being sent", async () => {
+    const { app, router } = await open("/admin/import", {
+      ...profiles,
+      "POST /api/admin/imports": (_url, init) =>
+        new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")))),
+    });
+    await choose(app);
+    await submit(app);
+    expect(app.text()).toContain("Sending the book");
+    await click(app, "Cancel upload");
+    expect(app.text()).not.toContain("Sending the book");
+    expect(app.find("[role=alert]").exists()).toBe(false);
+    expect(router.currentRoute.value.name).toBe("import");
+  });
+
+  test("offers to try again when the profiles cannot be read", async () => {
+    let up = false;
+    const { app } = await open("/admin/import", {
+      ...signedIn,
+      "GET /api/admin/import/profiles": () =>
+        up ? { body: [{ id: "synthetic", name: "Synthetic" }] } : { status: 502, body: { error: "The importer answered 500." } },
+    });
+    expect(app.text()).toContain("The importer answered 500");
+    up = true;
+    await click(app, "Try again");
+    expect(app.find("select").exists()).toBe(true);
+  });
+});
+
+describe("earlier imports", () => {
+  const listed = [
+    { id: "j2", profile: "synthetic", status: "running", createdAt: "2026-12-12T10:00:00Z" },
+    { id: "j1", profile: "synthetic", status: "done", createdAt: "2026-12-11T10:00:00Z" },
+  ];
+  const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic rules book" }] },
+    "GET /api/admin/imports": { body: listed },
+    ...extra,
+  });
+  const items = (app: VueWrapper) => app.findAll(".imports > li");
+
+  test("lists them with their state and a link", async () => {
+    const { app } = await open("/admin/import", routes());
+    expect(items(app)).toHaveLength(2);
+    expect(items(app)[0]?.text()).toContain("Synthetic rules book");
+    expect(items(app)[0]?.text()).toContain("Not finished");
+    expect(items(app)[1]?.text()).toContain("Draft ready");
+    expect(items(app)[1]?.get("a").attributes("href")).toBe("/admin/imports/j1");
+  });
+
+  test("removes one only after a confirmation", async () => {
+    const { app } = await open("/admin/import", routes({ "DELETE /api/admin/imports/j1": {} }));
+    await click(app, "Remove import");
+    await click(app, "Keep it");
+    expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(0);
+    await click(app, "Remove import");
+    expect(app.text()).toContain("Seeded systems stay");
+    await click(app, "Yes, remove it");
+    expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(1);
+    expect(items(app)).toHaveLength(1);
+  });
+
+  test("cancels a running one, and says so when that fails", async () => {
+    const { app } = await open(
+      "/admin/import",
+      routes({ "DELETE /api/admin/imports/j2": { status: 500, body: { error: "Down." } } }),
+    );
+    await click(app, "Cancel import");
+    await click(app, "Yes, cancel it");
+    expect(app.get("[role=alert]").text()).toContain("Down.");
+    expect(items(app)).toHaveLength(2);
+  });
+
+  test("cancels from the progress screen", async () => {
+    const { app, router } = await open("/admin/imports/j2", {
+      ...routes({ "DELETE /api/admin/imports/j2": {} }),
+      "GET /api/admin/imports/j2": { body: { ...done, id: "j2", status: "running", counts: null, steps: steps("running") } },
+    });
+    await click(app, "Cancel import");
+    await click(app, "Yes, cancel it");
+    expect(sent("DELETE", "/api/admin/imports/j2")).toHaveLength(1);
+    expect(router.currentRoute.value.name).toBe("import");
+  });
+});
+
+describe("progress", () => {
+  test("shows each step with its state and polls until done", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let finished = false;
+    const { app } = await open("/admin/imports/j1", {
+      ...signedIn,
+      "GET /api/admin/imports/j1": () => ({
+        body: finished ? done : { ...done, status: "running", counts: null, steps: steps("done", "running") },
+      }),
+    });
+    const rows = app.findAll(".steps li").map((li) => li.text());
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toContain("Done");
+    expect(rows[1]).toContain("Running");
+    expect(rows[2]).toContain("Waiting");
+    expect(app.text()).not.toContain("Review the draft");
+    finished = true;
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+    expect(app.text()).toContain("Review the draft");
+    const count = calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(calls).toHaveLength(count);
+  });
+
+  test("shows why an import failed and offers another upload", async () => {
+    const { app } = await open("/admin/imports/j1", {
+      ...signedIn,
+      "GET /api/admin/imports/j1": { body: { ...done, status: "failed", error: "The file has no text.", counts: null, steps: steps("failed") } },
+    });
+    expect(app.get("[role=alert]").text()).toContain("The file has no text");
+    expect(app.text()).toContain("Back to upload");
+  });
+
+  test("keeps asking after the server could not be reached", async () => {
+    let up = false;
+    const { app } = await open("/admin/imports/j1", {
+      ...signedIn,
+      "GET /api/admin/imports/j1": () => (up ? { body: done } : { status: 502, body: { error: "The importer answered 503." } }),
+    });
+    expect(app.text()).toContain("The importer answered 503");
+    up = true;
+    await click(app, "Check again");
+    expect(app.text()).toContain("Review the draft");
+  });
+
+  test("says when there is no such import", async () => {
+    const { app } = await open("/admin/imports/nope", {
+      ...signedIn,
+      "GET /api/admin/imports/nope": { status: 404, body: { error: "Not found." } },
+    });
+    expect(app.text()).toContain("There is no such import");
+  });
+});
+
+describe("review", () => {
+  const base = "/api/admin/imports/j1";
+  const api = (extra: Record<string, Handler> = {}, entries = reviewEntries()): Record<string, Handler> => ({
+    ...signedIn,
+    [`GET ${base}`]: { body: done },
+    [`GET ${base}/entries`]: () => ({ body: structuredClone(entries) }),
+    [`GET ${base}/entries/entities/marsh-wight`]: () => ({
+      body: { ...entries.find((e) => e.id === "marsh-wight"), body: gmBody, reason: "statblock split over two columns" },
+    }),
+    ...extra,
+  });
+  const review = (query = "", extra: Record<string, Handler> = {}, entries = reviewEntries()) =>
+    open(`/admin/imports/j1/review${query}`, api(extra, entries));
+  const rows = (app: VueWrapper) => app.findAll(".entry-row").map((row) => row.text());
+  const row = async (app: VueWrapper, name: string | RegExp) => {
+    const found = app.findAll(".entry-row").find((r) => (typeof name === "string" ? r.text().includes(name) : name.test(r.text())));
+    if (!found) throw new Error(`no row ${name}`);
+    await found.trigger("click");
+    await flushPromises();
+  };
+  const detail = (app: VueWrapper) => app.get(".detail");
+
+  test("lists doubtful first and gives a GM-only entry no name", async () => {
+    const { app } = await review();
+    expect(rows(app)[0]).toContain("GM-only entry");
+    expect(rows(app)[0]).toContain("Low confidence");
+    expect(rows(app)[1]).toContain("Frightened");
+    expect(app.html()).not.toContain("Marsh");
+    expect(app.html()).not.toContain("marsh-wight");
+  });
+
+  test("filters by kind, confidence and status", async () => {
+    const { app } = await review();
+    const [kind, confidence, status] = app.findAll("select");
+    await kind?.setValue("ruleEntries");
+    expect(rows(app)).toHaveLength(2);
+    await confidence?.setValue("check");
+    expect(rows(app)).toHaveLength(1);
+    await status?.setValue("accepted");
+    expect(rows(app)).toHaveLength(0);
+    expect(app.text()).toContain("No entry matches these filters");
+    await click(app, "Clear filters");
+    expect(rows(app).length).toBeGreaterThan(5);
+  });
+
+  test("folds GM-only content and requests nothing until it is opened", async () => {
+    const { app, router } = await review();
+    await row(app, "GM-only entry");
+    expect(router.currentRoute.value.fullPath).not.toContain("wight");
+    expect(detail(app).text()).toContain("GM only");
+    expect(detail(app).find("a").exists()).toBe(false);
+    expect(calls.some((c) => c.search.includes("revealGm"))).toBe(false);
+
+    await click(app, "Leave for the GM");
+    expect(calls.some((c) => c.search.includes("revealGm"))).toBe(false);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(detail(app).get("h2").text()).toBe("Frightened");
+
+    await row(app, "GM-only entry");
+    await click(app, "Open anyway");
+    expect(calls.at(-1)?.path).toBe(`${base}/entries/entities/marsh-wight`);
+    expect(calls.at(-1)?.search).toBe("?revealGm=true");
+    expect(detail(app).text()).toContain("Marsh Wight");
+
+    await row(app, "Frightened");
+    await row(app, "GM-only entry");
+    expect(detail(app).text()).not.toContain("Marsh");
+    expect(detail(app).text()).toContain("Open anyway");
+  });
+
+  test("accepts the GM entries unopened and shows only the count", async () => {
+    let accepted = false;
+    const { app } = await review("?entry=0", {
+      [`GET ${base}/entries`]: () => ({
+        body: reviewEntries().map((e) => (accepted && e.audience === "gm" ? { ...e, status: "accepted" } : e)),
+      }),
+      [`POST ${base}/accept-gm-unseen`]: () => {
+        accepted = true;
+        return { body: { accepted: 1 } };
+      },
+    });
+    await click(app, "Accept unopened");
+    expect(sent("POST", `${base}/accept-gm-unseen`)).toHaveLength(0);
+    await click(app, "Yes, accept 1 unopened");
+    expect(app.text()).toContain("1 GM-only entry accepted unopened");
+    expect(rows(app)[0]).toContain("Accepted");
+    expect(calls.some((c) => c.search.includes("revealGm"))).toBe(false);
+    expect(app.html()).not.toContain("Marsh");
+    await row(app, "GM-only entry");
+    expect(button(app, "Accept unopened").element.disabled).toBe(true);
+  });
+
+  test("links the page in the book", async () => {
+    const { app } = await review("?entry=1");
+    const link = detail(app).get("a[target=_blank]");
+    expect(link.attributes("href")).toBe(`${base}/book#page=2`);
+    expect(link.text()).toContain("PDF page 2");
+    expect(detail(app).get("dl").text()).toContain("Printed page2");
+  });
+
+  test("accepts and skips, then moves to the next pending entry", async () => {
+    const { app } = await review("?entry=1", {
+      [`POST ${base}/entries/ruleEntries/frightened/status`]: {},
+      [`POST ${base}/entries/attributes/might/status`]: {},
+    });
+    await click(app, "Accept");
+    expect(json(sent("POST", `${base}/entries/ruleEntries/frightened/status`)[0])).toEqual({ status: "accepted" });
+    expect(rows(app)[1]).toContain("Accepted");
+    expect(detail(app).get("h2").text()).toBe("Might");
+    await click(app, "Skip");
+    expect(json(sent("POST", `${base}/entries/attributes/might/status`)[0])).toEqual({ status: "skipped" });
+    expect(rows(app)[2]).toContain("Skipped");
+  });
+
+  test("keeps the entry and says so when a status cannot be saved", async () => {
+    const { app } = await review("?entry=1", {
+      [`POST ${base}/entries/ruleEntries/frightened/status`]: { status: 500, body: { error: "Down." } },
+    });
+    await click(app, "Accept");
+    expect(app.get("[role=alert]").text()).toContain("Down.");
+    expect(detail(app).get("h2").text()).toBe("Frightened");
+    expect(rows(app)[1]).toContain("Pending");
+  });
+
+  test("saves an edit as the whole entry", async () => {
+    const { app } = await review("?entry=1", { [`PUT ${base}/entries/ruleEntries/frightened`]: {} });
+    await click(app, "Edit");
+    await detail(app).get("textarea[name=summary]").setValue("Written by hand.");
+    await detail(app).get("form").trigger("submit");
+    await flushPromises();
+    const body = json(sent("PUT", `${base}/entries/ruleEntries/frightened`)[0]);
+    expect(body).toMatchObject({ id: "frightened", summary: "Written by hand.", page: 2, audience: "player" });
+    expect(body.edges).toEqual([{ type: "reference", to: "saving-throw-rule" }]);
+    expect(detail(app).text()).toContain("Written by hand.");
+    expect(rows(app)[1]).toContain("Accepted");
+  });
+
+  test("does not send an edit it cannot read", async () => {
+    const { app } = await review("?entry=1");
+    await click(app, "Edit");
+    await detail(app).get("textarea[name=edges]").setValue("[{");
+    await detail(app).get("form").trigger("submit");
+    await flushPromises();
+    expect(detail(app).get("[role=alert]").text()).toContain("Edges");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  test("keeps a GM-only entry GM-only when it is edited", async () => {
+    const { app } = await review("?entry=0", { [`PUT ${base}/entries/entities/marsh-wight`]: {} });
+    await click(app, "Open anyway");
+    await click(app, "Edit");
+    await detail(app).get("input[name=label]").setValue("Bog Wight");
+    await detail(app).get("form").trigger("submit");
+    await flushPromises();
+    expect(json(sent("PUT", `${base}/entries/entities/marsh-wight`)[0])).toMatchObject({ audience: "gm", label: "Bog Wight" });
+    expect(rows(app)[0]).toContain("GM-only entry");
+  });
+
+  test("bulk accepts the sure entries after showing how many", async () => {
+    const sure = reviewEntries().filter((e) => e.confidence === "high").length;
+    let accepted = false;
+    const { app } = await review("", {
+      [`GET ${base}/entries`]: () => ({
+        body: reviewEntries().map((e) => (accepted && e.confidence === "high" ? { ...e, status: "accepted" } : e)),
+      }),
+      [`POST ${base}/accept-high`]: () => {
+        accepted = true;
+        return { body: { accepted: sure } };
+      },
+    });
+    await click(app, `Accept ${sure} high-confidence`);
+    expect(sent("POST", `${base}/accept-high`)).toHaveLength(0);
+    await click(app, `Yes, accept ${sure}`);
+    expect(app.text()).toContain(`${sure} entries accepted`);
+    expect(app.text()).toContain(`${sure} accepted`);
+    expect(button(app, "Accept 0 high-confidence").element.disabled).toBe(true);
+  });
+
+  test("warns about what is left out, then shows the seed errors", async () => {
+    const { app } = await review("", {
+      [`POST ${base}/seed`]: {
+        status: 422,
+        body: {
+          error: "The accepted entries do not fit together.",
+          details: ['skill climb: unknown attributes id "might"', 'entity (GM entry): unknown entityTypes id "creature"'],
+        },
+      },
+    });
+    await click(app, "Finish and seed");
+    expect(app.text()).toContain(`${reviewEntries().length} pending entries will be left out`);
+    expect(sent("POST", `${base}/seed`)).toHaveLength(0);
+    await click(app, "Yes, seed now");
+    const alert = app.get("[role=alert]").text();
+    expect(alert).toContain("do not fit together");
+    expect(alert).toContain('unknown attributes id "might"');
+    expect(alert).toContain("entity (GM entry)");
+    await click(app, "Show Might");
+    expect(detail(app).get("h2").text()).toBe("Might");
+  });
+
+  test("says what was seeded", async () => {
+    const entries = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
+    const { app } = await review("", { [`POST ${base}/seed`]: { body: { systemId: "emberdeep", version: 3 } } }, entries);
+    await click(app, "Finish and seed");
+    expect(app.text()).toContain("version 3");
+  });
+
+  test("shows a long list in parts", async () => {
+    const many = Array.from({ length: 230 }, (_, i) => ({ ...(reviewEntries()[1] as ReviewEntry), id: `rule-${i}` }));
+    const { app } = await review("", {}, many);
+    expect(rows(app)).toHaveLength(100);
+    await click(app, "Show 100 more");
+    expect(rows(app)).toHaveLength(200);
+  });
+
+  test("goes to sign-in when the session has ended", async () => {
+    const { app, router } = await review("?entry=1", {
+      [`POST ${base}/entries/ruleEntries/frightened/status`]: { status: 401, body: { error: "Admin sign-in required." } },
+      "GET /api/admin/state": (() => {
+        let asked = 0;
+        return () => ({ body: { hasAdmin: true, signedIn: asked++ === 0 } });
+      })(),
+    });
+    await click(app, "Accept");
+    expect(router.currentRoute.value.name).toBe("sign-in");
+    expect(router.currentRoute.value.query["next"]).toBe("/admin/imports/j1/review?entry=1");
+  });
+
+  test("returns to progress when the draft is not ready", async () => {
+    const { router } = await review("", { [`GET ${base}`]: { body: { ...done, status: "running", counts: null } } });
+    expect(router.currentRoute.value.name).toBe("progress");
+  });
+});

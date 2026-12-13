@@ -25,6 +25,10 @@ export const ICONS = {
   dot: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
   go: '<path d="M9 5l7 7-7 7"/>',
   undo: '<path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/>',
+  warn: '<path d="M12 4 21 20H3Z"/><path d="M12 10v4M12 17v.5"/>',
+  query: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.5"/>',
+  skip: '<path d="M5 6l7 6-7 6ZM18 6v12"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
 } as const;
 
 export type IconName = keyof typeof ICONS;

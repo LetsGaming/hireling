@@ -64,6 +64,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          package-manager-cache: false
       - name: Import the synthetic book through the running stack
         run: |
           SETUP_CODE=$(docker compose logs api | grep -oP 'setup code: \K[A-Z0-9]+' | tail -1)

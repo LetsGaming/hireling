@@ -7,6 +7,7 @@ const {
   announcement = "",
   skipLabel = "Go to the new message",
   anchorBottom = true,
+  wide = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -15,13 +16,18 @@ const {
   skipLabel?: string;
   /** Keeps the content next to the thumb, at the bottom of the screen. */
   anchorBottom?: boolean;
+  /** For work that is also done on a laptop. */
+  wide?: boolean;
 }>();
 
 const panel = useId();
 </script>
 
 <template>
-  <div class="screen">
+  <div
+    class="screen"
+    :class="{ wide }"
+  >
     <p
       class="sr"
       role="status"
@@ -81,6 +87,9 @@ const panel = useId();
   max-width: 30rem;
   margin: 0 auto;
   background: radial-gradient(120% 55% at 50% 100%, var(--lantern-pool), transparent 70%);
+}
+.screen.wide {
+  max-width: 80rem;
 }
 .screen-head {
   display: flex;

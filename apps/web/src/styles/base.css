@@ -67,7 +67,8 @@ a {
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
   accent-color: var(--lantern);
@@ -138,6 +139,10 @@ button:disabled {
   border-color: var(--rule-strong);
   color: var(--ink);
 }
+.btn.destructive {
+  border-color: var(--wound);
+  color: var(--wound);
+}
 .btn:hover:not(:disabled) {
   filter: brightness(1.08);
 }
@@ -160,4 +165,27 @@ button:disabled {
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper-sunken);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+}
+input::file-selector-button {
+  margin-right: var(--space-3);
+  font: inherit;
+  color: inherit;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
 }
