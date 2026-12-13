@@ -1,0 +1,176 @@
+import type { AddressInfo } from "node:net";
+import type { Command, SessionView } from "@hireling/shared";
+import type { FastifyInstance } from "fastify";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import WebSocket from "ws";
+import { buildApp } from "../src/app.js";
+import { createAdminAuth } from "../src/auth/admin.js";
+import type { Db } from "../src/db/db.js";
+import { createSystemStore } from "../src/systems/store.js";
+import { testDb } from "./helpers.js";
+import { definition } from "./session-fixtures.js";
+
+let db: Db;
+let app: FastifyInstance;
+let port: number;
+let adminCookie: string;
+const open: WebSocket[] = [];
+
+beforeEach(async () => {
+  db = await testDb();
+  app = await buildApp({ db });
+  await createSystemStore(db).save(definition);
+  const auth = createAdminAuth(db);
+  adminCookie = `hireling_admin=${(await auth.claim((await auth.issueSetupCode()) ?? "", "correct horse battery"))?.session}`;
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  port = (app.server.address() as AddressInfo).port;
+});
+afterEach(async () => {
+  for (const socket of open.splice(0)) socket.terminate();
+  await app.close();
+});
+
+const post = (url: string, payload: object, cookie = "") =>
+  app.inject({ method: "POST", url, payload, headers: { cookie } });
+const tableCookie = (response: { cookies: { name: string; value: string }[] }) =>
+  `hireling_table=${response.cookies.find((c) => c.name === "hireling_table")?.value}`;
+
+async function campaign() {
+  const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" }, adminCookie);
+  return { owner: tableCookie(created), roomCode: created.json().roomCode as string };
+}
+
+async function join(roomCode: string) {
+  return tableCookie(await post("/api/join", { roomCode: roomCode.toLowerCase() }));
+}
+
+const claim = (cookie: string, payload: object) => post("/api/table/claim", { playerName: "p", ...payload }, cookie);
+const newCharacter = (name: string) => ({ newCharacter: { name, pools: { "hit-points": 8, "spell-slots": 2 } } });
+
+/** A phone at the table: collects what the server sends it. */
+async function phone(cookie: string, headers: Record<string, string> = {}) {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/api/table/socket`, { headers: { cookie, ...headers } });
+  open.push(socket);
+  const messages: { type: string; view?: SessionView; revision?: number; id?: string; reason?: string; positions?: number[] }[] = [];
+  let closed: number | undefined;
+  socket.on("message", (data) => messages.push(JSON.parse(String(data))));
+  socket.on("close", (code) => (closed = code));
+  const until = async <T>(find: () => T | undefined): Promise<T> => {
+    for (let i = 0; i < 200; i++) {
+      const found = find();
+      if (found !== undefined) return found;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error("timed out");
+  };
+  await until(() => (messages.length > 0 || closed !== undefined ? true : undefined));
+  return {
+    messages,
+    closedWith: () => closed,
+    view: () => [...messages].reverse().find((m) => m.view)?.view as SessionView,
+    until,
+    async send(command: Command, id: string = crypto.randomUUID()) {
+      const from = messages.length;
+      socket.send(JSON.stringify({ type: "command", id, command }));
+      return until(() => messages.slice(from).find((m) => m.id === id));
+    },
+  };
+}
+
+test("only the admin or the holder of a fresh invite starts a campaign", async () => {
+  const input = { name: "Demo", systemId: "emberdeep" };
+  expect((await post("/api/campaigns", input)).statusCode).toBe(403);
+  const { invite } = (await post("/api/admin/invites", {}, adminCookie)).json();
+  expect((await post("/api/campaigns", { ...input, invite })).statusCode).toBe(201);
+  expect((await post("/api/campaigns", { ...input, invite })).statusCode).toBe(403);
+});
+
+test("a phone joins with the room code, names itself and picks", async () => {
+  const { roomCode } = await campaign();
+  expect((await post("/api/join", { roomCode: "NOSUCH" })).statusCode).toBe(404);
+  const first = await join(roomCode);
+  expect((await claim(first, newCharacter("Wren"))).statusCode).toBe(204);
+  const second = await join(roomCode);
+  const lobby = (await app.inject({ url: "/api/table", headers: { cookie: second } })).json();
+  expect(lobby.characters).toEqual([
+    { id: expect.any(String), name: "Wren", fields: {}, heldBy: "p", pin: false },
+  ]);
+  expect((await app.inject("/api/table")).statusCode).toBe(401);
+});
+
+test("a held character asks first, and a PIN guards it with a growing lock", async () => {
+  const { roomCode } = await campaign();
+  const first = await join(roomCode);
+  await claim(first, { ...newCharacter("Wren"), pin: "123456" });
+  const second = await join(roomCode);
+  const lobby = (await app.inject({ url: "/api/table", headers: { cookie: second } })).json();
+  const character = lobby.characters[0].id;
+  expect((await claim(second, { character, pin: "000000" })).statusCode).toBe(403);
+  expect((await claim(second, { character, pin: "123456" })).statusCode).toBe(409);
+  expect((await claim(second, { character, pin: "123456", takeOver: true })).statusCode).toBe(204);
+  const old = await phone(first);
+  await old.until(() => old.closedWith());
+  expect(old.closedWith()).toBe(4401);
+  for (let i = 0; i < 4; i++) await claim(first, { character, pin: "000000" });
+  expect((await claim(first, { character, pin: "123456" })).statusCode).toBe(429);
+});
+
+test("only the creator can take the GM seat", async () => {
+  const { owner, roomCode } = await campaign();
+  expect((await claim(await join(roomCode), { gm: true })).statusCode).toBe(403);
+  expect((await claim(owner, { gm: true })).statusCode).toBe(204);
+});
+
+test("each phone gets its own view, changes arrive, and hidden activity sends nothing", async () => {
+  const { owner, roomCode } = await campaign();
+  await claim(owner, { gm: true });
+  const wrenCookie = await join(roomCode);
+  await claim(wrenCookie, newCharacter("Wren"));
+  const oskCookie = await join(roomCode);
+  await claim(oskCookie, newCharacter("Osk"));
+  const [gm, wren, osk] = [await phone(owner), await phone(wrenCookie), await phone(oskCookie)];
+  const wrenId = wren.view().characters.find((c) => c.mine)?.id as string;
+  expect(wren.view().characters.find((c) => !c.mine)?.pools).toEqual({});
+
+  await gm.send({ type: "npc.add", label: "Wight", count: 1, pool: { id: "hit-points", max: 22 }, listed: false });
+  await gm.send({ type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: 1 });
+  await wren.until(() => (wren.view().sharedPools["resolve-dice"]?.value === 1 ? true : undefined));
+  const received = wren.messages.length;
+  await gm.send({ type: "fact.add", text: "THE-SECRET", to: [] });
+  await gm.send({ type: "npc.add", label: "Other", count: 3, listed: false });
+  await new Promise((r) => setTimeout(r, 150));
+  expect(wren.messages.length).toBe(received);
+
+  const command = crypto.randomUUID();
+  const hurt: Command = { type: "pool.change", target: { kind: "character", id: wrenId }, pool: "hit-points", delta: 2 };
+  const first = await wren.send(hurt, command);
+  expect((await wren.send(hurt, command)).positions).toEqual(first.positions);
+  await wren.until(() => (wren.view().characters.find((c) => c.mine)?.pools["hit-points"]?.value === 2 ? true : undefined));
+  expect(await osk.send(hurt)).toMatchObject({ type: "refused", reason: "not-allowed" });
+
+  expect(await osk.send({ type: "undo", position: first.positions?.[0] as number })).toMatchObject({ reason: "not-found" });
+  expect((await wren.send({ type: "undo", position: first.positions?.[0] as number })).type).toBe("ack");
+  await wren.until(() => (wren.view().characters.find((c) => c.mine)?.pools["hit-points"]?.value === 0 ? true : undefined));
+  expect(JSON.stringify(osk.messages)).not.toContain("THE-SECRET");
+});
+
+test("a session survives a server restart", async () => {
+  const { owner } = await campaign();
+  await claim(owner, { gm: true });
+  const gm = await phone(owner);
+  await gm.send({ type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: 3 });
+  await app.close();
+  app = await buildApp({ db });
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  port = (app.server.address() as AddressInfo).port;
+  expect((await phone(owner)).view().sharedPools["resolve-dice"]).toEqual({ value: 3, max: 5 });
+});
+
+test("a socket from another site or without a seat is refused", async () => {
+  const { owner } = await campaign();
+  await claim(owner, { gm: true });
+  const foreign = await phone(owner, { origin: "https://evil.example" });
+  expect(await foreign.until(() => foreign.closedWith())).toBe(4401);
+  const nobody = await phone("");
+  expect(await nobody.until(() => nobody.closedWith())).toBe(4401);
+});

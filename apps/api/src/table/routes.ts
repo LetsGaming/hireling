@@ -1,0 +1,123 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { AdminAuth } from "../auth/admin.js";
+import { ADMIN_COOKIE, requireAdmin } from "../auth/routes.js";
+import { type Claim, type Device, TableError, type Tables } from "./store.js";
+
+export const TABLE_COOKIE = "hireling_table";
+
+const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+const NAME = { type: "string", minLength: 1, maxLength: 60 } as const;
+const body = (required: string[], properties: Record<string, unknown>) => ({
+  schema: { body: { type: "object", additionalProperties: false, required, properties } },
+});
+
+const STATUS: Record<TableError["reason"], number> = {
+  "not-found": 404,
+  taken: 409,
+  "wrong-pin": 403,
+  locked: 429,
+  "not-allowed": 403,
+  invalid: 400,
+};
+
+export interface TableRouteOptions {
+  tables: Tables;
+  auth: AdminAuth;
+  secureCookies: boolean;
+}
+
+export function registerTableRoutes(app: FastifyInstance, { tables, auth, secureCookies }: TableRouteOptions): void {
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof TableError) return reply.code(STATUS[error.reason]).send({ error: error.reason });
+    throw error;
+  });
+
+  const setDevice = (reply: FastifyReply, token: string) =>
+    reply.setCookie(TABLE_COOKIE, token, {
+      path: "/api",
+      httpOnly: true,
+      sameSite: "strict",
+      secure: secureCookies,
+      maxAge: 180 * 24 * 3600,
+    });
+
+  async function seated(request: FastifyRequest, reply: FastifyReply): Promise<Device | null> {
+    const device = await tables.device(request.cookies[TABLE_COOKIE]);
+    if (!device) await reply.code(401).send({ error: "Join with a room code first." });
+    return device;
+  }
+
+  app.post("/api/admin/invites", { preHandler: requireAdmin(auth) }, async () => ({
+    invite: await tables.createInvite(),
+  }));
+
+  app.post<{ Body: { name: string; systemId: string; invite?: string } }>(
+    "/api/campaigns",
+    {
+      ...STRICT,
+      ...body(["name", "systemId"], {
+        name: NAME,
+        systemId: { type: "string", maxLength: 80 },
+        invite: { type: "string", maxLength: 40 },
+      }),
+    },
+    async (request, reply) => {
+      const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
+      const campaign = await tables.createCampaign({ ...request.body, admin });
+      setDevice(reply, campaign.token);
+      return reply.code(201).send({ id: campaign.id, roomCode: campaign.roomCode });
+    },
+  );
+
+  app.post<{ Body: { roomCode: string } }>(
+    "/api/join",
+    { ...STRICT, ...body(["roomCode"], { roomCode: { type: "string", maxLength: 20 } }) },
+    async (request, reply) => {
+      const { token } = await tables.join(request.body.roomCode);
+      setDevice(reply, token);
+      return reply.code(204).send();
+    },
+  );
+
+  app.get("/api/table", async (request, reply) => {
+    const device = await seated(request, reply);
+    return device ? tables.lobby(device) : reply;
+  });
+
+  app.post<{ Body: Claim & { playerName: string } }>(
+    "/api/table/claim",
+    {
+      ...STRICT,
+      ...body(["playerName"], {
+        playerName: NAME,
+        character: { type: "string", format: "uuid" },
+        newCharacter: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name", "pools"],
+          properties: {
+            name: NAME,
+            pools: { type: "object", additionalProperties: { type: "integer", minimum: 1, maximum: 999 } },
+          },
+        },
+        gm: { type: "boolean" },
+        pin: { type: "string", minLength: 6, maxLength: 20 },
+        takeOver: { type: "boolean" },
+      }),
+    },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      if (!device) return reply;
+      const { playerName, ...claim } = request.body;
+      await tables.claim(device, playerName, claim);
+      return reply.code(204).send();
+    },
+  );
+
+  app.post("/api/table/leave", async (request, reply) => {
+    const device = await seated(request, reply);
+    if (!device) return reply;
+    await tables.leave(device);
+    return reply.code(204).send();
+  });
+}

@@ -1,0 +1,285 @@
+import type { CharacterData, SystemDefinition } from "@hireling/shared";
+import { digest, hashPassword, lockoutSeconds, newCode, newToken, verifyPassword } from "../auth/secrets.js";
+import type { Db } from "../db/db.js";
+import type { Member } from "../session/channel.js";
+import type { Sessions } from "../session/service.js";
+import type { SessionEvent } from "../session/state.js";
+import { createSystemStore } from "../systems/store.js";
+
+export class TableError extends Error {
+  constructor(readonly reason: "not-found" | "taken" | "wrong-pin" | "locked" | "not-allowed" | "invalid") {
+    super(reason);
+  }
+}
+
+const INVITE_DAYS = 7;
+const ROOM_CODE_LENGTH = 6;
+
+export interface Device {
+  tokenHash: string;
+  campaignId: string;
+  seatId: string | null;
+}
+
+export interface Claim {
+  /** An existing character, a new one by name, or the GM seat. */
+  character?: string;
+  newCharacter?: { name: string; pools: Record<string, number> };
+  gm?: boolean;
+  pin?: string;
+  /** Set when the sender agreed to take a seat another device holds. */
+  takeOver?: boolean;
+}
+
+export function createTables(db: Db, sessions: Sessions, now: () => Date = () => new Date()) {
+  const systems = createSystemStore(db);
+
+  async function currentSession(campaignId: string): Promise<string> {
+    const { rows } = await db.query<{ id: string }>(
+      "SELECT id FROM game_sessions WHERE campaign_id = $1 ORDER BY number DESC LIMIT 1",
+      [campaignId],
+    );
+    if (!rows[0]) throw new TableError("not-found");
+    return rows[0].id;
+  }
+
+  async function definitionOf(campaignId: string): Promise<SystemDefinition> {
+    const { rows } = await db.query<{ system_id: string; definition_version: number }>(
+      "SELECT system_id, definition_version FROM campaigns WHERE id = $1",
+      [campaignId],
+    );
+    const definition = rows[0] && (await systems.load(rows[0].system_id, Number(rows[0].definition_version)));
+    if (!definition) throw new TableError("not-found");
+    return definition;
+  }
+
+  async function newDevice(campaignId: string): Promise<string> {
+    const token = newToken();
+    await db.query("INSERT INTO devices (token_hash, campaign_id) VALUES ($1, $2)", [digest(token), campaignId]);
+    return token;
+  }
+
+  function newCharacterData(
+    definition: SystemDefinition,
+    { name, pools }: NonNullable<Claim["newCharacter"]>,
+  ): CharacterData {
+    const entries = definition.pools
+      .filter((pool) => pool.scope === "entity")
+      .flatMap((pool) => {
+        const max = pool.max ?? (Object.hasOwn(pools, pool.id) ? pools[pool.id] : undefined);
+        if (max === undefined) return [];
+        // A harm pool starts empty; a pool to spend starts full.
+        return [[pool.id, { value: pool.role === "harm" ? 0 : max, max }] as const];
+      });
+    return {
+      name,
+      fields: {},
+      attributes: {},
+      abilities: [],
+      items: [],
+      background: [],
+      pools: Object.fromEntries(entries),
+    };
+  }
+
+  /** Checks a PIN, counting failures on the seat so it cannot be guessed. */
+  async function checkPin(seatId: string, pin: string | undefined): Promise<void> {
+    const outcome = await db.transaction(async (tx) => {
+      const { rows } = await tx.query<{ pin_hash: string | null; failed_count: number; locked_until: Date | null }>(
+        "SELECT pin_hash, failed_count, locked_until FROM seats WHERE id = $1 FOR UPDATE",
+        [seatId],
+      );
+      const seat = rows[0];
+      if (!seat?.pin_hash) return "ok" as const;
+      if (seat.locked_until && seat.locked_until > now()) return "locked" as const;
+      const right = pin !== undefined && (await verifyPassword(pin, seat.pin_hash));
+      const failed = right ? 0 : Number(seat.failed_count) + 1;
+      await tx.query("UPDATE seats SET failed_count = $2, locked_until = $3 WHERE id = $1", [
+        seatId,
+        failed,
+        right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000),
+      ]);
+      return right ? ("ok" as const) : ("wrong-pin" as const);
+    });
+    if (outcome !== "ok") throw new TableError(outcome);
+  }
+
+  return {
+    /** A one-time code that lets someone who is not the admin start a campaign. */
+    async createInvite(): Promise<string> {
+      const code = newCode(10);
+      const expires = new Date(now().getTime() + INVITE_DAYS * 86_400_000);
+      await db.query("INSERT INTO invites (code_hash, expires_at) VALUES ($1, $2)", [digest(code), expires]);
+      return code;
+    },
+
+    async createCampaign(input: {
+      name: string;
+      systemId: string;
+      admin: boolean;
+      invite?: string;
+    }): Promise<{ id: string; roomCode: string; token: string }> {
+      const definition = await systems.load(input.systemId);
+      if (!definition) throw new TableError("not-found");
+      const id = crypto.randomUUID();
+      const session = crypto.randomUUID();
+      const roomCode = newCode(ROOM_CODE_LENGTH);
+
+      await db.transaction(async (tx) => {
+        if (!input.admin) {
+          const used = await tx.query("DELETE FROM invites WHERE code_hash = $1 AND expires_at > $2 RETURNING 1", [
+            digest((input.invite ?? "").trim().toUpperCase()),
+            now(),
+          ]);
+          if (used.rows.length === 0) throw new TableError("not-allowed");
+        }
+        const version = await tx.query<{ version: number }>(
+          "SELECT MAX(version) AS version FROM definitions WHERE system_id = $1",
+          [input.systemId],
+        );
+        await tx.query(
+          "INSERT INTO campaigns (id, name, system_id, definition_version, room_code) VALUES ($1, $2, $3, $4, $5)",
+          [id, input.name, input.systemId, version.rows[0]?.version, roomCode],
+        );
+        await tx.query("INSERT INTO game_sessions (id, campaign_id, number) VALUES ($1, $2, 1)", [session, id]);
+      });
+
+      const token = await newDevice(id);
+      await db.query("UPDATE campaigns SET owner_device = $2 WHERE id = $1", [id, digest(token)]);
+      const shared: SessionEvent[] = definition.pools
+        .filter((pool) => pool.scope !== "entity" && pool.max !== undefined)
+        .map((pool) => ({ type: "shared-pool-added", pool: pool.id, value: 0, max: pool.max as number }));
+      if (shared.length > 0) await sessions.system(session, shared);
+      return { id, roomCode, token };
+    },
+
+    /** The room code admits a device to a campaign. It holds no seat yet. */
+    async join(roomCode: string): Promise<{ token: string; campaignId: string }> {
+      const { rows } = await db.query<{ id: string }>("SELECT id FROM campaigns WHERE room_code = $1", [
+        roomCode.trim().toUpperCase(),
+      ]);
+      if (!rows[0]) throw new TableError("not-found");
+      return { token: await newDevice(rows[0].id), campaignId: rows[0].id };
+    },
+
+    async device(token: string | undefined): Promise<Device | null> {
+      if (!token) return null;
+      const { rows } = await db.query<{ campaign_id: string; seat_id: string | null }>(
+        "SELECT campaign_id, seat_id FROM devices WHERE token_hash = $1",
+        [digest(token)],
+      );
+      return rows[0] ? { tokenHash: digest(token), campaignId: rows[0].campaign_id, seatId: rows[0].seat_id } : null;
+    },
+
+    async member(token: string | undefined): Promise<Member | null> {
+      const device = await this.device(token);
+      if (!device?.seatId) return null;
+      const { rows } = await db.query<{ kind: "player" | "gm" }>("SELECT kind FROM seats WHERE id = $1", [
+        device.seatId,
+      ]);
+      if (!rows[0]) return null;
+      return {
+        sessionId: await currentSession(device.campaignId),
+        viewer: { seat: device.seatId, kind: rows[0].kind },
+      };
+    },
+
+    /** What someone who has joined sees before choosing: public cards and which seats are held. */
+    async lobby(device: Device) {
+      const session = await currentSession(device.campaignId);
+      const seats = await db.query<{
+        id: string;
+        kind: string;
+        character_id: string | null;
+        display_name: string;
+        pin: boolean;
+        held: boolean;
+      }>(
+        `SELECT id, kind, character_id, display_name, pin_hash IS NOT NULL AS pin,
+                EXISTS (SELECT 1 FROM devices d WHERE d.seat_id = seats.id) AS held
+         FROM seats WHERE campaign_id = $1`,
+        [device.campaignId],
+      );
+      // Projected for a viewer with no seat, so only what everyone may see can appear.
+      const view = await sessions.view(session, { seat: "", kind: "player" });
+      return {
+        hasGm: seats.rows.some((seat) => seat.kind === "gm"),
+        mine: device.seatId,
+        characters: view.characters.map(({ id, name, fields, portrait, intro }) => {
+          const seat = seats.rows.find((s) => s.character_id === id);
+          return {
+            id,
+            name,
+            fields,
+            ...(portrait ? { portrait } : {}),
+            ...(intro ? { intro } : {}),
+            heldBy: seat?.held ? seat.display_name : null,
+            pin: seat?.pin ?? false,
+          };
+        }),
+      };
+    },
+
+    async claim(device: Device, playerName: string, claim: Claim): Promise<void> {
+      const session = await currentSession(device.campaignId);
+      const chosen = [claim.character, claim.newCharacter, claim.gm].filter(Boolean).length;
+      if (chosen !== 1) throw new TableError("invalid");
+
+      if (claim.gm) {
+        const owner = await db.query("SELECT 1 FROM campaigns WHERE id = $1 AND owner_device = $2", [
+          device.campaignId,
+          device.tokenHash,
+        ]);
+        // The campaign's creator decides who runs it.
+        if (owner.rows.length === 0) throw new TableError("not-allowed");
+      }
+
+      let characterId = claim.character ?? null;
+      if (claim.newCharacter) characterId = crypto.randomUUID();
+      const existing = await db.query<{ id: string; held: boolean }>(
+        `SELECT id, EXISTS (SELECT 1 FROM devices d WHERE d.seat_id = seats.id AND d.token_hash <> $3) AS held
+         FROM seats WHERE campaign_id = $1 AND ${claim.gm ? "kind = 'gm' AND $2::uuid IS NULL" : "character_id = $2::uuid"}`,
+        [device.campaignId, claim.gm ? null : characterId, device.tokenHash],
+      );
+      let seatId = existing.rows[0]?.id;
+
+      if (claim.character && !seatId) {
+        const view = await sessions.view(session, { seat: "", kind: "player" });
+        if (!view.characters.some((c) => c.id === claim.character)) throw new TableError("not-found");
+      }
+      if (seatId) {
+        await checkPin(seatId, claim.pin);
+        if (existing.rows[0]?.held && !claim.takeOver) throw new TableError("taken");
+      } else {
+        seatId = crypto.randomUUID();
+        const pinHash = claim.pin && !claim.gm ? await hashPassword(claim.pin) : null;
+        await db.query(
+          "INSERT INTO seats (id, campaign_id, kind, character_id, display_name, pin_hash) VALUES ($1, $2, $3, $4, $5, $6)",
+          [seatId, device.campaignId, claim.gm ? "gm" : "player", characterId, playerName, pinHash],
+        );
+      }
+
+      await db.transaction(async (tx) => {
+        // One device per seat: whoever held it before is signed out of it.
+        await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seatId]);
+        await tx.query("UPDATE devices SET seat_id = $2 WHERE token_hash = $1", [device.tokenHash, seatId]);
+        await tx.query("UPDATE seats SET display_name = $2 WHERE id = $1", [seatId, playerName]);
+      });
+
+      if (claim.newCharacter && characterId) {
+        const data = newCharacterData(await definitionOf(device.campaignId), claim.newCharacter);
+        await sessions.system(session, [{ type: "character-added", id: characterId, seat: seatId, data }]);
+      } else if (characterId) {
+        await sessions.system(session, [{ type: "character-seated", id: characterId, seat: seatId }]);
+      } else {
+        await sessions.refresh(session);
+      }
+    },
+
+    async leave(device: Device): Promise<void> {
+      await db.query("UPDATE devices SET seat_id = NULL WHERE token_hash = $1", [device.tokenHash]);
+    },
+  };
+}
+
+export type Tables = ReturnType<typeof createTables>;

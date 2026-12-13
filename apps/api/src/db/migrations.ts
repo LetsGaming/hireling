@@ -160,13 +160,25 @@ CREATE TABLE entry_edits (
     id: 4,
     sql: "ALTER TABLE import_jobs ADD COLUMN player_path text;",
   },
+  {
+    id: 6,
+    sql: `
+CREATE TABLE invites (
+  code_hash text PRIMARY KEY,
+  expires_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX seats_one_per_character ON seats (campaign_id, character_id) WHERE character_id IS NOT NULL;
+CREATE UNIQUE INDEX seats_one_gm ON seats (campaign_id) WHERE kind = 'gm';
+ALTER TABLE campaigns ADD COLUMN owner_device text;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
   await db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (id integer PRIMARY KEY)");
   const { rows } = await db.query<{ id: number }>("SELECT id FROM schema_migrations");
   const applied = new Set(rows.map((row) => row.id));
-  const newest = MIGRATIONS.at(-1)?.id ?? 0;
+  const newest = Math.max(...MIGRATIONS.map((m) => m.id));
   if (rows.some((row) => row.id > newest)) {
     throw new Error("The database was written by a newer version of the application.");
   }

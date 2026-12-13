@@ -4,6 +4,10 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { createAdminAuth } from "./auth/admin.js";
 import { registerAdminRoutes, requireAdmin } from "./auth/routes.js";
 import type { Db } from "./db/db.js";
+import { registerChannel } from "./session/channel.js";
+import { createSessions } from "./session/service.js";
+import { registerTableRoutes, TABLE_COOKIE } from "./table/routes.js";
+import { createTables } from "./table/store.js";
 import type { Importer } from "./imports/client.js";
 import { registerImportRoutes } from "./imports/routes.js";
 
@@ -27,6 +31,11 @@ export async function buildApp({ db, trustedProxies = [], secureCookies = true, 
   });
   const auth = createAdminAuth(db);
   registerAdminRoutes(app, auth, secureCookies);
+
+  const sessions = createSessions(db);
+  const tables = createTables(db, sessions);
+  await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
+  await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies }));
   if (imports) {
     await app.register((scope) => registerImportRoutes(scope, { db, ...imports, guard: requireAdmin(auth) }));
   }

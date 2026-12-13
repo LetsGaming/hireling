@@ -14,7 +14,9 @@
     "@fastify/cookie": "11.1.5",
     "@fastify/multipart": "10.1.10",
     "@fastify/rate-limit": "11.3.0",
+    "@fastify/websocket": "11.3.8",
     "@hireling/shared": "workspace:*",
+    "ajv": "8.20.0",
     "fastify": "5.12.9",
     "pg": "8.23.1"
   },
@@ -22,6 +24,8 @@
     "@electric-sql/pglite": "0.6.3",
     "@types/node": "^24.19.5",
     "@types/pg": "8.23.1",
-    "tsx": "4.23.16"
+    "@types/ws": "8.18.2",
+    "tsx": "4.23.16",
+    "ws": "8.23.2"
   }
 }
