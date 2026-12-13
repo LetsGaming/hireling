@@ -1,5 +1,7 @@
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1
+# Virtual address space in bytes; larger than the container's memory limit on purpose.
+ENV HIRELING_IMPORTER_MEMORY_LIMIT=4294967296
 WORKDIR /app
 COPY pyproject.toml ./
 COPY src ./src

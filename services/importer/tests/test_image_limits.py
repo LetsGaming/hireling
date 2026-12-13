@@ -58,3 +58,29 @@ def test_a_jpeg_2000_picture_is_refused(tmp_path) -> None:
         book.xref_set_key(xref, "Filter", "/JPXDecode")
         with pytest.raises(OversizedImage):
             image_png(book, xref, 512, 400_000)
+
+
+@pytest.mark.parametrize("wrap", ["{0} 0 R", "[{0} 0 R]", "/SomethingNew"])
+def test_a_filter_that_cannot_be_read_directly_is_refused(tmp_path, wrap: str) -> None:
+    with open_pdf(book_with_a_huge_declared_image(tmp_path, "Width")) as book:
+        xref = book[0].get_images()[0][0]
+        book.xref_set_key(xref, "Width", "8")
+        number = book.get_new_xref()
+        book.update_object(number, "/JPXDecode")
+        book.xref_set_key(xref, "Filter", wrap.format(number))
+        with pytest.raises(OversizedImage):
+            image_png(book, xref, 512, 400_000)
+
+
+def test_an_oversized_picture_anywhere_in_the_file_rules_out_every_picture(tmp_path) -> None:
+    # Pictures can be drawn through patterns, fonts or masks that a page listing does not show.
+    path = tmp_path / "hidden.pdf"
+    with pymupdf.open() as book:
+        page = book.new_page()
+        pixels = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 8, 8), False)
+        page.insert_image(pymupdf.Rect(10, 10, 200, 200), pixmap=pixels)
+        unlisted = book.get_new_xref()
+        book.update_object(unlisted, "<< /Type /XObject /Subtype /Image /Width 100000 /Height 100000 >>")
+        book.save(path)
+    with open_pdf(path) as book:
+        assert page_images(book, 1) == []

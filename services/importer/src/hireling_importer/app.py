@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -41,8 +42,18 @@ class _LimitBody:
         await self.app(scope, counted, send)
 
 
+def _limit_memory() -> None:
+    """Makes an absurd allocation fail inside one job instead of taking the whole service down."""
+    limit = os.environ.get("HIRELING_IMPORTER_MEMORY_LIMIT")
+    if limit:
+        import resource  # Only exists on the platforms that can set the limit.
+
+        resource.setrlimit(resource.RLIMIT_AS, (int(limit), int(limit)))
+
+
 @asynccontextmanager
 async def _lifespan(app: FastAPI):
+    _limit_memory()
     app.state.jobs = Jobs(work_dir())
     yield
     app.state.jobs.worker.shutdown(wait=False, cancel_futures=True)

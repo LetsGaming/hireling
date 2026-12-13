@@ -98,6 +98,30 @@ class OversizedImage(ValueError):
     pass
 
 
+# Compressions whose pixel size is the one the object declares.
+_FILTERS = {
+    "/FlateDecode",
+    "/DCTDecode",
+    "/LZWDecode",
+    "/RunLengthDecode",
+    "/CCITTFaxDecode",
+    "/JBIG2Decode",
+    "/ASCII85Decode",
+    "/ASCIIHexDecode",
+}
+
+
+def _filters_are_known(document: Document, xref: int) -> bool:
+    """True when every filter is written out here and is one of the known ones."""
+    kind, value = document.xref_get_key(xref, "Filter")
+    if kind == "null":
+        return True
+    if kind == "name":
+        return value in _FILTERS
+    # An array may only list names: a reference inside it could name anything.
+    return kind == "array" and all(f"/{name}" in _FILTERS for name in value.strip("[] ").split("/") if name)
+
+
 def _declared(document: Document, xref: int, key: str) -> int | None:
     """A dimension of an image object, following one reference. None when it is not a positive integer."""
     kind, value = document.xref_get_key(xref, key)
@@ -109,8 +133,8 @@ def _declared(document: Document, xref: int, key: str) -> int | None:
 
 def _check_size(document: Document, xref: int) -> None:
     """Reads the declared size without decoding anything. What cannot be read is refused."""
-    # JPEG 2000 carries its real size inside the compressed data, whatever the object says.
-    if "JPXDecode" in document.xref_get_key(xref, "Filter")[1]:
+    # JPEG 2000, for one, carries its real size inside the data, whatever the object says.
+    if not _filters_are_known(document, xref):
         raise OversizedImage(f"object {xref}")
     width, height = (_declared(document, xref, key) for key in ("Width", "Height"))
     if width is None or height is None or width * height > _MAX_PIXELS:
@@ -121,11 +145,11 @@ def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
     """Each picture of a page as its object number and where it lies."""
     # Locating the pictures decodes them, so one oversized picture rules out the whole page.
     page = document[number - 1]
+    # Every picture of the file, not only those the page lists: they can be drawn indirectly.
     try:
-        for image in page.get_images(full=True):
-            for xref in image[:2]:
-                if xref:
-                    _check_size(document, xref)
+        for xref in range(1, document.xref_length()):
+            if document.xref_get_key(xref, "Subtype") == ("name", "/Image"):
+                _check_size(document, xref)
     except OversizedImage:
         return []
     # Pictures written straight into a page are decoded as soon as the page is read, so no check can
