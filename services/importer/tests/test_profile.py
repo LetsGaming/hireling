@@ -22,7 +22,7 @@ def test_first_system_covers_chapters_two_to_fourteen_without_gaps() -> None:
     for before, after in zip(profile.chapters, profile.chapters[1:], strict=False):
         assert after.pages[0] == before.pages[1] + 1
     assert [c.number for c in profile.chapters if c.audience == "gm"] == [13, 14]
-    assert profile.chapters[-2].pages[0] == 315 and profile.chapters[-1].pages[1] == 375
+    assert profile.chapters[-2].pages[0] == 315 and profile.chapters[-1].pages[1] == 374
 
 
 @pytest.mark.parametrize(

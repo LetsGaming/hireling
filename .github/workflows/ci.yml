@@ -61,5 +61,12 @@ jobs:
       - uses: actions/checkout@v5
       - run: docker compose up --build --detach --wait
       - run: curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost:8080/api/health
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Import the synthetic book through the running stack
+        run: |
+          SETUP_CODE=$(docker compose logs api | grep -oP 'setup code: \K[A-Z0-9]+' | tail -1)
+          SETUP_CODE="$SETUP_CODE" node scripts/smoke.mjs http://localhost:8080
       - if: failure()
         run: docker compose logs

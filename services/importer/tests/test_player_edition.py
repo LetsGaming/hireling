@@ -1,9 +1,11 @@
 from pathlib import Path
 
 import pymupdf
+import pytest
+from pydantic import ValidationError
 
 from hireling_importer.player_edition import build, player_pages
-from hireling_importer.profile import load_profile
+from hireling_importer.profile import Profile, load_profile, shipped_profiles
 
 BOOK = Path(__file__).resolve().parents[3] / "fixtures/synthetic/rules-book.pdf"
 # Words that appear only on the GM page of the synthetic book.
@@ -115,3 +117,22 @@ def test_shared_resources_do_not_drag_gm_images_along(tmp_path: Path) -> None:
     assert "SECRETPIXELS" not in everything(tmp_path / "players.pdf")
     with pymupdf.open(tmp_path / "players.pdf") as edition:
         assert "for players" in edition[0].get_text()
+
+
+@pytest.mark.parametrize("name", [p.id for p in shipped_profiles(include_tests=True)])
+def test_no_shipped_profile_shows_a_gm_page(name: str) -> None:
+    profile = load_profile(name)
+    gm = {
+        page
+        for chapter in profile.chapters
+        if chapter.audience == "gm"
+        for page in range(chapter.pages[0], chapter.pages[1] + 1)
+    }
+    assert not gm & player_pages(profile)
+
+
+def test_a_profile_may_not_list_a_gm_page_for_players() -> None:
+    data = load_profile("synthetic").model_dump(by_alias=True)
+    data["player_pages"] = [[5, 5]]
+    with pytest.raises(ValidationError, match="overlaps GM chapter"):
+        Profile.model_validate(data)

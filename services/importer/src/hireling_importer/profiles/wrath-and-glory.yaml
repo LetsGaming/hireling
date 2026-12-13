@@ -33,7 +33,7 @@ chapters:
   - { number: 11, title: Psychic Powers, pages: [253, 296], audience: player }
   - { number: 12, title: The Gilead System, pages: [297, 314], audience: player }
   - { number: 13, title: Gamemaster, pages: [315, 322], audience: gm }
-  - { number: 14, title: Bestiary, pages: [323, 375], audience: gm }
+  - { number: 14, title: Bestiary, pages: [323, 374], audience: gm }
 formats:
   - kind: talent
     labels: ["XP Cost:", "Requirements:", "Effect:"]

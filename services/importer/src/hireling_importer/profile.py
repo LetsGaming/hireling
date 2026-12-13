@@ -221,6 +221,16 @@ class Profile(Section):
         return self
 
     @model_validator(mode="after")
+    def _player_pages_stay_out_of_gm_chapters(self) -> "Profile":
+        for first, last in self.player_pages:
+            if last < first:
+                raise ValueError(f"player_pages: {first} to {last} is backwards")
+            for chapter in self.chapters:
+                if chapter.audience == "gm" and first <= chapter.pages[1] and chapter.pages[0] <= last:
+                    raise ValueError(f"player_pages: {first} to {last} overlaps GM chapter {chapter.number}")
+        return self
+
+    @model_validator(mode="after")
     def _chapters_do_not_overlap(self) -> "Profile":
         last = 0
         for chapter in self.chapters:

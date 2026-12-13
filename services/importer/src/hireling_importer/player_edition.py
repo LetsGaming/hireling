@@ -14,8 +14,14 @@ def player_pages(profile: Profile) -> set[int]:
 
     This is an allow list. A page the profile says nothing about stays hidden.
     """
-    ranges = [chapter.pages for chapter in profile.chapters if chapter.audience == "player"]
-    return {page for first, last in [*ranges, *profile.player_pages] for page in range(first, last + 1)}
+
+    def pages(ranges) -> set[int]:
+        return {page for first, last in ranges for page in range(first, last + 1)}
+
+    listed = [chapter.pages for chapter in profile.chapters if chapter.audience == "player"]
+    gm = [chapter.pages for chapter in profile.chapters if chapter.audience == "gm"]
+    # A GM chapter wins over any other listing of the same page.
+    return pages([*listed, *profile.player_pages]) - pages(gm)
 
 
 def build(source: Path, profile: Profile, target: Path) -> bool:
