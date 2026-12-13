@@ -4,6 +4,9 @@ import type { CharacterData, ConditionInstance, PoolValue, ShareAudience, Target
 export interface SessionState {
   characters: Record<string, CharacterState>;
   npcs: Record<string, NpcState>;
+  scenes: Record<string, { name: string }>;
+  /** The scene the table is in, or null before the first one. */
+  scene: string | null;
   sharedPools: Record<string, PoolValue>;
   damage: { by: string; against: string; amount: number }[];
   facts: Record<string, { text: string; to: string[] }>;
@@ -19,6 +22,8 @@ export interface CharacterState {
 
 export interface NpcState {
   label: string;
+  /** The scene it was added in. */
+  scene: string | null;
   listed: boolean;
   pools: Record<string, PoolValue>;
   conditions: ConditionInstance[];
@@ -35,6 +40,8 @@ export type SessionEvent =
   | { type: "condition-removed"; target: Target; instance: string }
   | { type: "npc-added"; id: string; label: string; listed: boolean; pools: Record<string, PoolValue> }
   | { type: "npc-listed"; npc: string; listed: boolean }
+  | { type: "scene-added"; id: string; name: string }
+  | { type: "scene-opened"; scene: string }
   | { type: "npc-down"; npc: string; down: boolean }
   | { type: "damage-logged"; by: string; against: string; amount: number; npc?: string; pool: string }
   | { type: "fact-added"; id: string; text: string; to: string[] }
@@ -47,6 +54,8 @@ export type SessionEvent =
 export const emptyState = (): SessionState => ({
   characters: {},
   npcs: {},
+  scenes: {},
+  scene: null,
   sharedPools: {},
   damage: [],
   facts: {},
@@ -111,6 +120,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "npc-added":
       state.npcs[event.id] = {
         label: event.label,
+        scene: state.scene,
         listed: event.listed,
         pools: structuredClone(event.pools),
         conditions: [],
@@ -122,6 +132,13 @@ export function apply(state: SessionState, event: SessionEvent): void {
       if (npc) npc.listed = event.listed;
       break;
     }
+    case "scene-added":
+      state.scenes[event.id] = { name: event.name };
+      state.scene = event.id;
+      break;
+    case "scene-opened":
+      if (own(state.scenes, event.scene)) state.scene = event.scene;
+      break;
     case "npc-down": {
       const npc = own(state.npcs, event.npc);
       if (npc) npc.down = event.down;

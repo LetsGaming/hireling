@@ -132,3 +132,27 @@ test("an event whose subject was undone is ignored on replay", () => {
   apply(state, { type: "note-shared", note: "gone", audience: "party" });
   expect(view(state, gm).npcs).toEqual([]);
 });
+
+describe("scenes", () => {
+  test("hold who is at the table, and keep their names from players while there is a GM", () => {
+    const state = newGame();
+    run(state, gm, { type: "scene.add", name: "THE-HIDDEN-ROOM" });
+    addNpcs(state);
+    expect(view(state, wren).scenes).toEqual([]);
+    expect(json(view(state, wren))).not.toContain("THE-HIDDEN-ROOM");
+    expect(view(state, gm).scenes).toEqual([{ id: expect.any(String), name: "THE-HIDDEN-ROOM", current: true }]);
+
+    run(state, gm, { type: "scene.add", name: "Next" });
+    expect(view(state, gm).npcs).toEqual([]);
+    expect(view(state, wren).npcs).toEqual([]);
+    run(state, gm, { type: "scene.open", scene: view(state, gm).scenes[0]?.id as string });
+    expect(view(state, wren).npcs).toHaveLength(2);
+  });
+
+  test("belong to the whole party when there is no GM", () => {
+    const state = newGame();
+    run(state, wren, { type: "scene.add", name: "The ferry" }, false);
+    expect(view(state, osk, { hasGm: false }).scenes).toMatchObject([{ name: "The ferry", current: true }]);
+    expect(() => run(state, wren, { type: "scene.add", name: "x" })).toThrow();
+  });
+});

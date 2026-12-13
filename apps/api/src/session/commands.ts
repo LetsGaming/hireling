@@ -106,6 +106,15 @@ export function resolve(
       }));
     }
 
+    case "scene.add":
+    case "scene.open": {
+      // With a GM, scenes are theirs; without one, any member keeps them.
+      if (!gm && hasGm) fail("not-allowed");
+      if (command.type === "scene.add") return [{ type: "scene-added", id: newId(), name: command.name }];
+      if (!own(state.scenes, command.scene)) fail("not-found");
+      return [{ type: "scene-opened", scene: command.scene }];
+    }
+
     case "npc.list":
     case "npc.down": {
       gmOnly();

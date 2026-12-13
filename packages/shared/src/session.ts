@@ -48,6 +48,9 @@ export const Command = Type.Union([
     closed,
   ),
   Type.Object({ type: Type.Literal("npc.list"), npc: Id, listed: Type.Boolean() }, closed),
+  /** A room or encounter. A new one becomes the current one. */
+  Type.Object({ type: Type.Literal("scene.add"), name: Short }, closed),
+  Type.Object({ type: Type.Literal("scene.open"), scene: Id }, closed),
   Type.Object({ type: Type.Literal("npc.down"), npc: Id, down: Type.Boolean() }, closed),
   Type.Object(
     { type: Type.Literal("damage.log"), against: Short, npc: Type.Optional(Id), pool: Id, amount: Type.Integer({ minimum: 1, maximum: 999 }) },
@@ -139,6 +142,8 @@ export interface SessionView {
   hasGm: boolean;
   characters: CharacterView[];
   npcs: NpcView[];
+  /** The GM's list; without a GM, everyone's. With a GM, players never learn a scene's name. */
+  scenes: { id: string; name: string; current: boolean }[];
   sharedPools: Record<string, PoolValue>;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];

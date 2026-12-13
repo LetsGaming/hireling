@@ -23,8 +23,13 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
     hasGm,
     characters: Object.entries(state.characters).map(([id, character]) => characterView(id, character, viewer)),
     npcs: Object.entries(state.npcs)
-      .filter(([, npc]) => gm || npc.listed)
+      // Only who is in the current scene is at the table.
+      .filter(([, npc]) => npc.scene === state.scene && (gm || npc.listed))
       .map(([id, npc]) => npcView(id, npc, gm)),
+    scenes:
+      gm || !hasGm
+        ? Object.entries(state.scenes).map(([id, { name }]) => ({ id, name, current: id === state.scene }))
+        : [],
     sharedPools: Object.fromEntries(
       Object.entries(state.sharedPools)
         .filter(([pool]) => gm || partyPools.has(pool))

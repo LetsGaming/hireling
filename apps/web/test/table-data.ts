@@ -60,6 +60,7 @@ export function playerView({ vigour = 2, seat = "seat-wren" } = {}): SessionView
       { id: "osk", seat: "seat-osk", mine: false, name: "Osk Ferrow", fields: {}, pools: { vigour: { value: 3, max: 8 } } },
     ],
     npcs: [],
+    scenes: [],
     sharedPools: { "resolve-dice": { value: 3, max: 5 } },
     tally: [],
     facts: [],
