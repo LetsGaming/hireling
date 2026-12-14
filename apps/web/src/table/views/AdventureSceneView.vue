@@ -3,8 +3,9 @@ import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceList from "../../components/ChoiceList.vue";
-import { factText, sceneName, setUp, setupCommands, testIds, tooLong } from "../adventure";
+import { sceneName, setUp, testIds, tooLong } from "../adventure";
 import AdventureStatus from "../AdventureStatus.vue";
+import { tableApi, words } from "../api";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
 import { testName } from "../tests";
@@ -16,7 +17,7 @@ const { adventure, problem, load } = useAdventure();
 
 const scene = computed(() => adventure.value?.scenes[Number(index)]);
 const name = computed(() => (scene.value ? sceneName(scene.value) : "Scene"));
-const found = computed(() => (scene.value ? setUp(scene.value, store.view?.scenes ?? []) : undefined));
+const found = computed(() => setUp(Number(index), store.view?.scenes ?? []));
 
 const threats = computed(() =>
   (scene.value?.npcs ?? []).map((npc) => ({
@@ -62,22 +63,22 @@ function declare(id: string) {
   );
 }
 
-/** Sent and not yet in the view, so that a second tap cannot set the scene up twice. */
+/** Sent and not yet in the view, so that the button is not offered twice. */
 const sent = ref(false);
-watch([found, () => store.failed.length], () => (sent.value = false));
+const failed = ref("");
+watch(found, () => (sent.value = false));
 
-function openScene() {
-  if (!scene.value || !store.view) return;
-  const there = found.value;
-  if (there) {
-    const done = `${name.value} was already set up. Switched to it.`;
-    if (store.send({ type: "scene.open", scene: there.id }, { done, short: name.value })) store.say(done);
-  } else if (store.online) {
-    sent.value = true;
-    store.sendAll(setupCommands(scene.value, store.view.facts, store.definition), {
-      done: `${name.value} set up`,
-      short: name.value,
-    });
+async function openScene() {
+  if (!scene.value || !store.online) return;
+  const done = found.value ? `${name.value} was already set up. Switched to it.` : `${name.value} set up`;
+  sent.value = true;
+  failed.value = "";
+  try {
+    await tableApi.openScene(Number(index));
+    store.say(done);
+  } catch (error) {
+    failed.value = words(error);
+    sent.value = false;
   }
 }
 </script>
@@ -106,6 +107,13 @@ function openScene() {
         class="table-notice sub"
       >
         Changes need a connection.
+      </p>
+      <p
+        v-if="failed"
+        class="table-notice"
+        role="alert"
+      >
+        {{ failed }}
       </p>
       <p
         v-if="found"
@@ -185,7 +193,7 @@ function openScene() {
               {{ fact.text }}
             </p>
             <p
-              v-if="tooLong(factText(fact))"
+              v-if="tooLong(fact)"
               class="sub"
             >
               Too long for one reveal: only the start is prepared.

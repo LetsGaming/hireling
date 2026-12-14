@@ -149,7 +149,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     act: async (page) => {
       await synced(page);
       await click(page, "Open this scene");
-      await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+      await expect(page.getByText(/set up$/)).toBeVisible();
     },
   },
   "GM party": { url: "/party", scenario: gm, act: synced },

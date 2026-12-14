@@ -2010,39 +2010,37 @@ describe("an adventure", () => {
     expect(calls.some((c) => c.path === "/api/table/adventure")).toBe(false);
   });
 
-  test("opens a scene with unlisted threats and facts nobody sees", async () => {
+  const OPEN = "POST /api/table/adventure/scenes/0/open";
+
+  test("asks the server to set the scene up, once", async () => {
+    replies[OPEN] = { status: 204 };
     const { app } = await open("/adventure/0");
     await arrive(atTable());
     await button(app, "Open this scene").trigger("click");
-    for (let i = 0; i < 4; i += 1) {
-      socket().receive({ type: "ack", id: commands()[i]?.id, positions: [i + 1] });
-    }
-    await flushPromises();
-    expect(commands().map((c) => c.command)).toEqual([
-      { type: "scene.add", name: "The ford house", notes: "Rain on the ford." },
-      {
-        type: "npc.add",
-        label: "Reed stalker",
-        count: 2,
-        listed: false,
-        pool: { id: "vigour", max: 4 },
-        extra: [{ id: "daze", max: 3 }],
-      },
-      { type: "npc.add", label: "Ferry hand", count: 1, listed: false },
-      { type: "fact.add", text: "The bell: It is hollow.", to: [] },
-    ]);
     expect(button(app, "Open this scene").attributes("disabled")).toBeDefined();
+    await flushPromises();
+    expect(calls.filter((c) => c.path.endsWith("/scenes/0/open"))).toHaveLength(1);
+    expect(commands()).toEqual([]);
   });
 
-  test("switches to a scene already set up, even renamed, and adds nothing", async () => {
+  test("says so when a scene is already set up, even renamed", async () => {
+    replies[OPEN] = { status: 204 };
     const { app } = await open("/adventure/0");
-    await arrive({ ...atTable(), scenes: [{ id: "s1", name: "Renamed", notes: scene.text, current: false }] });
+    await arrive({ ...atTable(), scenes: [{ id: "s1", name: "Renamed", source: "adventure:0", current: false }] });
     expect(app.text()).toContain("Already set up.");
     await button(app, "Open this scene").trigger("click");
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [9] });
     await flushPromises();
-    expect(commands().map((c) => c.command)).toEqual([{ type: "scene.open", scene: "s1" }]);
     expect(app.text()).toContain("was already set up. Switched to it.");
+  });
+
+  test("offers the button again when the server could not set the scene up", async () => {
+    replies[OPEN] = { status: 500, body: { error: "Broken." } };
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    await button(app, "Open this scene").trigger("click");
+    await flushPromises();
+    expect(app.find("[role=alert]").exists()).toBe(true);
+    expect(button(app, "Open this scene").attributes("disabled")).toBeUndefined();
   });
 
   test("declares a test of the scene for the whole table in one tap", async () => {

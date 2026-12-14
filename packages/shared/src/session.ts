@@ -320,7 +320,7 @@ export interface SessionView {
   characters: CharacterView[];
   npcs: NpcView[];
   /** The GM's list; without a GM, everyone's. With a GM, players never learn a scene's name. */
-  scenes: { id: string; name: string; current: boolean; notes?: string }[];
+  scenes: { id: string; name: string; current: boolean; notes?: string; source?: string }[];
   sharedPools: Record<string, PoolValue>;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];

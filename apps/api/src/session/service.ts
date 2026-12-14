@@ -220,6 +220,23 @@ export function createSessions(db: Db) {
       });
     },
 
+    /** Server-made events that depend on what is there: read and written without anything in between. */
+    async prepare(sessionId: string, build: (state: SessionState) => SessionEvent[]): Promise<void> {
+      const session = await open(sessionId);
+      await inTurn(session, async () => {
+        const events = build(session.state);
+        if (events.length === 0) return;
+        await store.append(
+          sessionId,
+          crypto.randomUUID(),
+          null,
+          events.map((event) => ({ type: event.type, payload: event })),
+        );
+        for (const event of events) apply(session.state, event);
+        notify(session);
+      });
+    },
+
     /** Calls `listener` after every change. Returns how to stop. */
     async watch(sessionId: string, listener: () => void): Promise<() => void> {
       const session = await open(sessionId);

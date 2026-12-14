@@ -74,11 +74,12 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
       .map(([id, npc]) => npcView(id, npc, gm)),
     scenes:
       gm || !hasGm
-        ? Object.entries(state.scenes).map(([id, { name, notes }]) => ({
+        ? Object.entries(state.scenes).map(([id, { name, notes, source }]) => ({
             id,
             name,
             current: id === state.scene,
             ...(notes !== undefined ? { notes } : {}),
+            ...(source !== undefined ? { source } : {}),
           }))
         : [],
     sharedPools: Object.fromEntries(

@@ -99,7 +99,7 @@ const JOURNAL = [
 
 const SCENES = [
   { id: "s1", name: "The toll house at the far end of the causeway", current: true, notes: WORDS },
-  { id: "s2", name: "Ferry landing", current: false },
+  { id: "s2", name: "Ferry landing", current: false, source: "adventure:1" },
 ];
 
 const ADVENTURE = {
@@ -184,6 +184,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (path === "/api/table/adventure") {
       return seat === "gm" ? route.fulfill({ json: ADVENTURE }) : route.fulfill({ status: 404, json: { error: "Not found." } });
     }
+    if (path.startsWith("/api/table/adventure/scenes/")) return route.fulfill({ status: 204 });
     if (path === "/api/table/assets") {
       if (route.request().method() === "POST") return route.fulfill({ status: 201, json: { id: "a3" } });
       // As the server does it: the book and the numbers are the GM's.

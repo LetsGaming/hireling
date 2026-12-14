@@ -42,7 +42,7 @@ export interface SessionState {
   triggers: Record<string, Trigger[]>;
   characters: Record<string, CharacterState>;
   npcs: Record<string, NpcState>;
-  scenes: Record<string, { name: string; notes?: string }>;
+  scenes: Record<string, { name: string; notes?: string; source?: string }>;
   /** The scene the table is in, or null before the first one. */
   scene: string | null;
   sharedPools: Record<string, PoolValue>;
@@ -80,7 +80,8 @@ export type SessionEvent =
   | { type: "condition-removed"; target: Target; instance: string }
   | { type: "npc-added"; id: string; label: string; listed: boolean; pools: Record<string, PoolValue> }
   | { type: "npc-listed"; npc: string; listed: boolean }
-  | { type: "scene-added"; id: string; name: string; notes?: string }
+  /** `source` says what it was prepared from, so that it is not prepared twice. */
+  | { type: "scene-added"; id: string; name: string; notes?: string; source?: string }
   | { type: "scene-opened"; scene: string }
   | { type: "npc-down"; npc: string; down: boolean }
   | { type: "damage-logged"; by: string; against: string; amount: number; npc?: string; pool: string }
@@ -258,7 +259,11 @@ export function apply(state: SessionState, event: SessionEvent): void {
       if (state.scene === event.scene) state.scene = Object.keys(state.scenes).at(-1) ?? null;
       break;
     case "scene-added":
-      state.scenes[event.id] = { name: event.name, ...(event.notes ? { notes: event.notes } : {}) };
+      state.scenes[event.id] = {
+        name: event.name,
+        ...(event.notes ? { notes: event.notes } : {}),
+        ...(event.source ? { source: event.source } : {}),
+      };
       // Whoever was at the table before the first scene existed is in it.
       if (state.scene === null) for (const npc of Object.values(state.npcs)) npc.scene = event.id;
       state.scene = event.id;

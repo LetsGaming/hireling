@@ -269,3 +269,9 @@ test("an enemy can come with several pools at once", () => {
   run(state, gm, { type: "npc.add", label: "Wight", count: 1, listed: false, pool: { id: "hit-points", max: 9 }, extra: [{ id: "spell-slots", max: 2 }] });
   expect(view(state, gm).npcs[0]?.pools).toEqual({ "hit-points": { value: 0, max: 9 }, "spell-slots": { value: 0, max: 2 } });
 });
+
+test("a scene set up from a source is found by it again", () => {
+  const state = newGame();
+  apply(state, { type: "scene-added", id: "s1", name: "Gate", source: "adventure:0" });
+  expect(view(state, gm).scenes).toEqual([expect.objectContaining({ source: "adventure:0" })]);
+});

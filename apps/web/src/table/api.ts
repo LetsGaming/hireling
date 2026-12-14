@@ -44,6 +44,7 @@ export const MAX_ASSETS = 20;
 
 export const tableApi = {
   adventure: () => request<Adventure>("GET", "/api/table/adventure"),
+  openScene: (index: number) => request("POST", `/api/table/adventure/scenes/${index}/open`, { json: {} }),
   systems: () => request<{ id: string; name: string }[]>("GET", "/api/systems"),
   createCampaign: (json: { name: string; systemId: string; invite?: string }) =>
     request<{ id: string; roomCode: string }>("POST", "/api/campaigns", { json }),

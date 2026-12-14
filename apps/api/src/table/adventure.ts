@@ -8,6 +8,8 @@ import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from "fas
 import type { Db } from "../db/db.js";
 import { type Importer, ImporterError } from "../imports/client.js";
 import type { Viewer } from "../session/project.js";
+import type { Sessions } from "../session/service.js";
+import type { SessionEvent, SessionState } from "../session/state.js";
 
 type Adventure = ImporterApi["schemas"]["Adventure"];
 
@@ -16,7 +18,8 @@ export interface AdventureOptions {
   importer: Importer;
   dataDir: string;
   guard: preHandlerHookHandler;
-  member: (request: FastifyRequest) => Promise<{ campaignId: string; viewer: Viewer } | null>;
+  member: (request: FastifyRequest) => Promise<{ sessionId: string; campaignId: string; viewer: Viewer } | null>;
+  sessions: Sessions;
   definitionOf: (campaignId: string) => Promise<SystemDefinition>;
 }
 
@@ -31,8 +34,52 @@ const counts = ({ scenes }: Adventure) => ({
   facts: scenes.reduce((sum, scene) => sum + scene.facts.length, 0),
 });
 
+const MAX_NAME = 120;
+const MAX_FACT = 4000;
+const MAX_COUNT = 50;
+
+function setUp(
+  scene: Adventure["scenes"][number],
+  source: string,
+  state: SessionState,
+  definition: SystemDefinition,
+): SessionEvent[] {
+  const there = Object.entries(state.scenes).find(([, held]) => held.source === source);
+  if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0] }];
+
+  const name = scene.title.trim().slice(0, MAX_NAME) || `Page ${scene.page}`;
+  const notes = scene.text.trim().slice(0, MAX_FACT);
+  const events: SessionEvent[] = [
+    { type: "scene-added", id: crypto.randomUUID(), name, source, ...(notes ? { notes } : {}) },
+  ];
+  for (const npc of scene.npcs) {
+    const label = npc.name.trim().slice(0, MAX_NAME);
+    const known = definition.entities.find((e) => e.label.toLowerCase() === label.toLowerCase());
+    const pools = Object.entries(known?.pools ?? {}).filter(([, pool]) => pool.max);
+    const count = Math.max(1, Math.min(MAX_COUNT, Math.floor(npc.count ?? 1)));
+    for (let i = 0; label && i < count; i++) {
+      events.push({
+        type: "npc-added",
+        id: crypto.randomUUID(),
+        label: count === 1 ? label : `${label} ${i + 1}`,
+        listed: false,
+        pools: Object.fromEntries(pools.map(([id, pool]) => [id, { value: 0, max: pool.max }])),
+      });
+    }
+  }
+  // Facts outlive a removed scene, so one already prepared is not written twice.
+  const written = new Set(Object.values(state.facts).map((fact) => fact.text));
+  for (const fact of scene.facts) {
+    const text = [fact.title.trim(), fact.text.trim()].filter(Boolean).join(": ").slice(0, MAX_FACT);
+    if (!text || written.has(text)) continue;
+    written.add(text);
+    events.push({ type: "fact-added", id: crypto.randomUUID(), text, to: [] });
+  }
+  return events;
+}
+
 export async function registerAdventureRoutes(app: FastifyInstance, options: AdventureOptions): Promise<void> {
-  const { db, importer, dataDir, guard, member, definitionOf } = options;
+  const { db, importer, dataDir, guard, member, definitionOf, sessions } = options;
   await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 4 } });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ImporterError) {
@@ -96,6 +143,25 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
     async (request, reply) => {
       const gone = await db.query("DELETE FROM adventures WHERE campaign_id = $1 RETURNING 1", [request.params.id]);
       return reply.code(gone.rows.length ? 204 : 404).send();
+    },
+  );
+
+  /**
+   * Puts a scene on the table in one step: its threats unseen, its facts told to nobody. A scene set
+   * up before is only switched to.
+   */
+  app.post<{ Params: { index: number } }>(
+    "/api/table/adventure/scenes/:index/open",
+    { schema: { params: { type: "object", properties: { index: { type: "integer", minimum: 0 } } } } },
+    async (request, reply) => {
+      const who = await member(request);
+      const adventure = who?.viewer.kind === "gm" ? await stored(who.campaignId) : null;
+      const scene = adventure?.scenes[request.params.index];
+      if (!who || !scene) return reply.code(404).send({ error: "Not found." });
+      const definition = await definitionOf(who.campaignId);
+      const source = `adventure:${request.params.index}`;
+      await sessions.prepare(who.sessionId, (state) => setUp(scene, source, state, definition));
+      return reply.code(204).send();
     },
   );
 

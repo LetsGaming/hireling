@@ -15,7 +15,7 @@ const { adventure, problem, load } = useAdventure();
 
 const items = computed(() =>
   (adventure.value?.scenes ?? []).map((scene, index) => {
-    const found = setUp(scene, store.view?.scenes ?? []);
+    const found = setUp(index, store.view?.scenes ?? []);
     return {
       id: String(index),
       label: sceneName(scene),

@@ -11,6 +11,7 @@ import { testDb } from "./helpers.js";
 import { definition } from "./session-fixtures.js";
 
 let app: FastifyInstance;
+let db: Awaited<ReturnType<typeof testDb>>;
 let dataDir: string;
 let admin: string;
 
@@ -37,7 +38,7 @@ const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: object, 
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
 beforeEach(async () => {
-  const db = await testDb();
+  db = await testDb();
   dataDir = await mkdtemp(join(tmpdir(), "hireling-adventure-"));
   const importer = { adventure: async () => adventure, adventureProfiles: async () => [] } as unknown as Importer;
   app = await buildApp({ db, imports: { importer, dataDir } });
@@ -74,4 +75,24 @@ test("the uploader learns only counts; the GM reads it, a player is told there i
 
   expect((await call("DELETE", `/api/admin/campaigns/${id}/adventure`)).statusCode).toBe(204);
   expect((await call("GET", "/api/table/adventure", undefined, gm)).statusCode).toBe(404);
+});
+
+test("the server sets a scene up in one step, once, and only for the GM", async () => {
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const { id, roomCode } = created.json() as { id: string; roomCode: string };
+  await upload(id, "%PDF-1.7 test");
+  const gm = cookieOf(created);
+  await call("POST", "/api/table/claim", { playerName: "g", gm: true }, gm);
+  const player = cookieOf(await call("POST", "/api/join", { roomCode }, ""));
+  await call("POST", "/api/table/claim", { playerName: "p", newCharacter: { name: "Ash", pools: { "hit-points": 8 } } }, player);
+
+  const open = (cookie: string, index = 0) => call("POST", `/api/table/adventure/scenes/${index}/open`, {}, cookie);
+  expect((await open(player)).statusCode).toBe(404);
+  expect((await open(gm, 7)).statusCode).toBe(404);
+  const [first, second] = await Promise.all([open(gm), open(gm)]);
+  expect([first.statusCode, second.statusCode]).toEqual([204, 204]);
+  const added = await db.query<{ type: string }>(
+    "SELECT type FROM events WHERE type IN ('scene-added', 'npc-added', 'fact-added') ORDER BY position",
+  );
+  expect(added.rows.map((r) => r.type)).toEqual(["scene-added", "npc-added", "npc-added", "fact-added"]);
 });

@@ -57,6 +57,7 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
         ...imports,
         guard: requireAdmin(auth),
         member,
+        sessions,
         definitionOf: (id) => tables.definitionFor(id),
       }),
     );
