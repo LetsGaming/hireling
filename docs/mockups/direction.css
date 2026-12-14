@@ -257,3 +257,95 @@ h1 a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;g
 .strip{flex-wrap:wrap}
 h1 a{min-height:2.75rem;margin-block:-7px;position:relative;z-index:1}
 .about{display:flex;flex-direction:column;gap:2px}
+
+/* Header: back, title, search, menu */
+header{position:relative;gap:8px}
+header h1{overflow-wrap:anywhere}
+.sub .status{margin-left:6px}
+.head-btn{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:3.5rem;min-height:3rem;padding:2px 4px;border:1px solid var(--rule-strong);border-radius:8px;color:var(--ink);font-size:1rem;line-height:1.1;text-decoration:none;cursor:pointer;background:var(--paper-raised)}
+.menu{flex:none}
+.menu summary{list-style:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu[open] summary{border-color:var(--ink);border-width:2px}
+.menu-list{position:absolute;right:12px;top:calc(100% - 4px);z-index:20;width:min(18rem,calc(100% - 24px));background:var(--paper-raised);border:2px solid var(--rule-strong);border-radius:8px;box-shadow:0 8px 24px rgba(8,4,2,.5)}
+.menu-list li+li{border-top:1px solid var(--rule)}
+.menu-list a{display:flex;align-items:center;gap:10px;min-height:3.25rem;padding:0 14px;color:var(--ink);text-decoration:none}
+.menu-list .mock a{color:var(--soot);border-top:3px double var(--rule)}
+
+a.chip{color:var(--ink);text-decoration:none}
+.pool-name a{min-height:3rem}
+.dock-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dock-pair .btn{padding-inline:8px}
+.dock-pair .dock-note{line-height:1.2}
+.lead{margin-top:14px}
+.gap-top{margin-top:16px}
+.stack{display:grid;gap:8px;margin-top:12px}
+a.choice{color:var(--ink);text-decoration:none}
+.choice.next{border-color:var(--lantern);border-width:3px}
+.field textarea{min-height:6rem;width:100%;padding:8px 10px;font:inherit;color:var(--ink);background:var(--paper-sunken);border:2px solid var(--rule-strong);border-radius:8px;resize:vertical}
+.field small{font-size:1rem}
+.searchbox input{font-size:1.1875rem}
+[hidden]{display:none!important}
+
+.card-panel{margin-top:14px;padding:14px;background:var(--paper-raised);border:1px solid var(--rule-strong);border-radius:2px}
+.card-panel h2{margin:0 0 4px}
+.card-panel .stack{margin-top:10px}
+
+/* Checklist */
+.todo{margin-top:12px;counter-reset:none}
+.todo>li{display:grid;grid-template-columns:2rem 1fr;gap:4px 10px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.todo h2{margin:0}
+.todo .mark{display:grid;place-items:center;width:2rem;height:2rem;border:2px solid var(--rule-strong);border-radius:999px;font-weight:700}
+.todo .is-done .mark{color:var(--ok);border-color:var(--ok)}
+.todo .is-next .mark{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.todo>li>div>.btn{margin-top:8px;width:100%}
+.todo .link{padding:0}
+
+.code{margin-top:12px;padding:14px;text-align:center;font:700 2rem/1.2 Alegreya,Georgia,serif;letter-spacing:.08em;background:var(--paper-sunken);border:2px dashed var(--rule-strong);border-radius:8px;overflow-wrap:anywhere}
+.howto{margin:8px 0 0;padding-left:1.4rem}
+.howto li{margin-bottom:6px}
+
+/* Rules */
+.hit-row .row-main{flex:1 1 100%}
+.hit-row{gap:0}
+.hit-text{flex:1 1 100%;color:var(--soot);line-height:1.35}
+.prose a{display:inline;padding:2px 0}
+.crumb{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.crumb a{display:inline-flex;align-items:center;gap:4px;min-height:3rem}
+.book-page{margin-top:12px;padding:20px 18px;background:var(--paper-raised);border:1px solid var(--rule);border-radius:2px;font:400 1.0625rem/1.6 Alegreya,Georgia,serif}
+.book-page p{margin-bottom:10px}
+.book-page .folio{text-align:center;color:var(--soot);margin:16px 0 0}
+.flag{display:inline-flex;align-items:center;gap:5px}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:10px}
+.steps a{display:grid;place-items:center;min-height:3rem;border:2px solid var(--rule-strong);border-radius:8px;color:var(--ink);text-decoration:none;font-weight:700}
+.steps a[aria-current="step"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pair-btns{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.counter{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:3.75rem;border-bottom:1px solid var(--rule)}
+.counter>span:first-child{flex:1;min-width:0;font-weight:700}
+.counter input{width:4rem;min-height:3rem;text-align:center;font-size:1.1875rem;color:var(--ink);background:var(--paper-sunken);border:2px solid var(--rule-strong);border-radius:8px}
+.counter .info{display:grid;place-items:center;min-width:3rem;min-height:3rem;color:var(--ink)}
+.check{display:flex;align-items:center;gap:12px;min-height:3.75rem;padding:6px 0;flex:1;min-width:0}
+.check input{width:1.75rem;height:1.75rem;flex:none;margin:0;accent-color:var(--ink)}
+.check span{display:flex;flex-direction:column;line-height:1.3}
+.picks>li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule)}
+
+/* Sessions and journal */
+.timeline .entry{gap:4px 12px}
+.timeline .entry>div{flex:1 1 9rem}
+.entry.note-entry p:first-child{font:400 1.1875rem/1.45 Alegreya,Georgia,serif}
+
+.gm-screen .gm-cols{display:grid;gap:0}
+.scene-card .row-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.scene-card .btn{min-height:3rem}
+.gm-screen .npc{border-bottom:1px solid var(--rule)}
+.gm-screen .hit .btn{flex:1 1 100%}
+.gm-screen .compact .box{width:18px;height:18px}
+@media (min-width:54em){.gm-screen.phone .screen{max-width:66rem}.gm-screen .gm-cols{grid-template-columns:minmax(0,1fr) minmax(0,24rem);gap:24px;align-items:start}}
+.max-in{width:4.5rem;min-height:3rem;flex:none;text-align:center;font-size:1.1875rem;color:var(--ink);background:var(--paper-sunken);border:2px solid var(--rule-strong);border-radius:8px}
+a.card{color:var(--ink);text-decoration:none}
+.entry a{display:inline-block;padding:15px 0;margin:-15px 0}
+.todo>li>div>.link{margin-right:20px}
+.timeline .entry>div{flex:1 1 calc(100% - 3rem - 12px)}
+.timeline .entry>.tag{margin-left:calc(3rem + 12px)}
