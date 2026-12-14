@@ -432,8 +432,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       }
 
       await db.transaction(async (tx) => {
-        // A code was made for the seat as it was held until now.
-        if (claim.gm) await tx.query("DELETE FROM gm_handovers WHERE campaign_id = $1", [device.campaignId]);
+        // A code was made for the GM seat as it was held until now: taking it or leaving it ends that.
+        await tx.query(
+          `DELETE FROM gm_handovers WHERE campaign_id = $1 AND ($2 OR EXISTS (
+             SELECT 1 FROM devices d JOIN seats s ON s.id = d.seat_id WHERE d.token_hash = $3 AND s.kind = 'gm'))`,
+          [device.campaignId, claim.gm === true, device.tokenHash],
+        );
         // One device per seat: whoever held it before is signed out of it.
         await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seatId]);
         await tx.query("UPDATE devices SET seat_id = $2 WHERE token_hash = $1", [device.tokenHash, seatId]);

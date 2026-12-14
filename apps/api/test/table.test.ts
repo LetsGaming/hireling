@@ -390,3 +390,11 @@ test("a handover code dies when the GM seat is taken or left", async () => {
   await claim(owner, { gm: true });
   expect((await claim(other, { gm: true, code: again })).statusCode).toBe(403);
 });
+
+test("a handover code dies when its GM moves to a character", async () => {
+  const { owner, roomCode } = await campaign();
+  await claim(owner, { gm: true });
+  const code = (await post("/api/table/gm/handover", {}, owner)).json().code as string;
+  await claim(owner, newCharacter("Ash"));
+  expect((await claim(await join(roomCode), { gm: true, code })).statusCode).toBe(403);
+});
