@@ -17,6 +17,7 @@ import { registerPortraitUpload } from "./characters/portrait.js";
 import { registerAssetRoutes } from "./table/assets.js";
 import { registerAdventureRoutes } from "./table/adventure.js";
 import { registerDocumentRoutes } from "./table/documents.js";
+import { registerSystemRoutes } from "./systems/routes.js";
 
 export interface AppOptions {
   db: Db;
@@ -38,6 +39,7 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
   });
   const auth = createAdminAuth(db);
   registerAdminRoutes(app, auth, secureCookies);
+  await app.register(async (scope) => registerSystemRoutes(scope, { db, guard: requireAdmin(auth) }));
 
   const sessions = createSessions(db);
   const tables = createTables(db, sessions);

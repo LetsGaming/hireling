@@ -22,11 +22,15 @@ const FILE_NAME = "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-
 
 const LONG = "A very long name that an importer can produce from a heading that runs over two lines";
 
+const NOTICE =
+  "This work includes material from a document by its publisher, available at https://example.com/a-long-address/that-does-not-wrap-by-itself/at-all. It is licensed under an open licence.";
+
 const CAMPAIGN = {
   name: LONG,
   roomCode: "ABC234",
   systemId: "synthetic",
   system: "Synthetic system with a long name",
+  attribution: NOTICE,
   version: 1,
   setting: { open: false, known: true, book: false },
   latest: 2,
@@ -85,6 +89,12 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
       return reply([
         { id: "d1", kind: "setting", name: "Supercalifragilisticexpialidocious".repeat(2).slice(0, 60), sections: 165 },
         { id: "d2", kind: "variant", name: "House rules", sections: 3 },
+      ]);
+    }
+    if (path === "systems/bundled") {
+      return reply([
+        { id: "open", name: LONG, attribution: NOTICE, installed: false },
+        { id: "other", name: "Another game", installed: true },
       ]);
     }
     if (path === "invites") return reply({ invite: "K7M2Q9XDAB" });

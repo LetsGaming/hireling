@@ -192,7 +192,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return rest;
     };
     return {
-      system: { id: definition.system.id, name: definition.system.name },
+      system: {
+        id: definition.system.id,
+        name: definition.system.name,
+        ...(definition.system.attribution !== undefined ? { attribution: definition.system.attribution } : {}),
+      },
       attributes: definition.attributes.map(linked),
       skills: definition.skills.map(named).map(linked),
       abilities: open(definition.abilities).map(named).map(linked),
@@ -221,9 +225,14 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   return {
-    /** The installed systems, by name. */
-    async systems(): Promise<{ id: string; name: string }[]> {
-      return (await db.query<{ id: string; name: string }>("SELECT id, name FROM systems ORDER BY name")).rows;
+    /** The installed systems, by name, with the notice the newest version of each carries. */
+    async systems(): Promise<{ id: string; name: string; attribution?: string }[]> {
+      const { rows } = await db.query<{ id: string; name: string; attribution: string | null }>(
+        `SELECT id, name, (SELECT body->'system'->>'attribution' FROM definitions d
+           WHERE d.system_id = s.id ORDER BY version DESC LIMIT 1) AS attribution
+         FROM systems s ORDER BY name`,
+      );
+      return rows.map(({ attribution, ...system }) => ({ ...system, ...(attribution ? { attribution } : {}) }));
     },
 
     /** The whole definition of a campaign, for the server's own use. */

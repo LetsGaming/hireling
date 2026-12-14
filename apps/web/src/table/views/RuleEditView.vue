@@ -394,7 +394,7 @@ const remove = () =>
   gap: var(--space-1);
 }
 .field-problem {
-  color: var(--wound);
+  color: var(--harm);
 }
 .confirm-step {
   display: flex;

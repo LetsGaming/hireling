@@ -10,6 +10,7 @@ import ProgressView from "./admin/views/ProgressView.vue";
 import ReviewView from "./admin/views/ReviewView.vue";
 import SetupView from "./admin/views/SetupView.vue";
 import SignInView from "./admin/views/SignInView.vue";
+import SystemsView from "./admin/views/SystemsView.vue";
 import UnreachableView from "./admin/views/UnreachableView.vue";
 import AdventureSceneView from "./table/views/AdventureSceneView.vue";
 import AdventureView from "./table/views/AdventureView.vue";
@@ -81,6 +82,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in", title: "Admin sign-in" } },
       { path: "/admin/unreachable", name: "unreachable", component: UnreachableView, meta: { title: "Server not reachable" } },
       { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin", title: "Add a rulebook" } },
+      { path: "/admin/systems", name: "systems", component: SystemsView, meta: { gate: "admin", title: "Add without a book" } },
       { path: "/admin/characters", name: "characters", component: CharactersView, meta: { gate: "admin", title: "Import character sheets" } },
       { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin", title: "Reading the book" } },
       { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the book" } },

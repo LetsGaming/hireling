@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import LicenceNotice from "../../components/LicenceNotice.vue";
 import JoinCode from "../../table/JoinCode.vue";
 import JoinSteps from "../../table/JoinSteps.vue";
 import AdminScreen from "../AdminScreen.vue";
@@ -186,6 +187,7 @@ async function remove() {
         <p v-else>
           Uses the newest saved version of {{ campaign.system }}.
         </p>
+        <LicenceNotice :text="campaign.attribution ?? undefined" />
         <template v-if="!campaign.setting.open">
           <p>
             The setting chapter is closed to players: they cannot search, open or follow links to it. The GM still reads

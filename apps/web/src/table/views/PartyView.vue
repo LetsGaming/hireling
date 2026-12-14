@@ -250,7 +250,7 @@ const subtitle = computed(() => {
   align-items: flex-start;
 }
 .tone-role-harm {
-  color: var(--wound);
+  color: var(--harm);
 }
 .tone-role-own {
   color: var(--resource);

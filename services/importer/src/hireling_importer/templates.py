@@ -1,4 +1,4 @@
-"""Entry templates of a book: talents, archetype cards and statblocks."""
+"""Entry templates of a book: abilities, cards of ready-made characters and statblocks."""
 
 import re
 from collections.abc import Iterable, Sequence
@@ -28,8 +28,8 @@ class Terms:
     """Slug of the name to id."""
 
 
-def talents(entries: Iterable[Entry], profile: Profile) -> list[Found]:
-    rule = profile.templates.talent
+def abilities(entries: Iterable[Entry], profile: Profile) -> list[Found]:
+    rule = profile.templates.ability
     if rule is None:
         return []
     found, ids = [], Ids()
@@ -79,12 +79,12 @@ def _keywords(text: str, known: dict[str, str]) -> tuple[list[str], int]:
     return ids, unknown
 
 
-def archetypes(entries: Iterable[Entry], profile: Profile, terms: Terms) -> list[Found]:
-    """Each archetype gives an entity with its attributes and keywords, and its special ability."""
-    rule = profile.templates.archetype
+def presets(entries: Iterable[Entry], profile: Profile, terms: Terms) -> list[Found]:
+    """Each preset card gives an entity with its attributes and keywords, and its special ability."""
+    rule = profile.templates.preset
     if rule is None:
         return []
-    labels = next(f.labels for f in profile.formats if f.kind == "archetype")
+    labels = next(f.labels for f in profile.formats if f.kind == rule.format)
     attribute_ids = {a["label"].casefold(): a["id"] for a in terms.attributes}
     found: list[Found] = []
     entity_ids, ability_ids = Ids(), Ids()

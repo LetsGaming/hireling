@@ -25,9 +25,12 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
       version: number;
       latest: number;
       settingClosed: boolean;
+      attribution: string | null;
     }>(
       `SELECT c.name, c.room_code AS "roomCode", c.system_id AS "systemId", s.name AS system, c.definition_version AS version,
          c.setting_closed AS "settingClosed",
+         (SELECT body->'system'->>'attribution' FROM definitions d
+           WHERE d.system_id = c.system_id AND d.version = c.definition_version) AS attribution,
          (SELECT MAX(version) FROM definitions d WHERE d.system_id = c.system_id) AS latest
        FROM campaigns c JOIN systems s ON s.id = c.system_id WHERE c.id = $1`,
       [id],

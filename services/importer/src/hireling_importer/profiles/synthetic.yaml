@@ -57,9 +57,10 @@ pool_rules:
   Vigour: { scope: entity, role: harm, mark: slash, value_word: lost, reset: rest }
   Daze: { scope: entity, role: harm, mark: cross, value_word: taken, reset: rest }
 templates:
-  talent:
+  ability:
     requires: ["Effect:"]
-  archetype:
+  preset:
+    format: archetype
     entity_type: { id: archetype, label: Archetype }
     ability: "ARCHETYPE ABILITY:"
     attributes: "ATTRIBUTES:"

@@ -150,7 +150,10 @@ def test_validation_finds_broken_definitions(definition, name: str, change) -> N
 def test_members_can_be_the_sections_below_a_heading(book, profile) -> None:
     anchor = Anchor(list="conditions", pages=(1, 2), heading="Dread Tests")
     changed = profile.model_copy(update={"vocabulary": [anchor]})
-    assert [f.id for f in vocabulary(segment(book, profile), changed)] == ["holding-nerve", "crowds-boxout"]
+    assert [f.id for f in vocabulary(book, segment(book, profile), changed)] == [
+        "holding-nerve",
+        "crowds-boxout",
+    ]
 
 
 PROFILES = Path(__file__).resolve().parents[1] / "src/hireling_importer/profiles"

@@ -24,7 +24,7 @@ sheet:
       label: FAITH
       label_box: [800, 665, 885, 685]
       optional: true
-  talents: [625, 394, 940, 496]
+  ability_names: [625, 394, 940, 496]
   items:
     - [328, 512, 445, 588]
     - [328, 602, 520, 697]

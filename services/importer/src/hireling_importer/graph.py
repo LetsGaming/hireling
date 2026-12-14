@@ -8,6 +8,8 @@ from .glossary import Term
 from .profile import Profile
 from .segment import Entry, normalise
 
+_TAG = re.compile(r"\s*\[[^\]]*\]$")
+
 
 @dataclass
 class Node:
@@ -33,7 +35,10 @@ class Mentions:
             self.terms.setdefault(name.casefold(), Term(name))
         self.titles: dict[str, list[Node]] = {}
         for node in nodes:
-            self.titles.setdefault(normalise(node.title), []).append(node)
+            # A heading may carry the family it belongs to in square brackets; text mentions the name alone.
+            for title in {node.title, _TAG.sub("", node.title)}:
+                if normalise(title):
+                    self.titles.setdefault(normalise(title), []).append(node)
         # Longest first, so that a term inside a longer one does not win.
         alternatives = "|".join(
             re.escape(term) for term in sorted(self.terms, key=len, reverse=True) if len(term) > 1

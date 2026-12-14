@@ -25,7 +25,7 @@ Every colour means one kind of thing, in both themes. A colour is never used out
 | Token | Means | Shape or mark | Seen as |
 | --- | --- | --- | --- |
 | `lantern`, `lantern-ink` | What you can do next | Filled button, underlined link | Primary action, links, focus ring |
-| `wound` | Harm | Square with a slash or a cross | Damage boxes, destructive actions |
+| `harm` | Harm | Square with a slash or a cross | Damage boxes, destructive actions |
 | `resource` | Your own spendable pools | Filled square | Own pool boxes, the spend prompt |
 | `party` | Shared by the party | Round pip | Party pools, shared notes, the party tally |
 | `gm` | GM only | Diamond | Seal on hidden values and GM-only content, the GM's pool |

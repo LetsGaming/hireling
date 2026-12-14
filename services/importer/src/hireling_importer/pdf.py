@@ -49,16 +49,35 @@ def open_pdf(path: Path | str) -> Document:
     return pymupdf.open(path)
 
 
+# Some fonts declare a box many times the height of their letters. Lines of such a font then overlap
+# their neighbours and lose their order.
+_TALLEST = 2
+
+
+def _height(span: dict) -> tuple[float, float]:
+    """Top and bottom of a span, taken from its baseline where the font's own box is no use."""
+    top, bottom = span["bbox"][1], span["bbox"][3]
+    if bottom - top <= _TALLEST * span["size"]:
+        return top, bottom
+    baseline = span["origin"][1]
+    return baseline - 0.8 * span["size"], baseline + 0.2 * span["size"]
+
+
+def _box(span: dict) -> BBox:
+    top, bottom = _height(span)
+    return span["bbox"][0], top, span["bbox"][2], bottom
+
+
 def read_lines(document: Document, number: int) -> tuple[Line, ...]:
     """`number` is the 1-based PDF page."""
     lines = []
     for block in document[number - 1].get_text("dict", flags=_TEXT_FLAGS)["blocks"]:
         for raw in block.get("lines", []):
             spans = tuple(
-                Span(s["text"], s["font"], s["size"], s["color"], tuple(s["bbox"]), number)
-                for s in raw["spans"]
+                Span(s["text"], s["font"], s["size"], s["color"], _box(s), number) for s in raw["spans"]
             )
-            line = Line(spans, tuple(raw["bbox"]))
+            tops, bottoms = zip(*(_height(s) for s in raw["spans"]), strict=True)
+            line = Line(spans, (raw["bbox"][0], min(tops), raw["bbox"][2], max(bottoms)))
             if line.text:
                 lines.append(line)
     return tuple(lines)

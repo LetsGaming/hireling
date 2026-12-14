@@ -1,4 +1,4 @@
 {
   "comment": "Words that belong to one game. They may appear in definitions, profiles and fixtures, never in engine, API or interface code.",
-  "terms": ["wrath", "glory", "corruption", "shock", "ruin", "faith", "soulbound", "emberdeep", "warden", "lampborn", "vigour", "daze", "dread test", "saving throw", "spell slot", "hit points"]
+  "terms": ["wrath", "glory", "corruption", "shock", "ruin", "faith", "soulbound", "emberdeep", "warden", "lampborn", "vigour", "daze", "dread test", "saving throw", "spell slot", "hit points", "wounds?", "talents?", "archetypes?", "wargear", "psychic", "bestiary", "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma", "proficiency", "heroic inspiration", "hit dice", "hit point dice", "ability check", "attack roll", "death saving", "armor class", "cantrips?", "short rest", "long rest", "exhaustion"]
 }

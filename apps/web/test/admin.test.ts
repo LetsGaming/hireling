@@ -493,6 +493,50 @@ describe("progress", () => {
   });
 });
 
+describe("adding without a book", () => {
+  const listed = (installed: boolean) => ({
+    body: [{ id: "open", name: "Open game", attribution: "Text by someone, CC-BY-4.0.", installed }],
+  });
+  const choose = async (app: VueWrapper, content: string) => {
+    const input = app.get("input[type=file]");
+    Object.defineProperty(input.element, "files", { value: [new File([content], "game.json")], configurable: true });
+    await input.trigger("change");
+    await app.get("form").trigger("submit");
+    await flushPromises();
+  };
+
+  test("installs the game that comes with the app in one tap, with its notice beside it", async () => {
+    let installed = false;
+    const { app } = await open("/admin/systems", {
+      ...signedIn,
+      "GET /api/admin/systems/bundled": () => listed(installed),
+      "POST /api/admin/systems/bundled/open": () => {
+        installed = true;
+        return { status: 201, body: { systemId: "open", version: 1 } };
+      },
+    });
+    expect(app.text()).toContain("Text by someone, CC-BY-4.0.");
+    await click(app, /^Install Open game/);
+    expect(app.get(".notice").text()).toContain("Open game is installed");
+    expect(app.text()).not.toContain("Install Open game");
+  });
+
+  test("sends a chosen file and shows why the server refused it", async () => {
+    const refused = "This is not a valid definition file. skill climb: unknown attributes id.";
+    const { app } = await open("/admin/systems", {
+      ...signedIn,
+      "GET /api/admin/systems/bundled": listed(true),
+      "POST /api/admin/systems": { status: 422, body: { error: refused } },
+    });
+    await choose(app, "not json");
+    expect(app.get(".problem").text()).toContain("not JSON");
+    expect(calls.filter((call) => call.method === "POST")).toEqual([]);
+    await choose(app, `{"system":{}}`);
+    expect(app.get(".problem").text()).toContain(refused);
+    expect(calls.find((call) => call.method === "POST")?.init.body).toBe(`{"system":{}}`);
+  });
+});
+
 describe("checklist", () => {
   test("goes on to Play, not to importing sheets, while no player has joined", async () => {
     const campaign = { name: "The causeway", roomCode: "ABC234", systemId: "emberdeep", system: "Emberdeep", version: 1, latest: 1, setting: { open: true, known: false, book: false }, seats: [], characters: [] };

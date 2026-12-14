@@ -488,7 +488,7 @@ export interface components {
         JobStatus: "queued" | "running" | "done" | "failed";
         /**
          * NameMatch
-         * @description One talent or item name of a sheet. Holds names only, so it can be shown to whoever imports.
+         * @description One ability or item name of a sheet. Holds names only, so it can be shown to whoever imports.
          */
         NameMatch: {
             /** Confidence */

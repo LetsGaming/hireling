@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import LicenceNotice from "../../components/LicenceNotice.vue";
 import RuleMarks from "../RuleMarks.vue";
 import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
@@ -207,6 +208,7 @@ async function toggle() {
       >
         <AppIcon name="book" />Open book page {{ entry.page }}
       </a>
+      <LicenceNotice :text="store.definition?.system.attribution" />
     </article>
 
     <template

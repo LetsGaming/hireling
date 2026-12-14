@@ -1,0 +1,63 @@
+id: srd-5-2-1
+name: System Reference Document 5.2.1
+# The wording the document asks for. It travels with every definition read from it.
+attribution: >-
+  This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the
+  Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
+  Commons Attribution 4.0 International License, available at
+  https://creativecommons.org/licenses/by/4.0/legalcode.
+layout:
+  bottom: 735
+  right: 560
+  furniture:
+    - { font: GillSans, size: 11 }
+headings:
+  - { font: GillSans-SemiBold, size: 26, level: 1 }
+  - { font: GillSans-SemiBold, size: 18, level: 2 }
+  - { font: GillSans-SemiBold, size: 14.8, level: 3 }
+  - { font: GillSans-SemiBold, size: 14, level: 3 }
+  - { font: GillSans-SemiBold, size: 12, level: 4 }
+box_headings:
+  - { font: GillSans-Bold-SC700, size: 11 }
+bookmark_min_size: 11
+# The legal page with the attribution.
+player_pages: [[1, 1]]
+chapters:
+  - { number: 1, title: Playing the Game, pages: [5, 18], audience: player }
+  - { number: 2, title: Character Creation, pages: [19, 27], audience: player }
+  - { number: 3, title: Classes, pages: [28, 81], audience: player }
+  - { number: 4, title: Character Origins, pages: [82, 85], audience: player }
+  - { number: 5, title: Feats, pages: [86, 87], audience: player }
+  - { number: 6, title: Equipment, pages: [88, 102], audience: player }
+  - { number: 7, title: Spells, pages: [103, 175], audience: player }
+  - { number: 8, title: Rules Glossary, pages: [176, 191], audience: player }
+  - { number: 9, title: Gameplay Toolbox, pages: [192, 203], audience: gm }
+  - { number: 10, title: Magic Items, pages: [204, 253], audience: gm }
+  - { number: 11, title: Monsters, pages: [254, 364], audience: gm }
+terms:
+  capitalized: true
+  page_reference: '\(p\.\s?(\d+)\)'
+vocabulary:
+  - { list: attributes, pages: [5, 5], columns: { label: Ability } }
+  - { list: skills, pages: [9, 9], columns: { label: Skill, attribute: Ability } }
+  - { list: conditions, pages: [176, 191], title: '^(?P<label>.+?) \[Condition\]$' }
+  - { list: pools, pages: [5, 18], names: [Hit Points, Heroic Inspiration] }
+  - { list: pools, pages: [104, 106], names: [Spell Slots] }
+  - { list: pools, pages: [176, 191], names: [Hit Point Dice] }
+  - { list: testCategories, pages: [5, 18], names: [Ability Check, Saving Throw, Attack Roll] }
+pool_rules:
+  Hit Points: { scope: entity, role: harm, mark: slash, value_word: lost, reset: rest }
+  Hit Point Dice: { scope: entity, role: own, value_word: left, reset: rest }
+  Spell Slots: { scope: entity, role: own, value_word: left, reset: rest }
+  Heroic Inspiration: { scope: entity, role: own, value_word: held, max: 1, start: empty, reset: none }
+test_rules:
+  Ability Check: { picks_skill: true }
+edge_patterns:
+  - { type: prerequisite, before: '^Prerequisite:[^.]*$' }
+  - { type: triggers, before: '(?i)\b(when|whenever|each time|if) you [^.;:]{0,40}$' }
+card_fields:
+  - { id: portrait, label: Portrait, kind: image }
+  - { id: class, label: Class, kind: text }
+  - { id: species, label: Species, kind: text }
+  - { id: background, label: Background, kind: text }
+  - { id: introduction, label: Introduction, kind: intro }

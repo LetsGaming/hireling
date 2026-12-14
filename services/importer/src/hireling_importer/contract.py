@@ -106,7 +106,7 @@ class Suggestion(Contract):
 
 
 class NameMatch(Contract):
-    """One talent or item name of a sheet. Holds names only, so it can be shown to whoever imports."""
+    """One ability or item name of a sheet. Holds names only, so it can be shown to whoever imports."""
 
     kind: Literal["ability", "item"]
     index: int = Field(description="Position in `data.abilities` or `data.items`.")

@@ -2,6 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import LicenceNotice from "../../components/LicenceNotice.vue";
 import RuleMarks from "../RuleMarks.vue";
 import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
@@ -223,6 +224,8 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
         />
       </section>
     </template>
+
+    <LicenceNotice :text="store.definition?.system.attribution" />
 
     <template
       v-if="gm && !missing && !offline"

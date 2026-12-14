@@ -27,6 +27,6 @@ A glance of about one second must answer: how hurt am I, what can I spend, what 
 
 - Nothing specific to one game lives in code. Labels, pools, tests and card fields come from the system definition. `pnpm check:repo` enforces this.
 - No LLM and no machine-learning model in the product.
-- No publisher content: no rulebook PDFs, page text, extracted definitions, screenshots or names from published books. Tests use `fixtures/`.
+- No publisher content: no rulebook PDFs, page text, extracted definitions, screenshots or names from published books. The exception is content under an open licence, with its attribution in the file and in `NOTICE`, such as `apps/api/definitions/`. Tests use `fixtures/`.
 - Each colour means one kind of thing and never carries meaning alone. See the design system.
 - Commits follow Conventional Commits without scope: `type: lowercase imperative summary`.

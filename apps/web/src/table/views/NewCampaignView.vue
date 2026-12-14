@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import { adminApi } from "../../admin/api";
 import AppIcon from "../../components/AppIcon.vue";
+import LicenceNotice from "../../components/LicenceNotice.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import JoinCode from "../JoinCode.vue";
 import JoinSteps from "../JoinSteps.vue";
@@ -20,10 +21,11 @@ const router = useRouter();
 const fromAdmin = useRoute().query["from"] === "admin";
 /** Only decides what is offered first; a campaign can gain or lose a GM at any time. */
 const way = ref<(typeof WAYS)[number]["id"]>("alone");
-const systems = ref<{ id: string; name: string }[] | null>(null);
+const systems = ref<{ id: string; name: string; attribution?: string }[] | null>(null);
 const signedIn = ref(false);
 const name = ref("");
 const system = ref("");
+const notice = computed(() => systems.value?.find((item) => item.id === system.value)?.attribution);
 const invite = ref("");
 const problem = ref("");
 const busy = ref(false);
@@ -202,6 +204,7 @@ async function create() {
             >{{ item.name }}</option>
           </select>
         </label>
+        <LicenceNotice :text="notice" />
         <fieldset class="ways">
           <legend>How will you play?</legend>
           <label

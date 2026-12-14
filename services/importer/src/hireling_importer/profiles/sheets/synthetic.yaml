@@ -20,7 +20,7 @@ sheet:
     spark: { box: [640, 175, 715, 200] }
     vigour: { box: [700, 232, 750, 262] }
     ember: { box: [830, 688, 880, 712], label: EMBER, label_box: [800, 668, 880, 684], optional: true }
-  talents: [625, 398, 940, 496]
+  ability_names: [625, 398, 940, 496]
   items:
     - [330, 514, 440, 590]
     - [330, 602, 520, 696]

@@ -234,7 +234,16 @@ const RuleEntry = Type.Object(
 
 export const SystemDefinition = Type.Object(
   {
-    system: Type.Object({ id: Id, name: Label, schemaVersion: Type.Literal("0") }, closed),
+    system: Type.Object(
+      {
+        id: Id,
+        name: Label,
+        schemaVersion: Type.Literal("0"),
+        /** The notice the licence of the content asks to be shown with it. */
+        attribution: Type.Optional(Type.String({ minLength: 1, maxLength: 2000 })),
+      },
+      closed,
+    ),
     attributes: Type.Array(Attribute),
     skills: Type.Array(Skill),
     pools: Type.Array(Pool),

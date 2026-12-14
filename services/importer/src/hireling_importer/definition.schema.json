@@ -35,6 +35,11 @@
         "schemaVersion": {
           "type": "string",
           "const": "0"
+        },
+        "attribution": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
         }
       },
       "additionalProperties": false

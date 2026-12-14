@@ -38,6 +38,15 @@ export interface ImportSummary {
 
 export const MAX_BOOK_BYTES = 150 * 1024 * 1024;
 export const MAX_SHEET_BYTES = 50 * 1024 * 1024;
+export const MAX_DEFINITION_BYTES = 10 * 1024 * 1024;
+
+/** A game that ships with the app as a ready-made definition. */
+export interface BundledSystem {
+  id: string;
+  name: string;
+  attribution?: string;
+  installed: boolean;
+}
 
 export interface Campaign {
   id: string;
@@ -51,6 +60,8 @@ export interface CampaignDetail {
   systemId: string;
   /** The rulebook's name. */
   system: string;
+  /** The notice that goes with the campaign's version of the rules. */
+  attribution?: string | null;
   version: number;
   latest: number;
   /** The book's setting chapter: whether players may read it, can be kept from it, and keep a book without it. */
@@ -185,6 +196,9 @@ export const adminApi = {
   signIn: (password: string) => request("POST", "/api/admin/login", { json: { password } }),
   signOut: () => request("POST", "/api/admin/logout"),
   profiles: () => request<Profile[]>("GET", "/api/admin/import/profiles"),
+  bundledSystems: () => request<BundledSystem[]>("GET", "/api/admin/systems/bundled"),
+  installBundled: (id: string) => request("POST", `/api/admin/systems/bundled/${encodeURIComponent(id)}`),
+  uploadDefinition: (definition: unknown) => request("POST", "/api/admin/systems", { json: definition }),
   upload(profile: string, file: File, signal: AbortSignal, progress: (share: number) => void) {
     const form = new FormData();
     // The API reads only the fields that come before the file.

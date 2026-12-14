@@ -55,6 +55,7 @@ onMounted(load);
 function rulebook(): Step {
   const title = "Rulebook";
   const add = { name: "import" };
+  const without = { label: "Try without a book", to: { name: "systems" } };
   const read = imports.value?.find((item) => item.status === "done" && !item.saved);
   const review = read && { label: "Review", to: { name: "review", params: { id: read.id } } };
   if (systems.value.length) {
@@ -64,12 +65,13 @@ function rulebook(): Step {
       done: true,
       text: `${systems.value.join(", ")}, checked and saved.${waiting}`,
       actions: imports.value
-        ? [...(review ? [review] : []), { label: "Add another or review again", to: add }]
-        : [],
+        ? [...(review ? [review] : []), { label: "Add another or review again", to: add }, without]
+        : [without],
     };
   }
   if (!imports.value) {
-    return { title, done: false, text: "This server has no importer, so books cannot be uploaded here.", actions: [] };
+    const text = "This server has no importer, so books cannot be uploaded here.";
+    return { title, done: false, text, actions: [without] };
   }
   if (read && review) {
     return {
@@ -95,7 +97,7 @@ function rulebook(): Step {
     title,
     done: false,
     text: "Upload the PDF you own. Only the books listed on the upload page are supported. It stays on this server.",
-    actions: [{ label: "Upload a rulebook", to: add }],
+    actions: [{ label: "Upload a rulebook", to: add }, without],
   };
 }
 

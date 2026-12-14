@@ -16,7 +16,7 @@ Generated from `tokens.json`. Use the variables from `tokens.css`; themes switch
 | `--lantern` | #fe9601 | #fe9601 | Lantern light: the fill of the primary action and the selected card. Only things you can do next. |
 | `--on-lantern` | #1d1512 | #2a1a12 | Text and icons on a lantern fill. |
 | `--lantern-ink` | #fe9601 | #8a4a00 | Lantern as text or stroke on paper: links and focus rings. |
-| `--wound` | #f34f4f | #8e2c13 | Harm only: damage taken, the stroke through a wound box, destructive actions. A failed test is not harm. |
+| `--harm` | #f34f4f | #8e2c13 | Harm only: damage taken, the stroke through a damage box, destructive actions. A failed test is not harm. |
 | `--resource` | #41b6b1 | #047070 | A character's own spendable pools and the prompt to spend one. |
 | `--party` | #a1c6ff | #1a49e5 | Pewter blue. Anything the whole party shares: shared pools, shared notes, the party tally. |
 | `--gm` | #b662fe | #6b329a | Wax-seal plum. GM-only content and hidden values, wherever they appear, and the GM's own pool. |

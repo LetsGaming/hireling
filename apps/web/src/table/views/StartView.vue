@@ -45,7 +45,7 @@ const resume = computed(() => {
         <ChoiceLink
           to="/admin"
           label="Set up this server"
-          hint="Admin: upload a rulebook, then start playing"
+          hint="Admin: add a rulebook or try without a book"
           next
         />
         <ChoiceLink

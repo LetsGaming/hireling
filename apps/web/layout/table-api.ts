@@ -2,6 +2,9 @@ import type { Command, SessionView } from "@hireling/shared";
 import type { Page } from "@playwright/test";
 import { definition, gmView, lobby, playerView } from "../test/table-data.ts";
 
+const NOTICE =
+  "This work includes material from a document by its publisher, available at https://example.com/a-long-address/that-does-not-wrap-by-itself/at-all. It is licensed under an open licence.";
+
 export interface TableScenario {
   /** A server without a rulebook. */
   fresh?: boolean;
@@ -185,11 +188,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/admin/state") return route.fulfill({ json: { hasAdmin: true, signedIn: false } });
-    if (path === "/api/systems") return route.fulfill({ json: fresh ? [] : [{ id: "demo", name: "Demo system" }] });
+    if (path === "/api/systems") return route.fulfill({ json: fresh ? [] : [{ id: "demo", name: "Demo system", attribution: NOTICE }] });
     if (path === "/api/campaigns") return route.fulfill({ status: 201, json: { id: "c1", roomCode: "ABC234" } });
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
-    if (path === "/api/table/definition") return route.fulfill({ json: definition });
+    if (path === "/api/table/definition") {
+      return route.fulfill({ json: { ...definition, system: { ...definition.system, attribution: NOTICE } } });
+    }
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
     if (path === "/api/table/adventure") {
       return seat === "gm" ? route.fulfill({ json: ADVENTURE }) : route.fulfill({ status: 404, json: { error: "Not found." } });

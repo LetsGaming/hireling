@@ -75,11 +75,12 @@ pool_rules:
 test_rules:
   Skill Test: { picks_skill: true }
 templates:
-  talent:
+  ability:
     requires: ["XP Cost:", "Effect:"]
     unless: ["Activation:"]
     skip_titles: [Talent Name]
-  archetype:
+  preset:
+    format: archetype
     entity_type: { id: archetype, label: Archetype }
     ability: "ARCHETYPE ABILITY:"
     attributes: "ATTRIBUTES:"

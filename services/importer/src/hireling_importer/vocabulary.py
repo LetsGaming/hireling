@@ -4,10 +4,15 @@ import re
 
 from .contract import Confidence
 from .found import Found, Ids, display_name, doubts, slug
+from .pdf import Document, Line, read_lines
 from .profile import Anchor, PoolRule, Profile, TestRule
 from .segment import Entry, normalise
 
 _LISTS = ("attributes", "skills", "pools", "conditions", "testCategories")
+# Points within which two lines share a column or a baseline.
+_ALIGNED = 6
+# A gap of more than this many line heights ends a table.
+_ROW_GAP = 2
 
 
 def _in_pages(entry: Entry, anchor: Anchor) -> bool:
@@ -41,11 +46,78 @@ def _named(entries: list[Entry], anchor: Anchor, name: str) -> Entry | None:
     return next((e for e in found if _in_pages(e, anchor)), found[0] if found else None)
 
 
-def _members(entries: list[Entry], anchor: Anchor) -> list[tuple[str, dict[str, str], Entry | None]]:
+def _column(lines: tuple[Line, ...], header: Line) -> list[Line]:
+    """The cells under a column header, down to the first gap or change of type."""
+    below = sorted(
+        (
+            line
+            for line in lines
+            if abs(line.bbox[0] - header.bbox[0]) < _ALIGNED and line.bbox[1] > header.bbox[1]
+        ),
+        key=lambda line: line.bbox[1],
+    )
+    cells: list[Line] = []
+    for line in below:
+        previous = cells[-1] if cells else header
+        height = previous.bbox[3] - previous.bbox[1]
+        other_type = cells and line.spans[0].font != cells[0].spans[0].font
+        if other_type or line.bbox[1] - previous.bbox[3] > _ROW_GAP * height:
+            break
+        cells.append(line)
+    return cells
+
+
+def _rows(document: Document, anchor: Anchor) -> list[tuple[str, dict[str, str], None]]:
+    wanted = anchor.columns
+    excluded = {normalise(title) for title in anchor.exclude}
+    members: list[tuple[str, dict[str, str], None]] = []
+    for number in range(anchor.pages[0], min(anchor.pages[1], document.page_count) + 1):
+        lines = read_lines(document, number)
+        for header in (line for line in lines if line.text == wanted.label):
+            # The nearest one to the right: another table beside this one may use the same words.
+            other = min(
+                (
+                    line
+                    for line in lines
+                    if line.text == wanted.attribute
+                    and line.bbox[0] > header.bbox[0]
+                    and abs(line.bbox[1] - header.bbox[1]) < _ALIGNED
+                ),
+                key=lambda line: line.bbox[0],
+                default=None,
+            )
+            if wanted.attribute and other is None:
+                continue
+            for cell in _column(lines, header):
+                groups = {}
+                if other:
+                    beside = next(
+                        (
+                            line.text
+                            for line in lines
+                            if abs(line.bbox[0] - other.bbox[0]) < _ALIGNED
+                            and abs(line.bbox[1] - cell.bbox[1]) < _ALIGNED
+                        ),
+                        None,
+                    )
+                    # The second line of a long cell has nothing beside it.
+                    if beside is None:
+                        continue
+                    groups["attribute"] = beside
+                if normalise(cell.text) not in excluded:
+                    members.append((display_name(cell.text), groups, None))
+    return members
+
+
+def _members(
+    document: Document, entries: list[Entry], anchor: Anchor
+) -> list[tuple[str, dict[str, str], Entry | None]]:
     """Label, pattern groups and defining section of every member of one anchor."""
     members: list[tuple[str, dict[str, str], Entry | None]] = []
     excluded = {normalise(title) for title in anchor.exclude}
-    if anchor.title:
+    if anchor.columns:
+        members += _rows(document, anchor)
+    elif anchor.title:
         for entry in entries:
             found = re.match(anchor.title, entry.title)
             if found and _in_pages(entry, anchor) and normalise(entry.title) not in excluded:
@@ -71,26 +143,30 @@ def _pool(rule: PoolRule) -> dict:
     return record | {"reset": rule.reset}
 
 
-def vocabulary(entries: list[Entry], profile: Profile) -> list[Found]:
+def vocabulary(document: Document, entries: list[Entry], profile: Profile) -> list[Found]:
     """Every list except keywords, which come from the glossary."""
     found: list[Found] = []
     ids = {name: Ids() for name in _LISTS}
     seen: set[tuple[str, str]] = set()
-    shorts: dict[str, str] = {}
+    # A book may name a skill's attribute in full or by its short form.
+    attributes: dict[str, str] = {}
     anchors = sorted((a for a in profile.vocabulary if a.list in _LISTS), key=lambda a: _LISTS.index(a.list))
     for anchor in anchors:
-        for label, groups, entry in _members(entries, anchor):
+        for label, groups, entry in _members(document, entries, anchor):
             key = (anchor.list, slug(label))
             if key in seen:
                 continue
             seen.add(key)
             record: dict = {"label": label}
-            reasons = [None if entry else "named in the profile; no section has this name"]
+            unfound = (
+                "read from a table" if anchor.columns else "named in the profile; no section has this name"
+            )
+            reasons = [None if entry else unfound]
             if anchor.list == "attributes":
                 if short := groups.get("short"):
                     record["short"] = short
             elif anchor.list == "skills":
-                attribute = shorts.get((groups.get("attribute") or "").casefold())
+                attribute = attributes.get((groups.get("attribute") or "").casefold())
                 if attribute is None:
                     continue
                 record["attribute"] = attribute
@@ -109,8 +185,10 @@ def vocabulary(entries: list[Entry], profile: Profile) -> list[Found]:
             if entry:
                 record["ruleEntry"] = entry.id
             record = {"id": ids[anchor.list].take(label), **record}
-            if anchor.list == "attributes" and "short" in record:
-                shorts[record["short"].casefold()] = record["id"]
+            if anchor.list == "attributes":
+                attributes[record["label"].casefold()] = record["id"]
+                if "short" in record:
+                    attributes[record["short"].casefold()] = record["id"]
             confidence, reason = doubts(*reasons)
             if anchor.list == "testCategories":
                 confidence, reason = Confidence.check, reason or "check the outcomes and the attribute"

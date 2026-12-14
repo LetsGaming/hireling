@@ -88,7 +88,7 @@ export const Command = Type.Union([
     { type: Type.Literal("share.set"), section: Type.String({ pattern: "^(intro|background|abilities|items|attributes|pool:[a-z0-9-]+)$" }), audience: Audience_ },
     closed,
   ),
-  /** Gear and talents of a character. A `ref` links to the definition; without it the label is free text. */
+  /** Gear and abilities of a character. A `ref` links to the definition; without it the label is free text. */
   Type.Object(
     {
       type: Type.Literal("entry.add"),
@@ -96,7 +96,7 @@ export const Command = Type.Union([
       kind: Type.Union([Type.Literal("item"), Type.Literal("ability")]),
       label: Short,
       ref: Type.Optional(Id),
-      /** What a talent does, or how many of a thing. */
+      /** What an ability does, or how many of a thing. */
       note: Type.Optional(Text),
     },
     closed,
@@ -351,7 +351,7 @@ export interface SessionView {
 
 /** The parts of a system definition a table screen draws from. Never rule entries or entities. */
 export interface PublicDefinition {
-  system: { id: string; name: string };
+  system: { id: string; name: string; attribution?: string };
   attributes: SystemDefinition["attributes"];
   pools: (Omit<SystemDefinition["pools"][number], "thresholds"> & {
     thresholds?: { above: number; label: string }[];

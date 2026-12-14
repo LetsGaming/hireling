@@ -87,8 +87,16 @@ class Terms(Section):
     page_reference: Regex
 
 
+class Columns(Section):
+    """A table that lists members, one in each row, named by the text of its column headers."""
+
+    label: str
+    attribute: str | None = Field(None, description="Column that names the attribute of a skill.")
+
+
 class Anchor(Section):
-    """Where the book defines one vocabulary list: by name, by title pattern or by a parent heading."""
+    """Where the book defines one vocabulary list: by name, by title pattern, by a parent heading
+    or by the columns of a table."""
 
     list: Literal["attributes", "skills", "conditions", "pools", "testCategories", "keywords"]
     pages: PageRange
@@ -99,6 +107,7 @@ class Anchor(Section):
     )
     exclude: list[str] = []
     names: list[str] = []
+    columns: Columns | None = None
 
 
 class PoolRule(Section):
@@ -125,17 +134,18 @@ class EntityKind(Section):
     label: str
 
 
-class Talent(Section):
-    """An entry is a talent when its paragraphs start with all of `requires` and none of `unless`."""
+class Ability(Section):
+    """An entry is an ability when its paragraphs start with all of `requires` and none of `unless`."""
 
     requires: list[str] = Field(min_length=1)
     unless: list[str] = []
     skip_titles: list[str] = []
 
 
-class Archetype(Section):
-    """Field labels of an archetype card. The `archetype` format lists every label that ends a field."""
+class Preset(Section):
+    """Field labels of a card that describes a ready-made character."""
 
+    format: str = Field(description="The kind of the format that lists every label ending a field.")
     entity_type: EntityKind
     ability: str
     attributes: str
@@ -153,8 +163,8 @@ class Statblock(Section):
 
 
 class Templates(Section):
-    talent: Talent | None = None
-    archetype: Archetype | None = None
+    ability: Ability | None = None
+    preset: Preset | None = None
     statblock: Statblock | None = None
 
 
@@ -191,6 +201,11 @@ class Profile(Section):
     id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
     name: str
     test: bool = Field(False, description="For the test suite; not offered for import.")
+    attribution: str | None = Field(
+        None,
+        max_length=2000,
+        description="Notice the book's licence asks to be shown with its content.",
+    )
     page_offset: int = Field(0, description="PDF page minus printed page.")
     layout: Layout
     headings: list[Heading] = Field(min_length=1)
@@ -226,9 +241,10 @@ class Profile(Section):
         return self
 
     @model_validator(mode="after")
-    def _archetypes_have_a_format(self) -> "Profile":
-        if self.templates.archetype and not any(f.kind == "archetype" for f in self.formats):
-            raise ValueError("an archetype template needs an archetype format")
+    def _presets_have_a_format(self) -> "Profile":
+        preset = self.templates.preset
+        if preset and not any(f.kind == preset.format for f in self.formats):
+            raise ValueError(f"the preset template needs a {preset.format} format")
         return self
 
     @model_validator(mode="after")

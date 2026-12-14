@@ -140,8 +140,8 @@ button:disabled {
   color: var(--ink);
 }
 .btn.destructive {
-  border-color: var(--wound);
-  color: var(--wound);
+  border-color: var(--harm);
+  color: var(--harm);
 }
 .btn:hover:not(:disabled) {
   filter: brightness(1.08);
@@ -205,7 +205,7 @@ input::file-selector-button {
   font-weight: 700;
 }
 input[aria-invalid="true"] {
-  border-color: var(--wound);
+  border-color: var(--harm);
   border-style: dashed;
 }
 .hint {

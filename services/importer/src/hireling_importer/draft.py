@@ -11,14 +11,14 @@ from .pdf import open_pdf
 from .profile import Profile
 from .segment import Entry, segment
 from .tables import table_text
-from .templates import Terms, archetypes, statblocks, talents
+from .templates import Terms, abilities, presets, statblocks
 from .validate import LISTS, validate_definition
 from .vocabulary import vocabulary
 
 STEPS = (
     ("sections", "Reading the chapters"),
     ("glossary", "Reading the index and keyword list"),
-    ("templates", "Reading talents, archetypes and statblocks"),
+    ("templates", "Reading abilities, character cards and statblocks"),
     ("links", "Linking the rules"),
     ("check", "Checking the draft"),
 )
@@ -161,7 +161,7 @@ def _items(entries: list[Entry], profile: Profile, keywords: dict[str, str]) -> 
 
 
 def _entity_types(entities: list[Found], profile: Profile) -> list[Found]:
-    rules = [profile.templates.archetype, profile.templates.statblock]
+    rules = [profile.templates.preset, profile.templates.statblock]
     found = []
     for kind in (rule.entity_type for rule in rules if rule):
         of_kind = [e.record for e in entities if e.record["type"] == kind.id]
@@ -208,14 +208,14 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     nodes = _rule_nodes(entries, glossary, gm_only, setting_only)
 
     progress("templates")
-    found = vocabulary(entries, profile)
+    found = vocabulary(document, entries, profile)
     keywords = _keywords(glossary, gm_only)
     found += keywords
     known = {slug(f.record["label"]): f.id for f in keywords}
     terms = Terms([f.record for f in found if f.list_name == "attributes"], known)
     templated = [
-        *talents(entries, profile),
-        *archetypes(entries, profile, terms),
+        *abilities(entries, profile),
+        *presets(entries, profile, terms),
         *statblocks(document, entries, profile, terms),
     ]
     # Each template numbers its own records; two templates may still produce the same name.
@@ -236,8 +236,11 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     found += [Found("cardFields", dict(field)) for field in profile.card_fields]
 
     progress("check")
+    system = {"id": profile.id, "name": profile.name, "schemaVersion": "0"}
+    if profile.attribution:
+        system["attribution"] = profile.attribution
     definition = {
-        "system": {"id": profile.id, "name": profile.name, "schemaVersion": "0"},
+        "system": system,
         **{name: [f.record for f in found if f.list_name == name] for name in LISTS},
     }
     if errors := validate_definition(definition):

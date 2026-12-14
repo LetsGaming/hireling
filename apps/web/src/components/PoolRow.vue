@@ -277,7 +277,7 @@ a.pool-title {
 }
 .role-harm .pool-name,
 .role-harm .boxes {
-  color: var(--wound);
+  color: var(--harm);
 }
 .role-own .pool-name,
 .role-own .boxes {

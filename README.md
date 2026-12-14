@@ -34,7 +34,9 @@ Phones can play over plain HTTP on a home network, except for what browsers allo
 
 ## Books and copyright
 
-This repository holds no publisher content, and contributions must not add any. Each instance imports the books its group owns, and their text stays in that instance.
+This repository holds no publisher content, and contributions must not add any, with one exception: content its publisher released under an open licence, committed with the attribution it asks for (see [NOTICE](NOTICE)). Each instance imports the books its group owns, and their text stays in that instance.
+
+To try Hireling without a book, sign in as admin and install the ready-made game under "Try without a book". The same page installs any definition file.
 
 ## Licence
 

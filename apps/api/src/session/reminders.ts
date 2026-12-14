@@ -63,7 +63,7 @@ export function remindersFor(
       const chosen = own(state.selfAdded, settingKey(ownerId, ability.id)) === true;
       const near = ownerId === happening.actor ? "near" : nearness(state, ownerId, happening.actor);
       return triggersOf(state, definition, ownerId, ability.id)
-        // Choosing a talent for oneself must not become a way to read another sheet.
+        // Choosing an ability for oneself must not become a way to read another sheet.
         .filter((trigger) => !(chosen && ownerId !== happening.actor && readsOthers(trigger)))
         .filter((trigger) => reacts(trigger, happening, ownerId) && holds(trigger.condition, owner, actor, definition))
         .filter((trigger) => trigger.scope.kind !== "ally-aura" || near !== "far")

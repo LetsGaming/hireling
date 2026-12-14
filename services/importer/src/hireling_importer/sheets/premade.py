@@ -82,11 +82,11 @@ class Sheet(Part):
     attributes: BBox
     skills: Skills
     pools: dict[str, Pool]
-    talents: BBox
-    """The list of talent names."""
+    ability_names: BBox
+    """The list of ability names."""
     items: list[BBox]
     columns: list[BBox]
-    """Text columns. Below a heading in them lie talents or an owner-only block."""
+    """Text columns. Below a heading in them lie abilities or an owner-only block."""
     heading_size: float
     abilities_heading: str
     entry_size: float
@@ -331,7 +331,7 @@ def _sections(lines: Sequence[Line], rule: Sheet) -> list[_Section]:
 
 
 def _entries(lines: Sequence[Line], rule: Sheet, words: Words) -> tuple[list[tuple[str, str]], list[Line]]:
-    """Talents of a block, each a bold line with its text, and what stands before the first."""
+    """Abilities of a block, each a bold line with its text, and what stands before the first."""
     entries: list[tuple[str, list[Line]]] = []
     before: list[Line] = []
     for line in lines:
@@ -345,31 +345,34 @@ def _entries(lines: Sequence[Line], rule: Sheet, words: Words) -> tuple[list[tup
 
 
 def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet) -> bool:
-    """Fills `parsed` from the sheet page and says whether it has the talent block."""
+    """Fills `parsed` from the sheet page and says whether it has the ability block."""
     parsed.attributes = _attributes(lines, rule.attributes)
     parsed.skills = _skills(lines, rule.skills)
     parsed.pools = _pools(lines, rule.pools)
     parsed.optional_pools = frozenset(key for key, pool in rule.pools.items() if pool.optional)
     parsed.items = _items(lines, rule.items)
-    has_talents = False
+    has_abilities = False
     for section in _sections(lines, rule):
         heading, body = section.heading, section.lines
         if heading.casefold() == rule.abilities_heading.casefold():
-            has_talents = True
+            has_abilities = True
             entries, body = _entries(body, rule, words)
             parsed.abilities += entries
             heading = ""
-        # Anything that is not a talent may be a secret, so it is owner only.
+        # Anything that is not an ability may be a secret, so it is owner only.
         if body:
             text = "\n".join(_paragraphs(body, words, section.bullets))
             parsed.background.append((display_name(heading) or "Notes", text))
     listed = [
-        name.strip() for line in _within(lines, rule.talents) for name in line.text.split(",") if name.strip()
+        name.strip()
+        for line in _within(lines, rule.ability_names)
+        for name in line.text.split(",")
+        if name.strip()
     ]
     for name in listed:
         if not any(same_name(name, known) for known, _ in parsed.abilities):
             parsed.abilities.append((name, ""))
-    return has_talents
+    return has_abilities
 
 
 def read(data: bytes, profile: Profile) -> list[ParsedSheet]:
@@ -389,8 +392,8 @@ def read(data: bytes, profile: Profile) -> list[ParsedSheet]:
             parsed.fields = _fields(cover, profile.cover)
             parsed.intro = _intro(cover, profile.cover, words)
             parsed.portrait = _portrait(document, first + 1, profile.cover.portrait)
-            has_talents = _sheet(sheet, profile.sheet, words, parsed)
-            if not (parsed.name and parsed.attributes and has_talents):
+            has_abilities = _sheet(sheet, profile.sheet, words, parsed)
+            if not (parsed.name and parsed.attributes and has_abilities):
                 raise SheetError(f"pages {first + 1} and {first + 2} are not a cover and a sheet")
             sheets.append(parsed)
     return sheets
