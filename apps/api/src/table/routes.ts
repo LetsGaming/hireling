@@ -155,6 +155,12 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     return device ? tables.lobby(device) : reply;
   });
 
+  app.get("/api/table/journal", async (request, reply) => {
+    const who = await tables.member(request.cookies[TABLE_COOKIE]);
+    if (!who) return reply.code(401).send({ error: "Choose a character first." });
+    return tables.journal(who);
+  });
+
   app.post("/api/table/gm/handover", STRICT, async (request, reply) => {
     const device = await seated(request, reply);
     return device ? { code: await tables.createHandover(device) } : reply;

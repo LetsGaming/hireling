@@ -2,6 +2,7 @@ import type { Command, SessionView, SystemDefinition } from "@hireling/shared";
 import type { Db } from "../db/db.js";
 import { createEventStore } from "../events/store.js";
 import { CommandError, resolve } from "./commands.js";
+import { journal, type JournalEntry } from "./journal.js";
 import { project, type Viewer } from "./project.js";
 import { apply, replay, type SessionEvent, type SessionState } from "./state.js";
 
@@ -172,6 +173,20 @@ export function createSessions(db: Db) {
         );
         const { definition } = session;
         return project(session.state, viewer, { hasGm: await hasGm(session.campaignId), partyPools, definition });
+      });
+    },
+
+    /** The record of play, as this viewer may know it. */
+    async journal(sessionId: string, viewer: Viewer): Promise<JournalEntry[]> {
+      const session = await open(sessionId);
+      return inTurn(session, async () => {
+        const partyPools = new Set(
+          session.definition.pools.filter((pool) => pool.scope === "party").map((pool) => pool.id),
+        );
+        const { definition } = session;
+        const table = { hasGm: await hasGm(session.campaignId), partyPools, definition };
+        const notes = new Set(project(session.state, viewer, table).notes.map((note) => note.id));
+        return journal(await store.readEffective(sessionId), viewer, { notes, partyPools });
       });
     },
 

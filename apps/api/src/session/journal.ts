@@ -1,0 +1,113 @@
+import type { Target } from "@hireling/shared";
+import { apply, emptyState, own, type SessionEvent, type SessionState } from "./state.js";
+import type { Viewer } from "./project.js";
+
+export interface JournalEntry {
+  position: number;
+  at: string;
+  /** The number of the session it happened in. */
+  session: number;
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note";
+  /** Who it happened to, by name. Absent for the table as a whole. */
+  who?: string;
+  /** A pool, condition or test category id, for the screen to name. */
+  ref?: string;
+  text?: string;
+  /** A pool change, or damage done. */
+  amount?: number;
+  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
+}
+
+export interface Recorded {
+  position: number;
+  at: string;
+  payload: unknown;
+}
+
+type Line = Omit<JournalEntry, "position" | "at" | "session">;
+
+export interface May {
+  /** Notes the viewer can read now: one taken back or removed is gone from the journal too. */
+  notes: ReadonlySet<string>;
+  /** Shared pools players may see. */
+  partyPools: ReadonlySet<string>;
+}
+
+/**
+ * What happened, as this viewer may know it. Like the live view it names what is included: the GM
+ * reads everything about the table, a player what was their own or everyone's, and nothing about
+ * another character beyond what the whole table saw.
+ */
+export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEntry[] {
+  const state = emptyState();
+  const gm = viewer.kind === "gm";
+  const entries: JournalEntry[] = [];
+  for (const { position, at, payload } of events) {
+    const event = payload as SessionEvent;
+    // Read before applying: a removed condition is named by what was there.
+    const lines = read(event, state, viewer, gm, may);
+    apply(state, event);
+    for (const line of lines) entries.push({ position, at, session: state.session.number, ...line });
+  }
+  return entries;
+}
+
+function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: boolean, may: May): Line[] {
+  const mine = (character: string) => gm || own(state.characters, character)?.seat === viewer.seat;
+  const name = (character: string) => own(state.characters, character)?.data.name;
+  const whom = (target: Target): Line["who"] | null => {
+    if (target.kind === "shared") return undefined;
+    if (target.kind === "npc") return gm ? (own(state.npcs, target.id)?.label ?? null) : null;
+    return mine(target.id) ? (name(target.id) ?? null) : null;
+  };
+  const line = (who: Line["who"], rest: Omit<Line, "who">): Line => ({ ...(who !== undefined ? { who } : {}), ...rest });
+
+  switch (event.type) {
+    case "session-started":
+    case "session-paused":
+    case "session-resumed":
+    case "session-ended":
+      return [{ kind: "session", what: event.type.slice("session-".length) as "started" }];
+    case "pool-changed": {
+      const who = whom(event.target);
+      // A shared pool the players do not have is the GM's.
+      if (who === null || (event.target.kind === "shared" && !gm && !may.partyPools.has(event.pool))) return [];
+      return [line(who, { kind: "pool", ref: event.pool, amount: event.delta })];
+    }
+    case "condition-added":
+    case "condition-removed": {
+      const who = whom(event.target);
+      if (who === null || event.target.kind === "shared") return [];
+      const held =
+        event.type === "condition-added"
+          ? event.condition
+          : (event.target.kind === "npc" ? own(state.npcs, event.target.id) : own(state.characters, event.target.id))
+              ?.conditions.find((c) => c.instance === event.instance);
+      if (!held) return [];
+      const what = event.type === "condition-added" ? "added" : "removed";
+      return [
+        line(who, {
+          kind: "condition",
+          what,
+          ...(held.condition ? { ref: held.condition } : {}),
+          ...(held.text ? { text: held.text } : {}),
+        }),
+      ];
+    }
+    case "tests-declared":
+      return event.tests
+        .filter((test) => mine(test.character) || test.by === viewer.seat)
+        .map((test) => line(name(test.character), { kind: "test", what: "declared", ref: test.test }));
+    case "test-outcome": {
+      const test = own(state.tests, event.declared);
+      if (!test || !(mine(test.character) || test.by === viewer.seat)) return [];
+      return [line(name(test.character), { kind: "test", what: event.outcome, ref: test.test })];
+    }
+    case "damage-logged":
+      return gm || event.by === viewer.seat ? [{ kind: "damage", text: event.against, amount: event.amount }] : [];
+    case "note-added":
+      return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];
+    default:
+      return [];
+  }
+}

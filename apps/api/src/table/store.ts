@@ -14,6 +14,7 @@ import {
   ruleView,
   searchRules,
 } from "../lookup/rules.js";
+import type { JournalEntry } from "../session/journal.js";
 
 export class TableError extends Error {
   constructor(readonly reason: "not-found" | "taken" | "wrong-pin" | "locked" | "not-allowed" | "invalid") {
@@ -243,6 +244,10 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     async restoreRule(device: Device, admin: boolean, id: string): Promise<void> {
       if (!admin && !(await isGm(device))) throw new TableError("not-allowed");
       await db.query("DELETE FROM rule_overrides WHERE campaign_id = $1 AND entry_id = $2", [device.campaignId, id]);
+    },
+
+    journal(member: Member): Promise<JournalEntry[]> {
+      return sessions.journal(member.sessionId, member.viewer);
     },
 
     /** A one-time code with which another phone takes the GM seat. A newer one replaces it. */
