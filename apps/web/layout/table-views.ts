@@ -311,5 +311,12 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   },
   "saved, from a note": { url: "/saved?from=n2", act: synced },
   "party without a GM": { url: "/party", scenario: { noGm: true }, act: synced },
+  "GM editing a zone": { url: "/gm", scenario: gm, act: (page) => click(page, /^Edit zone The long/) },
+  "sheet saying where you are": {
+    url: "/play",
+    act: async (page) => {
+      await page.getByRole("group", { name: "Where are you?" }).scrollIntoViewIfNeeded();
+    },
+  },
   "GM adding a condition": { url: "/gm", scenario: gm, act: (page) => click(page, /a condition to Osk/) },
 };

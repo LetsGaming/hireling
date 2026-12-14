@@ -6,6 +6,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import RoleIcon from "../../components/RoleIcon.vue";
 import DamageLog from "../DamageLog.vue";
 import SceneCard from "../SceneCard.vue";
+import ZonesPanel from "../ZonesPanel.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
@@ -90,6 +91,7 @@ const subtitle = computed(() => {
       aria-labelledby="scene"
     >
       <SceneCard />
+      <ZonesPanel />
     </section>
     <section
       v-if="!gm"

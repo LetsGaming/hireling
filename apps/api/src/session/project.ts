@@ -1,4 +1,4 @@
-import type { CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView } from "@hireling/shared";
+import type { CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView, ZoneView } from "@hireling/shared";
 import { resettable } from "./commands.js";
 import { triggersOf } from "./reminders.js";
 import { type CharacterState, type NpcState, own, type SessionState, settingKey } from "./state.js";
@@ -82,6 +82,7 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
             ...(source !== undefined ? { source } : {}),
           }))
         : [],
+    zones: zones(state, gm || !hasGm),
     sharedPools: Object.fromEntries(
       Object.entries(state.sharedPools)
         .filter(([pool]) => gm || partyPools.has(pool))
@@ -146,6 +147,16 @@ function npcView(id: string, npc: NpcState, gm: boolean): NpcView {
     down: npc.down,
     suggestDown: !npc.down && Object.values(npc.pools).some((pool) => pool.value >= pool.max),
   };
+}
+
+function zones(state: SessionState, keeps: boolean): ZoneView[] {
+  const scene = state.scene === null ? undefined : own(state.scenes, state.scene);
+  return Object.entries(scene?.zones ?? {}).map(([id, { name, next }]) => ({
+    id,
+    name,
+    characters: Object.keys(state.characters).filter((character) => own(scene?.places ?? {}, character) === id),
+    ...(keeps ? { next: [...next] } : {}),
+  }));
 }
 
 function tally(state: SessionState, viewer: Viewer, hasGm: boolean): TallyView[] {

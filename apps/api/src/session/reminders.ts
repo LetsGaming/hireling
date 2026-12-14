@@ -33,6 +33,16 @@ export function readsOthers({ event, scope, condition }: Trigger): boolean {
   return "threshold" in event || (condition !== null && reads(condition));
 }
 
+/** What the current scene's zones say about two characters. Without both of them placed, the table is asked. */
+function nearness(state: SessionState, one: string, other: string): "near" | "ask" | "far" {
+  const scene = state.scene === null ? undefined : own(state.scenes, state.scene);
+  const from = scene && own(scene.places, one);
+  const to = scene && own(scene.places, other);
+  if (!scene || !from || !to) return "ask";
+  if (from === to) return "near";
+  return own(scene.zones, from)?.next.includes(to) ? "ask" : "far";
+}
+
 /**
  * The reminders a happening raises. Each belongs to the character whose ability it is: that player
  * is told, also when someone else is acting. Nothing is ever applied here.
@@ -51,10 +61,12 @@ export function remindersFor(
       const setting = own(state.reminderSettings, settingKey(ownerId, ability.id));
       if (setting === "off") return [];
       const chosen = own(state.selfAdded, settingKey(ownerId, ability.id)) === true;
+      const near = ownerId === happening.actor ? "near" : nearness(state, ownerId, happening.actor);
       return triggersOf(state, definition, ownerId, ability.id)
         // Choosing a talent for oneself must not become a way to read another sheet.
         .filter((trigger) => !(chosen && ownerId !== happening.actor && readsOthers(trigger)))
         .filter((trigger) => reacts(trigger, happening, ownerId) && holds(trigger.condition, owner, actor, definition))
+        .filter((trigger) => trigger.scope.kind !== "ally-aura" || near !== "far")
         .map((trigger): Reminder => ({
           id: newId(),
           owner: ownerId,
@@ -62,8 +74,8 @@ export function remindersFor(
           actor: happening.actor,
           type: trigger.type,
           text: trigger.text,
-          // An aura asks about the distance, which only the table knows. Never about oneself.
-          ...(trigger.scope.kind === "ally-aura" && ownerId !== happening.actor
+          // An aura asks about the distance, unless it is oneself or the zones already say.
+          ...(trigger.scope.kind === "ally-aura" && near === "ask"
             ? { range: { distance: trigger.scope.range, unit: trigger.scope.unit } }
             : {}),
           ...(trigger.cost ? { cost: trigger.cost } : {}),

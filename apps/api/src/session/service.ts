@@ -33,6 +33,7 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "reminder-answered",
   "triggers-set",
   "reminder-setting-set",
+  "character-placed",
 ]);
 
 /**
@@ -139,8 +140,8 @@ export function createSessions(db: Db) {
     if (viewer.kind !== "gm") {
       if (target.actor !== viewer.seat) throw new CommandError("not-found");
       const { type } = target.payload as SessionEvent;
-      // At a table without a GM, whoever may mark sessions and scenes may also take that back.
-      const tables = !(await hasGm(session.campaignId)) && (type.startsWith("session-") || type.startsWith("scene-"));
+      // At a table without a GM, whoever may mark sessions, scenes and zones may also take that back.
+      const tables = !(await hasGm(session.campaignId)) && ["session-", "scene-", "zone-"].some((kind) => type.startsWith(kind));
       if (!PLAYER_UNDOABLE.has(type) && !tables) throw new CommandError("not-allowed");
     }
     const result = await store.undo(sessionId, commandId, viewer.seat, position);

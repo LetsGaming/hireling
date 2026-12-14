@@ -1,4 +1,4 @@
-import type { Command, SystemDefinition, Target } from "@hireling/shared";
+import { type Command, MAX_ZONES, type SystemDefinition, type Target } from "@hireling/shared";
 import type { Viewer } from "./project.js";
 import { crossed, readsOthers, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
@@ -143,6 +143,33 @@ export function resolve(
       return command.type === "scene.rename"
         ? [{ type: "scene-renamed", scene: command.scene, name: command.name }]
         : [{ type: "scene-removed", scene: command.scene }];
+    }
+
+    case "zone.add":
+    case "zone.remove":
+    case "zone.link": {
+      if (!gm && hasGm) fail("not-allowed");
+      const scene = own(state.scenes, command.scene) ?? fail("not-found");
+      if (command.type === "zone.add") {
+        if (Object.keys(scene.zones).length >= MAX_ZONES) fail("out-of-bounds");
+        return [{ type: "zone-added", scene: command.scene, id: newId(), name: command.name }];
+      }
+      const { scene: id, zone } = command;
+      if (!own(scene.zones, zone)) fail("not-found");
+      if (command.type === "zone.remove") return [{ type: "zone-removed", scene: id, zone }];
+      if (!own(scene.zones, command.other)) fail("not-found");
+      if (command.other === zone) fail("invalid");
+      return [{ type: "zone-linked", scene: id, zone, other: command.other, next: command.next }];
+    }
+
+    case "character.place": {
+      // At a table without a GM, anyone says where anyone is.
+      if (hasGm) editable(command.character);
+      else if (!own(state.characters, command.character)) fail("not-found");
+      const current = state.scene;
+      const scene = current === null ? undefined : own(state.scenes, current);
+      if (current === null || !scene || (command.zone !== null && !own(scene.zones, command.zone))) return fail("not-found");
+      return [{ type: "character-placed", scene: current, character: command.character, zone: command.zone }];
     }
 
     case "npc.rename":

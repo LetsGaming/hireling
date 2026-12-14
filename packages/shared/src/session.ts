@@ -10,6 +10,9 @@ const Text = Type.String({ minLength: 1, maxLength: 2000 });
 const Short = Type.String({ minLength: 1, maxLength: 120 });
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
+/** How many zones one scene may have. */
+export const MAX_ZONES = 12;
+
 /** Who besides the owner sees something: nobody, everyone playing, or named seats. */
 export const Audience_ = Type.Union([
   Type.Literal("owner"),
@@ -64,6 +67,13 @@ export const Command = Type.Union([
   /** Takes the enemies in it away too. */
   Type.Object({ type: Type.Literal("scene.remove"), scene: Id }, closed),
   Type.Object({ type: Type.Literal("npc.down"), npc: Id, down: Type.Boolean() }, closed),
+  /** Parts of a scene that say who is near whom. A scene has none until one is added. */
+  Type.Object({ type: Type.Literal("zone.add"), scene: Id, name: Short }, closed),
+  Type.Object({ type: Type.Literal("zone.remove"), scene: Id, zone: Id }, closed),
+  /** Whether two zones are next to each other. */
+  Type.Object({ type: Type.Literal("zone.link"), scene: Id, zone: Id, other: Id, next: Type.Boolean() }, closed),
+  /** Where a character is in the current scene; `null` for nowhere said. */
+  Type.Object({ type: Type.Literal("character.place"), character: Id, zone: Type.Union([Id, Type.Null()]) }, closed),
   Type.Object(
     { type: Type.Literal("damage.log"), against: Short, npc: Type.Optional(Id), pool: Id, amount: Type.Integer({ minimum: 1, maximum: 999 }) },
     closed,
@@ -296,6 +306,15 @@ export interface TestView {
   mine: boolean;
 }
 
+export interface ZoneView {
+  id: string;
+  name: string;
+  /** The characters in it. */
+  characters: string[];
+  /** The zones next to it, for those who may change them. */
+  next?: string[];
+}
+
 export interface SessionView {
   session: {
     number: number;
@@ -321,6 +340,8 @@ export interface SessionView {
   npcs: NpcView[];
   /** The GM's list; without a GM, everyone's. With a GM, players never learn a scene's name. */
   scenes: { id: string; name: string; current: boolean; notes?: string; source?: string }[];
+  /** The current scene's zones. */
+  zones: ZoneView[];
   sharedPools: Record<string, PoolValue>;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];

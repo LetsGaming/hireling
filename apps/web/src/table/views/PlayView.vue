@@ -9,6 +9,7 @@ import DeclarePanel from "../DeclarePanel.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
+import ZoneChoice from "../ZoneChoice.vue";
 import { useSession } from "../session";
 import { poolItems, tagline } from "../sheet";
 
@@ -117,6 +118,12 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
+      <!-- Below the pools, which must not move when the scene gets zones. -->
+      <ZoneChoice
+        v-if="store.view?.zones?.length"
+        :character="character.id"
+        legend="Where are you?"
+      />
       <p>
         <RouterLink
           class="link"

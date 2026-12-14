@@ -71,6 +71,7 @@ export function playerView({ vigour = 2, seat = "seat-wren" } = {}): SessionView
     ],
     npcs: [],
     scenes: [],
+    zones: [],
     reminders: [],
     tests: [],
     abilityRules: [],

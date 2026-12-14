@@ -184,6 +184,27 @@ test("a GM and two players share a table", async ({ browser }) => {
   await expect(panel(wren.page)).toContainText("Declared for Wren.");
   await wren.page.getByRole("button", { name: "Close" }).click();
 
+  // Zones reach the players by name, and each says where they are.
+  await gm.page.getByRole("link", { name: "New scene" }).click();
+  await gm.page.getByLabel("Scene name").fill("Ford");
+  await gm.page.getByRole("button", { name: "Start this scene" }).click();
+  await expect(osk.page.getByRole("group", { name: "Where are you?" })).toHaveCount(0);
+  for (const zone of ["Near bank", "Far bank"]) {
+    await gm.page.getByLabel("New zone").fill(zone);
+    await gm.page.getByRole("button", { name: "Add zone" }).click();
+    await expect(gm.page.getByRole("button", { name: `Edit zone ${zone}` })).toBeVisible();
+  }
+  await gm.page.getByRole("button", { name: "Edit zone Near bank" }).click();
+  await gm.page.getByRole("checkbox", { name: "Far bank" }).check();
+  await expect(gm.page.getByText("Next to Far bank")).toBeVisible();
+  const where = osk.page.getByRole("group", { name: "Where are you?" });
+  await where.getByRole("button", { name: "Near bank" }).click();
+  await expect(where.getByRole("button", { name: "Near bank" })).toHaveAttribute("aria-pressed", "true");
+  const placed = (name: string) => gm.page.getByRole("group", { name: `Where is ${name}?` });
+  await expect(placed("Osk").getByRole("button", { name: /^Near bank/ })).toHaveAttribute("aria-pressed", "true");
+  await placed("Wren").getByRole("button", { name: /^Far bank/ }).click();
+  await expect(where.getByRole("button", { name: "Far bank with Wren" })).toBeVisible();
+
   // A player finds an entry by search, and opens it from the sheet once it applies to them.
   await osk.page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(osk.page.getByLabel("Search rules")).toBeFocused();

@@ -15,6 +15,7 @@ import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
 import TestList from "../gm/TestList.vue";
 import SceneCard from "../SceneCard.vue";
+import ZonesPanel from "../ZonesPanel.vue";
 import { jumpTo } from "../focus";
 import { useAdventure } from "../useAdventure";
 import { sessionAction } from "../running";
@@ -171,6 +172,8 @@ const subtitle = computed(() => {
               :size="18"
             />Adventure
           </RouterLink>
+          <!-- Below the enemies, so that a short phone still opens on them. -->
+          <ZonesPanel />
         </section>
         <section
           class="gm-panel"

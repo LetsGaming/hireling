@@ -76,6 +76,11 @@ function view(seat: "player" | "gm"): SessionView {
             { id: "t2", character: osk.id, test: "skill-test", skill: "rowing", mine: false },
           ]
         : [],
+    zones: [
+      { id: "z1", name: "The long causeway below the toll house", characters: [wren.id, osk.id], ...(seat === "gm" ? { next: ["z2"] } : {}) },
+      { id: "z2", name: "Supercalifragilisticexpialidocious".repeat(2), characters: [], ...(seat === "gm" ? { next: ["z1"] } : {}) },
+      { id: "z3", name: "Loft", characters: [], ...(seat === "gm" ? { next: [] } : {}) },
+    ],
     tally: seat === "gm" ? [] : [{ against: "Toll keeper", total: 12 }],
     facts: [{ id: "f1", text: WORDS, ...(seat === "gm" ? { to: ["seat-wren"] } : {}) }],
     notes: [
@@ -228,7 +233,10 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     shown.session = { number: 3, status: status ?? "open" };
     shown.resets = definition.pools.filter((pool) => pool.scope === "entity").map((pool) => pool.id);
     if (seat === "gm" || noGm) shown.scenes = SCENES;
-    if (noGm) shown.hasGm = false;
+    if (noGm) {
+      shown.hasGm = false;
+      shown.zones = shown.zones.map((zone) => ({ ...zone, next: [] }));
+    }
     const mine = shown.characters[0];
     if (mine && conditions !== undefined) mine.conditions = mine.conditions?.slice(0, conditions) ?? [];
     for (let n = 1; n <= npcs; n++) {

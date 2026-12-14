@@ -164,6 +164,23 @@ for (const size of [
 }
 
 
+for (const size of SIZES) {
+  test(`pools stay where they are when the scene gets zones, ${size.name}`, async ({ page }) => {
+    const table = await mockTableApi(page);
+    await open(page, "/play", size);
+    await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+    const where = page.getByRole("group", { name: "Where are you?" });
+    const hurt = page.getByRole("button", { name: /Hurt.*Vigour/ });
+    await hurt.scrollIntoViewIfNeeded();
+    table.push((view) => (view.zones = []));
+    await expect(where).toHaveCount(0);
+    const before = await hurt.boundingBox();
+    table.push((view) => (view.zones = [{ id: "z1", name: "Gate", characters: [] }]));
+    await expect(where).toBeVisible();
+    expect(await hurt.boundingBox()).toEqual(before);
+  });
+}
+
 test("two conditions both show on a tall phone", async ({ page }) => {
   await mockTableApi(page);
   await open(page, "/play", { width: 390, height: 844, text: 16 });
