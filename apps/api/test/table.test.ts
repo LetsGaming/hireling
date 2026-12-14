@@ -374,3 +374,19 @@ test("the GM hands their seat to another phone with a code that works once", asy
   expect((await lobby(owner)).mine).toBeNull();
   expect((await lobby(next)).mine).not.toBeNull();
 });
+
+test("a handover code dies when the GM seat is taken or left", async () => {
+  const { owner, roomCode } = await campaign();
+  await claim(owner, { gm: true });
+  const other = await join(roomCode);
+  const make = async (cookie: string) => (await post("/api/table/gm/handover", {}, cookie)).json().code as string;
+
+  const before = await make(owner);
+  await post("/api/table/leave", {}, owner);
+  expect((await claim(other, { gm: true, code: before })).statusCode).toBe(403);
+
+  await claim(owner, { gm: true });
+  const again = await make(owner);
+  await claim(owner, { gm: true });
+  expect((await claim(other, { gm: true, code: again })).statusCode).toBe(403);
+});

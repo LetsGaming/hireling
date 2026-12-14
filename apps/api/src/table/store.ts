@@ -432,6 +432,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       }
 
       await db.transaction(async (tx) => {
+        // A code was made for the seat as it was held until now.
+        if (claim.gm) await tx.query("DELETE FROM gm_handovers WHERE campaign_id = $1", [device.campaignId]);
         // One device per seat: whoever held it before is signed out of it.
         await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seatId]);
         await tx.query("UPDATE devices SET seat_id = $2 WHERE token_hash = $1", [device.tokenHash, seatId]);
@@ -484,6 +486,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     async leave(device: Device): Promise<void> {
+      if (await isGm(device)) await db.query("DELETE FROM gm_handovers WHERE campaign_id = $1", [device.campaignId]);
       await db.query("UPDATE devices SET seat_id = NULL WHERE token_hash = $1", [device.tokenHash]);
       // Open sockets of this device look again, and find they have no seat.
       await sessions.refresh(await currentSession(device.campaignId));
