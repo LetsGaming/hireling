@@ -5,7 +5,7 @@ import type { Adventure } from "./adventure";
 export interface Claim {
   playerName: string;
   character?: string;
-  newCharacter?: { name: string; pools: Record<string, number> };
+  newCharacter?: { name: string; pools: Record<string, number>; preset?: string };
   gm?: boolean;
   pin?: string;
   takeOver?: boolean;
@@ -18,12 +18,15 @@ export interface JournalEntry {
   position: number;
   at: string;
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc";
   who?: string;
   ref?: string;
   text?: string;
   amount?: number;
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
+  npc?: string;
+  by?: string;
+  undo?: true;
 }
 
 /** The shape `GET /api/table/assets` answers with. */
@@ -63,7 +66,7 @@ export const tableApi = {
   journal: () => request<JournalEntry[]>("GET", "/api/table/journal"),
   handover: () => request<{ code: string }>("POST", "/api/table/gm/handover", { json: {} }),
   assets: (q = "") => request<Asset[]>("GET", `/api/table/assets${q ? `?q=${encodeURIComponent(q)}` : ""}`),
-  saveAsset: (json: { npc: string; name: string } | { kind: Asset["kind"]; name: string; note?: string }) =>
+  saveAsset: (json: { npc: string; name?: string } | { kind: Asset["kind"]; name: string; note?: string }) =>
     request<{ id: string }>("POST", "/api/table/assets", { json }),
   removeAsset: (id: string) => request("DELETE", `/api/table/assets/${encodeURIComponent(id)}`),
 };

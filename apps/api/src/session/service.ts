@@ -4,7 +4,15 @@ import { createEventStore } from "../events/store.js";
 import { CommandError, resolve } from "./commands.js";
 import { journal, type JournalEntry } from "./journal.js";
 import { project, type Viewer } from "./project.js";
-import { apply, replay, type SessionEvent, type SessionState } from "./state.js";
+import {
+  apply,
+  emptyState,
+  type NpcState,
+  own,
+  replay,
+  type SessionEvent,
+  type SessionState,
+} from "./state.js";
 
 /** Events that change only the record of play; a player may take back their own. */
 const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
@@ -35,6 +43,14 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "reminder-setting-set",
   "character-placed",
 ]);
+
+/** Whether this viewer may take back an event of this type that `actor` caused. */
+function mayUndo(viewer: Viewer, actor: string | null, type: SessionEvent["type"], hasGm: boolean): boolean {
+  if (viewer.kind === "gm") return true;
+  if (actor !== viewer.seat) return false;
+  // At a table without a GM, whoever may mark sessions, scenes and zones may also take that back.
+  return PLAYER_UNDOABLE.has(type) || (!hasGm && ["session-", "scene-", "zone-"].some((kind) => type.startsWith(kind)));
+}
 
 /**
  * An event without one character: the same object if it never named them, `null` if it was about
@@ -119,8 +135,24 @@ export function createSessions(db: Db) {
     return result;
   }
 
-  async function hasGm(campaignId: string): Promise<boolean> {
-    return (await db.query("SELECT 1 FROM seats WHERE campaign_id = $1 AND kind = 'gm'", [campaignId])).rows.length > 0;
+  async function gmSeat(campaignId: string): Promise<string | undefined> {
+    const { rows } = await db.query<{ id: string }>("SELECT id FROM seats WHERE campaign_id = $1 AND kind = 'gm'", [
+      campaignId,
+    ]);
+    return rows[0]?.id;
+  }
+
+  const hasGm = async (campaignId: string): Promise<boolean> => (await gmSeat(campaignId)) !== undefined;
+
+  /** Takes a note's words out of the record for good, however it was taken away. */
+  async function forgetNote(session: Live, sessionId: string, note: string): Promise<void> {
+    const positions = (await store.read(sessionId)).flatMap(({ position, type, payload }) => {
+      const about = payload as { id?: string; note?: string };
+      const added = type === "note-added" && about.id === note;
+      return added || ((type === "note-shared" || type === "note-removed") && about.note === note) ? [position] : [];
+    });
+    await store.erase(sessionId, positions);
+    session.state = await readState(sessionId);
   }
 
   const notify = (session: Live): void => session.listeners.forEach((listener) => listener());
@@ -137,15 +169,14 @@ export function createSessions(db: Db) {
       }
       return { positions: [], replayed: true };
     }
-    if (viewer.kind !== "gm") {
-      if (target.actor !== viewer.seat) throw new CommandError("not-found");
-      const { type } = target.payload as SessionEvent;
-      // At a table without a GM, whoever may mark sessions, scenes and zones may also take that back.
-      const tables = !(await hasGm(session.campaignId)) && ["session-", "scene-", "zone-"].some((kind) => type.startsWith(kind));
-      if (!PLAYER_UNDOABLE.has(type) && !tables) throw new CommandError("not-allowed");
+    const event = target.payload as SessionEvent;
+    if (viewer.kind !== "gm" && target.actor !== viewer.seat) throw new CommandError("not-found");
+    if (!mayUndo(viewer, target.actor, event.type, await hasGm(session.campaignId))) {
+      throw new CommandError("not-allowed");
     }
     const result = await store.undo(sessionId, commandId, viewer.seat, position);
     session.state = await readState(sessionId);
+    if (event.type === "note-added") await forgetNote(session, sessionId, event.id);
     return result;
   }
 
@@ -174,7 +205,10 @@ export function createSessions(db: Db) {
             viewer.seat,
             events.map((event) => ({ type: event.type, payload: event })),
           );
-          if (!outcome.replayed) for (const event of events) apply(session.state, event);
+          if (!outcome.replayed) {
+            for (const event of events) apply(session.state, event);
+            if (command.type === "note.remove") await forgetNote(session, sessionId, command.note);
+          }
         }
         notify(session);
         return outcome;
@@ -215,9 +249,32 @@ export function createSessions(db: Db) {
           session.definition.pools.filter((pool) => pool.scope === "party").map((pool) => pool.id),
         );
         const { definition } = session;
-        const table = { hasGm: await hasGm(session.campaignId), partyPools, definition };
+        const gm = await gmSeat(session.campaignId);
+        const table = { hasGm: gm !== undefined, partyPools, definition };
         const notes = new Set(project(session.state, viewer, table).notes.map((note) => note.id));
-        return journal(await store.readEffective(sessionId), viewer, { notes, partyPools });
+        return journal(await store.readEffective(sessionId), viewer, {
+          notes,
+          partyPools,
+          ...(gm !== undefined ? { gm } : {}),
+          undo: (actor, type) => mayUndo(viewer, actor, type, table.hasGm),
+        });
+      });
+    },
+
+    /** Every enemy the record holds, also those no longer on the table, as each was last seen. */
+    async everyNpc(sessionId: string): Promise<Map<string, NpcState>> {
+      const session = await open(sessionId);
+      return inTurn(session, async () => {
+        const state = emptyState();
+        const found = new Map<string, NpcState>();
+        for (const { payload } of await store.readEffective(sessionId)) {
+          const event = payload as SessionEvent;
+          apply(state, event);
+          // Later events change this same object, and removing it from the table leaves it as it was.
+          const added = event.type === "npc-added" ? own(state.npcs, event.id) : undefined;
+          if (event.type === "npc-added" && added) found.set(event.id, added);
+        }
+        return found;
       });
     },
 

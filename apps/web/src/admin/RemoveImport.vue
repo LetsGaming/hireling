@@ -69,7 +69,7 @@ async function remove() {
         <template v-if="finished">
           All review work on this draft is lost.
         </template>
-        Saved rulebooks stay.
+        A rulebook saved from it is deleted too, which is refused while a campaign plays with that game.
       </p>
       <label
         v-if="finished"

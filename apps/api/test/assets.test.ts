@@ -48,6 +48,30 @@ test("the GM saves an enemy from the scene, and players see neither it nor its n
   expect((await call("GET", "/api/table/assets?q=toll", undefined, player)).json()).toEqual([]);
 });
 
+test("an enemy that left the table is still saved from the journal, by the GM alone", async () => {
+  const sessions = createSessions(db);
+  const sessionId = (await db.query<{ id: string }>("SELECT id FROM game_sessions")).rows[0]?.id as string;
+  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+  const pools = { "hit-points": { value: 0, max: 7 } };
+  await sessions.system(sessionId, [
+    { type: "npc-added", id: first, label: "Ferryman 1", listed: false, pools },
+    { type: "npc-added", id: second, label: "Ferryman 2", listed: false, pools },
+    { type: "npc-removed", npc: first },
+    { type: "session-ended" },
+  ]);
+  app = await buildApp({ db });
+
+  expect((await call("GET", "/api/table/journal", undefined, player)).body).not.toContain("Ferryman");
+  expect((await call("GET", "/api/table/journal")).json()).toContainEqual(
+    expect.objectContaining({ kind: "npc", npc: first, text: "Ferryman 1" }),
+  );
+  expect((await call("POST", "/api/table/assets", { npc: first }, player)).statusCode).toBe(404);
+  expect((await call("POST", "/api/table/assets", { npc: first })).statusCode).toBe(201);
+  expect((await call("GET", "/api/table/assets?q=ferry")).json()).toMatchObject([
+    { name: "Ferryman", pools: { "hit-points": 7 } },
+  ]);
+});
+
 test("a player saves a noted name without numbers, and removes only what players saved", async () => {
   await call("POST", "/api/table/assets", { kind: "enemy", name: "Marsh thing", note: "Came from the reeds." }, player);
   const mine = (await call("GET", "/api/table/assets", undefined, player)).json() as { id: string }[];

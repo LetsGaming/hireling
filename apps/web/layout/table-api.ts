@@ -84,6 +84,7 @@ function view(seat: "player" | "gm"): SessionView {
       { id: "z2", name: "Supercalifragilisticexpialidocious".repeat(2), characters: [], ...(seat === "gm" ? { next: ["z1"] } : {}) },
       { id: "z3", name: "Loft", characters: [], ...(seat === "gm" ? { next: [] } : {}) },
     ],
+    sharedChanges: {},
     tally: seat === "gm" ? [] : [{ against: "Toll keeper", total: 12 }],
     facts: [{ id: "f1", text: WORDS, ...(seat === "gm" ? { to: ["seat-wren"] } : {}) }],
     notes: [
@@ -99,7 +100,8 @@ const JOURNAL = [
   { position: 1, at, session: 1, kind: "session", what: "ended" },
   { position: 2, at, session: 3, kind: "session", what: "started" },
   { position: 3, at, session: 3, kind: "condition", who: LONG, text: WORDS, what: "added" },
-  { position: 4, at, session: 3, kind: "pool", who: LONG, ref: "vigour", amount: -2 },
+  { position: 4, at, session: 3, kind: "pool", who: LONG, ref: "vigour", amount: -2, by: LONG, undo: true },
+  { position: 8, at, session: 3, kind: "npc", text: LONG, what: "removed", npc: "gone", undo: true },
   { position: 5, at, session: 3, kind: "test", who: LONG, ref: "saving-throw", what: "failed" },
   { position: 6, at, session: 3, kind: "note", text: WORDS },
   { position: 7, at, session: 2, kind: "damage", text: "Toll keeper", amount: 3 },

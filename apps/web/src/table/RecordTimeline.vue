@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import AudiencePicker from "./AudiencePicker.vue";
+import { tableApi, words } from "./api";
 import { type Line, type Note, timeOf } from "./journal";
 import { useSession } from "./session";
 import { audienceName, people } from "./sheet";
@@ -30,6 +31,34 @@ function signature(note: Note) {
   };
 }
 const rows = computed(() => lines.map((line) => ({ ...line, signed: line.note && signature(line.note) })));
+
+/** The line whose undo is being asked about: there is no way to redo it. */
+const undoing = ref("");
+
+async function askUndo(key: string) {
+  undoing.value = key;
+  await nextTick();
+  list.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
+}
+
+/** One event can fill several lines, and they all go together. */
+const together = (position: number) => lines.filter((line) => line.undo === position);
+
+function undo(position: number) {
+  undoing.value = "";
+  store.send({ type: "undo", position }, { done: "Undone.", short: "Undo" });
+}
+
+const saved = ref<Record<string, string>>({});
+
+async function save(npc: string) {
+  try {
+    await tableApi.saveAsset({ npc });
+    saved.value = { ...saved.value, [npc]: "Saved to use again." };
+  } catch (error) {
+    saved.value = { ...saved.value, [npc]: words(error) };
+  }
+}
 
 function share(note: Note, to: ShareAudience) {
   store.send(
@@ -88,6 +117,61 @@ function remove(note: Note) {
           :size="16"
         />{{ row.signed.tag }}</span>
       </div>
+      <template v-if="row.npc">
+        <p
+          v-if="saved[row.npc]"
+          class="sub"
+          role="status"
+        >
+          {{ saved[row.npc] }}
+        </p>
+        <button
+          v-else
+          type="button"
+          class="link"
+          :disabled="!store.online"
+          @click="save(row.npc)"
+        >
+          Save to use again<span class="sr">{{ `: ${row.text}` }}</span>
+        </button>
+      </template>
+      <template v-if="row.undo !== undefined">
+        <div
+          v-if="undoing === row.key"
+          class="confirm"
+          role="group"
+          aria-label="Undo this?"
+        >
+          <p>Undo {{ together(row.undo).map((line) => line.text).join("; ") }}? This cannot be redone.</p>
+          <button
+            type="button"
+            class="btn destructive"
+            :disabled="!store.online"
+            data-undo-yes
+            @click="undo(row.undo)"
+          >
+            Undo it
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            data-keep
+            @click="undoing = ''"
+          >
+            Keep it
+          </button>
+        </div>
+        <button
+          v-else
+          type="button"
+          class="link"
+          :disabled="!store.online"
+          data-undo
+          @click="askUndo(row.key)"
+        >
+          Undo<span class="sr">{{ `: ${row.text}` }}</span>
+        </button>
+      </template>
       <RouterLink
         v-if="row.signed && !row.signed.note.waiting"
         class="link"

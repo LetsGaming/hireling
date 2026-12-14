@@ -179,6 +179,7 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
     for (const id of Object.keys(entity.attributes ?? {})) need("attributes", id);
     for (const id of Object.keys(entity.pools ?? {})) need("pools", id);
     for (const id of entity.keywords) need("keywords", id);
+    for (const id of entity.abilities ?? []) need("abilities", id);
   }
 
   for (const entry of definition.ruleEntries) {

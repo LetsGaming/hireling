@@ -3,6 +3,7 @@ import type { Lobby } from "@hireling/shared";
 import { computed, onMounted, ref } from "vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
+import SourceLink from "../../components/SourceLink.vue";
 import { tableApi } from "../api";
 
 const lobby = ref<Lobby | null>(null);
@@ -80,6 +81,7 @@ const resume = computed(() => {
           First time on a new server? Choose Admin. It lists what to do in order.
         </p>
       </template>
+      <SourceLink />
     </div>
   </AppScreen>
 </template>

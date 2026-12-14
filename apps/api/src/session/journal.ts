@@ -7,7 +7,7 @@ export interface JournalEntry {
   at: string;
   /** The number of the session it happened in. */
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc";
   /** Who it happened to, by name. Absent for the table as a whole. */
   who?: string;
   /** A pool, condition or test category id, for the screen to name. */
@@ -16,21 +16,31 @@ export interface JournalEntry {
   /** A pool change, or damage done. */
   amount?: number;
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
+  /** The enemy that left the table. The GM's lines only. */
+  npc?: string;
+  /** Who did it, by character name, when that is not the one it happened to. */
+  by?: string;
+  /** This viewer may take it back. */
+  undo?: true;
 }
 
 export interface Recorded {
   position: number;
   at: string;
+  actor: string | null;
   payload: unknown;
 }
 
-type Line = Omit<JournalEntry, "position" | "at" | "session">;
+type Line = Omit<JournalEntry, "position" | "at" | "session" | "by" | "undo">;
 
 export interface May {
   /** Notes the viewer can read now: one taken back or removed is gone from the journal too. */
   notes: ReadonlySet<string>;
   /** Shared pools players may see. */
   partyPools: ReadonlySet<string>;
+  /** The GM's seat, if the table has one. */
+  gm?: string;
+  undo: (actor: string | null, type: SessionEvent["type"]) => boolean;
 }
 
 /**
@@ -42,15 +52,31 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const state = emptyState();
   const gm = viewer.kind === "gm";
   const entries: JournalEntry[] = [];
-  for (const { position, at, payload } of events) {
+  for (const { position, at, actor, payload } of events) {
     const event = payload as SessionEvent;
     // Read before applying: a removed condition is named by what was there.
     const lines = read(event, state, viewer, gm, may);
+    const author = actor === null ? undefined : actor === may.gm ? "GM" : nameAt(state, actor);
     apply(state, event);
-    for (const line of lines) entries.push({ position, at, session: state.session.number, ...line });
+    for (const line of lines) {
+      // A note is signed where it is shown, and a change to one's own sheet needs no name.
+      const by = line.kind !== "note" && author !== line.who ? author : undefined;
+      entries.push({
+        position,
+        at,
+        session: state.session.number,
+        ...line,
+        ...(by !== undefined ? { by } : {}),
+        // Undoing a note would remove it for good; its author does that where it is shown.
+        ...(line.kind !== "note" && may.undo(actor, event.type) ? { undo: true as const } : {}),
+      });
+    }
   }
   return entries;
 }
+
+const nameAt = (state: SessionState, seat: string): string | undefined =>
+  Object.values(state.characters).find((character) => character.seat === seat)?.data.name;
 
 function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: boolean, may: May): Line[] {
   const mine = (character: string) => gm || own(state.characters, character)?.seat === viewer.seat;
@@ -105,6 +131,16 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     }
     case "damage-logged":
       return gm || event.by === viewer.seat ? [{ kind: "damage", text: event.against, amount: event.amount }] : [];
+    case "npc-removed": {
+      const label = gm ? own(state.npcs, event.npc)?.label : undefined;
+      return label === undefined ? [] : [{ kind: "npc", what: "removed", text: label, npc: event.npc }];
+    }
+    case "scene-removed":
+      return gm
+        ? Object.entries(state.npcs)
+            .filter(([, npc]) => npc.scene === event.scene)
+            .map(([id, npc]) => ({ kind: "npc", what: "removed", text: npc.label, npc: id }))
+        : [];
     case "note-added":
       return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];
     default:

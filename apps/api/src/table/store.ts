@@ -38,7 +38,7 @@ export interface Device {
 export interface Claim {
   /** An existing character, a new one by name, or the GM seat. */
   character?: string;
-  newCharacter?: { name: string; pools: Record<string, number> };
+  newCharacter?: { name: string; pools: Record<string, number>; preset?: string };
   gm?: boolean;
   /** Given by the GM to whoever takes over the seat. */
   code?: string;
@@ -82,15 +82,19 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return layered(withDocuments((await definitionOf(campaignId)).ruleEntries, documents.rows), overrides);
   }
 
+  async function settingClosed(campaignId: string): Promise<boolean> {
+    const { rows } = await db.query<{ setting_closed: boolean }>("SELECT setting_closed FROM campaigns WHERE id = $1", [
+      campaignId,
+    ]);
+    return rows[0]?.setting_closed === true;
+  }
+
   /** The entries the device's holder may know of. The GM's own audience rule is applied on top. */
   async function readableRules(device: Device): Promise<{ gm: boolean; closed: boolean; entries: LayeredEntry[] }> {
     const gm = await isGm(device);
     const entries = await rulesOf(device.campaignId);
     if (gm) return { gm, closed: false, entries };
-    const { rows } = await db.query<{ setting_closed: boolean }>("SELECT setting_closed FROM campaigns WHERE id = $1", [
-      device.campaignId,
-    ]);
-    if (!rows[0]?.setting_closed) return { gm, closed: false, entries };
+    if (!(await settingClosed(device.campaignId))) return { gm, closed: false, entries };
     const marked = await everInSetting(db, device.campaignId);
     return { gm, closed: true, entries: entries.filter((entry) => !entry.setting && !marked.has(entry.id)) };
   }
@@ -122,23 +126,43 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return token;
   }
 
-  function newCharacterData(
-    definition: SystemDefinition,
-    { name, pools }: NonNullable<Claim["newCharacter"]>,
-  ): CharacterData {
+  /** The ready-made starts a player may pick from; the Gamemaster's are not named. */
+  const presetsOf = (definition: SystemDefinition, closed: boolean) =>
+    definition.entities.filter((e) => e.preset && e.audience === "player" && !(closed && e.setting));
+
+  /** A preset only fills the sheet in; everything on it can be changed like anything typed. */
+  async function newCharacterData(
+    campaignId: string,
+    { name, pools, preset: wanted }: NonNullable<Claim["newCharacter"]>,
+  ): Promise<CharacterData> {
+    const definition = await definitionOf(campaignId);
+    const closed = wanted !== undefined && (await settingClosed(campaignId));
+    const preset = wanted === undefined ? undefined : presetsOf(definition, closed).find((e) => e.id === wanted);
+    if (wanted !== undefined && !preset) throw new TableError("not-found");
+    const given = preset?.pools ?? {};
+    const card = definition.cardFields.find((f) => f.id === preset?.type);
     const entries = definition.pools
       .filter((pool) => pool.scope === "entity")
       .flatMap((pool) => {
-        const max = pool.max ?? (Object.hasOwn(pools, pool.id) ? pools[pool.id] : undefined);
+        const max =
+          (Object.hasOwn(given, pool.id) ? given[pool.id]?.max : undefined) ??
+          pool.max ??
+          (Object.hasOwn(pools, pool.id) ? pools[pool.id] : undefined);
         if (max === undefined) return [];
         const start = pool.start ?? (pool.role === "harm" ? "empty" : "full");
         return [[pool.id, { value: start === "empty" ? 0 : max, max }] as const];
       });
     return {
       name,
-      fields: {},
-      attributes: {},
-      abilities: [],
+      // The kind of preset names the card field its own name belongs in, where the system has one.
+      fields:
+        preset && (card?.kind === "text" || card?.kind === "list")
+          ? { [card.id]: card.kind === "list" ? [preset.label] : preset.label }
+          : {},
+      attributes: { ...preset?.attributes },
+      abilities: definition.abilities
+        .filter((a) => preset?.abilities?.includes(a.id) && !(closed && a.setting))
+        .map(({ id, label, text }) => ({ id, label, ...(text !== undefined ? { text } : {}) })),
       items: [],
       background: [],
       pools: Object.fromEntries(entries),
@@ -221,6 +245,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         outcomes,
       })),
       cardFields: definition.cardFields,
+      presets: presetsOf(definition, closed).map(({ id, label }) => ({ id, label })),
     } satisfies PublicDefinition;
   }
 
@@ -453,6 +478,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
 
       let characterId = claim.character ?? null;
       if (claim.newCharacter) characterId = crypto.randomUUID();
+      // Before any seat is made, so that a refused start leaves nothing behind.
+      const data = claim.newCharacter ? await newCharacterData(device.campaignId, claim.newCharacter) : null;
       const existing = await db.query<{ id: string; held: boolean }>(
         `SELECT id, EXISTS (SELECT 1 FROM devices d WHERE d.seat_id = seats.id AND d.token_hash <> $3) AS held
          FROM seats WHERE campaign_id = $1 AND ${claim.gm ? "kind = 'gm' AND $2::uuid IS NULL" : "character_id = $2::uuid"}`,
@@ -498,8 +525,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         await tx.query("UPDATE seats SET display_name = $2 WHERE id = $1", [seatId, playerName]);
       });
 
-      if (claim.newCharacter && characterId) {
-        const data = newCharacterData(await definitionOf(device.campaignId), claim.newCharacter);
+      if (data && characterId) {
         await sessions.system(session, [{ type: "character-added", id: characterId, seat: seatId, data }]);
       } else if (characterId) {
         await sessions.system(session, [{ type: "character-seated", id: characterId, seat: seatId }]);

@@ -2065,3 +2065,120 @@ describe("an adventure", () => {
     expect(button(app, "Open this scene").attributes("disabled")).toBeDefined();
   });
 });
+
+describe("closing the gaps", () => {
+  const line = (over: object) => ({ position: 4, at: "2026-01-01T20:00:00Z", session: 1, kind: "pool", ref: "vigour", amount: 1, ...over });
+  const asGm = async (path: string) => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const opened = await open(path);
+    await arrive(gmView());
+    return opened;
+  };
+
+  test("links to the source from the start page and settings", async () => {
+    replies["GET /api/systems"] = { body: [] };
+    const { app, router } = await open("/");
+    const source = () => app.find('a[href="https://github.com/LetsGaming/hireling"]').exists();
+    expect(source()).toBe(true);
+    await router.push("/settings");
+    await arrive(playerView());
+    expect(source()).toBe(true);
+  });
+
+  test("says who changed a shared thing and undoes it from the journal in two taps", async () => {
+    replies["GET /api/table/journal"] = { body: [line({ who: "Wren Aldous", by: "Osk Ferrow", undo: true })] };
+    const { app } = await asGm("/journal");
+    expect(app.text()).toContain("Vigour +1 (by Osk Ferrow)");
+    await button(app, /^Undo:/).trigger("click");
+    expect(commands()).toHaveLength(0);
+    await button(app, "Undo it").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "undo", position: 4 });
+  });
+
+  test("offers no undo for a line the server did not allow", async () => {
+    replies["GET /api/table/journal"] = { body: [line({})] };
+    const { app } = await open("/journal");
+    await arrive(playerView());
+    expect(app.text()).toContain("Vigour +1");
+    expect(app.text()).not.toContain("Undo:");
+  });
+
+  test("says what somebody else just did to a shared pool", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    const next = playerView();
+    next.sharedPools = { "resolve-dice": { value: 2, max: 5 } };
+    next.sharedChanges = { "resolve-dice": { by: "Osk Ferrow", mine: false } };
+    await arrive(next);
+    expect(app.get(".dock").text()).toContain("Resolve dice now 2, by Osk Ferrow.");
+  });
+
+  test("saves an enemy that has left the table", async () => {
+    replies["GET /api/table/journal"] = { body: [line({ kind: "npc", what: "removed", text: "Wight 1", npc: "w1" })] };
+    replies["POST /api/table/assets"] = { status: 201, body: { id: "a" } };
+    const { app } = await asGm("/journal");
+    await button(app, /^Save to use again/).trigger("click");
+    await flushPromises();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ npc: "w1" });
+    expect(app.text()).toContain("Saved to use again.");
+  });
+
+  test("adds enemies and their leader in one submit, undone as one", async () => {
+    const { app, router } = await asGm("/gm");
+    await router.push("/enemies/add");
+    await flushPromises();
+    await app.get("input[name=npc-name]").setValue("Wight");
+    await app.get("input[name=npc-count]").setValue(6);
+    await app.get("input[name=npc-max]").setValue(3);
+    await app.get("input[name=npc-leader]").setValue("Barrow lord");
+    await app.get(".npc-add").trigger("submit");
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[1]?.id, positions: [2] });
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toMatchObject([
+      { label: "Wight", count: 6, pool: { id: "vigour", max: 3 } },
+      { label: "Barrow lord", count: 1, pool: { id: "vigour", max: 3 } },
+    ]);
+    await button(app, "Undo").trigger("click");
+    expect(commands().at(-1)?.command).toEqual({ type: "undo", position: 2 });
+  });
+
+  test("reveals a prepared fact to one player in two taps", async () => {
+    const { app } = await asGm("/gm");
+    const view = gmView();
+    view.facts = [{ id: "f9", text: "Prepared.", to: [] }];
+    await arrive(view);
+    await app.get(".facts-known summary").trigger("click");
+    await button(app, "Reveal to Osk Ferrow").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "fact.reveal", fact: "f9", to: ["seat-osk"] });
+  });
+
+  test("gives the admin's phone the rule controls at a table without a GM, and nobody else", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze") };
+    replies["GET /api/admin/state"] = { body: { hasAdmin: true, signedIn: false } };
+    const view = { ...playerView(), hasGm: false };
+    const { app, router } = await open("/rules/daze");
+    await arrive(view);
+    expect(app.text()).not.toContain("Turn off");
+    replies["GET /api/admin/state"] = { body: { hasAdmin: true, signedIn: true } };
+    await router.push("/play");
+    await router.push("/rules/daze");
+    await flushPromises();
+    expect(app.text()).toContain("Turn off");
+    expect(app.text()).toContain("Edit this rule");
+  });
+
+  test("starts a new character from a ready-made one", async () => {
+    replies["GET /api/table"] = { body: lobby({ mine: null, characters: [] }) };
+    replies["GET /api/table/definition"] = { body: { ...definition, presets: [{ id: "reed", label: "Reed Walker" }] } };
+    replies["POST /api/table/claim"] = {};
+    const { app } = await open("/claim?step=new");
+    const inputs = app.findAll("input");
+    await inputs[0]?.setValue("Ana");
+    await inputs[1]?.setValue("Pim");
+    await app.get("select[name=preset]").setValue("reed");
+    await app.get("form").trigger("submit");
+    await flushPromises();
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ newCharacter: { name: "Pim", preset: "reed" } });
+  });
+});

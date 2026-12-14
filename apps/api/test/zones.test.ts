@@ -122,8 +122,8 @@ test("the journal says nothing about zones", () => {
   const events = [
     { type: "zone-added", scene, id: gate, name: "Gate" },
     ...place(state, "wren", gate),
-  ].map((payload, i) => ({ position: i + 1, at: "2026-01-01T20:00:00Z", payload }));
-  expect(journal(events, gm, { notes: new Set(), partyPools: new Set() })).toEqual([]);
+  ].map((payload, i) => ({ position: i + 1, at: "2026-01-01T20:00:00Z", actor: null, payload }));
+  expect(journal(events, gm, { notes: new Set(), partyPools: new Set(), undo: () => false })).toEqual([]);
 });
 
 test("a player takes back their own placement, and deleting a character takes it from the record", async () => {

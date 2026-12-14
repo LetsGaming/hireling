@@ -31,6 +31,8 @@ const busy = ref(false);
 const pin = ref("");
 const name = ref("");
 const code = ref("");
+/** The ready-made start of a new character, or none. */
+const preset = ref("");
 /** What is wrong with one field. It is said beside that field, which may be far above the button. */
 const wrong = ref<{ field: Field; text: string } | null>(null);
 const content = useTemplateRef<HTMLElement>("content");
@@ -138,7 +140,7 @@ function create() {
   if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
   return claim({
     // Maximums are set on the sheet's own steps, which follow.
-    newCharacter: { name: name.value.trim(), pools: {} },
+    newCharacter: { name: name.value.trim(), pools: {}, ...(preset.value ? { preset: preset.value } : {}) },
     ...(pin.value ? { pin: pin.value } : {}),
   });
 }
@@ -349,6 +351,23 @@ const subtitle = computed(() => {
           field="name"
           :problem="problemOf('name')"
         />
+        <label
+          v-if="definition?.presets?.length"
+          class="field"
+        >
+          Start from
+          <select
+            v-model="preset"
+            name="preset"
+          >
+            <option value="">Nothing, fill it in myself</option>
+            <option
+              v-for="item in definition.presets"
+              :key="item.id"
+              :value="item.id"
+            >{{ item.label }}</option>
+          </select>
+        </label>
         <PinField
           v-model="pin"
           label="PIN, if you want one"

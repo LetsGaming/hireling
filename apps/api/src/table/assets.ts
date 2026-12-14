@@ -108,10 +108,15 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
       let { name, kind } = request.body;
       let pools: Record<string, number> | undefined;
       if (npc !== undefined) {
-        const found = gm ? (await sessions.view(who.sessionId, who.viewer)).npcs.find((n) => n.id === npc) : undefined;
-        if (!found) return reply.code(404).send({ error: "Not found." });
+        // Also one that has left the table, so that it can still be kept afterwards.
+        const all = gm ? await sessions.everyNpc(who.sessionId) : undefined;
+        const found = all?.get(npc);
+        if (!all || !found) return reply.code(404).send({ error: "Not found." });
         kind = "enemy";
-        name ??= found.label;
+        const stem = (label: string) => label.replace(/ \d+$/, "");
+        // One of a numbered group is kept under the group's name, so that adding it again numbers afresh.
+        const grouped = [...all].some(([id, other]) => id !== npc && stem(other.label) === stem(found.label));
+        name ??= grouped ? stem(found.label) : found.label;
         pools = Object.fromEntries(Object.entries(found.pools ?? {}).map(([id, pool]) => [id, pool.max]));
       }
       if (!name || !kind) return reply.code(400).send({ error: "Give it a name." });

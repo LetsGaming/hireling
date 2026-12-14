@@ -222,6 +222,9 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     ids: dict[str, Ids] = {}
     for item in templated:
         item.record["id"] = ids.setdefault(item.list_name, Ids()).take(item.id)
+    for item in templated:
+        if "abilities" in item.record:
+            item.record["abilities"] = [ability["id"] for ability in item.record["abilities"]]
     entities = [f for f in templated if f.list_name == "entities"]
     _drop_unknown_pools(entities, {f.id for f in found if f.list_name == "pools"})
     found += [*templated, *_entity_types(entities, profile), *_items(entries, profile, known)]

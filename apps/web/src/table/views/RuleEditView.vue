@@ -6,6 +6,7 @@ import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
 import { focusNextScreen } from "../focus";
 import { type Audience, forgetLookedUp, lead, newRuleId, rulePath, rulesApi, search, type RuleView } from "../rules";
+import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
 const store = useSession();
@@ -24,13 +25,14 @@ const invalid = ref<"name" | "text" | "readers">();
 const busy = ref(false);
 const confirming = ref<"restore" | "remove">();
 const offline = computed(() => store.status === "offline");
-const player = computed(() => store.view?.me.kind === "player");
+const may = useRuleRights();
+const readOnly = computed(() => !may.value);
 
 /** What the form held before anybody touched it. */
 const untouched = ref({ title: title.value, text: "", audience: audience.value });
 const dirty = computed(
   () =>
-    !player.value &&
+    !readOnly.value &&
     (title.value !== untouched.value.title ||
       text.value !== untouched.value.text ||
       audience.value !== untouched.value.audience),
@@ -165,10 +167,10 @@ const remove = () =>
     </template>
 
     <p
-      v-if="player"
+      v-if="readOnly"
       class="table-notice"
     >
-      Only the GM changes the rules.
+      {{ store.view?.hasGm === false ? "Only the admin changes the rules here. Sign in under Admin on this phone." : "Only the GM changes the rules." }}
     </p>
     <form
       v-else
@@ -344,7 +346,7 @@ const remove = () =>
     </form>
 
     <template
-      v-if="!player"
+      v-if="!readOnly"
       #action
     >
       <div

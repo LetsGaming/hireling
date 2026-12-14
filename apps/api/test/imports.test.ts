@@ -258,6 +258,29 @@ test("an import can be listed and removed with its files", async () => {
   expect((await call("GET", base)).statusCode).toBe(404);
 });
 
+test("removing a book removes the rulebook saved from it, once no campaign plays with that game", async () => {
+  const base = await imported();
+  await call("PUT", `${base}/entries/ruleEntries/frightened`, {
+    ...fragment.ruleEntries.find((e: { id: string }) => e.id === "frightened"),
+    summary: "OWN-WORDING",
+  });
+  for (const step of ["accept-high", "accept-gm-unseen", "accept-rest"]) await call("POST", `${base}/${step}`);
+  const { systemId } = (await call("POST", `${base}/seed`)).json() as { systemId: string };
+  const campaign = (await call("POST", "/api/campaigns", { name: "Reading", systemId })).json() as { id: string };
+
+  const refused = await call("DELETE", base);
+  expect(refused.statusCode).toBe(409);
+  expect(refused.json().error).toContain("A campaign plays");
+  expect(removed).toEqual([]);
+  expect((await call("GET", base)).statusCode).toBe(200);
+
+  await call("DELETE", `/api/admin/campaigns/${campaign.id}`);
+  expect((await call("DELETE", base)).statusCode).toBe(204);
+  for (const table of ["definitions", "systems", "seeds", "entry_edits", "draft_entries"]) {
+    expect((await db.query(`SELECT 1 FROM ${table}`)).rows, table).toEqual([]);
+  }
+});
+
 test("unknown jobs and entries are not found", async () => {
   expect((await call("GET", "/api/admin/imports/nope")).statusCode).toBe(404);
   const base = await imported();

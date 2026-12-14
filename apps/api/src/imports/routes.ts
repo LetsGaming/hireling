@@ -75,6 +75,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     if (error instanceof SeedRefusedError) {
       return reply.code(422).send({ error: "The accepted entries do not fit together.", problems: error.problems });
     }
+    if (error instanceof BookInUseError) {
+      const who = error.campaigns === 1 ? "A campaign plays" : `${error.campaigns} campaigns play`;
+      return reply.code(409).send({
+        error: `${who} with the rulebook saved from this book, so it cannot be removed. Delete ${error.campaigns === 1 ? "that campaign" : "those campaigns"} first.`,
+      });
+    }
     if (error instanceof ImporterError) return reply.code(502).send({ error: error.message });
     throw error;
   });
@@ -127,19 +133,9 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     return rows;
   });
 
-  /** Cancels or removes an import and the files it brought. Seeded definitions stay. */
+  /** Cancels or removes an import with its files and every rulebook saved from it. */
   app.delete<{ Params: { id: string } }>("/api/admin/imports/:id", async (request, reply) => {
-    const { rows } = await db.query<{
-      importer_job_id: string;
-      path: string;
-      player_path: string | null;
-      player_path_no_setting: string | null;
-    }>(
-      "DELETE FROM import_jobs WHERE id::text = $1 RETURNING importer_job_id, path, player_path, player_path_no_setting",
-      [request.params.id],
-    );
-    const row = rows[0];
-    if (!row) throw new UnknownEntryError(request.params.id);
+    const row = await removeBook(db, request.params.id);
     // The importer may already have forgotten the job; its copy is not the record.
     await importer.remove(row.importer_job_id).catch((error: unknown) => {
       if (!(error instanceof ImporterError)) throw error;
@@ -289,6 +285,64 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
   }));
 
   app.post<{ Params: { id: string } }>("/api/admin/imports/:id/seed", (request) => review.seed(request.params.id));
+}
+
+interface RemovedImport {
+  importer_job_id: string;
+  path: string;
+  player_path: string | null;
+  player_path_no_setting: string | null;
+}
+
+class BookInUseError extends Error {
+  constructor(readonly campaigns: number) {
+    super("The book is in use.");
+  }
+}
+
+/** All or nothing: rule text left behind by a removed import could never be removed. */
+function removeBook(db: Db, id: string): Promise<RemovedImport> {
+  return db.transaction(async (tx) => {
+    const { rows: seeds } = await tx.query<{ system_id: string; version: number }>(
+      "SELECT system_id, version FROM seeds WHERE job_id::text = $1",
+      [id],
+    );
+    const systems = [...new Set(seeds.map((seed) => seed.system_id))];
+    if (systems.length > 0) {
+      // Held until the end, so that no campaign starts on a version about to go.
+      await tx.query("SELECT 1 FROM definitions WHERE system_id = ANY($1::text[]) FOR UPDATE", [systems]);
+      const used = await tx.query<{ n: number | string }>(
+        "SELECT count(*) AS n FROM campaigns WHERE system_id = ANY($1::text[])",
+        [systems],
+      );
+      const campaigns = Number(used.rows[0]?.n);
+      if (campaigns > 0) throw new BookInUseError(campaigns);
+    }
+    const { rows } = await tx.query<RemovedImport & { system_id: string | null }>(
+      `DELETE FROM import_jobs WHERE id::text = $1
+       RETURNING importer_job_id, path, player_path, player_path_no_setting, system->>'id' AS system_id`,
+      [id],
+    );
+    const row = rows[0];
+    if (!row) throw new UnknownEntryError(id);
+    for (const { system_id, version } of seeds) {
+      await tx.query("DELETE FROM definitions WHERE system_id = $1 AND version = $2", [system_id, version]);
+    }
+    for (const system of systems) {
+      await tx.query(
+        "DELETE FROM systems WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM definitions WHERE system_id = $1)",
+        [system],
+      );
+    }
+    // A reviewer's own wording is rule text too. It stays only while something of the system does.
+    await tx.query(
+      `DELETE FROM entry_edits WHERE system_id = $1
+         AND NOT EXISTS (SELECT 1 FROM definitions WHERE system_id = $1)
+         AND NOT EXISTS (SELECT 1 FROM import_jobs WHERE system->>'id' = $1)`,
+      [row.system_id],
+    );
+    return row;
+  });
 }
 
 function listName(value: string): ListName {

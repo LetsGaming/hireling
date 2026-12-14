@@ -343,6 +343,8 @@ export interface SessionView {
   /** The current scene's zones. */
   zones: ZoneView[];
   sharedPools: Record<string, PoolValue>;
+  /** Who last changed each shared pool the viewer sees, by character name or "GM". */
+  sharedChanges: Record<string, { by: string; mine: boolean }>;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];
   facts: { id: string; text: string; to?: string[] }[];
@@ -367,6 +369,8 @@ export interface PublicDefinition {
   items: { id: string; label: string; ruleEntry?: string }[];
   keywords: { id: string; label: string; ruleEntry?: string }[];
   cardFields: SystemDefinition["cardFields"];
+  /** Ready-made starts for a new character, by name. */
+  presets?: { id: string; label: string }[];
 }
 
 /** What a joined device sees before it has a seat, and what names the people at the table. */

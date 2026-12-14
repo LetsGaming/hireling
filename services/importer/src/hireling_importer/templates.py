@@ -110,6 +110,7 @@ def presets(entries: Iterable[Entry], profile: Profile, terms: Terms) -> list[Fo
             "audience": "player",
             "attributes": values,
             "keywords": keywords,
+            "preset": True,
         }
         confidence, reason = doubts(
             None if values or rule.attributes not in fields else "no attribute value was read",
@@ -118,9 +119,11 @@ def presets(entries: Iterable[Entry], profile: Profile, terms: Terms) -> list[Fo
         found.append(Found("entities", record, entry.page, confidence, reason))
         name, *text = fields[rule.ability]
         if name:
-            record = {"id": ability_ids.take(name), "label": name, "text": " ".join(text), "triggers": []}
+            ability = {"id": ability_ids.take(name), "label": name, "text": " ".join(text), "triggers": []}
+            # The record itself: its id may still change when templates share a name.
+            record["abilities"] = [ability]
             confidence, reason = doubts(None if text else "name and text are not separated")
-            found.append(Found("abilities", record, entry.page, confidence, reason))
+            found.append(Found("abilities", ability, entry.page, confidence, reason))
     return found
 
 

@@ -14,7 +14,10 @@ const { lines, problem, read, load } = useJournal();
 const shown = computed(() => lines.value.filter((line) => line.session === number.value));
 const date = computed(() => {
   const at = shown.value.find((line) => line.at)?.at;
-  return at ? `${dayOf(at)}, read only` : "Read only";
+  // Whoever may still take something back is not told that nothing can be changed.
+  const fixed = shown.value.every((line) => line.undo === undefined);
+  if (!at) return "Read only";
+  return fixed ? `${dayOf(at)}, read only` : dayOf(at);
 });
 </script>
 

@@ -56,6 +56,8 @@ const PING_MS = 10_000;
 const MAX_BACKOFF_MS = 30_000;
 /** How long an acknowledged change is still drawn while its view has not arrived. */
 const SETTLE_MS = 1000;
+/** How long another person's change is said before one's own line returns. */
+const HEARD_MS = 6000;
 const UNSEATED = 4401;
 const CACHE = "hireling.cache";
 const UNSENT = "hireling.unsent";
@@ -95,6 +97,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     failed: [] as FailedItem[],
     last: null as LastChange | null,
     notice: "",
+    /** What somebody else just did to something shared. */
+    heard: null as { pool: string; value: number; by: string } | null,
     /** Said once everything on its way has arrived. */
     closing: "",
     /** Something was revealed that has not been opened yet. */
@@ -120,6 +124,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  let heardTimer: ReturnType<typeof setTimeout> | undefined;
   /** Changes made offline that this connection still has to deliver. */
   let flushing = new Set<string>();
   let flushed = 0;
@@ -189,6 +194,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     clearInterval(heartbeat);
     clearTimeout(retryTimer);
     clearTimeout(settleTimer);
+    clearTimeout(heardTimer);
+    state.heard = null;
     if (socket) {
       socket.onmessage = null;
       socket.onclose = null;
@@ -224,6 +231,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       failed: [],
       last: null,
       notice: "",
+      heard: null,
       closing: "",
       unread: false,
       reading: false,
@@ -283,6 +291,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       const fresh = next.tests.filter((t) => t.mine && !t.outcome && !known.has(t.id)).map((t) => t.id);
       if (fresh.length) state.asking = [...state.asking, ...fresh];
     }
+    // Only what changes while this phone is listening, not what it missed.
+    if (ready && before && before.me.seat === next.me.seat) hear(before, next);
     state.base = next;
     state.settling = [];
     state.status = "synced";
@@ -297,6 +307,16 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     cache();
     persist();
     pump();
+  }
+
+  function hear(before: SessionView, next: SessionView): void {
+    for (const [pool, { by, mine }] of Object.entries(next.sharedChanges ?? {})) {
+      const value = next.sharedPools[pool]?.value;
+      if (mine || value === undefined || value === before.sharedPools[pool]?.value) continue;
+      state.heard = { pool, value, by };
+      clearTimeout(heardTimer);
+      heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
+    }
   }
 
   function pump(): void {
@@ -328,11 +348,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     clearTimeout(settleTimer);
     settleTimer = setTimeout(() => (state.settling = []), SETTLE_MS);
     if (item.command.type === "undo") {
+      // Taken back from a list, the change this phone would still offer to undo may be that one.
+      if (state.last?.positions.includes(item.command.position)) state.last = null;
       if (!state.queue.some((i) => i.command.type === "undo")) state.notice = "Undone.";
     } else {
       state.notice = "";
-      // A player cannot undo the removal of a note, so no Undo is offered for it.
-      if (item.command.type !== "note.remove" || state.base?.me.kind === "gm") {
+      // A removed note's words are gone for good, so no Undo is offered for it.
+      if (item.command.type !== "note.remove") {
         const earlier = state.last?.action === item.action ? state.last : null;
         state.last = {
           action: item.action,
@@ -390,6 +412,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     const spends = spentBy(command);
     const extra = { ...(offline ? { offline } : {}), ...(spends ? { spends } : {}) };
     state.queue.push({ id, command, action: action ?? id, ...label, ...extra });
+    state.heard = null;
     state.notice = "";
     state.closing = "";
     persist();
@@ -443,6 +466,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     get notice() {
       return state.notice;
     },
+    get heard() {
+      return state.heard;
+    },
     get unread() {
       return state.unread;
     },
@@ -490,7 +516,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       if (cached) {
         // A copy cached by an earlier version lacks the newer lists.
         const { reminders = [], tests = [], abilityRules = [], resets = [], session = { number: 1, status: "open" } } = cached.view;
-        state.base = { ...cached.view, reminders, tests, abilityRules, resets, session };
+        const sharedChanges = cached.view.sharedChanges ?? {};
+        state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
         state.lobby = cached.lobby;
         state.definition = cached.definition && complete(cached.definition);
         const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
@@ -576,9 +603,9 @@ export type SessionStore = ReturnType<typeof createSessionStore>;
 
 /** A copy cached by an earlier version lacks the newer lists. */
 function complete(definition: PublicDefinition): PublicDefinition {
-  const { skills = [], abilities = [], items = [], keywords = [] } = definition;
+  const { skills = [], abilities = [], items = [], keywords = [], presets = [] } = definition;
   const testCategories = definition.testCategories.map((c) => ({ ...c, outcomes: c.outcomes ?? [] }));
-  return { ...definition, skills, abilities, items, keywords, testCategories };
+  return { ...definition, skills, abilities, items, keywords, presets, testCategories };
 }
 
 function movedPools(command: Command): string[] {

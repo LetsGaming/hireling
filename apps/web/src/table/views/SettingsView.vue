@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import SourceLink from "../../components/SourceLink.vue";
 import TableScreen from "../TableScreen.vue";
 import { tableApi, words } from "../api";
 import { canKeepAwake, device } from "../device";
@@ -159,6 +160,7 @@ async function setPin() {
     >
       Leave
     </RouterLink>
+    <SourceLink />
   </TableScreen>
 </template>
 

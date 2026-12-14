@@ -338,9 +338,8 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   expect(wren.received.join()).not.toContain("cut from below");
   const prepared = gm.page.locator(".facts-known li").filter({ hasText: "cut from below" });
   await expect(prepared).toHaveCount(1);
-  await prepared.getByText("Reveal to more").click();
-  await prepared.getByRole("checkbox", { name: "Wren" }).check();
-  await prepared.getByRole("button", { name: "Reveal", exact: true }).click();
+  await prepared.getByText("Reveal to someone").click();
+  await prepared.getByRole("button", { name: "Reveal to Wren" }).click();
   await expect.poll(() => wren.received.join()).toContain("cut from below");
 
   for (const device of [gm, wren]) await device.context.close();

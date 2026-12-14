@@ -8,6 +8,7 @@ import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
 import { lookedUp, type RuleHit, rulePath, rulesApi, search } from "../rules";
+import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
 const TYPING_MS = 250;
@@ -23,7 +24,7 @@ const hits = ref<RuleHit[]>([]);
 const answered = ref<string>();
 const problem = ref("");
 const offline = computed(() => store.status === "offline");
-const gm = computed(() => store.view?.me.kind === "gm");
+const may = useRuleRights();
 
 let latest = 0;
 async function load(q: string) {
@@ -148,7 +149,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
         Clear the search and browse
       </button>
       <RouterLink
-        v-if="gm"
+        v-if="may"
         class="btn line"
         :to="{ path: '/rules-add', query: { title: asked() } }"
       >
@@ -228,7 +229,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
     <LicenceNotice :text="store.definition?.system.attribution" />
 
     <template
-      v-if="gm && !missing && !offline"
+      v-if="may && !missing && !offline"
       #action
     >
       <RouterLink

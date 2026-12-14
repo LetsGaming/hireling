@@ -82,6 +82,7 @@ export function resolve(
         target: command.target,
         pool: command.pool,
         delta: command.delta,
+        ...(command.target.kind === "shared" ? { by: gm ? "gm" : viewer.seat } : {}),
       };
       if (command.target.kind !== "character" || !crossed(definition, command.pool, pool.value, next)) return [changed];
       const happened = { threshold: command.pool, actor: command.target.id };

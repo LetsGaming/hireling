@@ -46,6 +46,8 @@ export interface SessionState {
   /** The scene the table is in, or null before the first one. */
   scene: string | null;
   sharedPools: Record<string, PoolValue>;
+  /** Who last changed a shared pool: a seat id, or "gm". */
+  sharedBy: Record<string, string>;
   damage: { by: string; against: string; amount: number }[];
   facts: Record<string, { text: string; to: string[] }>;
   notes: Record<string, { author: string; text: string; audience: ShareAudience }>;
@@ -84,7 +86,8 @@ export type SessionEvent =
   | { type: "pool-removed"; character: string; pool: string }
   | { type: "character-seated"; id: string; seat: string | null }
   | { type: "shared-pool-added"; pool: string; value: number; max: number; unbounded?: true }
-  | { type: "pool-changed"; target: Target; pool: string; delta: number }
+  /** `by` is said for shared pools only: a seat id, or "gm". */
+  | { type: "pool-changed"; target: Target; pool: string; delta: number; by?: string }
   | { type: "condition-added"; target: Target; condition: ConditionInstance }
   | { type: "condition-removed"; target: Target; instance: string }
   | { type: "npc-added"; id: string; label: string; listed: boolean; pools: Record<string, PoolValue> }
@@ -146,6 +149,7 @@ export const emptyState = (): SessionState => ({
   scenes: {},
   scene: null,
   sharedPools: {},
+  sharedBy: {},
   damage: [],
   facts: {},
   notes: {},
@@ -221,6 +225,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "pool-changed": {
       const pool = own(poolsOf(state, event.target) ?? {}, event.pool);
       if (pool) pool.value = clamp(pool.value + event.delta, pool.max);
+      if (pool && event.by !== undefined) define(state.sharedBy, event.pool, event.by);
       break;
     }
     case "condition-added":

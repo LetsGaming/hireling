@@ -14,6 +14,10 @@ export interface Line {
   at?: string;
   text: string;
   note?: Note;
+  /** The position this viewer may take back. */
+  undo?: number;
+  /** An enemy that left the table, which can still be saved. */
+  npc?: string;
 }
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
@@ -46,9 +50,12 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return `${entry.amount} damage on ${entry.text}`;
       case "note":
         return entry.text ?? "";
+      case "npc":
+        return `${entry.text} left the table`;
     }
   };
-  return entry.kind === "note" || !entry.who ? body() : `${entry.who}: ${body()}`;
+  const said = entry.kind === "note" || !entry.who ? body() : `${entry.who}: ${body()}`;
+  return entry.by ? `${said} (by ${entry.by})` : said;
 }
 
 /**
@@ -72,9 +79,10 @@ export function useJournal() {
       if (turn === asked) problem.value = words(error);
     }
   }
+  // An undo can change the record without changing anything this phone shows, so sending counts too.
   watch(
-    () => store.online && store.view,
-    (view) => {
+    () => [store.online && store.view, store.waiting] as const,
+    ([view]) => {
       if (view) void load();
     },
     { immediate: true },
@@ -86,7 +94,10 @@ export function useJournal() {
     const left = [...view.notes];
     const recorded = (entries.value ?? []).flatMap((entry): Line[] => {
       const base = { key: `${entry.position}:${entry.kind}:${entry.who ?? ""}`, session: entry.session, at: entry.at };
-      if (entry.kind !== "note") return [{ ...base, text: sentence(entry, store.definition, view) }];
+      if (entry.kind !== "note") {
+        const more = { ...(entry.undo ? { undo: entry.position } : {}), ...(entry.npc ? { npc: entry.npc } : {}) };
+        return [{ ...base, ...more, key: `${base.key}:${entry.npc ?? ""}`, text: sentence(entry, store.definition, view) }];
+      }
       // The record names no note, so the two are paired by their words, in the order written.
       const at = left.findIndex((note) => note.text === entry.text && !note.waiting);
       const note = at < 0 ? undefined : left.splice(at, 1)[0];

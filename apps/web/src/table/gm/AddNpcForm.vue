@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Command } from "@hireling/shared";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import { type Asset, tableApi } from "../api";
@@ -12,6 +13,8 @@ const count = ref<number | string>(1);
 const max = ref<number | string>("");
 const poolId = ref("");
 const listed = ref(false);
+const leader = ref("");
+const leaderMax = ref<number | string>("");
 const problem = ref("");
 
 const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
@@ -88,27 +91,30 @@ function add() {
   const many = Number(count.value);
   const top = max.value === "" ? undefined : Number(max.value);
   const extra = more.value.filter((other) => other.max !== "").map((other) => ({ id: other.id, max: Number(other.max) }));
+  const chief = leader.value.trim();
+  // An empty maximum is the same as the others'.
+  const chiefTop = leaderMax.value === "" ? top : Number(leaderMax.value);
   problem.value = !name
     ? "Give it a name."
     : !Number.isInteger(many) || many < 1 || many > 50
       ? "Add 1 to 50 at a time."
-      : (top !== undefined && !valid(top)) || !extra.every((other) => valid(other.max))
+      : (top !== undefined && !valid(top)) || (chief && chiefTop !== undefined && !valid(chiefTop)) || !extra.every((other) => valid(other.max))
         ? "A maximum is 1 to 999, or empty."
         : "";
-  if (problem.value) return;
-  const done = many === 1 ? `${name} added` : `${many} added: ${name}`;
-  const sent = store.send(
-    {
-      type: "npc.add",
-      label: name,
-      count: many,
-      listed: listed.value,
-      ...(pool.value && top !== undefined ? { pool: { id: pool.value.id, max: top } } : {}),
-      ...(extra.length ? { extra } : {}),
-    },
-    { done, short: name },
-  );
-  if (!sent) return;
+  if (problem.value || !store.online) return;
+  const added = many === 1 ? `${name} added` : `${many} added: ${name}`;
+  const group = (label: string, size: number, most: number | undefined): Command => ({
+    type: "npc.add",
+    label,
+    count: size,
+    listed: listed.value,
+    ...(pool.value && most !== undefined ? { pool: { id: pool.value.id, max: most } } : {}),
+    ...(extra.length ? { extra } : {}),
+  });
+  store.sendAll([group(name, many, top), ...(chief ? [group(chief, 1, chiefTop)] : [])], {
+    done: chief ? `${added} and ${chief}` : added,
+    short: name,
+  });
   emit("added");
 }
 </script>
@@ -214,6 +220,30 @@ function add() {
         inputmode="numeric"
         min="1"
         max="999"
+      >
+    </label>
+    <label class="field wide-field">
+      Their leader's name, if they have one
+      <input
+        v-model="leader"
+        name="npc-leader"
+        maxlength="100"
+        autocomplete="off"
+      >
+    </label>
+    <label
+      v-if="pool && leader.trim()"
+      class="field"
+    >
+      Leader, {{ pool.label }} maximum
+      <input
+        v-model="leaderMax"
+        name="npc-leader-max"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        max="999"
+        :placeholder="String(max)"
       >
     </label>
     <label class="check wide-field">

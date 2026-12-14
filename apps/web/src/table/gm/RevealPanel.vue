@@ -5,8 +5,6 @@ import { useSession } from "../session";
 const store = useSession();
 const text = ref("");
 const to = ref<string[]>([]);
-/** Readers picked for facts that are already written, by fact id. */
-const more = ref<Record<string, string[]>>({});
 
 const players = computed(() =>
   (store.view?.characters ?? []).flatMap((c) => (c.seat ? [{ seat: c.seat, name: c.name }] : [])),
@@ -37,16 +35,9 @@ function add() {
   to.value = [];
 }
 
-function reveal(fact: string) {
-  const seats = more.value[fact] ?? [];
-  if (!seats.length) return;
+function reveal(fact: string, seats: string[]) {
   const done = `Revealed to ${names(seats)}`;
-  if (store.send({ type: "fact.reveal", fact, to: [...seats] }, { done, short: "Reveal" })) more.value[fact] = [];
-}
-
-function pick(fact: string, seat: string, on: boolean) {
-  const seats = (more.value[fact] ?? []).filter((s) => s !== seat);
-  more.value[fact] = on ? [...seats, seat] : seats;
+  store.send({ type: "fact.reveal", fact, to: seats }, { done, short: "Reveal" });
 }
 </script>
 
@@ -106,27 +97,28 @@ function pick(fact: string, seat: string, on: boolean) {
         v-if="fact.rest.length"
         class="details"
       >
-        <summary>Reveal to more</summary>
-        <label
-          v-for="player in fact.rest"
-          :key="player.seat"
-          class="check"
-        >
-          <input
-            type="checkbox"
-            class="tick"
-            :checked="more[fact.id]?.includes(player.seat) ?? false"
-            @change="pick(fact.id, player.seat, ($event.target as HTMLInputElement).checked)"
-          >{{ player.name }}
-        </label>
-        <button
-          type="button"
-          class="btn line"
-          :disabled="!store.online || !more[fact.id]?.length"
-          @click="reveal(fact.id)"
-        >
-          Reveal
-        </button>
+        <summary>Reveal to someone</summary>
+        <div class="reveal-to">
+          <button
+            v-for="player in fact.rest"
+            :key="player.seat"
+            type="button"
+            class="btn line"
+            :disabled="!store.online"
+            @click="reveal(fact.id, [player.seat])"
+          >
+            <span class="sr">Reveal to </span>{{ player.name }}
+          </button>
+          <button
+            v-if="fact.rest.length > 1"
+            type="button"
+            class="btn line"
+            :disabled="!store.online"
+            @click="reveal(fact.id, fact.rest.map((p) => p.seat))"
+          >
+            <span class="sr">Reveal to </span>Everyone left
+          </button>
+        </div>
       </details>
     </li>
   </ul>
@@ -150,6 +142,12 @@ function pick(fact: string, seat: string, on: boolean) {
 .readers legend {
   padding: 0;
   color: var(--soot);
+}
+.reveal-to {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
 }
 .facts-known > li {
   padding: var(--space-2) 0;

@@ -76,6 +76,7 @@ export function playerView({ vigour = 2, seat = "seat-wren" } = {}): SessionView
     tests: [],
     abilityRules: [],
     sharedPools: { "resolve-dice": { value: 3, max: 5 } },
+    sharedChanges: {},
     tally: [],
     facts: [],
     notes: [{ id: "n1", text: "The keeper wants a token.", author: "seat-osk", mine: false }],

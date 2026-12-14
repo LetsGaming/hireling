@@ -120,6 +120,13 @@ def test_golden_draft_page(core, draft, page: int) -> None:
         pytest.fail(f"draft of printed page {page} differs; found {counts}", pytrace=False)
 
 
+def test_the_vocabulary_is_as_long_as_the_books_own_lists(draft) -> None:
+    wanted = expected("vocabulary")
+    found = {name: len(draft.definition[name]) for name in wanted}
+    if found != wanted:
+        pytest.fail(f"vocabulary counts differ: found {found}, expected {wanted}", pytrace=False)
+
+
 def test_statblock_pages_give_complete_entities(core, draft) -> None:
     entities = draft_view(draft, core[1].page_offset, STATBLOCK_PRINTED_PAGES[0])["entities"]
     attributes = len(draft.definition["attributes"])

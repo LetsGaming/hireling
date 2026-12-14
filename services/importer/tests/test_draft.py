@@ -69,6 +69,8 @@ def test_an_archetype_is_an_entity_with_its_ability(definition) -> None:
     assert keeper["audience"] == "player"
     assert keeper["attributes"] == {"might": 3, "nerve": 2}
     assert keeper["keywords"] == ["warden"]
+    assert keeper["preset"] is True
+    assert keeper["abilities"] == ["night-watch"]
     assert by_id(definition, "abilities")["night-watch"]["text"] == "You never sleep on the causeway."
     assert [t["id"] for t in definition["entityTypes"]] == ["archetype", "threat"]
 

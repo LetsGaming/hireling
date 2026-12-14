@@ -243,7 +243,7 @@ test("the definition a table screen gets holds no rules or entities, and GM pool
   const player = await join(roomCode);
   const read = async (cookie: string) => (await app.inject({ url: "/api/table/definition", headers: { cookie } })).json();
   const seen = await read(player);
-  expect(Object.keys(seen).sort()).toEqual(["abilities", "attributes", "cardFields", "conditions", "items", "keywords", "pools", "skills", "system", "testCategories"]);
+  expect(Object.keys(seen).sort()).toEqual(["abilities", "attributes", "cardFields", "conditions", "items", "keywords", "pools", "presets", "skills", "system", "testCategories"]);
   expect(JSON.stringify(seen)).not.toContain("Marsh Wight");
   // Links to rule sections are ids; the sections themselves are only served to those who may read them.
   for (const entry of definition.ruleEntries) expect(JSON.stringify(seen)).not.toContain(entry.summary);
@@ -397,4 +397,120 @@ test("a handover code dies when its GM moves to a character", async () => {
   const code = (await post("/api/table/gm/handover", {}, owner)).json().code as string;
   await claim(owner, newCharacter("Ash"));
   expect((await claim(await join(roomCode), { gm: true, code })).statusCode).toBe(403);
+});
+
+const record = async () => JSON.stringify((await db.query("SELECT type, payload FROM events ORDER BY position")).rows);
+const journalOf = async (cookie: string) =>
+  (await app.inject({ url: "/api/table/journal", headers: { cookie } })).json() as {
+    position: number;
+    kind: string;
+    by?: string;
+    undo?: true;
+  }[];
+
+test("a removed note's words leave the event log, whether removed or undone", async () => {
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const [wren, gm] = [await phone(player), await phone(owner)];
+  await wren.send({ type: "note.add", text: "FIRST-WORDS", audience: "owner" });
+  await wren.send({ type: "note.add", text: "KEPT-WORDS", audience: "party" });
+  const added = await wren.send({ type: "note.add", text: "UNDONE-WORDS", audience: "owner" });
+  const first = (await wren.until(() => (wren.view()?.notes.length === 3 ? wren.view().notes : undefined))).find(
+    (n) => n.text === "FIRST-WORDS",
+  )?.id as string;
+  await wren.send({ type: "note.share", note: first, audience: "party" });
+
+  expect((await gm.send({ type: "note.remove", note: first }))?.type).toBe("refused");
+  expect((await wren.send({ type: "note.remove", note: first }))?.type).toBe("ack");
+  expect((await wren.send({ type: "undo", position: added?.positions?.[0] as number }))?.type).toBe("ack");
+
+  const events = await record();
+  expect(events).not.toContain("FIRST-WORDS");
+  expect(events).not.toContain("UNDONE-WORDS");
+  expect(events).toContain("KEPT-WORDS");
+});
+
+test("an earlier change is undone from the journal: any by the GM, a player only their own", async () => {
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const [wren, gm] = [await phone(player), await phone(owner)];
+  const id = wren.view().characters[0]?.id as string;
+  const hit = (delta: number) =>
+    ({ type: "pool.change", target: { kind: "character", id }, pool: "hit-points", delta }) as const;
+  await wren.send(hit(3));
+  await gm.send(hit(1));
+  await wren.send(hit(1));
+
+  const mine = (await journalOf(player)).filter((line) => line.kind === "pool");
+  expect(mine.map((line) => line.undo ?? false)).toEqual([true, false, true]);
+  expect(mine.map((line) => line.by)).toEqual([undefined, "GM", undefined]);
+  expect((await wren.send({ type: "undo", position: mine[1]?.position as number }))?.type).toBe("refused");
+
+  const earliest = (await journalOf(owner)).filter((line) => line.kind === "pool");
+  expect(earliest.every((line) => line.undo)).toBe(true);
+  expect((await gm.send({ type: "undo", position: earliest[0]?.position as number }))?.type).toBe("ack");
+  await wren.until(() => (wren.view().characters[0]?.pools["hit-points"]?.value === 2 ? true : undefined));
+});
+
+test("who changed a shared pool is named to the others, and a GM pool is never mentioned", async () => {
+  const gmPool = { id: "gloom", label: "Gloom", scope: "gm", role: "gm", valueWord: "held", min: 0, max: 6, reset: "none" } as const;
+  await createSystemStore(db).save({ ...definition, pools: [...definition.pools, gmPool] });
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const [wren, gm] = [await phone(player), await phone(owner)];
+  const sent = wren.messages.length;
+  await gm.send({ type: "pool.change", target: { kind: "shared" }, pool: "gloom", delta: 1 });
+  await gm.send({ type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: 1 });
+  await wren.until(() => (wren.view().sharedChanges["resolve-dice"] ? true : undefined));
+  expect(wren.view().sharedChanges).toEqual({ "resolve-dice": { by: "GM", mine: false } });
+  expect(JSON.stringify(wren.messages.slice(sent))).not.toContain("gloom");
+  await wren.send({ type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: -1 });
+  await gm.until(() => (gm.view().sharedChanges["resolve-dice"]?.by === "Wren" ? true : undefined));
+});
+
+test("a new character may start from a ready-made one the player is allowed to know", async () => {
+  const preset = {
+    type: "calling",
+    label: "Reed Walker",
+    preset: true as const,
+    attributes: { [definition.attributes[0]?.id as string]: 4 },
+    abilities: [definition.abilities[0]?.id as string],
+    pools: { "hit-points": { max: 11 } },
+    keywords: [],
+  };
+  await createSystemStore(db).save({
+    ...definition,
+    entityTypes: [...definition.entityTypes, { id: "calling", label: "Calling", attributes: [], pools: [] }],
+    entities: [
+      ...definition.entities,
+      { ...preset, id: "reed-walker", audience: "player" },
+      { ...preset, id: "hidden-one", label: "HIDDEN-START", audience: "gm" },
+    ],
+    cardFields: [{ id: "calling", label: "Calling", kind: "text" }],
+  });
+  const { roomCode } = await campaign();
+  const player = await join(roomCode);
+  const seen = (await app.inject({ url: "/api/table/definition", headers: { cookie: player } })).json();
+  expect(seen.presets).toEqual([{ id: "reed-walker", label: "Reed Walker" }]);
+
+  const start = (id: string) => claim(player, { newCharacter: { name: "Ash", pools: {}, preset: id } });
+  expect((await start("hidden-one")).statusCode).toBe(404);
+  expect((await start("constructor")).statusCode).toBe(404);
+  expect((await db.query("SELECT 1 FROM seats")).rows).toEqual([]);
+  expect((await start("reed-walker")).statusCode).toBe(204);
+
+  const sheet = (await phone(player)).view().characters[0];
+  expect(sheet).toMatchObject({
+    name: "Ash",
+    fields: { calling: "Reed Walker" },
+    attributes: preset.attributes,
+    abilities: [{ id: definition.abilities[0]?.id, label: definition.abilities[0]?.label }],
+    pools: { "hit-points": { max: 11 } },
+  });
 });

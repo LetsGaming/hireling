@@ -178,6 +178,10 @@ const Entity = Type.Object(
     label: Label,
     type: Id,
     audience: Audience,
+    /** A ready-made start a new character may be filled in from. */
+    preset: Type.Optional(Type.Literal(true)),
+    /** What a ready-made start brings along. */
+    abilities: Type.Optional(Type.Array(Id)),
     attributes: Type.Optional(Type.Record(Type.String(), Type.Integer())),
     pools: Type.Optional(Type.Record(Type.String(), Type.Object({ max: Type.Integer({ minimum: 0 }) }, closed))),
     keywords: Type.Array(Id),

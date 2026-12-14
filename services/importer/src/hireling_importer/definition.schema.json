@@ -855,6 +855,17 @@
               }
             ]
           },
+          "preset": {
+            "type": "boolean",
+            "const": true
+          },
+          "abilities": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            }
+          },
           "attributes": {
             "type": "object",
             "patternProperties": {

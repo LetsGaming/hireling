@@ -8,6 +8,7 @@ import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
 import { bookLink, connections, noteLookedUp, paragraphs, rulePath, rulesApi, type RuleView } from "../rules";
+import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
 const store = useSession();
@@ -19,7 +20,7 @@ const entry = ref<RuleView | null>(null);
 const problem = ref("");
 const busy = ref(false);
 const offline = computed(() => store.status === "offline");
-const gm = computed(() => store.view?.me.kind === "gm");
+const may = useRuleRights();
 
 let latest = 0;
 async function load() {
@@ -212,7 +213,7 @@ async function toggle() {
     </article>
 
     <template
-      v-if="gm && entry"
+      v-if="may && entry"
       #action
     >
       <p

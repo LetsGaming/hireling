@@ -180,6 +180,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
           properties: {
             name: NAME,
             pools: { type: "object", additionalProperties: { type: "integer", minimum: 1, maximum: 999 } },
+            preset: { type: "string", maxLength: 80 },
           },
         },
         gm: { type: "boolean" },

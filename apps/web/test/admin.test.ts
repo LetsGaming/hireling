@@ -405,7 +405,7 @@ describe("earlier imports", () => {
     await flushPromises();
     expect(items(app)[1]?.text()).toContain('Remove "rules.pdf"?');
     expect(items(app)[1]?.text()).toContain("review work");
-    expect(items(app)[1]?.text()).toContain("Saved rulebooks stay");
+    expect(items(app)[1]?.text()).toContain("A rulebook saved from it is deleted too");
     expect(button(app, "Yes, remove it").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules");
     expect(button(app, "Yes, remove it").element.disabled).toBe(true);

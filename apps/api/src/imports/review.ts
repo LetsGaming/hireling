@@ -299,8 +299,12 @@ function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
     delete rest.ruleEntry;
     return rest;
   };
+  const abilities = new Set(definition.abilities.map(({ id }) => id));
   return {
     ...definition,
+    entities: definition.entities.map((entity) =>
+      entity.abilities ? { ...entity, abilities: entity.abilities.filter((id) => abilities.has(id)) } : entity,
+    ),
     attributes: definition.attributes.map(optionalRule),
     skills: definition.skills.map(optionalRule),
     testCategories: definition.testCategories.map(optionalRule),

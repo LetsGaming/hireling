@@ -88,6 +88,15 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
         .filter(([pool]) => gm || partyPools.has(pool))
         .map(([pool, value]) => [pool, { ...value }]),
     ),
+    sharedChanges: Object.fromEntries(
+      Object.entries(state.sharedBy)
+        .filter(([pool]) => gm || partyPools.has(pool))
+        .flatMap(([pool, by]) => {
+          const name = by === "gm" ? "GM" : Object.values(state.characters).find((c) => c.seat === by)?.data.name;
+          const mine = by === (gm ? "gm" : viewer.seat);
+          return name === undefined && !mine ? [] : [[pool, { by: name ?? "GM", mine }] as const];
+        }),
+    ),
     tally: tally(state, viewer, hasGm),
     facts: Object.entries(state.facts)
       .filter(([, fact]) => gm || fact.to.includes(viewer.seat))
