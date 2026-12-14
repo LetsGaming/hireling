@@ -6,9 +6,13 @@ import { migrate } from "../src/db/migrations.js";
  * A migrated, empty database. Uses PostgreSQL compiled to WebAssembly, or the server named by
  * TEST_DATABASE_URL, where each call gets its own schema.
  */
-export async function testDb(): Promise<Db> {
+export async function emptyDb(): Promise<Db> {
   const url = process.env.TEST_DATABASE_URL;
-  const db = url ? await serverDb(url) : liteDb(new PGlite());
+  return url ? serverDb(url) : liteDb(new PGlite());
+}
+
+export async function testDb(): Promise<Db> {
+  const db = await emptyDb();
   await migrate(db);
   return db;
 }

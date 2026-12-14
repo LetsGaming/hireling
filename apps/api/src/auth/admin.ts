@@ -51,6 +51,14 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
       return code;
     },
 
+    /** Removes the admin, their sessions and their known browsers, and returns a new setup code. */
+    async reset(): Promise<string> {
+      await db.transaction(async (tx) => {
+        await tx.exec("DELETE FROM admin_sessions; DELETE FROM admin_devices; DELETE FROM admin;");
+      });
+      return (await this.issueSetupCode()) as string;
+    },
+
     /** Creates the admin. Only the holder of the setup code can do this, and only once. */
     async claim(code: string, password: string): Promise<Tokens | null> {
       const passwordHash = await hashPassword(password);

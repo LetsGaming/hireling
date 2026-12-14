@@ -1,0 +1,61 @@
+# Runs released images. Settings and volumes are those of compose.yaml.
+name: hireling
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hireling
+      POSTGRES_USER: hireling
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hireling-dev}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hireling -d hireling"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  importer:
+    image: ghcr.io/letsgaming/hireling-importer:${HIRELING_VERSION:-latest}
+    # A hostile PDF can ask for any amount of memory; this is what stops it.
+    mem_limit: ${IMPORTER_MEMORY:-2g}
+    restart: unless-stopped
+    environment:
+      HIRELING_IMPORTER_WORK_DIR: /work
+    volumes:
+      - imports:/work
+
+  api:
+    image: ghcr.io/letsgaming/hireling-api:${HIRELING_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://hireling:${POSTGRES_PASSWORD:-hireling-dev}@postgres:5432/hireling
+      IMPORTER_URL: http://importer:8000
+      # Set to false only to sign in over plain HTTP on a private network.
+      # Empty: cookies are Secure on HTTPS requests only. true or false forces it.
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      # The web container is the only client, over the private compose network.
+      TRUSTED_PROXIES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      DATA_DIR: /data
+    volumes:
+      - books:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      importer:
+        condition: service_started
+
+  web:
+    image: ghcr.io/letsgaming/hireling-web:${HIRELING_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - api
+
+volumes:
+  postgres-data:
+  books:
+  imports:

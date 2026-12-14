@@ -1,0 +1,53 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Log in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push the three images
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          version="${GITHUB_REF_NAME#v}"
+          for image in "web apps/web/Dockerfile ." "api apps/api/Dockerfile ." "importer services/importer/Dockerfile services/importer"; do
+            read -r name dockerfile context <<< "$image"
+            tags=(--tag "$registry/hireling-$name:$version")
+            # A pre-release such as v1.0.0-rc1 does not become "latest".
+            [[ "$version" == *-* ]] || tags+=(--tag "$registry/hireling-$name:latest")
+            docker build --file "$dockerfile" "${tags[@]}" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$context"
+            docker push --all-tags "$registry/hireling-$name"
+          done
+
+  release:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Attach the compose file, pinned to this version, and the backup script
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir release
+          sed "s/\${HIRELING_VERSION:-latest}/$version/g" compose.release.yaml > release/compose.yaml
+          cp scripts/backup.mjs release/
+          flags=()
+          [[ "$version" != *-* ]] || flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" release/compose.yaml release/backup.mjs \
+            --verify-tag --generate-notes "${flags[@]}"

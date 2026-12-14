@@ -1,0 +1,118 @@
+# Set up and run Hireling
+
+Hireling runs as four containers: `web`, `api`, `importer` and `postgres`. You need Docker with Compose. The backup script also needs Node.js 24 on the server.
+
+## Install
+
+From a release: put the `compose.yaml` and `backup.mjs` of the [release](https://github.com/LetsGaming/hireling/releases) into one folder. Then run:
+
+```sh
+docker compose up -d
+```
+
+From source: clone the repository and run `docker compose up -d --build`. The backup script is then `scripts/backup.mjs`.
+
+Read the one-time setup code and open http://localhost:8080/admin:
+
+```sh
+docker compose logs api
+```
+
+Enter the code and choose an admin password of at least 10 characters. Each restart prints a new code until an admin exists.
+
+### Settings
+
+Put settings into a file named `.env` next to `compose.yaml`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | `hireling-dev` | Database password. Set it before the first start: a later change does not change the database. Use letters and digits only. |
+| `WEB_PORT` | `8080` | Port of the interface. `127.0.0.1:8080` accepts connections from the server alone. |
+| `COOKIE_SECURE` | empty | See below. |
+| `IMPORTER_MEMORY` | `2g` | Memory limit of the importer. |
+
+## HTTPS or plain HTTP
+
+Hireling serves plain HTTP. Use HTTPS for anything but a trial.
+
+Over plain HTTP, players can join and play on a home network. Browsers do not allow these on plain HTTP: installing the app, using it offline, keeping the screen on and the copy buttons.
+
+The admin sign-in needs HTTPS or `localhost` (some browsers, for example Safari, need HTTPS there too). To sign in over plain HTTP on a private network, set `COOKIE_SECURE=false`. Then anyone on the network path can read the password and the cookies.
+
+| `COOKIE_SECURE` | Admin cookies | Player cookies |
+| --- | --- | --- |
+| empty | HTTPS or `localhost` only | follow the protocol of the page |
+| `true` | HTTPS or `localhost` only | HTTPS or `localhost` only |
+| `false` | also plain HTTP | also plain HTTP |
+
+### Reverse proxy
+
+Set `WEB_PORT=127.0.0.1:8080` when the proxy runs on the same server. With [Caddy](https://caddyserver.com), which gets a certificate for a public name by itself:
+
+```
+hireling.example.org {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Another proxy must pass the `Host` header and WebSocket upgrades, set `X-Forwarded-Proto`, and accept uploads of 151 MB.
+
+Behind a proxy, all clients count as one address for the limit on sign-in and join attempts (10 a minute for each action).
+
+### Private network
+
+A VPN such as WireGuard or Tailscale keeps the server off the internet. A VPN address over `http://` is still plain HTTP for the browser, with the limits above.
+
+For HTTPS inside the network, use a reverse proxy with a certificate that the phones trust. Tailscale can provide one (HTTPS certificates must be enabled for your tailnet):
+
+```sh
+tailscale serve --bg localhost:8080
+```
+
+## Back up
+
+Run this in the folder of `compose.yaml`:
+
+```sh
+node backup.mjs backup
+```
+
+It writes `hireling-backup-<time>.tar.gz` with the database and the books volume. `api` and `web` stop while it runs. Name the file yourself with `node backup.mjs backup my-file.tar.gz`. If you start Compose with `-p`, `-f` or `--env-file`, give the same options to the script.
+
+The archive holds password hashes and the text of your books. Keep it private. It does not hold `.env` (copy that yourself) or imports that are still being read.
+
+## Restore
+
+```sh
+node backup.mjs restore hireling-backup-<time>.tar.gz
+```
+
+This works on a stopped instance and on a new server with only `compose.yaml` and `.env`. Then run `docker compose up -d`.
+
+The script refuses an instance that holds data. `--force` replaces the whole database and all books. Restore with the same release as the backup, or a newer one.
+
+## Upgrade
+
+1. Back up.
+2. From a release: replace `compose.yaml` and `backup.mjs` with the files of the new release, then run `docker compose up -d`.
+   From source: `git pull`, then `docker compose up -d --build`.
+3. Read `docker compose logs api`.
+
+The database is migrated when `api` starts. A line that begins with `Incompatible definition` names a stored system that this release no longer accepts. Nothing is changed or deleted. Import or install that system again, then select **Take the new version** on the campaign's admin page.
+
+To go back to an older release, restore the backup that you made with it. An older release refuses a newer database.
+
+## Reset the admin password
+
+This needs shell access to the server:
+
+```sh
+docker compose exec api node dist/reset-admin.js
+```
+
+It removes the admin and all admin sessions, and prints a new one-time setup code. Open `/admin` and choose a new password. Campaigns, characters and books stay.
+
+## More
+
+- [Add a system](adding-a-system.md)
+- [Write an extraction profile](writing-a-profile.md)

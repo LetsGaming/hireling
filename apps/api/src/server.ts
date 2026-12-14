@@ -3,12 +3,17 @@ import { createAdminAuth } from "./auth/admin.js";
 import { connectPostgres } from "./db/db.js";
 import { httpImporter } from "./imports/client.js";
 import { migrate } from "./db/migrations.js";
+import { checkDefinitions } from "./systems/check.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error("DATABASE_URL is not set.");
 
 const db = connectPostgres(databaseUrl);
 await migrate(db);
+// A check that cannot run is no reason to keep the table from starting.
+await checkDefinitions(db, (line) => console.warn(line)).catch((error: unknown) =>
+  console.warn("The stored definitions could not be checked.", error),
+);
 
 const app = await buildApp({
   db,

@@ -111,3 +111,17 @@ test("a locked sign-in says how long to wait", async () => {
   expect(Number(refused.headers["retry-after"])).toBeGreaterThan(0);
   expect(Number(refused.headers["retry-after"])).toBeLessThanOrEqual(8);
 });
+
+test("a reset removes the admin and their sessions and gives a new setup code", async () => {
+  const auth = createAdminAuth(db);
+  const tokens = await auth.claim(await setupCode(), password);
+  await db.query("INSERT INTO systems (id, name) VALUES ('s', 's')");
+
+  const code = await auth.reset();
+
+  expect(await state(`hireling_admin=${tokens?.session}`)).toEqual({ hasAdmin: false, signedIn: false });
+  expect((await post("/api/admin/login", { password })).statusCode).toBe(401);
+  expect((await db.query("SELECT 1 FROM admin_devices")).rows).toEqual([]);
+  expect((await db.query("SELECT 1 FROM systems")).rows).toHaveLength(1);
+  expect((await post("/api/admin/setup", { code, password: "another long password" })).statusCode).toBe(204);
+});

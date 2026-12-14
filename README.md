@@ -6,6 +6,18 @@ The engine is system-agnostic: a game is data, not code.
 
 **Status:** early development. Nothing is ready to use yet.
 
+## Install
+
+You need Docker with Compose.
+
+```sh
+git clone https://github.com/LetsGaming/hireling.git && cd hireling
+docker compose up -d --build
+docker compose logs api
+```
+
+Open http://localhost:8080/admin and enter the setup code from the log. For released images, HTTPS, backup and upgrade, read [Set up and run](docs/setup.md).
+
 ## Develop
 
 Requirements: Node 24, pnpm, Python 3.12, Docker.
@@ -21,12 +33,11 @@ pip install -e ".[dev]"
 pytest
 ```
 
-Run the whole stack with `docker compose up --build`, then open http://localhost:8080.
-
-Phones can play over plain HTTP on a home network, except for what browsers allow only on HTTPS: installing the app, using it offline and keeping the screen on. The admin pages need HTTPS or `localhost`; `COOKIE_SECURE=false` allows them over plain HTTP, and `COOKIE_SECURE=true` requires HTTPS for players too. An HTTPS proxy in front should set `X-Forwarded-Proto`.
-
 ## Documents
 
+- [Set up and run](docs/setup.md)
+- [Add a system](docs/adding-a-system.md)
+- [Write an extraction profile](docs/writing-a-profile.md)
 - [Technical spec](docs/TTRPG%20Session%20Companion%20%E2%80%94%20Technical%20Spec.md)
 - [Implementation plan](docs/TTRPG%20Session%20Companion%20%E2%80%94%20Implementation%20Plan.md)
 - [Design system](docs/design-system/README.md) and [mockups](docs/mockups/README.md)
