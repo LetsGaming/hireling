@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import { MAX_BOXES } from "../../components/boxes";
 import AmountPicker from "../AmountPicker.vue";
+import NpcEditor from "./NpcEditor.vue";
 import { deltaFor } from "../pools";
 import { useSession } from "../session";
 import { conditionName } from "../sheet";
@@ -13,6 +14,8 @@ const store = useSession();
 
 const npcs = computed(() => store.view?.npcs ?? []);
 const selected = ref<string[]>([]);
+/** The row whose name, pool and removal are open. */
+const editing = ref("");
 const hit = ref(1);
 const picker = useTemplateRef<InstanceType<typeof AmountPicker>>("picker");
 
@@ -114,7 +117,7 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
       v-if="!npcs.length"
       class="sub"
     >
-      No one else is in the scene. Add them below.
+      No enemies here yet.
     </p>
     <ul>
       <li
@@ -132,6 +135,14 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
           >
           <span class="npc-name">{{ npc.label }}</span>
         </label>
+        <button
+          type="button"
+          class="chip edit"
+          :aria-expanded="editing === npc.id"
+          @click="editing = editing === npc.id ? '' : npc.id"
+        >
+          Edit<span class="sr">{{ ` ${npc.label}` }}</span>
+        </button>
         <div class="chips">
           <button
             type="button"
@@ -234,6 +245,11 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
             <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
           </button>
         </div>
+        <NpcEditor
+          v-if="editing === npc.id"
+          :npc="npc"
+          @done="editing = ''"
+        />
       </li>
     </ul>
 

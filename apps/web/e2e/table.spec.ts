@@ -119,6 +119,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   expect(wren.received.join()).toContain(SECRET);
 
   // A name the GM lists can be picked by a player, who then sees only their own hits.
+  await gm.page.getByRole("link", { name: "Add enemies" }).click();
   await gm.page.getByLabel("Name", { exact: true }).fill("Toll keeper");
   await gm.page.getByLabel("Hit Points, maximum").fill("9");
   await gm.page.getByRole("checkbox", { name: "Players see the name" }).check();
@@ -201,6 +202,29 @@ test("a GM and two players share a table", async ({ browser }) => {
   await expect(wren.page.locator(".pool").first()).toContainText("2/8");
   await wren.context.setOffline(false);
   await expect(onGm("Wren").locator(".pool").first()).toContainText("2/8");
+
+  // A pause reaches the players; ending and starting the next one refills what the book says.
+  await gm.page.getByRole("link", { name: "Pause or end session" }).click();
+  await gm.page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(gm.page.getByRole("heading", { level: 1, name: "Paused" })).toBeVisible();
+  await expect(osk.page.locator(".session-banner")).toContainText("Session 1 is paused");
+  await osk.page.getByRole("link", { name: "Sheet" }).click();
+  await expect(osk.page.getByRole("heading", { level: 1, name: "Paused" })).toBeVisible();
+  await expect(osk.page.getByRole("button", { name: /^Resume session/ })).toHaveCount(0);
+
+  await gm.page.getByRole("button", { name: /^End session/ }).click();
+  await gm.page.getByRole("button", { name: "End session", exact: true }).click();
+  await expect(osk.page.getByRole("heading", { level: 1, name: "Session 1 ended" })).toBeVisible();
+  await gm.page.getByRole("button", { name: /^Start session 2/ }).click();
+  await expect(gm.page.getByRole("checkbox", { name: /Resolve Dice back to full/ })).toBeChecked();
+  await gm.page.getByRole("button", { name: "Start session 2" }).click();
+  await expect(osk.page.locator(".pool").filter({ hasText: "Resolve Dice" })).toContainText("5/5");
+
+  await osk.page.getByRole("link", { name: "Journal" }).click();
+  await expect(osk.page.locator(".entries")).toContainText("Session 2 started");
+  await osk.page.getByRole("link", { name: /^Session 1/ }).click();
+  await expect(osk.page.locator(".entries")).toContainText("Session 1 ended");
+  await expect(osk.page.locator(".entries")).not.toContainText(PRIVATE);
 
   for (const device of [gm, wren, osk]) await device.context.close();
 });

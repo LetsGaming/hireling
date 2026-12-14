@@ -8,6 +8,21 @@ export interface Claim {
   gm?: boolean;
   pin?: string;
   takeOver?: boolean;
+  /** Given by the GM who hands the seat over. */
+  code?: string;
+}
+
+/** The shape `GET /api/table/journal` answers with. */
+export interface JournalEntry {
+  position: number;
+  at: string;
+  session: number;
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note";
+  who?: string;
+  ref?: string;
+  text?: string;
+  amount?: number;
+  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
 }
 
 export const tableApi = {
@@ -26,6 +41,8 @@ export const tableApi = {
   setPin: (pin: string, current?: string) =>
     request("POST", "/api/table/pin", { json: { pin, ...(current ? { current } : {}) } }),
   leave: () => request("POST", "/api/table/leave", { json: {} }),
+  journal: () => request<JournalEntry[]>("GET", "/api/table/journal"),
+  handover: () => request<{ code: string }>("POST", "/api/table/gm/handover", { json: {} }),
 };
 
 const REASONS: Record<string, string> = {

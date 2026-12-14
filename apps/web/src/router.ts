@@ -16,6 +16,14 @@ import ClaimView from "./table/views/ClaimView.vue";
 import EditView from "./table/views/EditView.vue";
 import GmView from "./table/views/GmView.vue";
 import GiveUpView from "./table/views/GiveUpView.vue";
+import EnemyAddView from "./table/views/EnemyAddView.vue";
+import HandoverView from "./table/views/HandoverView.vue";
+import PastSessionView from "./table/views/PastSessionView.vue";
+import SceneNewView from "./table/views/SceneNewView.vue";
+import ScenesView from "./table/views/ScenesView.vue";
+import SessionEndView from "./table/views/SessionEndView.vue";
+import SessionStartView from "./table/views/SessionStartView.vue";
+import SessionView from "./table/views/SessionView.vue";
 import JoinView from "./table/views/JoinView.vue";
 import JournalView from "./table/views/JournalView.vue";
 import LeaveView from "./table/views/LeaveView.vue";
@@ -49,6 +57,14 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/share", component: ShareView, meta: { seat: "player", title: "What I share" } },
       { path: "/journal", component: JournalView, meta: { title: "Journal" } },
       { path: "/gm", component: GmView, meta: { seat: "gm", title: "Table" } },
+      { path: "/journal/:number(\\d+)", component: PastSessionView, meta: { title: "Past session" } },
+      { path: "/session", component: SessionView, meta: { title: "Session" } },
+      { path: "/session/end", component: SessionEndView, meta: { title: "End session" } },
+      { path: "/session/start", component: SessionStartView, meta: { title: "Start session" } },
+      { path: "/scenes", component: ScenesView, meta: { title: "Scenes" } },
+      { path: "/scenes/new", component: SceneNewView, meta: { title: "New scene" } },
+      { path: "/enemies/add", component: EnemyAddView, meta: { seat: "gm", title: "Add enemies" } },
+      { path: "/leave/handover", component: HandoverView, meta: { seat: "gm", title: "Hand over" } },
       { path: "/settings", component: SettingsView, meta: { title: "Settings" } },
       { path: "/leave", component: LeaveView, meta: { title: "Leave" } },
       { path: "/leave/free", component: GiveUpView, meta: { title: "Leave" } },

@@ -1086,3 +1086,38 @@ describe("review", () => {
     expect(router.currentRoute.value.name).toBe("progress");
   });
 });
+
+describe("a character of a campaign", () => {
+  const detail = (characters: { id: string; name: string; claimed: boolean }[]) => ({
+    name: "The causeway",
+    roomCode: "ABC234",
+    systemId: "emberdeep",
+    system: "Emberdeep",
+    version: 1,
+    latest: 1,
+    seats: [],
+    characters,
+  });
+
+  test("is deleted only once its name is typed", async () => {
+    let characters = [{ id: "c9", name: "Wren Aldous", claimed: true }];
+    const { app } = await open("/admin/campaigns/c1", {
+      ...signedIn,
+      "GET /api/admin/campaigns/c1": () => ({ body: detail(characters) }),
+      "DELETE /api/admin/campaigns/c1/characters/c9": () => {
+        characters = [];
+        return {};
+      },
+    });
+    await click(app, "Delete Wren Aldous");
+    const confirm = () => app.get(".erase button.destructive").element as HTMLButtonElement;
+    expect(confirm().disabled).toBe(true);
+    await app.get("input[name=confirm-character]").setValue("Wren");
+    expect(confirm().disabled).toBe(true);
+    await app.get("input[name=confirm-character]").setValue("Wren Aldous");
+    await app.get(".erase button.destructive").trigger("click");
+    await flushPromises();
+    expect(sent("DELETE", "/api/admin/campaigns/c1/characters/c9")).toHaveLength(1);
+    expect(app.text()).toContain("Wren Aldous is deleted.");
+  });
+});

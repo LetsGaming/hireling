@@ -46,6 +46,7 @@ const party = computed(() =>
     :title="character?.name ?? 'Your sheet'"
     :subtitle="character ? tagline(store.definition, character) || undefined : undefined"
     current="sheet"
+    home
   >
     <template
       v-if="character"

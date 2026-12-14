@@ -1,0 +1,247 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import { focusNextScreen } from "../focus";
+import { homeOf, mayRun } from "../running";
+import TableScreen from "../TableScreen.vue";
+import { useSession } from "../session";
+
+const store = useSession();
+const router = useRouter();
+const gm = computed(() => store.view?.me.kind === "gm");
+const may = computed(() => Boolean(store.view && mayRun(store.view)));
+const back = computed(() => (gm.value ? homeOf(store.view) : "/party"));
+const scenes = computed(() => store.view?.scenes ?? []);
+const here = computed(() => store.view?.npcs.length ?? 0);
+
+function open(scene: { id: string; name: string }) {
+  const done = `Scene: ${scene.name}`;
+  if (!store.send({ type: "scene.open", scene: scene.id }, { done, short: done })) return;
+  focusNextScreen(router);
+  void router.push(back.value);
+}
+
+const changing = ref("");
+const removing = ref("");
+const name = ref("");
+const list = useTemplateRef<HTMLElement>("list");
+
+function change(scene: { id: string; name: string }) {
+  changing.value = changing.value === scene.id ? "" : scene.id;
+  removing.value = "";
+  name.value = scene.name;
+}
+
+function rename(scene: { id: string; name: string }) {
+  const next = name.value.trim();
+  if (!next || next === scene.name) return;
+  const done = `Scene renamed to ${next}`;
+  if (store.send({ type: "scene.rename", scene: scene.id, name: next }, { done, short: done })) changing.value = "";
+}
+
+/** The buttons swap places, so the focus is put on the harmless one. */
+async function ask(id: string) {
+  removing.value = id;
+  await nextTick();
+  list.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
+}
+
+function remove(scene: { id: string; name: string }) {
+  const done = `${scene.name} removed`;
+  if (!store.send({ type: "scene.remove", scene: scene.id }, { done, short: done })) return;
+  removing.value = "";
+  changing.value = "";
+}
+</script>
+
+<template>
+  <TableScreen
+    title="Scenes"
+    subtitle="One is running at a time"
+    :anchor-bottom="false"
+  >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        :to="back"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back</span>
+      </RouterLink>
+    </template>
+
+    <p
+      v-if="!may"
+      class="table-notice"
+    >
+      Scenes are the GM's.
+    </p>
+    <template v-else>
+      <p class="table-notice">
+        A scene is a place or moment: a fight, a conversation, a room. It keeps its own enemies.
+      </p>
+      <p
+        v-if="!store.online"
+        class="sub"
+      >
+        Changing scenes needs a connection.
+      </p>
+      <p
+        v-if="!scenes.length"
+        class="sub"
+      >
+        No scene yet.
+      </p>
+      <ul
+        ref="list"
+        class="scene-list"
+      >
+        <li
+          v-for="scene in scenes"
+          :key="scene.id"
+        >
+          <div class="scene-row">
+            <span class="scene-name">
+              <b>{{ scene.name }}</b>
+              <span
+                v-if="scene.current"
+                class="tag tone-ok"
+              ><AppIcon
+                name="ok"
+                :size="16"
+              />Running{{ gm && here ? `, ${here} in it` : "" }}</span>
+            </span>
+            <button
+              v-if="!scene.current"
+              type="button"
+              class="btn line"
+              :disabled="!store.online"
+              @click="open(scene)"
+            >
+              Run it<span class="sr">{{ `: ${scene.name}` }}</span>
+            </button>
+            <button
+              type="button"
+              class="link"
+              :aria-expanded="changing === scene.id"
+              @click="change(scene)"
+            >
+              Change<span class="sr">{{ ` ${scene.name}` }}</span>
+            </button>
+          </div>
+          <div
+            v-if="changing === scene.id"
+            class="scene-change"
+          >
+            <form
+              class="scene-rename"
+              @submit.prevent="rename(scene)"
+            >
+              <label class="field">
+                Scene name
+                <input
+                  v-model="name"
+                  name="scene-name"
+                  maxlength="120"
+                >
+              </label>
+              <button
+                type="submit"
+                class="btn line"
+                :disabled="!store.online || !name.trim()"
+              >
+                Rename
+              </button>
+            </form>
+            <div
+              v-if="removing === scene.id"
+              class="confirm"
+              role="group"
+              :aria-label="`Remove ${scene.name}?`"
+            >
+              <p>Remove {{ scene.name }}? The enemies in it are removed too.</p>
+              <button
+                type="button"
+                class="btn destructive"
+                :disabled="!store.online"
+                @click="remove(scene)"
+              >
+                Remove
+              </button>
+              <button
+                type="button"
+                class="btn line"
+                data-keep
+                @click="removing = ''"
+              >
+                Keep it
+              </button>
+            </div>
+            <button
+              v-else
+              type="button"
+              class="btn destructive"
+              :disabled="!store.online"
+              @click="ask(scene.id)"
+            >
+              Remove scene
+            </button>
+          </div>
+        </li>
+      </ul>
+    </template>
+
+    <template
+      v-if="may"
+      #action
+    >
+      <RouterLink
+        class="btn primary"
+        to="/scenes/new"
+      >
+        New scene
+      </RouterLink>
+    </template>
+  </TableScreen>
+</template>
+
+<style>
+.scene-list > li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.scene-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+}
+.scene-name {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  min-width: 0;
+}
+.scene-change {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+.scene-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}
+.scene-rename .field {
+  flex: 1 1 10rem;
+}
+</style>

@@ -16,6 +16,12 @@ export interface TableScenario {
   conditions?: number;
   /** Adds so many more, for a strip that cannot show them all. */
   more?: number;
+  /** The third session, paused or ended. */
+  status?: "paused" | "ended";
+  /** A table without a GM, with scenes. */
+  noGm?: boolean;
+  /** Before a seat is chosen, someone already runs the game. */
+  gmTaken?: boolean;
 }
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
@@ -80,6 +86,22 @@ function view(seat: "player" | "gm"): SessionView {
   };
 }
 
+const at = "2026-03-02T19:30:00.000Z";
+const JOURNAL = [
+  { position: 1, at, session: 1, kind: "session", what: "ended" },
+  { position: 2, at, session: 3, kind: "session", what: "started" },
+  { position: 3, at, session: 3, kind: "condition", who: LONG, text: WORDS, what: "added" },
+  { position: 4, at, session: 3, kind: "pool", who: LONG, ref: "vigour", amount: -2 },
+  { position: 5, at, session: 3, kind: "test", who: LONG, ref: "saving-throw", what: "failed" },
+  { position: 6, at, session: 3, kind: "note", text: WORDS },
+  { position: 7, at, session: 2, kind: "damage", text: "Toll keeper", amount: 3 },
+];
+
+const SCENES = [
+  { id: "s1", name: "The toll house at the far end of the causeway", current: true },
+  { id: "s2", name: "Ferry landing", current: false },
+];
+
 const ENTRY = {
   id: "daze",
   title: "Daze above the Poise of a creature that has walked the causeway",
@@ -99,7 +121,7 @@ const HITS = [
 ];
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { owner: true, mine: "seat-gm" }
@@ -107,7 +129,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
         ? {
             mine: null,
             owner: true,
-            hasGm: false,
+            hasGm: gmTaken,
             characters: [
               {
                 id: "wren",
@@ -131,6 +153,8 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/definition") return route.fulfill({ json: definition });
+    if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
+    if (path === "/api/table/gm/handover") return route.fulfill({ json: { code: "K7M2Q9XDAB" } });
     if (path === "/api/table/rules") {
       const q = new URL(route.request().url()).searchParams.get("q");
       return route.fulfill({ json: q === "grapnel" ? [] : HITS });
@@ -163,6 +187,10 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       );
     });
     const shown = view(seat);
+    shown.session = { number: 3, status: status ?? "open" };
+    shown.resets = definition.pools.filter((pool) => pool.scope === "entity").map((pool) => pool.id);
+    if (seat === "gm" || noGm) shown.scenes = SCENES;
+    if (noGm) shown.hasGm = false;
     const mine = shown.characters[0];
     if (mine && conditions !== undefined) mine.conditions = mine.conditions?.slice(0, conditions) ?? [];
     for (let n = 1; n <= npcs; n++) {

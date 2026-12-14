@@ -17,6 +17,9 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
     label: "Back to the start page",
     hint: `You stay ${mine.value?.name ?? "GM"}. Your seat waits there.`,
   },
+  ...(gm.value
+    ? [{ to: "/leave/handover", icon: "gm" as const, label: "Hand over the GM seat", hint: "Another phone takes it with a code." }]
+    : []),
   gm.value
     ? {
         to: "/leave/free",

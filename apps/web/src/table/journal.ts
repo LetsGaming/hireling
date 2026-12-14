@@ -1,0 +1,103 @@
+import type { PublicDefinition } from "@hireling/shared";
+import { computed, ref, watch } from "vue";
+import { type JournalEntry, tableApi, words } from "./api";
+import { useSession } from "./session";
+import { signed } from "./sheet";
+import type { ShownView } from "./store";
+
+export type Note = ShownView["notes"][number];
+
+/** An entry of the record, or a note; a note the server has not recorded yet has no time. */
+export interface Line {
+  key: string;
+  session: number;
+  at?: string;
+  text: string;
+  note?: Note;
+}
+
+const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long" });
+const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+export const dayOf = (at: string): string => day.format(new Date(at));
+export const timeOf = (at: string): string => clock.format(new Date(at));
+
+/** What happened, in words, with the names of the system. */
+export function sentence(entry: JournalEntry, definition: PublicDefinition | null, view: ShownView | null): string {
+  const ref = entry.ref ?? "";
+  const named = (list: { id: string; label: string }[] | undefined) => list?.find((item) => item.id === ref)?.label;
+  const body = (): string => {
+    switch (entry.kind) {
+      case "session":
+        return `Session ${entry.session} ${entry.what}`;
+      case "pool": {
+        // A pool a sheet added for itself is named only on that sheet.
+        const label =
+          named(definition?.pools) ?? view?.characters.map((c) => c.pools[ref]?.label).find(Boolean) ?? "A pool";
+        return `${label} ${signed(entry.amount ?? 0)}`;
+      }
+      case "condition":
+        return `${entry.text ?? named(definition?.conditions) ?? "A condition"} ${entry.what}`;
+      case "test":
+        return `${named(definition?.testCategories) ?? "A test"} ${entry.what}`;
+      case "damage":
+        return `${entry.amount} damage on ${entry.text}`;
+      case "note":
+        return entry.text ?? "";
+    }
+  };
+  return entry.kind === "note" || !entry.who ? body() : `${entry.who}: ${body()}`;
+}
+
+/**
+ * The record of play with the notes in it. Notes come from the live view, so one removed or taken back
+ * is gone at once and one still waiting to be sent is there already.
+ */
+export function useJournal() {
+  const store = useSession();
+  const entries = ref<JournalEntry[]>();
+  const problem = ref("");
+  let asked = 0;
+
+  async function load() {
+    const turn = ++asked;
+    try {
+      const found = await tableApi.journal();
+      if (turn !== asked) return;
+      entries.value = found;
+      problem.value = "";
+    } catch (error) {
+      if (turn === asked) problem.value = words(error);
+    }
+  }
+  watch(
+    () => store.online && store.view,
+    (view) => {
+      if (view) void load();
+    },
+    { immediate: true },
+  );
+
+  const lines = computed<Line[]>(() => {
+    const view = store.view;
+    if (!view) return [];
+    const left = [...view.notes];
+    const recorded = (entries.value ?? []).flatMap((entry): Line[] => {
+      const base = { key: `${entry.position}:${entry.kind}:${entry.who ?? ""}`, session: entry.session, at: entry.at };
+      if (entry.kind !== "note") return [{ ...base, text: sentence(entry, store.definition, view) }];
+      // The record names no note, so the two are paired by their words, in the order written.
+      const at = left.findIndex((note) => note.text === entry.text && !note.waiting);
+      const note = at < 0 ? undefined : left.splice(at, 1)[0];
+      return note ? [{ ...base, key: note.id, text: note.text, note }] : [];
+    });
+    const rest = left.map((note) => ({ key: note.id, session: view.session.number, text: note.text, note }));
+    return [...recorded, ...rest];
+  });
+
+  return {
+    lines,
+    problem,
+    /** False until the record has arrived once. */
+    read: computed(() => entries.value !== undefined),
+    load,
+  };
+}

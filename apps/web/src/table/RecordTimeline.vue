@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import type { ShareAudience } from "@hireling/shared";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
+import AppIcon from "../components/AppIcon.vue";
+import AudiencePicker from "./AudiencePicker.vue";
+import { type Line, type Note, timeOf } from "./journal";
+import { useSession } from "./session";
+import { audienceName, people } from "./sheet";
+
+const { lines, editable = false } = defineProps<{
+  lines: Line[];
+  /** One's own notes can be shared or removed here. */
+  editable?: boolean;
+}>();
+
+const store = useSession();
+const others = computed(() => people(store.view));
+
+/** How a note is signed: by whom, and who else reads it. */
+function signature(note: Note) {
+  const to: ShareAudience = note.audience ?? "owner";
+  const author = store.view?.characters.find((c) => c.seat === note.author)?.name ?? "GM";
+  return {
+    note,
+    to,
+    meta: note.mine ? (note.waiting ? "Your note, waiting to be sent" : "Your note") : `${author}'s note`,
+    tag: note.mine ? audienceName(to, others.value) : "Shared with you",
+    icon: !note.mine || to === "party" ? ("party" as const) : to === "owner" ? ("lock" as const) : ("people" as const),
+  };
+}
+const rows = computed(() => lines.map((line) => ({ ...line, signed: line.note && signature(line.note) })));
+
+function share(note: Note, to: ShareAudience) {
+  store.send(
+    { type: "note.share", note: note.id, audience: to },
+    { done: `Note: ${audienceName(to, others.value)}`, short: "Sharing a note" },
+  );
+}
+
+/** The note whose removal is being asked about: removal cannot be taken back. */
+const removing = ref("");
+const list = useTemplateRef<HTMLElement>("list");
+
+/** The buttons swap places, so the focus is put on the harmless one. */
+async function ask(id: string) {
+  removing.value = id;
+  await nextTick();
+  list.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
+}
+
+function remove(note: Note) {
+  removing.value = "";
+  store.send({ type: "note.remove", note: note.id }, { done: "Note removed", short: "Removing a note" });
+}
+</script>
+
+<template>
+  <ul
+    ref="list"
+    class="entries"
+  >
+    <li
+      v-for="row in rows"
+      :key="row.key"
+      :class="{ 'note-entry': row.signed }"
+    >
+      <div class="entry">
+        <span
+          v-if="row.at"
+          class="sub entry-time"
+        >{{ timeOf(row.at) }}</span>
+        <div>
+          <p>{{ row.text }}</p>
+          <p
+            v-if="row.signed"
+            class="sub"
+          >
+            {{ row.signed.meta }}
+          </p>
+        </div>
+        <span
+          v-if="row.signed"
+          class="tag"
+          :class="row.signed.icon === 'party' ? 'tone-party' : 'tone-plain'"
+        ><AppIcon
+          :name="row.signed.icon"
+          :size="16"
+        />{{ row.signed.tag }}</span>
+      </div>
+      <details
+        v-if="editable && row.signed?.note.mine && !row.signed.note.waiting"
+        class="details"
+      >
+        <summary>Change or remove</summary>
+        <AudiencePicker
+          :model-value="row.signed.to"
+          :people="others"
+          legend="Who can see this note?"
+          @update:model-value="(to) => share(row.signed!.note, to)"
+        />
+        <div
+          v-if="removing === row.signed.note.id"
+          class="confirm"
+          role="group"
+          aria-label="Remove this note?"
+        >
+          <p>Remove this note? It cannot be brought back.</p>
+          <button
+            type="button"
+            class="btn destructive"
+            @click="remove(row.signed.note)"
+          >
+            Remove
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            data-keep
+            @click="removing = ''"
+          >
+            Keep it
+          </button>
+        </div>
+        <button
+          v-else
+          type="button"
+          class="btn destructive"
+          @click="ask(row.signed.note.id)"
+        >
+          Remove note
+        </button>
+      </details>
+    </li>
+  </ul>
+</template>
+
+<style>
+.tone-party {
+  color: var(--party);
+}
+.entries > li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+}
+.entry > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.entry-time {
+  flex: none;
+}
+.entries .details > :not(summary) {
+  margin-bottom: var(--space-2);
+}
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.confirm p {
+  flex: 1 1 100%;
+}
+</style>

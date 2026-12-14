@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { focusNextScreen } from "./focus";
 import { search } from "./rules";
+import { mayRun, sessionAction } from "./running";
+import { useSession } from "./session";
 
 /** Search and Menu, in the header of every screen of a seated phone. */
 const router = useRouter();
+const store = useSession();
+const session = computed(() =>
+  store.view && mayRun(store.view) ? sessionAction[store.view.session.status] : undefined,
+);
 const route = useRoute();
 const open = ref(false);
 const list = useId();
@@ -88,6 +94,17 @@ function left(event: FocusEvent) {
         :id="list"
         class="menu-list"
       >
+        <li v-if="session">
+          <RouterLink
+            to="/session"
+            @click="choose"
+          >
+            <AppIcon
+              name="clock"
+              :size="20"
+            />{{ session }}
+          </RouterLink>
+        </li>
         <li>
           <RouterLink
             to="/settings"

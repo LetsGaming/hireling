@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useSession } from "../session";
 
+const emit = defineEmits<{ added: [] }>();
 const store = useSession();
 const label = ref("");
 const count = ref<number | string>(1);
@@ -39,8 +40,7 @@ function add() {
     { done, short: name },
   );
   if (!sent) return;
-  label.value = "";
-  count.value = 1;
+  emit("added");
 }
 </script>
 

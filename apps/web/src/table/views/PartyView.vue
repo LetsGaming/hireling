@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import RoleIcon from "../../components/RoleIcon.vue";
 import DamageLog from "../DamageLog.vue";
-import SceneSwitcher from "../SceneSwitcher.vue";
+import SceneCard from "../SceneCard.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
@@ -89,10 +89,7 @@ const subtitle = computed(() => {
       class="section"
       aria-labelledby="scene"
     >
-      <h2 id="scene">
-        Scene
-      </h2>
-      <SceneSwitcher />
+      <SceneCard />
     </section>
     <section
       v-if="!gm"

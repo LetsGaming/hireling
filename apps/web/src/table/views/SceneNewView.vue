@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import { focusNextScreen } from "../focus";
+import { mayRun } from "../running";
+import TableScreen from "../TableScreen.vue";
+import { useSession } from "../session";
+
+const store = useSession();
+const router = useRouter();
+const may = computed(() => Boolean(store.view && mayRun(store.view)));
+const back = computed(() => (store.view?.me.kind === "gm" ? "/gm" : "/party"));
+const name = ref("");
+
+function add() {
+  const value = name.value.trim();
+  if (!value) return;
+  const done = `Scene: ${value}`;
+  if (!store.send({ type: "scene.add", name: value }, { done, short: done })) return;
+  focusNextScreen(router);
+  void router.push(back.value);
+}
+</script>
+
+<template>
+  <TableScreen
+    title="New scene"
+    subtitle="Only the name is needed"
+  >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        :to="back"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back</span>
+      </RouterLink>
+    </template>
+
+    <p
+      v-if="!may"
+      class="table-notice"
+    >
+      Scenes are the GM's.
+    </p>
+    <form
+      v-else
+      id="scene-new"
+      class="form table-notice"
+      @submit.prevent="add"
+    >
+      <label class="field">
+        Scene name
+        <input
+          v-model="name"
+          name="scene-name"
+          maxlength="120"
+        >
+      </label>
+      <p class="sub">
+        It becomes the running scene. The one before is kept as it is.
+      </p>
+      <p
+        v-if="!store.online"
+        class="sub"
+      >
+        Starting a scene needs a connection.
+      </p>
+    </form>
+
+    <template
+      v-if="may"
+      #action
+    >
+      <button
+        type="submit"
+        form="scene-new"
+        class="btn primary"
+        :disabled="!store.online || !name.trim()"
+      >
+        Start this scene
+      </button>
+    </template>
+  </TableScreen>
+</template>

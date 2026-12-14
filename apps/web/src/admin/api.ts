@@ -170,6 +170,8 @@ export const adminApi = {
   updateCampaign: (id: string) => request("POST", `${campaign(id)}/update`),
   resetPin: (id: string, character: string) => request("POST", `${campaign(id)}/pin-reset`, { json: { character } }),
   removeCampaign: (id: string) => request("DELETE", campaign(id)),
+  removeCharacter: (id: string, character: string) =>
+    request("DELETE", `${campaign(id)}/characters/${encodeURIComponent(character)}`),
   async campaignDetails(): Promise<(CampaignDetail & { id: string })[]> {
     const list = await adminApi.campaigns();
     return Promise.all(list.map(async ({ id }) => ({ ...(await adminApi.campaign(id)), id })));

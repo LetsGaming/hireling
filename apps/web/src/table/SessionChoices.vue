@@ -1,0 +1,99 @@
+<script setup lang="ts">
+import type { Command } from "@hireling/shared";
+import { computed, nextTick } from "vue";
+import { useRouter } from "vue-router";
+import ChoiceList from "../components/ChoiceList.vue";
+import type { Choice } from "../components/types";
+import { focusNextScreen } from "./focus";
+import { homeOf, mayRun, peek, peekKey } from "./running";
+import { useSession } from "./session";
+
+const { onHome = false } = defineProps<{
+  /** Shown in place of the sheet or table, which can still be opened behind it. */
+  onHome?: boolean;
+}>();
+
+const store = useSession();
+const router = useRouter();
+
+const session = computed(() => store.view?.session ?? { number: 1, status: "open" as const });
+const may = computed(() => Boolean(store.view && mayRun(store.view)));
+const gm = computed(() => store.view?.me.kind === "gm");
+
+const choices = computed<Choice[]>(() => {
+  const { number, status } = session.value;
+  const run = (id: string, label: string, hint: string): Choice[] =>
+    may.value ? [{ id, label, hint: store.online ? hint : "Needs a connection", disabled: !store.online }] : [];
+  const end = run("end", "End session", "Done for today. You see a summary first");
+  const read: Choice = { id: "journal", label: "Read the journal", hint: "What happened so far" };
+  const look: Choice[] = onHome
+    ? [{ id: "look", label: gm.value ? "Open the table" : "Open the sheet", hint: "Look things up. The session stays as it is" }]
+    : [];
+  const start: Choice = { id: "home", label: "Start page", hint: "Close up" };
+  if (status === "paused") {
+    return [...run("resume", "Resume session", "Carry on where you stopped"), ...end, ...look, read, start];
+  }
+  if (status === "ended") {
+    return [...run("start", `Start session ${number + 1}`, "Next time. You check the refills first"), read, ...look, start];
+  }
+  return [...run("pause", "Pause", "A break. Nothing changes, nothing is reset"), ...end];
+});
+
+function send(command: Command, done: string) {
+  if (!store.send(command, { done, short: done })) return;
+  if (!onHome) focusNextScreen(router);
+  void router.push(homeOf(store.view));
+}
+
+function choose(id: string) {
+  const { number } = session.value;
+  if (id === "pause") send({ type: "session.pause" }, `Session ${number} paused`);
+  else if (id === "resume") send({ type: "session.resume" }, `Session ${number} resumed`);
+  else if (id === "look") {
+    peek.key = peekKey(session.value);
+    void nextTick(() => document.querySelector<HTMLElement>("h1")?.focus());
+  } else {
+    const to = { end: "/session/end", start: "/session/start", journal: "/journal", home: "/" }[id];
+    if (!to) return;
+    focusNextScreen(router);
+    void router.push(to);
+  }
+}
+</script>
+
+<template>
+  <div class="session-choices">
+    <p v-if="session.status === 'paused'">
+      Sheets, scene and journal are kept. You can still read the rules and write notes.
+    </p>
+    <p v-else-if="session.status === 'ended'">
+      Everything is kept for next time.
+    </p>
+    <ChoiceList
+      :choices="choices"
+      @choose="choose"
+    />
+    <p
+      v-if="!may"
+      class="sub"
+    >
+      Only the GM can pause, resume, end or start a session. You can still leave from the menu.
+    </p>
+    <p
+      v-else-if="!store.view?.hasGm"
+      class="sub"
+    >
+      This table has no GM, so any player can do this.
+    </p>
+  </div>
+</template>
+
+<style>
+.session-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+</style>

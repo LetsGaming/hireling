@@ -1,0 +1,64 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { RouterLink } from "vue-router";
+import { useSession } from "./session";
+
+/** What the scene is now and the way to change it. */
+const store = useSession();
+const scenes = computed(() => store.view?.scenes ?? []);
+const current = computed(() => scenes.value.find((s) => s.current)?.name);
+/** What was added before the first scene belongs to none yet. */
+const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.length ?? 0)));
+</script>
+
+<template>
+  <div class="scene-card">
+    <h2 id="scene">
+      {{ current ? `Scene: ${current}` : "No scene yet" }}
+    </h2>
+    <p class="sub">
+      A scene is the place or moment you play now. It keeps its own enemies. Change the scene and this one is kept as it
+      is.
+    </p>
+    <p
+      v-if="unplaced"
+      class="sub"
+    >
+      {{ unplaced }} {{ unplaced === 1 ? "entry" : "entries" }} here now {{ unplaced === 1 ? "belongs" : "belong" }} to
+      no scene. The first scene you start takes {{ unplaced === 1 ? "it" : "them" }} in.
+    </p>
+    <div class="scene-actions">
+      <RouterLink
+        v-if="scenes.length"
+        class="btn line"
+        to="/scenes"
+      >
+        Change scene
+      </RouterLink>
+      <RouterLink
+        class="btn line"
+        to="/scenes/new"
+      >
+        New scene
+      </RouterLink>
+    </div>
+  </div>
+</template>
+
+<style>
+.scene-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.scene-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.scene-actions .btn {
+  flex: 1 1 8rem;
+}
+</style>

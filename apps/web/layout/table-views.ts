@@ -214,5 +214,57 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await page.getByRole("radio", { name: "Chosen players" }).check();
     },
   },
+  "session options": { url: "/session", act: synced },
+  "session options, GM": { url: "/session", scenario: gm, act: synced },
+  "sheet, session paused": { url: "/play", scenario: { status: "paused" }, act: synced },
+  "sheet looked at while paused": {
+    url: "/play",
+    scenario: { status: "paused" },
+    act: (page) => click(page, /^Open the sheet/),
+  },
+  "GM table, session paused": { url: "/gm", scenario: { seat: "gm", status: "paused" }, act: synced },
+  "session ended": { url: "/gm", scenario: { seat: "gm", status: "ended" }, act: synced },
+  "session ended, offline": {
+    url: "/session",
+    scenario: { seat: "gm", status: "ended", offline: true },
+    act: async (page) => {
+      await expect(page.getByText("Needs a connection").first()).toBeVisible();
+    },
+  },
+  "end a session": { url: "/session/end", scenario: gm, act: synced },
+  "start a session": { url: "/session/start", scenario: { seat: "gm", status: "ended" }, act: synced },
+  "past session": {
+    url: "/journal/3",
+    act: async (page) => {
+      await expect(page.getByText("Session 3 started")).toBeVisible();
+    },
+  },
+  "hand over the GM seat": {
+    url: "/leave/handover",
+    scenario: gm,
+    act: async (page) => {
+      await expect(page.getByText("K7M2Q9XDAB")).toBeVisible();
+    },
+  },
+  "take the GM seat with a code": {
+    url: "/claim",
+    scenario: { seat: "none", gmTaken: true },
+    act: async (page) => {
+      await page.getByRole("radio", { name: "Take the GM seat with a code" }).check();
+    },
+  },
+  scenes: { url: "/scenes", scenario: gm, act: synced },
+  "scenes, removing one": {
+    url: "/scenes",
+    scenario: gm,
+    act: async (page) => {
+      await click(page, /^Change Ferry/);
+      await click(page, "Remove scene");
+    },
+  },
+  "new scene": { url: "/scenes/new", scenario: gm, act: synced },
+  "add enemies": { url: "/enemies/add", scenario: gm, act: synced },
+  "GM editing an enemy": { url: "/gm", scenario: gm, act: (page) => click(page, "Edit Wight 2") },
+  "party without a GM": { url: "/party", scenario: { noGm: true }, act: synced },
   "GM adding a condition": { url: "/gm", scenario: gm, act: (page) => click(page, /a condition to Osk/) },
 };

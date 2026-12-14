@@ -22,10 +22,12 @@ const busy = ref(false);
 const resetting = ref<string | null>(null);
 const deleting = ref(false);
 const typed = ref("");
+/** The character about to be deleted. */
+const erasing = ref<string | null>(null);
+const typedName = ref("");
 
 const players = computed(() => campaign.value?.seats.filter((seat) => seat.kind === "player") ?? []);
 const gm = computed(() => campaign.value?.seats.find((seat) => seat.kind === "gm"));
-const free = computed(() => campaign.value?.characters.filter((character) => !character.claimed) ?? []);
 const characterName = (id: string | null) => campaign.value?.characters.find((item) => item.id === id)?.name;
 /** The player, with the character where its name is known. */
 const who = (seat: { character: string | null; player: string }) => {
@@ -83,6 +85,25 @@ async function askDelete(value: boolean) {
   deleting.value = value;
   typed.value = "";
   await focusOn(value ? "[data-keep]" : "[data-delete]");
+}
+
+async function askErase(character: string | null) {
+  const was = erasing.value;
+  erasing.value = character;
+  typedName.value = "";
+  await focusOn(character ? "[data-keep-character]" : `[data-erase="${was}"]`);
+}
+
+const sameName = (name: string) => typedName.value.trim() === name.trim();
+
+async function erase(character: { id: string; name: string }) {
+  if (!sameName(character.name)) return;
+  await act(async () => {
+    await adminApi.removeCharacter(id, character.id);
+    erasing.value = null;
+    campaign.value = await adminApi.campaign(id);
+    notice.value = `${character.name} is deleted.`;
+  });
 }
 
 async function remove() {
@@ -212,17 +233,73 @@ async function remove() {
             </template>
           </li>
         </ul>
-        <template v-if="free.length">
-          <h3>Characters nobody has taken</h3>
-          <ul>
-            <li
-              v-for="character in free"
-              :key="character.id"
+      </section>
+
+      <section
+        v-if="campaign.characters.length"
+        class="part"
+      >
+        <h2>Characters</h2>
+        <ul class="players">
+          <li
+            v-for="character in campaign.characters"
+            :key="character.id"
+          >
+            <span class="player">
+              <b>{{ character.name }}</b>
+              <span class="tag"><AppIcon
+                :name="character.claimed ? 'ok' : 'paper'"
+                :size="16"
+              />{{ character.claimed ? "Taken" : "Nobody has taken it" }}</span>
+            </span>
+            <div
+              v-if="erasing === character.id"
+              class="part erase"
             >
-              {{ character.name }}
-            </li>
-          </ul>
-        </template>
+              <p>
+                {{ character.name }} is removed with the sheet and what the record of play says about it. This cannot be
+                undone.
+              </p>
+              <label class="field">
+                Type {{ character.name }} to confirm
+                <input
+                  v-model="typedName"
+                  name="confirm-character"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                >
+              </label>
+              <div class="actions">
+                <button
+                  type="button"
+                  class="btn destructive"
+                  :disabled="busy || !sameName(character.name)"
+                  @click="erase(character)"
+                >
+                  <AppIcon name="no" />Delete {{ character.name }}
+                </button>
+                <button
+                  type="button"
+                  class="btn line"
+                  data-keep-character
+                  @click="askErase(null)"
+                >
+                  Keep it
+                </button>
+              </div>
+            </div>
+            <button
+              v-else
+              type="button"
+              class="btn destructive"
+              :data-erase="character.id"
+              @click="askErase(character.id)"
+            >
+              Delete<span class="sr">{{ ` ${character.name}` }}</span>
+            </button>
+          </li>
+        </ul>
       </section>
 
       <section class="part">
@@ -309,6 +386,9 @@ async function remove() {
   min-height: 3.75rem;
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
+}
+.erase {
+  width: 100%;
 }
 .player {
   display: flex;

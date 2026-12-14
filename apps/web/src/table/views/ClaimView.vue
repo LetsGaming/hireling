@@ -15,6 +15,10 @@ import { resetSession } from "../session";
 
 const NEW = "new";
 const GM = "gm";
+/** Taking the GM seat with the code its holder gave. */
+const CODE = "code";
+
+type Field = "player" | "name" | "pin" | "code";
 
 const route = useRoute();
 const router = useRouter();
@@ -26,19 +30,20 @@ const problem = ref("");
 const busy = ref(false);
 const pin = ref("");
 const name = ref("");
+const code = ref("");
 /** What is wrong with one field. It is said beside that field, which may be far above the button. */
-const wrong = ref<{ field: "player" | "name" | "pin"; text: string } | null>(null);
+const wrong = ref<{ field: Field; text: string } | null>(null);
 const content = useTemplateRef<HTMLElement>("content");
-const problemOf = (field: "player" | "name" | "pin") => (wrong.value?.field === field ? wrong.value.text : undefined);
+const problemOf = (field: Field) => (wrong.value?.field === field ? wrong.value.text : undefined);
 
-async function refuse(field: "player" | "name" | "pin", text: string) {
+async function refuse(field: Field, text: string) {
   wrong.value = { field, text };
   await nextTick();
   const input = content.value?.querySelector<HTMLElement>(`[data-field="${field}"]`);
   input?.focus({ preventScroll: true });
   input?.scrollIntoView({ block: "center" });
 }
-watch([player, name, pin], () => (wrong.value = null));
+watch([player, name, pin, code], () => (wrong.value = null));
 
 /** "list", "new", "pin" or "takeover", from the address so that Back works. */
 const step = computed(() => (typeof route.query["step"] === "string" ? route.query["step"] : "list"));
@@ -64,7 +69,7 @@ watch(picked, async () => {
   wrong.value = null;
   await nextTick();
   // A PIN field that opens under the dock is not seen.
-  content.value?.querySelector(".claim-pin")?.scrollIntoView({ block: "nearest" });
+  content.value?.querySelector(".claim-pin, .claim-code")?.scrollIntoView({ block: "nearest" });
 });
 
 const SHORT_PIN = "A PIN has 6 characters or more.";
@@ -80,6 +85,7 @@ const stateOf = (item: Lobby["characters"][number]) => {
 const chosen = computed(() => {
   if (picked.value === NEW) return "Create a character";
   if (picked.value === GM) return "Run the game";
+  if (picked.value === CODE) return "Take the GM seat";
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
   if (!found) return "Pick a character";
   if (found.mine) return `Open ${found.name}`;
@@ -100,6 +106,8 @@ async function claim(what: Omit<Claim, "playerName">) {
     if (reasonOf(error) === "taken" && !what.takeOver) {
       await router.push({ query: { step: "takeover", c: what.gm ? GM : (what.character ?? "") } });
       await load();
+    } else if (reasonOf(error) === "not-allowed" && what.code) {
+      void refuse("code", "That code does not work. It works once and for a short time: ask the GM for a new one.");
     } else if (reasonOf(error) === "invalid" && what.pin && what.character) {
       // The list cannot tell a character nobody has played from one that was left without a PIN.
       void refuse("pin", "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.");
@@ -112,6 +120,10 @@ async function claim(what: Omit<Claim, "playerName">) {
 async function choose() {
   if (picked.value === NEW) return router.push({ query: { step: NEW } });
   if (picked.value === GM) return claim({ gm: true });
+  if (picked.value === CODE) {
+    const typed = code.value.trim();
+    return typed ? claim({ gm: true, code: typed }) : refuse("code", "Enter the code.");
+  }
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
   if (!found) return (problem.value = "Pick a character first.");
   if (found.mine) return router.push("/play");
@@ -275,6 +287,48 @@ const subtitle = computed(() => {
                 />Run the game as GM
               </label>
             </li>
+            <li v-if="lobby.hasGm">
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === CODE }"
+              >
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === CODE"
+                  @change="picked = CODE"
+                >
+                <AppIcon
+                  name="gm"
+                  class="tone-gm"
+                />Take the GM seat with a code
+              </label>
+              <div
+                v-if="picked === CODE"
+                class="claim-code"
+              >
+                <label class="field">
+                  Code from the GM
+                  <input
+                    v-model="code"
+                    name="gm-code"
+                    data-field="code"
+                    maxlength="20"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    :aria-invalid="problemOf('code') ? true : undefined"
+                  >
+                </label>
+                <p
+                  v-if="problemOf('code')"
+                  class="field-problem"
+                  role="alert"
+                >
+                  {{ problemOf("code") }}
+                </p>
+              </div>
+            </li>
           </ul>
         </fieldset>
       </template>
@@ -414,7 +468,8 @@ const subtitle = computed(() => {
 .cards li > .link {
   width: 100%;
 }
-.claim-pin {
+.claim-pin,
+.claim-code {
   padding: var(--space-2) 0;
 }
 .choice-card {

@@ -1,0 +1,185 @@
+<script setup lang="ts">
+import type { NpcView } from "@hireling/shared";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { useSession } from "../session";
+
+const { npc } = defineProps<{ npc: NpcView }>();
+const emit = defineEmits<{ done: [] }>();
+const store = useSession();
+
+const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
+const held = computed(() => Object.keys(npc.pools ?? {})[0]);
+const picked = ref("");
+const pool = computed(
+  () =>
+    pools.value.find((p) => p.id === (picked.value || held.value)) ??
+    pools.value.find((p) => p.role === "harm") ??
+    pools.value[0],
+);
+
+const name = ref(npc.label);
+const max = ref<number | string>(npc.pools?.[held.value ?? ""]?.max ?? "");
+const problem = ref("");
+
+function rename() {
+  const label = name.value.trim();
+  if (!label) return void (problem.value = "Give it a name.");
+  problem.value = "";
+  if (label === npc.label) return;
+  const done = `${npc.label} renamed to ${label}`;
+  if (store.send({ type: "npc.rename", npc: npc.id, label }, { done, short: done })) emit("done");
+}
+
+function setPool() {
+  const top = Number(max.value);
+  if (!pool.value || !Number.isInteger(top) || top < 1 || top > 999) return void (problem.value = "A maximum is 1 to 999.");
+  problem.value = "";
+  const done = `${npc.label}: ${pool.value.label}, maximum ${top}`;
+  if (store.send({ type: "npc.pool", npc: npc.id, pool: pool.value.id, max: top }, { done, short: npc.label })) emit("done");
+}
+
+const removing = ref(false);
+const keep = useTemplateRef<HTMLButtonElement>("keep");
+/** The buttons swap places, so the focus is put on the harmless one. */
+async function ask() {
+  removing.value = true;
+  await nextTick();
+  keep.value?.focus();
+}
+
+function remove() {
+  const done = `${npc.label} removed`;
+  if (store.send({ type: "npc.remove", npc: npc.id }, { done, short: done })) emit("done");
+}
+</script>
+
+<template>
+  <div class="npc-edit">
+    <form
+      class="npc-edit-line"
+      @submit.prevent="rename"
+    >
+      <label class="field">
+        Name
+        <input
+          v-model="name"
+          name="npc-rename"
+          maxlength="120"
+        >
+      </label>
+      <button
+        type="submit"
+        class="btn line"
+        :disabled="!store.online"
+      >
+        Rename
+      </button>
+    </form>
+    <form
+      v-if="pool"
+      class="npc-edit-line"
+      novalidate
+      @submit.prevent="setPool"
+    >
+      <label
+        v-if="!held && pools.length > 1"
+        class="field"
+      >
+        Pool
+        <select
+          :value="pool.id"
+          @change="picked = ($event.target as HTMLSelectElement).value"
+        >
+          <option
+            v-for="item in pools"
+            :key="item.id"
+            :value="item.id"
+          >{{ item.label }}</option>
+        </select>
+      </label>
+      <label class="field">
+        {{ pool.label }}, maximum
+        <input
+          v-model="max"
+          name="npc-pool-max"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="999"
+        >
+      </label>
+      <button
+        type="submit"
+        class="btn line"
+        :disabled="!store.online"
+      >
+        {{ held ? "Set maximum" : `Add ${pool.label}` }}
+      </button>
+    </form>
+    <p role="alert">
+      {{ problem }}
+    </p>
+    <div
+      v-if="removing"
+      class="npc-confirm"
+      role="group"
+      :aria-label="`Remove ${npc.label}?`"
+    >
+      <p>Remove {{ npc.label }} from the scene?</p>
+      <button
+        type="button"
+        class="btn destructive"
+        :disabled="!store.online"
+        @click="remove"
+      >
+        Remove
+      </button>
+      <button
+        ref="keep"
+        type="button"
+        class="btn line"
+        @click="removing = false"
+      >
+        Keep it
+      </button>
+    </div>
+    <button
+      v-else
+      type="button"
+      class="btn destructive"
+      :disabled="!store.online"
+      @click="ask"
+    >
+      Remove
+    </button>
+  </div>
+</template>
+
+<style>
+.npc-edit {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) 0;
+}
+.npc-edit [role="alert"]:empty {
+  position: absolute;
+}
+.npc-edit-line,
+.npc-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}
+.npc-edit-line .field {
+  flex: 1 1 8rem;
+}
+.npc-confirm p {
+  flex: 1 1 100%;
+}
+</style>

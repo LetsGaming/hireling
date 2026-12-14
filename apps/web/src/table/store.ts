@@ -489,8 +489,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       const cached = read<Cache>(CACHE);
       if (cached) {
         // A copy cached by an earlier version lacks the newer lists.
-        const { reminders = [], tests = [], abilityRules = [] } = cached.view;
-        state.base = { ...cached.view, reminders, tests, abilityRules };
+        const { reminders = [], tests = [], abilityRules = [], resets = [], session = { number: 1, status: "open" } } = cached.view;
+        state.base = { ...cached.view, reminders, tests, abilityRules, resets, session };
         state.lobby = cached.lobby;
         state.definition = cached.definition && complete(cached.definition);
         const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);

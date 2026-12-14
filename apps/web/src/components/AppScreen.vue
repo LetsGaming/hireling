@@ -70,6 +70,7 @@ const panel = useId();
       </div>
       <slot name="status" />
     </header>
+    <slot name="notice" />
     <main
       class="screen-main"
       :inert="modal"

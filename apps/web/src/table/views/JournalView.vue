@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
-import { computed, nextTick, ref, useTemplateRef } from "vue";
-import { useRoute } from "vue-router";
+import { computed, ref } from "vue";
+import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AudiencePicker from "../AudiencePicker.vue";
+import { dayOf, useJournal } from "../journal";
 import TableScreen from "../TableScreen.vue";
+import RecordTimeline from "../RecordTimeline.vue";
 import { useSession } from "../session";
-import { audienceName, people } from "../sheet";
-import type { ShownView } from "../store";
+import { people } from "../sheet";
 
 const store = useSession();
 const others = computed(() => people(store.view));
@@ -16,19 +17,17 @@ const route = useRoute();
 const text = ref(String(route.query["note"] ?? ""));
 const audience = ref<ShareAudience>("owner");
 
-const notes = computed(() =>
-  (store.view?.notes ?? []).map((note) => {
-    const to: ShareAudience = note.audience ?? "owner";
-    const author = store.view?.characters.find((c) => c.seat === note.author)?.name ?? "GM";
-    return {
-      ...note,
-      to,
-      meta: note.mine ? (note.waiting ? "Your note, waiting to be sent" : "Your note") : author,
-      tag: note.mine ? audienceName(to, others.value) : "Shared with you",
-      icon: !note.mine || to === "party" ? ("party" as const) : to === "owner" ? ("lock" as const) : ("people" as const),
-    };
+const { lines, problem, read, load } = useJournal();
+const number = computed(() => store.view?.session.number ?? 1);
+const current = computed(() => lines.value.filter((line) => line.session === number.value));
+/** Newest first, each with the day it began. */
+const past = computed(() =>
+  Array.from({ length: number.value - 1 }, (_, index) => number.value - 1 - index).map((session) => {
+    const at = lines.value.find((line) => line.session === session && line.at)?.at;
+    return { session, date: at ? dayOf(at) : "" };
   }),
 );
+const state = computed(() => ({ open: "", paused: ", paused", ended: ", ended" })[store.view?.session.status ?? "open"]);
 
 function add() {
   const value = text.value.trim();
@@ -41,29 +40,6 @@ function add() {
   text.value = "";
   audience.value = "owner";
 }
-
-function share(note: ShownView["notes"][number], to: ShareAudience) {
-  store.send(
-    { type: "note.share", note: note.id, audience: to },
-    { done: `Note: ${audienceName(to, others.value)}`, short: "Sharing a note" },
-  );
-}
-
-/** The note whose removal is being asked about: removal cannot be taken back. */
-const removing = ref("");
-const entries = useTemplateRef<HTMLElement>("entries");
-
-/** The buttons swap places, so the focus is put on the harmless one. */
-async function ask(id: string) {
-  removing.value = id;
-  await nextTick();
-  entries.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
-}
-
-function remove(note: ShownView["notes"][number]) {
-  removing.value = "";
-  store.send({ type: "note.remove", note: note.id }, { done: "Note removed", short: "Removing a note" });
-}
 </script>
 
 <template>
@@ -72,80 +48,60 @@ function remove(note: ShownView["notes"][number]) {
     :subtitle="store.lobby?.campaign.name"
     current="journal"
   >
-    <p
-      v-if="!notes.length"
+    <div
+      v-if="!store.online"
       class="table-notice sub"
     >
-      No notes yet. A new note is only yours until you share it.
-    </p>
-    <ul
-      ref="entries"
-      class="entries"
+      <p>The journal needs a connection. {{ read ? "This is what had arrived." : "Your notes are below." }}</p>
+    </div>
+    <div
+      v-else-if="problem"
+      class="table-notice"
     >
-      <li
-        v-for="note in notes"
-        :key="note.id"
+      <p role="alert">
+        {{ problem }}
+      </p>
+      <button
+        type="button"
+        class="btn line"
+        @click="load"
       >
-        <div class="entry">
-          <div>
-            <p>{{ note.text }}</p>
-            <p class="sub">
-              {{ note.meta }}
-            </p>
-          </div>
-          <span
-            class="tag"
-            :class="note.icon === 'party' ? 'tone-party' : 'tone-plain'"
-          ><AppIcon
-            :name="note.icon"
-            :size="16"
-          />{{ note.tag }}</span>
-        </div>
-        <details
-          v-if="note.mine && !note.waiting"
-          class="details"
+        Try again
+      </button>
+    </div>
+    <h2 class="journal-head">
+      Session {{ number }}{{ state }}
+    </h2>
+    <p
+      v-if="!current.length"
+      class="table-notice sub"
+    >
+      Nothing recorded yet. A new note is only yours until you share it.
+    </p>
+    <RecordTimeline
+      :lines="current"
+      editable
+    />
+    <template v-if="past.length">
+      <h2 class="journal-head">
+        Past sessions
+      </h2>
+      <ul class="past">
+        <li
+          v-for="item in past"
+          :key="item.session"
         >
-          <summary>Change or remove</summary>
-          <AudiencePicker
-            :model-value="note.to"
-            :people="others"
-            legend="Who can see this note?"
-            @update:model-value="(to) => share(note, to)"
-          />
-          <div
-            v-if="removing === note.id"
-            class="confirm"
-            role="group"
-            aria-label="Remove this note?"
-          >
-            <p>Remove this note? It cannot be brought back.</p>
-            <button
-              type="button"
-              class="btn destructive"
-              @click="remove(note)"
-            >
-              Remove
-            </button>
-            <button
-              type="button"
-              class="btn line"
-              data-keep
-              @click="removing = ''"
-            >
-              Keep it
-            </button>
-          </div>
-          <button
-            v-else
-            type="button"
-            class="btn destructive"
-            @click="ask(note.id)"
-          >
-            Remove note
-          </button>
-        </details>
-      </li>
-    </ul>
+          <RouterLink :to="`/journal/${item.session}`">
+            <b>Session {{ item.session }}</b>
+            <span class="sub">{{ item.date }}</span>
+            <AppIcon
+              name="go"
+              :size="18"
+            />
+          </RouterLink>
+        </li>
+      </ul>
+    </template>
 
     <template #action>
       <form
@@ -178,35 +134,24 @@ function remove(note: ShownView["notes"][number]) {
 </template>
 
 <style>
-.tone-party {
-  color: var(--party);
+.journal-head {
+  padding-top: var(--space-3);
 }
-.entries > li {
-  padding: var(--space-3) 0;
+.past li {
   border-bottom: 1px solid var(--rule);
+}
+.past a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3.25rem;
+  color: var(--ink);
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
-.entry {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-2) var(--space-3);
-}
-.entry > div {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-.entries .details > :not(summary) {
-  margin-bottom: var(--space-2);
-}
-.confirm {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.confirm p {
-  flex: 1 1 100%;
+.past a .sub {
+  margin-left: auto;
 }
 .compose {
   display: flex;

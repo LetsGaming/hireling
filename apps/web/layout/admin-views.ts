@@ -23,6 +23,7 @@ export const VIEWS: Record<string, View> = {
   },
   "managing a campaign": { url: "/admin/campaigns/c1" },
   "resetting a PIN": { url: "/admin/campaigns/c1", act: (page) => click(page, /Reset PIN/) },
+  "deleting a character": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete Osk") },
   "deleting a campaign": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete this campaign") },
   "searching the review": {
     url: REVIEW,

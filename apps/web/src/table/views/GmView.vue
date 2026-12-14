@@ -11,11 +11,11 @@ import JoinCode from "../JoinCode.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
-import AddNpcForm from "../gm/AddNpcForm.vue";
 import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
 import TestList from "../gm/TestList.vue";
-import SceneSwitcher from "../SceneSwitcher.vue";
+import SceneCard from "../SceneCard.vue";
+import { sessionAction } from "../running";
 import { useMedia } from "../media";
 import { useSession } from "../session";
 import { playerName, poolItems } from "../sheet";
@@ -66,14 +66,20 @@ watch(
   { immediate: true },
 );
 
-/** The sheet links sit below the scene, so the header offers a way down to them. */
-function toCharacters() {
-  const heading = document.getElementById("party");
+/** Everything the GM has is on this screen or one tap from it. */
+const parts = computed(() => [
+  { id: "party", label: "Characters" },
+  ...(store.definition?.testCategories.length ? [{ id: "tests", label: "Tests" }] : []),
+  { id: "shared", label: "Shared pools" },
+  { id: "reveal", label: "Reveal" },
+  { id: "table", label: "Join code" },
+]);
+
+function jump(id: string) {
+  const heading = document.getElementById(id);
   heading?.focus({ preventScroll: true });
   heading?.scrollIntoView();
 }
-
-const scene = computed(() => store.view?.scenes.find((s) => s.current)?.name);
 
 const subtitle = computed(() => {
   const code = store.lobby?.campaign.roomCode;
@@ -86,20 +92,34 @@ const subtitle = computed(() => {
     :title="store.lobby?.campaign.name ?? 'Table'"
     :subtitle="subtitle"
     current="table"
+    home
     :anchor-bottom="false"
     wide
     :strip-in-head="roomy"
   >
-    <template #actions>
-      <button
-        type="button"
-        class="link"
-        @click="toCharacters"
+    <nav
+      class="gm-jump"
+      aria-label="On this screen"
+    >
+      <a
+        v-for="part in parts"
+        :key="part.id"
+        class="btn line"
+        :href="`#${part.id}`"
+        @click.prevent="jump(part.id)"
       >
-        Sheets and reminders
-      </button>
-    </template>
-
+        {{ part.label }}
+      </a>
+      <RouterLink
+        class="btn line"
+        to="/session"
+      >
+        <AppIcon
+          name="clock"
+          :size="18"
+        />{{ sessionAction[store.view?.session.status ?? "open"] }}
+      </RouterLink>
+    </nav>
     <div class="gm-grid">
       <div class="gm-column">
         <section
@@ -107,19 +127,24 @@ const subtitle = computed(() => {
           aria-labelledby="scene"
         >
           <div class="gm-head">
-            <h2 id="scene">
-              {{ scene ?? "The scene" }}
-            </h2>
             <span
               v-if="!store.online"
               class="sub"
             >Changes need a connection</span>
             <GmSeal />
           </div>
-          <SceneSwitcher />
+          <SceneCard />
+          <h3>Enemies</h3>
           <NpcRoster @condition="(targets) => (adding = targets)" />
-          <h3>Add to the scene</h3>
-          <AddNpcForm />
+          <RouterLink
+            class="btn line"
+            to="/enemies/add"
+          >
+            <AppIcon
+              name="plus"
+              :size="18"
+            />Add enemies
+          </RouterLink>
         </section>
         <section
           class="gm-panel"
@@ -178,7 +203,10 @@ const subtitle = computed(() => {
           class="gm-panel"
           aria-labelledby="tests"
         >
-          <h2 id="tests">
+          <h2
+            id="tests"
+            tabindex="-1"
+          >
             Tests
           </h2>
           <button
@@ -195,7 +223,10 @@ const subtitle = computed(() => {
           class="gm-panel"
           aria-labelledby="shared"
         >
-          <h2 id="shared">
+          <h2
+            id="shared"
+            tabindex="-1"
+          >
             Shared pools
           </h2>
           <PoolBlock
@@ -207,7 +238,10 @@ const subtitle = computed(() => {
           class="gm-panel"
           aria-labelledby="reveal"
         >
-          <h2 id="reveal">
+          <h2
+            id="reveal"
+            tabindex="-1"
+          >
             Reveal
           </h2>
           <RevealPanel />
@@ -216,7 +250,10 @@ const subtitle = computed(() => {
           class="gm-panel"
           aria-labelledby="table"
         >
-          <h2 id="table">
+          <h2
+            id="table"
+            tabindex="-1"
+          >
             Table
           </h2>
           <ul class="table-list">
@@ -280,8 +317,19 @@ const subtitle = computed(() => {
     gap: var(--space-6);
   }
 }
-#party {
+.gm-panel h2 {
   scroll-margin-top: 8rem;
+}
+.gm-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+.gm-jump .btn {
+  flex: 1 1 auto;
+  min-height: 3rem;
+  padding-inline: var(--space-3);
 }
 .table-list li {
   display: flex;

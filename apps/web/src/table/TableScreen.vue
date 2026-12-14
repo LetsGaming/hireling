@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
 import BottomNav from "../components/BottomNav.vue";
@@ -11,8 +11,10 @@ import ChangeStrip from "./ChangeStrip.vue";
 import HeaderTools from "./HeaderTools.vue";
 import ReminderList from "./ReminderList.vue";
 import ResultPanel from "./ResultPanel.vue";
+import SessionChoices from "./SessionChoices.vue";
 import SidePanel from "./SidePanel.vue";
 import { answer, slipFor } from "./reminders";
+import { peek, peekKey, sessionState } from "./running";
 import { useSession } from "./session";
 
 const {
@@ -23,6 +25,7 @@ const {
   anchorBottom = true,
   announcement = "",
   stripInHead = false,
+  home = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -33,10 +36,24 @@ const {
   announcement?: string;
   /** A wide screen shows the last change and Undo in the header and has no dock. */
   stripInHead?: boolean;
+  /** The sheet or the table: a paused or ended session takes its place until it is looked past. */
+  home?: boolean;
 }>();
 
 const store = useSession();
 const router = useRouter();
+const route = useRoute();
+
+/** A paused or ended session, to be said on every screen. */
+const stopped = computed(() => {
+  const session = store.status === "unseated" ? undefined : store.view?.session;
+  return session && session.status !== "open" ? session : undefined;
+});
+const covered = computed(() => home && stopped.value !== undefined && peek.key !== peekKey(stopped.value));
+const heading = computed(() => {
+  if (!covered.value || !stopped.value) return title;
+  return stopped.value.status === "paused" ? "Paused" : `Session ${stopped.value.number} ended`;
+});
 
 const items = computed<NavItem[]>(() => [
   store.view?.me.kind === "gm"
@@ -106,19 +123,19 @@ watch(
 
 <template>
   <AppScreen
-    :title="title"
-    :subtitle="subtitle"
+    :title="heading"
+    :subtitle="covered ? store.lobby?.campaign.name : subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
     :announcement="slip ? `Reminder: ${slip.title}` : announcement"
-    :modal="store.reading || Boolean($slots['overlay'])"
+    :modal="store.reading || (!covered && Boolean($slots['overlay']))"
     :sticky-head="stripInHead"
     skip-label="Go to the open panel"
     @focusin="focusMoved($event.target)"
     @focusout="focusMoved($event.relatedTarget)"
   >
     <template
-      v-if="$slots['title']"
+      v-if="$slots['title'] && !covered"
       #title
     >
       <slot name="title" />
@@ -161,6 +178,25 @@ watch(
       </span>
     </template>
 
+    <template
+      v-if="stopped && !covered && !route.path.startsWith('/session')"
+      #notice
+    >
+      <p class="session-banner">
+        <AppIcon
+          :name="stopped.status === 'paused' ? 'clock' : 'ok'"
+          :size="20"
+        />
+        <span>{{ sessionState(stopped) }}</span>
+        <RouterLink
+          class="link"
+          to="/session"
+        >
+          Session
+        </RouterLink>
+      </p>
+    </template>
+
     <div
       v-if="store.status === 'unseated'"
       class="table-notice"
@@ -190,10 +226,14 @@ watch(
     >
       {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Reading the table." }}
     </p>
+    <SessionChoices
+      v-else-if="covered"
+      on-home
+    />
     <slot v-else />
 
     <template
-      v-if="store.reading || $slots['overlay'] || store.reminding || slip || asking"
+      v-if="store.reading || (!covered && $slots['overlay']) || store.reminding || slip || asking"
       #overlay
     >
       <SidePanel
@@ -212,7 +252,7 @@ watch(
         </ul>
       </SidePanel>
       <slot
-        v-else-if="$slots['overlay']"
+        v-else-if="!covered && $slots['overlay']"
         name="overlay"
       />
       <ReminderList v-else-if="store.reminding" />
@@ -240,7 +280,7 @@ watch(
           <ChangeStrip />
         </template>
         <template
-          v-if="$slots['action']"
+          v-if="$slots['action'] && !covered"
           #default
         >
           <slot name="action" />
@@ -281,6 +321,19 @@ watch(
 .head-strip {
   flex: 1 1 0;
   min-width: 14rem;
+}
+.session-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  background: var(--paper-sunken);
+  border-bottom: 2px solid var(--rule-strong);
+  font-weight: 700;
+}
+.session-banner .link {
+  margin-left: auto;
 }
 .known li {
   padding: var(--space-2) 0;
