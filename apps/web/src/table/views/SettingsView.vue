@@ -161,7 +161,7 @@ async function setPin() {
         class="btn line"
         to="/leave"
       >
-        {{ gm ? "Leave the GM seat" : "Leave this character" }}
+        Leave
       </RouterLink>
     </template>
   </TableScreen>

@@ -3,8 +3,8 @@ import type { Lobby, PublicDefinition, SessionView } from "@hireling/shared";
 /** Invented, and shaped like a system with two harm pools, a pool to spend and a party pool. */
 export const definition: PublicDefinition = {
   system: { id: "demo", name: "Demo system" },
-  attributes: [{ id: "nerve", label: "Nerve" }],
-  skills: [{ id: "rowing", label: "Rowing" }],
+  attributes: [{ id: "nerve", label: "Nerve", ruleEntry: "nerve" }],
+  skills: [{ id: "rowing", label: "Rowing", ruleEntry: "rowing" }],
   pools: [
     { id: "vigour", label: "Vigour", scope: "entity", role: "harm", mark: "slash", valueWord: "lost", min: 0, maxFrom: "sheet", reset: "rest" },
     {
@@ -13,6 +13,7 @@ export const definition: PublicDefinition = {
       scope: "entity",
       role: "harm",
       mark: "cross",
+      ruleEntry: "daze",
       valueWord: "taken",
       min: 0,
       maxFrom: "sheet",
@@ -22,14 +23,14 @@ export const definition: PublicDefinition = {
     { id: "spark", label: "Spark", scope: "entity", role: "own", valueWord: "held", min: 0, maxFrom: "sheet", reset: "rest" },
     { id: "resolve-dice", label: "Resolve dice", scope: "party", role: "party", valueWord: "held", min: 0, max: 5, reset: "none" },
   ],
-  conditions: [{ id: "shaken", label: "Shaken", modifiers: [{ target: "nerve", value: -1 }] }],
+  conditions: [{ id: "shaken", label: "Shaken", ruleEntry: "shaken", modifiers: [{ target: "nerve", value: -1 }] }],
   testCategories: [
     { id: "saving-throw", label: "Saving Throw", attribute: "nerve", outcomes: ["passed", "failed"] },
     { id: "skill-test", label: "Skill Test", picksSkill: true, outcomes: ["passed"] },
   ],
-  abilities: [{ id: "ferry-sense", label: "Ferry Sense" }],
-  items: [{ id: "boat-hook", label: "Boat hook" }],
-  keywords: [{ id: "warden", label: "Warden" }],
+  abilities: [{ id: "ferry-sense", label: "Ferry Sense", ruleEntry: "ferry-sense" }],
+  items: [{ id: "boat-hook", label: "Boat hook", ruleEntry: "boat-hook" }],
+  keywords: [{ id: "warden", label: "Warden", ruleEntry: "warden" }],
   cardFields: [
     { id: "portrait", label: "Portrait", kind: "image" },
     { id: "calling", label: "Calling", kind: "text" },

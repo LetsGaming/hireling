@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AudiencePicker from "../AudiencePicker.vue";
 import TableScreen from "../TableScreen.vue";
@@ -10,7 +11,9 @@ import type { ShownView } from "../store";
 
 const store = useSession();
 const others = computed(() => people(store.view));
-const text = ref("");
+const route = useRoute();
+/** A question carried over from a search that found nothing. */
+const text = ref(String(route.query["note"] ?? ""));
 const audience = ref<ShareAudience>("owner");
 
 const notes = computed(() =>

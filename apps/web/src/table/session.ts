@@ -1,5 +1,5 @@
 import { tableApi } from "./api";
-import { createSessionStore, type SessionStore, type SocketLike } from "./store";
+import { createSessionStore, LOOKED_UP, type SessionStore, type SocketLike } from "./store";
 
 let store: SessionStore | undefined;
 
@@ -31,5 +31,6 @@ export function resetSession(): void {
   else {
     localStorage.removeItem("hireling.cache");
     localStorage.removeItem("hireling.unsent");
+    localStorage.removeItem(LOOKED_UP);
   }
 }

@@ -11,6 +11,7 @@ const {
   position = undefined,
   laterLabel = "Later",
   guardMs = 400,
+  rule = undefined,
 } = defineProps<{
   title: string;
   text: string;
@@ -22,9 +23,11 @@ const {
   laterLabel?: string;
   /** Taps are ignored for this long after a new reminder appears. */
   guardMs?: number;
+  /** The address of the entry that explains this. */
+  rule?: string | undefined;
 }>();
 
-const emit = defineEmits<{ answer: [id: string]; later: [] }>();
+const emit = defineEmits<{ answer: [id: string]; later: []; read: [] }>();
 const heading = useId();
 
 let shownAt = performance.now();
@@ -41,6 +44,10 @@ function answer(id: string, event: MouseEvent) {
 }
 function later(event: MouseEvent) {
   if (!stray(event)) emit("later");
+}
+function read(event: MouseEvent) {
+  event.preventDefault();
+  if (!stray(event)) emit("read");
 }
 </script>
 
@@ -65,6 +72,14 @@ function later(event: MouseEvent) {
       </button>
     </div>
     <p><b v-if="emphasis">{{ emphasis }}</b> {{ text }}</p>
+    <a
+      v-if="rule"
+      class="link slip-rule"
+      :href="rule"
+      @click="read"
+    >
+      Read the rule
+    </a>
     <div
       v-if="answers.length"
       class="slip-answers"
@@ -127,6 +142,9 @@ function later(event: MouseEvent) {
 }
 .slip :focus-visible {
   outline-color: var(--on-note);
+}
+.slip-rule {
+  margin-bottom: var(--space-2);
 }
 .slip-answers {
   display: flex;

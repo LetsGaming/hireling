@@ -1,5 +1,6 @@
 import type { PublicDefinition, ReminderView, SessionView } from "@hireling/shared";
 import type { SlipAnswer } from "../components/types";
+import { entryOf, rulePath } from "./rules";
 import type { SessionStore } from "./store";
 
 export interface Slip {
@@ -7,6 +8,7 @@ export interface Slip {
   emphasis: string | undefined;
   text: string;
   answers: SlipAnswer[];
+  rule: string | undefined;
 }
 
 const poolLabel = (definition: PublicDefinition | null, id: string): string =>
@@ -41,7 +43,9 @@ export function slipFor(
     answers = [{ id: "yes", label: cost ? spend : "Do it" }, no];
   }
 
+  const entry = entryOf(definition?.abilities, reminder.ability);
   return {
+    rule: entry === undefined ? undefined : rulePath(entry),
     title: reminder.ability,
     emphasis: reminder.actor && reminder.actor !== me?.name ? `${reminder.actor}.` : undefined,
     text: notes.join(" "),

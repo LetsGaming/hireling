@@ -11,12 +11,16 @@ import UnreachableView from "./admin/views/UnreachableView.vue";
 import ClaimView from "./table/views/ClaimView.vue";
 import EditView from "./table/views/EditView.vue";
 import GmView from "./table/views/GmView.vue";
+import GiveUpView from "./table/views/GiveUpView.vue";
 import JoinView from "./table/views/JoinView.vue";
 import JournalView from "./table/views/JournalView.vue";
 import LeaveView from "./table/views/LeaveView.vue";
 import NewCampaignView from "./table/views/NewCampaignView.vue";
 import PartyView from "./table/views/PartyView.vue";
 import PlayView from "./table/views/PlayView.vue";
+import RuleEditView from "./table/views/RuleEditView.vue";
+import RulesView from "./table/views/RulesView.vue";
+import RuleView from "./table/views/RuleView.vue";
 import SettingsView from "./table/views/SettingsView.vue";
 import ShareView from "./table/views/ShareView.vue";
 import StartView from "./table/views/StartView.vue";
@@ -24,19 +28,25 @@ import StartView from "./table/views/StartView.vue";
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
+    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
     routes: [
       { path: "/", name: "home", component: StartView, meta: { title: "Start" } },
       { path: "/join", component: JoinView, meta: { title: "Join a table" } },
       { path: "/claim", component: ClaimView, meta: { title: "Choose your character" } },
       { path: "/campaigns/new", component: NewCampaignView, meta: { title: "Start a campaign" } },
       { path: "/play", component: PlayView, meta: { seat: "player", title: "Sheet" } },
-      { path: "/party", component: PartyView, meta: { seat: "player", title: "Party" } },
+      { path: "/party", component: PartyView, meta: { title: "Party" } },
+      { path: "/rules", component: RulesView, meta: { title: "Rules" } },
+      { path: "/rules-add", component: RuleEditView, meta: { title: "Add a rule" } },
+      { path: "/rules/:id", component: RuleView, meta: { title: "Rule" } },
+      { path: "/rules/:id/edit", component: RuleEditView, meta: { title: "Edit a rule" } },
       { path: "/edit", component: EditView, meta: { title: "Change the sheet" } },
       { path: "/share", component: ShareView, meta: { seat: "player", title: "What I share" } },
-      { path: "/journal", component: JournalView, meta: { seat: "player", title: "Journal" } },
+      { path: "/journal", component: JournalView, meta: { title: "Journal" } },
       { path: "/gm", component: GmView, meta: { seat: "gm", title: "Table" } },
       { path: "/settings", component: SettingsView, meta: { title: "Settings" } },
       { path: "/leave", component: LeaveView, meta: { title: "Leave" } },
+      { path: "/leave/free", component: GiveUpView, meta: { title: "Leave" } },
       { path: "/admin", redirect: { name: "import" } },
       { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup", title: "Set up this instance" } },
       { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in", title: "Admin sign-in" } },

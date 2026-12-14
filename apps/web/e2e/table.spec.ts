@@ -136,6 +136,22 @@ test("a GM and two players share a table", async ({ browser }) => {
   await expect(panel(wren.page)).toContainText("Declared for Wren.");
   await wren.page.getByRole("button", { name: "Close" }).click();
 
+  // A player finds an entry by search, and opens it from the sheet once it applies to them.
+  await osk.page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(osk.page.getByLabel("Search rules")).toBeFocused();
+  await osk.page.getByLabel("Search rules").fill("nerve counts");
+  await osk.page.getByRole("list", { name: "Results" }).getByRole("link", { name: /^Frightened/ }).click();
+  await expect(osk.page.locator(".rule-entry")).toContainText("While frightened your Nerve counts one lower.");
+  await osk.page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(osk.page.getByLabel("Search rules")).toHaveValue("nerve counts");
+  await osk.page.getByRole("link", { name: "Sheet" }).click();
+  await gm.page.getByRole("button", { name: "Add a condition to Osk" }).click();
+  await gm.page.getByRole("button", { name: /^Frightened/ }).click();
+  await osk.page.locator(".sheet-strip").getByRole("link", { name: /^Frightened/ }).click();
+  await expect(osk.page.getByRole("heading", { level: 1, name: "Frightened" })).toBeVisible();
+  await osk.page.getByRole("link", { name: /^Saving Throw/ }).click();
+  await expect(osk.page.getByRole("heading", { level: 1, name: "Saving Throw" })).toBeVisible();
+
   // The installed app opens without a network, shows the last view, and delivers what was changed.
   await wren.page.evaluate(() => navigator.serviceWorker.ready);
   await wren.context.setOffline(true);

@@ -255,7 +255,7 @@ describe("the GM view", () => {
 
   test("shows the sections that exist, who is on a phone, and a code to join by", async () => {
     const { app } = await asGm();
-    expect(app.findAll(".sections a").map((a) => a.text())).toEqual(["Session", "Settings"]);
+    expect(app.findAll(".bottom-nav a").map((a) => a.text())).toEqual(["Table", "Rules", "Party", "Journal"]);
     expect(app.get(".table-list").text()).toContain("Wren Aldous");
     expect(app.find(".join-code svg").exists()).toBe(true);
     expect(app.get(".join-code").text()).toContain("ABC234");
@@ -983,5 +983,207 @@ describe("keeping the screen on", () => {
     await flushPromises();
     expect(release).toHaveBeenCalled();
     Reflect.deleteProperty(navigator, "wakeLock");
+  });
+});
+
+const hit = (id: string, title: string, over: object = {}) => ({ id, title, summary: `${title} in short.`, ...over });
+const rule = (id: string, title: string, over: object = {}) => ({
+  ...hit(id, title),
+  text: "First paragraph.\n\nSecond paragraph.",
+  sections: [],
+  connected: [],
+  ...over,
+});
+const SEARCH = "GET /api/table/rules?q=";
+const link = (app: VueWrapper, name: string | RegExp) => {
+  const found = app.findAll("a").find((a) => (typeof name === "string" ? a.text() === name : name.test(a.text())));
+  if (!found) throw new Error(`no link ${String(name)}`);
+  return found;
+};
+/** Longer than the pause the search field waits for. */
+async function typed() {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await flushPromises();
+}
+
+describe("navigation", () => {
+  test("offers the four sections, Search and a menu, and no pause or end", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    expect(app.findAll(".bottom-nav a").map((a) => a.text())).toEqual(["Sheet", "Rules", "Party", "Journal"]);
+    await button(app, "Menu").trigger("click");
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Leave", "Start page"]);
+    await app.get(".head-menu").trigger("keydown", { key: "Escape" });
+    expect(app.find(".menu-list").exists()).toBe(false);
+  });
+
+  test("opens the search ready to type", async () => {
+    replies[SEARCH] = { body: [] };
+    const { app, router } = await open("/play");
+    await arrive(playerView());
+    await button(app, "Search").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/rules");
+    expect(document.activeElement?.id).toBe("rule-search");
+  });
+
+  test("gives the GM Party and Journal", async () => {
+    const { app, router } = await open("/party");
+    await arrive(gmView());
+    expect(router.currentRoute.value.path).toBe("/party");
+    expect(app.text()).not.toContain("Log damage");
+    await router.push("/journal");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/journal");
+  });
+
+  test("shows no Search on a screen without a seat", async () => {
+    const { app } = await open("/");
+    expect(app.text()).not.toContain("Search");
+    expect(app.text()).not.toContain("Menu");
+  });
+
+  test("asks how far to leave", async () => {
+    const { app, router } = await open("/leave");
+    await arrive(playerView());
+    expect(app.text()).toContain("Back to the start page");
+    await link(app, /^Free this character/).trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/leave/free");
+    expect(app.text()).toContain("Free Wren Aldous?");
+  });
+});
+
+describe("looking up a rule", () => {
+  test("browses, searches as typed, keeps the question on the way back and remembers what was read", async () => {
+    replies[SEARCH] = { body: [hit("harm", "Harm and recovery")] };
+    replies[`${SEARCH}daz`] = { body: [hit("daze", "Daze", { page: 12, changed: true })] };
+    replies["GET /api/table/rules/daze"] = {
+      body: rule("daze", "Daze", {
+        page: 12,
+        changed: true,
+        original: { title: "Daze", summary: "Old.", text: "The book says this." },
+        partOf: { id: "harm", title: "Harm and recovery" },
+        connected: [{ type: "modifies", direction: "from", id: "spent", title: "Spent" }],
+      }),
+    };
+    const { app, router } = await open("/rules");
+    await arrive(playerView());
+    expect(app.text()).toContain("Browse the book");
+    expect(app.text()).not.toContain("Looked up this session");
+
+    await app.get("input[type=search]").setValue("daz");
+    await typed();
+    expect(router.currentRoute.value.query["q"]).toBe("daz");
+    expect(app.get(".hits").text()).toContain("Edited for this table");
+
+    await link(app, /^Daze/).trigger("click");
+    await flushPromises();
+    expect(app.get("h1").text()).toBe("Daze");
+    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual(["First paragraph.", "Second paragraph."]);
+    expect(app.get(".original").text()).toContain("The book says this.");
+    expect(app.text()).toContain("Changes this");
+    expect(link(app, "Open book page 12").attributes("href")).toBe("/api/table/book?page=12");
+    expect(app.text()).not.toContain("Turn off");
+
+    router.back();
+    await flushPromises();
+    expect((app.get("input[type=search]").element as HTMLInputElement).value).toBe("daz");
+    await app.get("input[type=search]").setValue("");
+    await typed();
+    expect(app.text()).toContain("Looked up this session");
+  });
+
+  test("says when nothing is found and carries the question to the journal", async () => {
+    replies[SEARCH] = { body: [] };
+    replies[`${SEARCH}grapnel`] = { body: [] };
+    const { app, router } = await open("/rules?q=grapnel");
+    await arrive(playerView());
+    expect(app.text()).toContain('No rule by the name "grapnel"');
+    expect(app.text()).not.toContain("Add a missing rule");
+    await link(app, "Make a note of it").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/journal");
+    expect((app.get(".add-note input").element as HTMLInputElement).value).toBe("Look up: grapnel");
+  });
+
+  test("says that it needs a connection", async () => {
+    replies[SEARCH] = { body: [] };
+    const { app } = await open("/rules");
+    await arrive(playerView());
+    await offline();
+    expect(app.text()).toContain("The rules need a connection.");
+  });
+
+  test("lets the GM turn a rule off and add a missing one", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze") };
+    replies["PUT /api/table/rules/daze"] = {};
+    const { app, router } = await open("/rules/daze");
+    await arrive(gmView());
+    await button(app, "Turn off").trigger("click");
+    await flushPromises();
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ off: true });
+
+    await router.push("/rules-add?title=Grapnel");
+    await flushPromises();
+    await app.get("textarea").setValue("A hook on a rope.");
+    // The id is made up by the phone, so the reply is found by its shape.
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init: RequestInit = {}) => {
+      if (init.method === "PUT") replies[`PUT ${path}`] = {};
+      if (path.startsWith("/api/table/rules/grapnel-")) replies[`GET ${path}`] ??= { body: rule("new", "Grapnel") };
+      return answer(path, init);
+    });
+    await app.get("#rule-form").trigger("submit");
+    await flushPromises();
+    const written = calls.filter((c) => c.method === "PUT").at(-1);
+    expect(written?.path).toMatch(/^\/api\/table\/rules\/grapnel-[0-9a-f]{8}$/);
+    expect(written?.body).toEqual({
+      body: { title: "Grapnel", summary: "A hook on a rope.", text: "A hook on a rope.", audience: "player" },
+    });
+  });
+
+  test("makes the GM say who can read an edited rule", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze") };
+    const { app } = await open("/rules/daze/edit");
+    await arrive(gmView());
+    await app.get("#rule-form").trigger("submit");
+    await flushPromises();
+    expect(app.text()).toContain("Say who can read it.");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  test("is one tap from the sheet: pools, conditions and what is written on it", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze") };
+    const view = playerView();
+    const wren = view.characters[0] as SessionView["characters"][number];
+    wren.conditions = [{ instance: "c", condition: "shaken" }];
+    wren.skills = { rowing: 2 };
+    wren.abilities = [{ id: "ferry-sense", label: "Ferry Sense" }];
+    wren.items = [{ id: "boat-hook", label: "Boat hook" }];
+    wren.fields = { ...wren.fields, keywords: ["Warden"] };
+    const { app, router } = await open("/play");
+    await arrive(view);
+    const hrefs = app.findAll("a").map((a) => a.attributes("href"));
+    for (const id of ["daze", "shaken", "nerve", "rowing", "ferry-sense", "boat-hook", "warden"]) {
+      expect(hrefs).toContain(`/rules/${id}`);
+    }
+    expect(hrefs).not.toContain("/rules/vigour");
+    expect(button(app, /^Remove Shaken/).element.disabled).toBe(false);
+    await app.get("a.pool-title").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/rules/daze");
+  });
+
+  test("opens the entry from a reminder and puts the reminder off", async () => {
+    replies["GET /api/table/rules/ferry-sense"] = { body: rule("ferry-sense", "Ferry Sense") };
+    const view = playerView();
+    view.reminders = [{ id: "r", ability: "Ferry Sense", actor: "Wren Aldous", type: "informational", text: "Listen." }];
+    const { app, router } = await open("/play");
+    await arrive(view);
+    await link(app, "Read the rule").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/rules/ferry-sense");
+    expect(app.find(".over .slip").exists()).toBe(false);
   });
 });

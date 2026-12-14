@@ -8,6 +8,7 @@ import ReminderSlip from "../components/ReminderSlip.vue";
 import ScreenDock from "../components/ScreenDock.vue";
 import type { NavItem } from "../components/types";
 import ChangeStrip from "./ChangeStrip.vue";
+import HeaderTools from "./HeaderTools.vue";
 import ReminderList from "./ReminderList.vue";
 import ResultPanel from "./ResultPanel.vue";
 import SidePanel from "./SidePanel.vue";
@@ -25,8 +26,8 @@ const {
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
-  /** The section of the player's navigation; none hides it. */
-  current?: "sheet" | "party" | "journal" | undefined;
+  /** The section of the navigation; none hides it. */
+  current?: "sheet" | "table" | "rules" | "party" | "journal" | undefined;
   wide?: boolean;
   anchorBottom?: boolean;
   announcement?: string;
@@ -37,16 +38,19 @@ const {
 const store = useSession();
 const router = useRouter();
 
-const items: NavItem[] = [
-  { id: "sheet", label: "Sheet", href: "/play", icon: "sheet" },
+const items = computed<NavItem[]>(() => [
+  store.view?.me.kind === "gm"
+    ? { id: "table", label: "Table", href: "/gm", icon: "table" }
+    : { id: "sheet", label: "Sheet", href: "/play", icon: "sheet" },
+  { id: "rules", label: "Rules", href: "/rules", icon: "book" },
   { id: "party", label: "Party", href: "/party", icon: "people" },
   { id: "journal", label: "Journal", href: "/journal", icon: "log" },
-];
+]);
 
 function go(id: string, event: MouseEvent) {
   if (event.ctrlKey || event.metaKey) return;
   event.preventDefault();
-  void router.push(items.find((item) => item.id === id)?.href ?? "/play");
+  void router.push(items.value.find((item) => item.id === id)?.href ?? "/play");
 }
 
 const status = computed(() => {
@@ -75,6 +79,13 @@ const position = computed(() => {
   const count = store.view?.reminders.length ?? 0;
   return count > 1 ? `1 of ${count}` : undefined;
 });
+function readRule(rule: string | undefined) {
+  if (!nudge.value || !rule) return;
+  // It stays open and listed; the slip must not lie over the text it sends to.
+  store.later(nudge.value.id);
+  void router.push(rule);
+}
+
 const asking = computed(() => !typing.value && store.asking.length > 0);
 const slipLeft = ref(-Infinity);
 watch(slip, (now, before) => {
@@ -118,12 +129,24 @@ watch(
     >
       <slot name="back" />
     </template>
+    <template
+      v-if="!stripInHead && store.status !== 'unseated'"
+      #meta
+    >
+      <span
+        class="tag"
+        :class="`tone-${status.tone}`"
+      ><AppIcon
+        :name="status.icon"
+        :size="16"
+      />{{ status.word }}</span>
+    </template>
     <template #status>
       <span class="screen-status">
         <slot name="actions" />
         <!-- Where the strip is beside it, the strip already says "Offline". -->
         <span
-          v-if="store.status !== 'unseated' && !(stripInHead && store.status === 'offline' && !store.failed.length)"
+          v-if="stripInHead && store.status !== 'unseated' && !(store.status === 'offline' && !store.failed.length)"
           class="tag"
           :class="`tone-${status.tone}`"
         ><AppIcon
@@ -134,6 +157,7 @@ watch(
           v-if="stripInHead && store.status !== 'unseated'"
           class="head-strip"
         />
+        <HeaderTools v-if="store.view && store.status !== 'unseated'" />
       </span>
     </template>
 
@@ -200,6 +224,7 @@ watch(
         @answer="(id) => nudge && answer(store, nudge, id)"
         @later="store.later(nudge.id)"
         @keydown.esc="store.later(nudge.id)"
+        @read="readRule(slip.rule)"
       />
       <ResultPanel
         v-else
@@ -223,7 +248,7 @@ watch(
       </ScreenDock>
     </template>
     <template
-      v-if="current && store.status !== 'unseated'"
+      v-if="current && store.view && store.status !== 'unseated'"
       #nav
     >
       <BottomNav

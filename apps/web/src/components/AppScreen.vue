@@ -58,10 +58,14 @@ const panel = useId();
           </slot>
         </h1>
         <p
-          v-if="subtitle"
-          class="sub"
+          v-if="subtitle || $slots.meta"
+          class="sub screen-sub"
         >
-          {{ subtitle }}
+          <span
+            v-if="subtitle"
+            class="screen-subtitle"
+          >{{ subtitle }}</span>
+          <slot name="meta" />
         </p>
       </div>
       <slot name="status" />
@@ -132,6 +136,20 @@ html:has(.screen-head.sticky) {
   flex: 1 1 9rem;
   min-width: 0;
   overflow-wrap: break-word;
+}
+.screen-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.screen-subtitle {
+  flex: 1 1 5rem;
+  min-width: 0;
+}
+/* One width for every status word, so that a change of status never wraps the header anew. */
+.screen-sub > .tag {
+  flex: 0 0 6.5rem;
 }
 .screen-main {
   /* Keeps the raised pool name links below the dock and the panel. */

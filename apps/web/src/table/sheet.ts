@@ -1,5 +1,6 @@
 import type { CharacterView, ConditionInstance, PublicDefinition, ShareAudience, SessionView, Lobby, PoolValue } from "@hireling/shared";
 import type { PoolListItem } from "../components/types";
+import { rulePath } from "./rules";
 
 type Pool = PublicDefinition["pools"][number];
 
@@ -37,6 +38,7 @@ export function poolItems(
         max: held.unbounded ? undefined : held.max,
         role: pool.role,
         mark: pool.mark,
+        href: pool.ruleEntry === undefined ? undefined : rulePath(pool.ruleEntry),
         valueWord: pool.valueWord,
         scopeLabel: SCOPE_LABEL[pool.scope],
         thresholds: pool.thresholds,

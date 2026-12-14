@@ -59,6 +59,7 @@ const SETTLE_MS = 1000;
 const UNSEATED = 4401;
 const CACHE = "hireling.cache";
 const UNSENT = "hireling.unsent";
+export const LOOKED_UP = "hireling.looked-up";
 
 interface Cache {
   view: SessionView;
@@ -211,6 +212,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   function forget(): void {
     storage.removeItem(CACHE);
     storage.removeItem(UNSENT);
+    storage.removeItem(LOOKED_UP);
     Object.assign(state, {
       base: null,
       definition: null,

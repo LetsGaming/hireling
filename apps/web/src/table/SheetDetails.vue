@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { CharacterView } from "@hireling/shared";
 import { computed } from "vue";
+import { RouterLink } from "vue-router";
+import AppIcon from "../components/AppIcon.vue";
+import { entryOf, rulePath } from "./rules";
 import { useSession } from "./session";
 import { ownPicture, skillsOf } from "./sheet";
 
@@ -16,7 +19,7 @@ const store = useSession();
 const attributes = computed(() =>
   (store.definition?.attributes ?? []).flatMap((a) => {
     const value = character.attributes?.[a.id];
-    return value === undefined ? [] : [{ id: a.id, label: a.label, value }];
+    return value === undefined ? [] : [{ ...a, value }];
   }),
 );
 const skills = computed(() =>
@@ -25,11 +28,29 @@ const skills = computed(() =>
     return value === undefined ? [] : [{ ...skill, value }];
   }),
 );
+const abilities = computed(() =>
+  (character.abilities ?? []).map((a) => ({ ...a, rule: entryOf(store.definition?.abilities, a.id) })),
+);
+const items = computed(() =>
+  (character.items ?? []).map((item) => ({ ...item, rule: entryOf(store.definition?.items, item.id) })),
+);
+/** The card's words that the system explains; the others say nothing more than the card does. */
+const keywords = computed(() =>
+  (store.definition?.cardFields ?? [])
+    .filter((field) => field.kind === "list")
+    .flatMap((field) => [character.fields[field.id] ?? []].flat())
+    .flatMap((word) => {
+      const rule = entryOf(store.definition?.keywords, word);
+      const label = store.definition?.keywords?.find((k) => k.id === word || k.label === word)?.label;
+      return rule === undefined || label === undefined ? [] : [{ label, rule }];
+    }),
+);
 const portrait = computed(() => ownPicture(character.portrait));
 const any = computed(
   () =>
     Boolean(portrait.value) ||
     skills.value.length > 0 ||
+    keywords.value.length > 0 ||
     attributes.value.length > 0 ||
     Boolean(character.abilities?.length || character.items?.length || character.background?.length),
 );
@@ -55,7 +76,21 @@ const any = computed(
         v-for="item in attributes"
         :key="item.id"
       >
-        <dt>{{ item.label }}</dt>
+        <dt>
+          <RouterLink
+            v-if="item.ruleEntry"
+            class="rule-link"
+            :to="rulePath(item.ruleEntry)"
+          >
+            {{ item.label }}<AppIcon
+              name="go"
+              :size="14"
+            />
+          </RouterLink>
+          <template v-else>
+            {{ item.label }}
+          </template>
+        </dt>
         <dd>{{ item.value }}</dd>
       </div>
     </dl>
@@ -68,37 +103,94 @@ const any = computed(
           v-for="item in skills"
           :key="item.id"
         >
-          <dt>{{ item.label }}</dt>
+          <dt>
+            <RouterLink
+              v-if="item.ruleEntry"
+              class="rule-link"
+              :to="rulePath(item.ruleEntry)"
+            >
+              {{ item.label }}<AppIcon
+                name="go"
+                :size="14"
+              />
+            </RouterLink>
+            <template v-else>
+              {{ item.label }}
+            </template>
+          </dt>
           <dd>{{ item.value }}</dd>
         </div>
       </dl>
     </template>
-    <template v-if="character.abilities?.length">
+    <template v-if="abilities.length">
       <component :is="`h${level}`">
         Abilities
       </component>
       <ul>
         <li
-          v-for="ability in character.abilities"
+          v-for="ability in abilities"
           :key="ability.id"
         >
-          <b>{{ ability.label }}</b>
+          <RouterLink
+            v-if="ability.rule"
+            class="rule-link"
+            :to="rulePath(ability.rule)"
+          >
+            <b>{{ ability.label }}</b><AppIcon
+              name="go"
+              :size="14"
+            />
+          </RouterLink>
+          <b v-else>{{ ability.label }}</b>
           <p v-if="ability.text">
             {{ ability.text }}
           </p>
         </li>
       </ul>
     </template>
-    <template v-if="character.items?.length">
+    <template v-if="items.length">
       <component :is="`h${level}`">
         Items
       </component>
       <ul>
         <li
-          v-for="(item, index) in character.items"
+          v-for="(item, index) in items"
           :key="index"
         >
-          {{ item.label }}
+          <RouterLink
+            v-if="item.rule"
+            class="rule-link"
+            :to="rulePath(item.rule)"
+          >
+            {{ item.label }}<AppIcon
+              name="go"
+              :size="14"
+            />
+          </RouterLink>
+          <template v-else>
+            {{ item.label }}
+          </template>
+        </li>
+      </ul>
+    </template>
+    <template v-if="keywords.length">
+      <component :is="`h${level}`">
+        Keywords
+      </component>
+      <ul>
+        <li
+          v-for="word in keywords"
+          :key="word.label"
+        >
+          <RouterLink
+            class="rule-link"
+            :to="rulePath(word.rule)"
+          >
+            {{ word.label }}<AppIcon
+              name="go"
+              :size="14"
+            />
+          </RouterLink>
         </li>
       </ul>
     </template>
@@ -131,6 +223,18 @@ const any = computed(
 .details :is(h3, h4) {
   margin: var(--space-3) 0 var(--space-1);
   font-size: 1.1875rem;
+}
+.rule-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 3rem;
+  min-width: 3rem;
+  color: var(--ink);
+}
+.attributes dt,
+.attributes dd {
+  align-self: center;
 }
 .attributes {
   display: flex;

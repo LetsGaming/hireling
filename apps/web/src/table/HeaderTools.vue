@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import { nextTick, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import AppIcon from "../components/AppIcon.vue";
+import { search } from "./rules";
+
+/** Search and Menu, in the header of every screen of a seated phone. */
+const router = useRouter();
+const route = useRoute();
+const open = ref(false);
+const list = useId();
+const root = useTemplateRef<HTMLElement>("root");
+const trigger = useTemplateRef<HTMLButtonElement>("trigger");
+
+function find() {
+  const field = route.path === "/rules" ? document.getElementById("rule-search") : null;
+  if (field) return field.focus();
+  search.wanted = true;
+  void router.push("/rules");
+}
+
+function close(refocus = false) {
+  open.value = false;
+  if (refocus) void nextTick(() => trigger.value?.focus());
+}
+
+const outside = (event: Event) => {
+  if (!root.value?.contains(event.target as Node)) close();
+};
+watch(open, (shown) => {
+  if (shown) document.addEventListener("pointerdown", outside);
+  else document.removeEventListener("pointerdown", outside);
+});
+onUnmounted(() => document.removeEventListener("pointerdown", outside));
+watch(
+  () => route.fullPath,
+  () => close(),
+);
+
+function left(event: FocusEvent) {
+  const next = event.relatedTarget;
+  if (next instanceof Node && !root.value?.contains(next)) close();
+}
+</script>
+
+<template>
+  <span class="head-tools">
+    <button
+      type="button"
+      class="head-btn"
+      @click="find"
+    >
+      <AppIcon
+        name="search"
+        :size="22"
+      /><span>Search</span>
+    </button>
+    <span
+      ref="root"
+      class="head-menu"
+      @keydown.esc="close(true)"
+      @focusout="left"
+    >
+      <button
+        ref="trigger"
+        type="button"
+        class="head-btn"
+        :aria-expanded="open"
+        :aria-controls="open ? list : undefined"
+        @click="open = !open"
+      >
+        <AppIcon
+          name="menu"
+          :size="22"
+        /><span>Menu</span>
+      </button>
+      <ul
+        v-if="open"
+        :id="list"
+        class="menu-list"
+      >
+        <li>
+          <RouterLink
+            to="/settings"
+            @click="close()"
+          >
+            <AppIcon
+              name="dot"
+              :size="20"
+            />Settings
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink
+            to="/leave"
+            @click="close()"
+          >
+            <AppIcon
+              name="undo"
+              :size="20"
+            />Leave
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink
+            to="/"
+            @click="close()"
+          >
+            <AppIcon
+              name="home"
+              :size="20"
+            />Start page
+          </RouterLink>
+        </li>
+      </ul>
+    </span>
+  </span>
+</template>
+
+<style>
+.head-tools {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+}
+.head-menu {
+  position: relative;
+  display: inline-flex;
+}
+.head-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 3.25rem;
+  min-height: 3rem;
+  padding: 2px;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  line-height: 1.1;
+}
+.head-btn span {
+  font-size: min(1rem, max(16px, 4.6vw));
+}
+.menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  width: max-content;
+  min-width: 12rem;
+  max-width: calc(100vw - 2rem);
+  background: var(--paper-raised);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-lift);
+}
+.menu-list li + li {
+  border-top: 1px solid var(--rule);
+}
+.menu-list a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink);
+  text-decoration: none;
+}
+.menu-list a:focus-visible {
+  outline-offset: -5px;
+}
+</style>

@@ -78,6 +78,65 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await page.getByRole("radio", { name: "Choose" }).first().check();
     },
   },
+  rules: { url: "/rules", act: synced },
+  "rules, GM": { url: "/rules", scenario: gm, act: synced },
+  "rules found": {
+    url: "/rules?q=daze",
+    act: async (page) => {
+      await expect(page.getByRole("link", { name: /^Spent/ })).toBeVisible();
+    },
+  },
+  "no rule found, GM": {
+    url: "/rules?q=grapnel",
+    scenario: gm,
+    act: async (page) => {
+      await expect(page.getByText(/No rule by the name/)).toBeVisible();
+    },
+  },
+  "rule entry": {
+    url: "/rules/daze",
+    act: async (page) => {
+      await page.getByText("Show the book's text").click();
+    },
+  },
+  "rule entry, GM": {
+    url: "/rules/daze",
+    scenario: gm,
+    act: async (page) => {
+      await expect(page.getByRole("button", { name: "Edit this rule" })).toBeVisible();
+    },
+  },
+  "edit a rule": {
+    url: "/rules/daze/edit",
+    scenario: gm,
+    act: async (page) => {
+      await expect(page.getByRole("button", { name: "Use the book text again" })).toBeVisible();
+    },
+  },
+  "add a rule": { url: "/rules-add", scenario: gm, act: synced },
+  "rules offline": {
+    url: "/rules",
+    scenario: { offline: true },
+    act: async (page) => {
+      await expect(page.getByText(/The rules need a connection/)).toBeVisible();
+    },
+  },
+  "sheet with the menu": {
+    url: "/play",
+    act: async (page) => {
+      await synced(page);
+      await click(page, "Menu");
+    },
+  },
+  "sheet with what is written on it": {
+    url: "/play",
+    act: async (page) => {
+      await page.getByText("Abilities, items and background").click();
+    },
+  },
+  "GM party": { url: "/party", scenario: gm, act: synced },
+  "leave, GM": { url: "/leave", scenario: gm, act: synced },
+  "give up the character": { url: "/leave/free", act: synced },
   journal: {
     url: "/journal",
     act: async (page) => {

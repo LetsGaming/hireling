@@ -3,6 +3,7 @@ import type { Target } from "@hireling/shared";
 import { computed } from "vue";
 import PoolList from "../components/PoolList.vue";
 import type { PoolListItem } from "../components/types";
+import { useRouter } from "vue-router";
 import { changePool, deltaFor } from "./pools";
 import { useSession } from "./session";
 
@@ -13,6 +14,15 @@ const { rows, target } = defineProps<{
 }>();
 
 const store = useSession();
+const router = useRouter();
+
+/** A pool's name is a plain link; following it here keeps the app running. */
+function follow(event: MouseEvent) {
+  const link = (event.target as Element).closest("a.pool-title");
+  if (!link || event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  void router.push(link.getAttribute("href") ?? "/rules");
+}
 const shown = computed(() =>
   rows.map((row) => (row.locked ? { ...row, valueWord: `${row.valueWord}, needs a connection` } : row)),
 );
@@ -34,5 +44,6 @@ function set(id: string, box: number | undefined) {
     :pools="shown"
     @step="step"
     @set="set"
+    @click="follow"
   />
 </template>

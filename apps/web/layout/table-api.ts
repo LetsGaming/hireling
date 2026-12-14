@@ -73,6 +73,24 @@ function view(seat: "player" | "gm"): SessionView {
   };
 }
 
+const ENTRY = {
+  id: "daze",
+  title: "Daze above the Poise of a creature that has walked the causeway",
+  summary: WORDS,
+  text: `${WORDS}\n\n${"Supercalifragilisticexpialidocious".repeat(3)}`,
+  page: 112,
+  changed: true,
+  off: true,
+  original: { title: "Daze", summary: WORDS, text: WORDS },
+  partOf: { id: "harm", title: "Harm and recovery" },
+  sections: [{ id: "above", title: "Daze above Poise" }],
+  connected: [{ type: "modifies", direction: "from", id: "spent", title: "Spent" }],
+};
+const HITS = [
+  { id: "daze", title: ENTRY.title, summary: WORDS, page: 112, changed: true, off: true },
+  { id: "spent", title: "Spent", summary: WORDS },
+];
+
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
 export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0 }: TableScenario = {}) {
   const table = lobby(
@@ -105,6 +123,11 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/definition") return route.fulfill({ json: definition });
+    if (path === "/api/table/rules") {
+      const q = new URL(route.request().url()).searchParams.get("q");
+      return route.fulfill({ json: q === "grapnel" ? [] : HITS });
+    }
+    if (path.startsWith("/api/table/rules/")) return route.fulfill({ json: ENTRY });
     return route.fulfill({ status: 403, json: { error: "wrong-pin" } });
   });
   let connections = 0;

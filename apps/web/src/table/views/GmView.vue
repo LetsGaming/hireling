@@ -85,29 +85,19 @@ const subtitle = computed(() => {
   <TableScreen
     :title="store.lobby?.campaign.name ?? 'Table'"
     :subtitle="subtitle"
+    current="table"
     :anchor-bottom="false"
     wide
     :strip-in-head="roomy"
   >
     <template #actions>
-      <nav
-        class="sections"
-        aria-label="Sections"
+      <button
+        type="button"
+        class="link"
+        @click="toCharacters"
       >
-        <RouterLink to="/gm">
-          Session
-        </RouterLink>
-        <RouterLink to="/settings">
-          Settings
-        </RouterLink>
-        <button
-          type="button"
-          class="link"
-          @click="toCharacters"
-        >
-          Sheets and reminders
-        </button>
-      </nav>
+        Sheets and reminders
+      </button>
     </template>
 
     <div class="gm-grid">
@@ -288,34 +278,6 @@ const subtitle = computed(() => {
   .gm-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
     gap: var(--space-6);
-  }
-}
-.sections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-.sections a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 3rem;
-  min-width: 3rem;
-  padding: 0 var(--space-3);
-  color: var(--soot);
-  text-decoration: none;
-  border-bottom: 3px solid transparent;
-}
-.sections a[aria-current="page"] {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-}
-@media (forced-colors: active) {
-  .sections a {
-    border-color: Canvas;
-  }
-  .sections a[aria-current="page"] {
-    border-color: Highlight;
   }
 }
 #party {

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { ConditionInstance, Target } from "@hireling/shared";
 import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
+import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { useSession } from "./session";
+import { rulePath } from "./rules";
 import { conditionName } from "./sheet";
 
 const { conditions, target, who = "", strip = false } = defineProps<{
@@ -73,6 +75,9 @@ watch(
   { immediate: true },
 );
 
+const ruleOf = (held: ConditionInstance) =>
+  store.definition?.conditions.find((c) => c.id === held.condition)?.ruleEntry;
+
 function remove(held: ConditionInstance) {
   const name = conditionName(store.definition, held);
   store.send(
@@ -91,24 +96,56 @@ function remove(held: ConditionInstance) {
       ref="area"
       class="fit"
     >
-      <button
+      <template
         v-for="(held, index) in conditions"
         :key="held.instance"
-        type="button"
-        class="chip"
-        :class="{ unfit: index >= shown }"
-        :disabled="!store.online"
-        @click="remove(held)"
       >
-        <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
-          name="no"
-          class="remove"
-          :size="16"
-        /><span
-          v-if="store.online"
-          class="sr"
-        >{{ who ? `: remove from ${who}` : ": remove" }}</span>
-      </button>
+        <!-- With an entry to read, the name opens it and only the cross removes. -->
+        <span
+          v-if="ruleOf(held)"
+          class="chip linked"
+          :class="{ unfit: index >= shown }"
+        >
+          <RouterLink
+            class="chip-read"
+            :to="rulePath(ruleOf(held)!)"
+          >
+            <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
+              name="go"
+              :size="14"
+            /><span class="sr">: read the rule</span>
+          </RouterLink>
+          <button
+            type="button"
+            class="chip-remove"
+            :disabled="!store.online"
+            @click="remove(held)"
+          >
+            <AppIcon
+              name="no"
+              class="remove"
+              :size="16"
+            /><span class="sr">Remove {{ conditionName(store.definition, held) }}{{ who ? ` from ${who}` : "" }}</span>
+          </button>
+        </span>
+        <button
+          v-else
+          type="button"
+          class="chip"
+          :class="{ unfit: index >= shown }"
+          :disabled="!store.online"
+          @click="remove(held)"
+        >
+          <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
+            name="no"
+            class="remove"
+            :size="16"
+          /><span
+            v-if="store.online"
+            class="sr"
+          >{{ who ? `: remove from ${who}` : ": remove" }}</span>
+        </button>
+      </template>
     </div>
     <button
       v-if="strip && conditions.length > shown"
@@ -180,8 +217,50 @@ function remove(held: ConditionInstance) {
   max-width: min(9rem, 100%);
 }
 /* The row clips what sticks out of it, so the focus ring goes inside. */
-.chips.strip .fit .chip:focus-visible {
+.chips.strip .fit .chip:focus-visible,
+.chips.strip .fit .chip :focus-visible {
   outline-offset: -5px;
+}
+/* Two targets in one chip: the name reads, the cross removes. */
+.chips .chip.linked,
+.sheet-strip .chips .chip.linked {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+}
+.chips.strip .fit .chip.linked {
+  max-width: min(12rem, 100%);
+}
+/* Over the border of the chip, so that each half is as tall as the chip itself. */
+.chip-read,
+.chip-remove {
+  margin-block: -2px;
+}
+.chip-read {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 2.75rem;
+  padding: 0 4px 0 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.chip-remove {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--rule-strong);
+}
+.chip-remove:disabled {
+  opacity: 1;
+}
+.chip-remove:disabled .remove {
+  visibility: hidden;
 }
 .chips.strip .fit .chip.unfit {
   position: absolute;

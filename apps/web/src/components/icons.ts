@@ -28,6 +28,10 @@ export const ICONS = {
   warn: '<path d="M12 4 21 20H3Z"/><path d="M12 10v4M12 17v.5"/>',
   query: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.5"/>',
   skip: '<path d="M5 6l7 6-7 6ZM18 6v12"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  table: '<path d="M3 8h18M6 8v11M18 8v11M9 4h6"/>',
+  home: '<path d="M4 11 12 4l8 7v9H4Z"/><path d="M10 20v-6h4v6"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
 } as const;
 

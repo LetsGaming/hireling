@@ -1,0 +1,280 @@
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import RuleMarks from "../RuleMarks.vue";
+import RuleRows from "../RuleRows.vue";
+import TableScreen from "../TableScreen.vue";
+import { words } from "../api";
+import { bookLink, connections, noteLookedUp, paragraphs, rulePath, rulesApi, type RuleView } from "../rules";
+import { useSession } from "../session";
+
+const store = useSession();
+const route = useRoute();
+const router = useRouter();
+
+const id = computed(() => (route.path.startsWith("/rules/") ? String(route.params["id"] ?? "") : ""));
+const entry = ref<RuleView | null>(null);
+const problem = ref("");
+const busy = ref(false);
+const offline = computed(() => store.status === "offline");
+const gm = computed(() => store.view?.me.kind === "gm");
+
+let latest = 0;
+async function load() {
+  const wanted = id.value;
+  const turn = ++latest;
+  if (entry.value?.id !== wanted) entry.value = null;
+  problem.value = "";
+  if (!wanted || offline.value) return;
+  try {
+    const found = await rulesApi.entry(wanted);
+    if (turn === latest) entry.value = found;
+  } catch (error) {
+    if (turn === latest) problem.value = words(error);
+  }
+}
+watch(id, load, { immediate: true });
+watch(offline, (now) => {
+  if (!now) void load();
+});
+
+const seatKey = computed(() => (store.view ? `${store.view.me.seat}:${store.view.session.number}` : ""));
+watch([entry, seatKey], ([now, key]) => {
+  if (now && key) noteLookedUp(key, now.id, now.title);
+});
+
+const body = computed(() => (entry.value ? paragraphs(entry.value.text || entry.value.summary) : []));
+const original = computed(() => {
+  const before = entry.value?.original;
+  return before ? { title: before.title, text: paragraphs(before.text || before.summary) } : null;
+});
+const connected = computed(() => (entry.value ? connections(entry.value) : []));
+
+function back() {
+  if (router.options.history.state["back"]) router.back();
+  else void router.push("/rules");
+}
+
+async function toggle() {
+  const now = entry.value;
+  if (!now) return;
+  busy.value = true;
+  try {
+    await rulesApi.setOff(now.id, !now.off);
+    await load();
+  } catch (error) {
+    problem.value = words(error);
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <TableScreen
+    :title="entry?.title ?? 'Rule'"
+    :subtitle="store.definition?.system.name"
+    current="rules"
+    :anchor-bottom="false"
+  >
+    <template #back>
+      <button
+        type="button"
+        class="iconlink back-btn"
+        @click="back"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back</span>
+      </button>
+    </template>
+
+    <p
+      v-if="offline"
+      class="table-notice"
+    >
+      The rules need a connection. They come back when this phone is online.
+    </p>
+    <div
+      v-if="problem"
+      class="table-notice"
+    >
+      <p role="alert">
+        {{ problem }}
+      </p>
+      <RouterLink
+        class="btn line"
+        to="/rules"
+      >
+        Search the rules
+      </RouterLink>
+    </div>
+    <p
+      v-else-if="!entry && !offline"
+      class="table-notice sub"
+      role="status"
+    >
+      Looking it up.
+    </p>
+
+    <article
+      v-if="entry"
+      class="rule-entry"
+    >
+      <RuleMarks :entry="entry" />
+      <p
+        v-if="entry.partOf"
+        class="crumb"
+      >
+        <span class="sub">Part of</span>
+        <RouterLink :to="rulePath(entry.partOf.id)">
+          {{ entry.partOf.title }}<AppIcon
+            name="go"
+            :size="14"
+          />
+        </RouterLink>
+      </p>
+      <p
+        v-for="(part, index) in body"
+        :key="index"
+        class="prose"
+        :class="{ off: entry.off }"
+      >
+        <component :is="entry.off ? 's' : 'span'">
+          {{ part }}
+        </component>
+      </p>
+      <details
+        v-if="original"
+        class="original"
+      >
+        <summary>Show the book's text</summary>
+        <h2>{{ original.title }}</h2>
+        <p
+          v-for="(part, index) in original.text"
+          :key="index"
+          class="prose"
+        >
+          {{ part }}
+        </p>
+      </details>
+      <section
+        v-if="entry.sections.length"
+        class="section"
+        aria-labelledby="sections"
+      >
+        <h2 id="sections">
+          Sections
+        </h2>
+        <RuleRows :items="entry.sections" />
+      </section>
+      <section
+        v-if="connected.length"
+        class="section"
+        aria-labelledby="connected"
+      >
+        <h2 id="connected">
+          Connected
+        </h2>
+        <RuleRows :items="connected" />
+      </section>
+      <a
+        v-if="entry.page !== undefined"
+        class="btn line"
+        :href="bookLink(entry.page)"
+        target="_blank"
+        rel="noopener"
+      >
+        <AppIcon name="book" />Open book page {{ entry.page }}
+      </a>
+    </article>
+
+    <template
+      v-if="gm && entry"
+      #action
+    >
+      <p
+        v-if="offline"
+        class="sub"
+      >
+        Changing rules needs a connection.
+      </p>
+      <div class="rule-actions">
+        <button
+          type="button"
+          class="btn line"
+          :disabled="busy || offline"
+          @click="toggle"
+        >
+          {{ entry.off ? "Turn it on again" : "Turn off" }}
+        </button>
+        <button
+          type="button"
+          class="btn primary"
+          :disabled="offline"
+          @click="router.push(`${rulePath(entry.id)}/edit`)"
+        >
+          Edit this rule
+        </button>
+      </div>
+    </template>
+  </TableScreen>
+</template>
+
+<style>
+.back-btn {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.rule-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rule-entry .section {
+  padding-top: var(--space-2);
+}
+.prose {
+  max-width: 65ch;
+  font: 400 1.1875rem/1.6 var(--font-serif);
+  white-space: pre-line;
+}
+.prose.off {
+  color: var(--soot);
+}
+.crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.crumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 3rem;
+  min-width: 3rem;
+}
+.original summary {
+  min-height: 3rem;
+  padding: var(--space-3) 0;
+  cursor: pointer;
+}
+.original .prose {
+  margin-top: var(--space-2);
+}
+.rule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.rule-actions .btn {
+  flex: 1 1 8rem;
+}
+</style>

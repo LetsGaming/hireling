@@ -1,76 +1,96 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { computed } from "vue";
+import { RouterLink } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import type { IconName } from "../../components/icons";
 import TableScreen from "../TableScreen.vue";
-import { tableApi, words } from "../api";
-import { resetSession, useSession } from "../session";
+import { useSession } from "../session";
 
 const store = useSession();
-const router = useRouter();
-const problem = ref("");
-const busy = ref(false);
-
 const mine = computed(() => store.view?.characters.find((c) => c.mine));
 const gm = computed(() => store.view?.me.kind === "gm");
-const unsent = computed(() => store.waiting + store.failed.length);
 
-async function leave() {
-  busy.value = true;
-  problem.value = "";
-  try {
-    await tableApi.leave();
-    resetSession();
-    await router.push("/claim");
-  } catch (error) {
-    problem.value = words(error);
-    busy.value = false;
-  }
-}
+const choices = computed<{ to: string; icon: IconName; label: string; hint: string }[]>(() => [
+  {
+    to: "/",
+    icon: "home",
+    label: "Back to the start page",
+    hint: `You stay ${mine.value?.name ?? "GM"}. Your seat waits there.`,
+  },
+  gm.value
+    ? {
+        to: "/leave/free",
+        icon: "people",
+        label: "Leave the GM seat",
+        hint: "The person who started the campaign can take it again.",
+      }
+    : {
+        to: "/leave/free",
+        icon: "undo",
+        label: "Free this character",
+        hint: "Someone else can take it. Your sheet is kept.",
+      },
+]);
 </script>
 
 <template>
   <TableScreen
-    :title="mine ? `Leave ${mine.name}?` : 'Leave the GM seat?'"
-    :subtitle="mine ? 'The character becomes free for others.' : 'The person who started the campaign can take it again.'"
+    title="Leave"
+    subtitle="Pick how far"
   >
-    <p v-if="unsent">
-      {{ unsent }} {{ unsent === 1 ? "change on this phone is" : "changes on this phone are" }} not sent yet. Leaving
-      discards {{ unsent === 1 ? "it" : "them" }}.
-    </p>
-    <p
-      v-if="!store.online"
-      class="sub"
-    >
-      Leaving needs a connection.
-    </p>
-    <p role="alert">
-      {{ problem }}
-    </p>
+    <ul class="leave-choices">
+      <li
+        v-for="choice in choices"
+        :key="choice.label"
+      >
+        <RouterLink :to="choice.to">
+          <AppIcon
+            :name="choice.icon"
+            :size="22"
+          />
+          <span class="leave-main"><b>{{ choice.label }}</b><span class="sub">{{ choice.hint }}</span></span>
+          <AppIcon
+            name="go"
+            :size="18"
+          />
+        </RouterLink>
+      </li>
+    </ul>
 
     <template #action>
-      <div class="leave">
-        <button
-          type="button"
-          class="btn destructive"
-          :disabled="busy || !store.online"
-          @click="leave"
-        >
-          {{ unsent ? "Leave and discard" : "Leave" }}
-        </button>
-        <RouterLink
-          class="btn line"
-          :to="gm ? '/gm' : '/settings'"
-        >
-          Stay
-        </RouterLink>
-      </div>
+      <RouterLink
+        class="btn line"
+        :to="gm ? '/gm' : '/play'"
+      >
+        Cancel
+      </RouterLink>
     </template>
   </TableScreen>
 </template>
 
 <style>
-.leave {
+.leave-choices {
   display: grid;
   gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+.leave-choices a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: var(--space-3);
+  background: var(--paper-raised);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.leave-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 </style>

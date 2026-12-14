@@ -27,6 +27,7 @@ const party = computed(() =>
 );
 
 const mine = computed(() => store.view?.characters.find((c) => c.mine));
+const gm = computed(() => store.view?.me.kind === "gm");
 
 const list = (words: string[]): string =>
   words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? "");
@@ -94,6 +95,7 @@ const subtitle = computed(() => {
       <SceneSwitcher />
     </section>
     <section
+      v-if="!gm"
       class="section dealt"
       aria-labelledby="dealt"
     >
@@ -127,7 +129,7 @@ const subtitle = computed(() => {
       aria-labelledby="mates"
     >
       <h2 id="mates">
-        What the others share with you
+        {{ gm ? "The characters" : "What the others share with you" }}
       </h2>
       <p
         v-if="!mates.length"
@@ -185,11 +187,17 @@ const subtitle = computed(() => {
         </li>
       </ul>
     </section>
-    <p class="sub sharing">
+    <p
+      v-if="!gm"
+      class="sub sharing"
+    >
       {{ sharing }}
     </p>
 
-    <template #action>
+    <template
+      v-if="!gm"
+      #action
+    >
       <div class="party-actions">
         <button
           v-if="canLog"
