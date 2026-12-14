@@ -221,7 +221,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
          WHERE c.id = $1`,
         [device.campaignId],
       );
-      return { ...view, book: book.rows.length > 0 };
+      // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
+      return { ...view, book: view.audience !== "gm" && book.rows.length > 0 };
     },
 
     /**
@@ -253,11 +254,16 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     /** A one-time code with which another phone takes the GM seat. A newer one replaces it. */
     async createHandover(device: Device): Promise<string> {
       if (!(await isGm(device))) throw new TableError("not-allowed");
+      return this.handoverFor(device.campaignId);
+    },
+
+    /** The same code without asking who wants it: the caller has to have checked. */
+    async handoverFor(campaignId: string): Promise<string> {
       const code = newCode(10);
       await db.query(
         `INSERT INTO gm_handovers (campaign_id, code_hash, expires_at) VALUES ($1, $2, $3)
          ON CONFLICT (campaign_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at`,
-        [device.campaignId, digest(code), new Date(now().getTime() + HANDOVER_MINUTES * 60_000)],
+        [campaignId, digest(code), new Date(now().getTime() + HANDOVER_MINUTES * 60_000)],
       );
       return code;
     },

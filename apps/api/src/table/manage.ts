@@ -7,13 +7,14 @@ export interface ManageOptions {
   db: Db;
   sessions: Sessions;
   guard: preHandlerHookHandler;
+  handover: (campaignId: string) => Promise<string>;
 }
 
 const uuid = { type: "string", format: "uuid" } as const;
 const byId = { params: { type: "object", properties: { id: uuid } } };
 
 /** What the admin does to a campaign that already exists. */
-export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, guard }: ManageOptions): void {
+export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, guard, handover }: ManageOptions): void {
   async function find(id: string) {
     const { rows } = await db.query<{
       name: string;
@@ -87,6 +88,16 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
         [request.params.id, request.body.character],
       );
       return reply.code(reset.rows.length ? 204 : 404).send();
+    },
+  );
+
+  /** For a GM whose phone is gone: a code with which another one takes the seat. */
+  app.post<{ Params: { id: string } }>(
+    "/api/admin/campaigns/:id/gm-code",
+    { preHandler: guard, schema: byId },
+    async (request, reply) => {
+      if (!(await find(request.params.id))) return reply.code(404).send({ error: "Not found." });
+      return { code: await handover(request.params.id) };
     },
   );
 

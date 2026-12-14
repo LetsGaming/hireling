@@ -88,6 +88,10 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
         if (upload.file.truncated) return reply.code(413).send({ error: "The file is too large." });
         const parsed = await importer.sheets(path, definition, String(profile.value));
         const id = crypto.randomUUID();
+        // A read that was never confirmed holds private parts of sheets: it does not stay.
+        await db.query("DELETE FROM sheet_imports WHERE created_at < now() - interval '1 hour' OR campaign_id = $1", [
+          request.params.id,
+        ]);
         await db.query("INSERT INTO sheet_imports (id, campaign_id, characters) VALUES ($1, $2, $3)", [
           id,
           request.params.id,

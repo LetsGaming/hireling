@@ -35,6 +35,33 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "reminder-setting-set",
 ]);
 
+/**
+ * An event without one character: the same object if it never named them, `null` if it was about
+ * them alone. An event about several, like a session's refills, stays for the others.
+ */
+function without(event: SessionEvent, character: string): SessionEvent | null {
+  const names = (value: unknown): boolean =>
+    value === character || (typeof value === "object" && value !== null && Object.values(value).some(names));
+  if (!names(event)) return event;
+  const drop = <T>(list: T[]) => list.filter((item) => !names(item));
+  switch (event.type) {
+    case "session-started":
+      return { ...event, values: drop(event.values) };
+    case "tests-declared":
+      return { ...event, tests: drop(event.tests), reminders: drop(event.reminders) };
+    case "test-outcome":
+    case "reminders-raised":
+      return { ...event, reminders: drop(event.reminders) };
+    case "triggers-set": {
+      const characters = drop(event.characters ?? []);
+      // Without anyone left, the rule would become the whole table's.
+      return characters.length > 0 ? { ...event, characters } : null;
+    }
+    default:
+      return null;
+  }
+}
+
 interface Live {
   state: SessionState;
   definition: SystemDefinition;
@@ -111,7 +138,10 @@ export function createSessions(db: Db) {
     }
     if (viewer.kind !== "gm") {
       if (target.actor !== viewer.seat) throw new CommandError("not-found");
-      if (!PLAYER_UNDOABLE.has((target.payload as SessionEvent).type)) throw new CommandError("not-allowed");
+      const { type } = target.payload as SessionEvent;
+      // At a table without a GM, whoever may mark sessions and scenes may also take that back.
+      const tables = !(await hasGm(session.campaignId)) && (type.startsWith("session-") || type.startsWith("scene-"));
+      if (!PLAYER_UNDOABLE.has(type) && !tables) throw new CommandError("not-allowed");
     }
     const result = await store.undo(sessionId, commandId, viewer.seat, position);
     session.state = await readState(sessionId);
@@ -214,10 +244,16 @@ export function createSessions(db: Db) {
       const session = await open(sessionId);
       return inTurn(session, async () => {
         if (!Object.hasOwn(session.state.characters, character)) return false;
-        const about = (value: unknown): boolean =>
-          value === character || (typeof value === "object" && value !== null && Object.values(value).some(about));
         const events = await store.read(sessionId);
-        await store.erase(sessionId, events.filter((event) => about(event.payload)).map((event) => event.position));
+        const erased: number[] = [];
+        const rewritten: { position: number; payload: unknown }[] = [];
+        for (const { position, payload } of events) {
+          const rest = without(payload as SessionEvent, character);
+          if (rest === null) erased.push(position);
+          else if (rest !== payload) rewritten.push({ position, payload: rest });
+        }
+        await store.rewrite(sessionId, rewritten);
+        await store.erase(sessionId, erased);
         session.state = await readState(sessionId);
         notify(session);
         return true;

@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
 import type { Db } from "../src/db/db.js";
+import { createSessions } from "../src/session/service.js";
 import type { Importer } from "../src/imports/client.js";
 import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
@@ -31,6 +32,12 @@ async function campaign() {
   const table = `hireling_table=${created.cookies.find((c) => c.name === "hireling_table")?.value}`;
   await call("POST", "/api/table/claim", { playerName: "p", newCharacter: { name: "Ash", pools: { "hit-points": 8 } } }, table);
   return { id: created.json().id as string, table };
+}
+
+async function campaignWithCode() {
+  const made = await campaign();
+  const { roomCode } = (await call("GET", `/api/admin/campaigns/${made.id}`)).json() as { roomCode: string };
+  return { ...made, roomCode };
 }
 
 test("the admin sees who is at a table, takes it to a newer version and clears a PIN", async () => {
@@ -107,4 +114,29 @@ test("deleting a character removes it, its seat and what the record says about i
   expect((await db.query("SELECT 1 FROM seats")).rows).toEqual([]);
   expect(JSON.stringify((await db.query("SELECT payload FROM events")).rows)).not.toContain("Ash");
   expect((await call("DELETE", url)).statusCode).toBe(404);
+});
+
+test("deleting one character leaves the others' sessions, refills and tests as they were", async () => {
+  const { id, table, roomCode } = await campaignWithCode();
+  const other = `hireling_table=${(await call("POST", "/api/join", { roomCode })).cookies.find((c) => c.name === "hireling_table")?.value}`;
+  await call("POST", "/api/table/claim", { playerName: "q", newCharacter: { name: "Birch", pools: { "hit-points": 8 } } }, other);
+  const characters = async () => (await call("GET", "/api/table", undefined, table)).json().characters as { id: string; name: string }[];
+  const [ash, birch] = await characters();
+  const sessions = createSessions(db);
+  const sessionId = (await db.query<{ id: string }>("SELECT id FROM game_sessions")).rows[0]?.id as string;
+  await sessions.system(sessionId, [
+    { type: "session-ended" },
+    { type: "session-started", values: [{ character: ash?.id as string, pool: "hit-points", value: 0 }, { character: birch?.id as string, pool: "hit-points", value: 0 }] },
+  ]);
+  expect((await call("DELETE", `/api/admin/campaigns/${id}/characters/${ash?.id}`)).statusCode).toBe(204);
+  const rows = (await db.query<{ type: string }>("SELECT type FROM events WHERE type = 'session-started'")).rows;
+  expect(rows).toHaveLength(1);
+  expect(JSON.stringify((await db.query("SELECT payload FROM events")).rows)).not.toContain(ash?.id as string);
+});
+
+test("the admin makes a code with which another phone takes the GM seat", async () => {
+  const { id, roomCode } = await campaignWithCode();
+  const { code } = (await call("POST", `/api/admin/campaigns/${id}/gm-code`)).json() as { code: string };
+  const phone = `hireling_table=${(await call("POST", "/api/join", { roomCode })).cookies.find((c) => c.name === "hireling_table")?.value}`;
+  expect((await call("POST", "/api/table/claim", { playerName: "n", gm: true, code }, phone)).statusCode).toBe(204);
 });

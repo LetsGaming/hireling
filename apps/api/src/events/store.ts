@@ -103,6 +103,24 @@ export function createEventStore(db: Db) {
       return rows[0] ? { position: Number(rows[0].position), state: rows[0].state } : null;
     },
 
+    /** Replaces what events say, to take one subject out of an event about several. */
+    async rewrite(sessionId: string, changes: { position: number; payload: unknown }[]): Promise<void> {
+      if (changes.length === 0) return;
+      await db.transaction(async (tx) => {
+        for (const { position, payload } of changes) {
+          await tx.query("UPDATE events SET payload = $3::jsonb WHERE session_id = $1 AND position = $2", [
+            sessionId,
+            position,
+            JSON.stringify(payload),
+          ]);
+        }
+        await tx.query("DELETE FROM snapshots WHERE session_id = $1 AND position >= $2", [
+          sessionId,
+          Math.min(...changes.map((c) => c.position)),
+        ]);
+      });
+    },
+
     /**
      * Permanently erases the content of events, for deletion requests. Positions stay, and every
      * snapshot that could hold the erased content is dropped.

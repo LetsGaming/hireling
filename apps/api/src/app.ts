@@ -38,7 +38,8 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
 
   const sessions = createSessions(db);
   const tables = createTables(db, sessions);
-  registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth) });
+  const handover = (campaignId: string) => tables.handoverFor(campaignId);
+  registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth), handover });
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
   await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies }));
   registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
