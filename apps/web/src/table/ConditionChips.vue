@@ -213,8 +213,12 @@ function remove(held: ConditionInstance) {
 .chips.strip {
   align-items: flex-start;
 }
+.chips.strip.none {
+  justify-content: flex-start;
+}
+/* Empty, it takes no room and no gap. */
 .chips.strip.none .fit {
-  flex: none;
+  display: none;
 }
 /* The same width shown or not, so that fitting gives one answer. */
 .chips.strip .fit .chip {

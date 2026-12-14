@@ -38,12 +38,27 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
     title="Leave"
     subtitle="Pick how far"
   >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        :to="gm ? '/gm' : '/play'"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back</span>
+      </RouterLink>
+    </template>
+
     <ul class="leave-choices">
       <li
         v-for="choice in choices"
         :key="choice.label"
       >
-        <RouterLink :to="choice.to">
+        <RouterLink
+          :to="choice.to"
+          :class="{ safe: choice.to === '/' }"
+        >
           <AppIcon
             :name="choice.icon"
             :size="22"
@@ -86,6 +101,9 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
   color: var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+.leave-choices a.safe {
+  border: 3px solid var(--lantern);
 }
 .leave-main {
   display: flex;

@@ -1080,7 +1080,11 @@ describe("looking up a rule", () => {
     await link(app, /^Daze/).trigger("click");
     await flushPromises();
     expect(app.get("h1").text()).toBe("Daze");
-    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual(["First paragraph.", "Second paragraph."]);
+    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual([
+      "Daze in short.",
+      "First paragraph.",
+      "Second paragraph.",
+    ]);
     expect(app.get(".original").text()).toContain("The book says this.");
     expect(app.text()).toContain("Changes this");
     expect(link(app, "Open book page 12").attributes("href")).toBe("/api/table/book?page=12");
@@ -1151,6 +1155,92 @@ describe("looking up a rule", () => {
     await flushPromises();
     expect(app.text()).toContain("Say who can read it.");
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  test("asks before the table's text is given up for the book's", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { changed: true, audience: "player" }) };
+    replies["DELETE /api/table/rules/daze"] = {};
+    const { app } = await open("/rules/daze/edit");
+    await arrive(gmView());
+    await button(app, "Use the book text again").trigger("click");
+    await flushPromises();
+    expect(app.text()).toContain("Your table's text will be lost.");
+    expect(document.activeElement?.textContent?.trim()).toBe("Keep ours");
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await button(app, "Keep ours").trigger("click");
+    await flushPromises();
+    expect(document.activeElement?.textContent?.trim()).toBe("Use the book text again");
+    await button(app, "Use the book text again").trigger("click");
+    await button(app, "Use the book text").trigger("click");
+    await flushPromises();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+  });
+
+  test("asks before unsaved words are discarded", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze") };
+    const { app, router } = await open("/rules/daze/edit");
+    await arrive(gmView());
+    await app.get("textarea").setValue("Ours.");
+    await link(app, "Back").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/rules/daze/edit");
+    expect(app.text()).toContain("Discard changes?");
+    await button(app, "Keep editing").trigger("click");
+    expect((app.get("textarea").element as HTMLTextAreaElement).value).toBe("Ours.");
+    await link(app, "Back").trigger("click");
+    await flushPromises();
+    await button(app, "Discard").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/rules/daze");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  test("leaves an untouched form without asking", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze") };
+    const { app, router } = await open("/rules/daze/edit");
+    await arrive(gmView());
+    await link(app, "Back").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/rules/daze");
+  });
+
+  test.each([
+    ["is shown first", { text: "The long words." }, ["Daze in short.", "The long words."]],
+    ["is not repeated", { text: "Daze in short. And more." }, ["Daze in short. And more."]],
+    ["is not repeated when it was cut", { summary: "Daze in…", text: "Daze in full." }, ["Daze in full."]],
+    ["stands alone", { text: undefined }, ["Daze in short."]],
+    ["only names the sections", { text: undefined, sections: [{ id: "a", title: "Above" }] }, []],
+  ])("the short answer %s", async (_case, over, shown) => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", over) };
+    const { app } = await open("/rules/daze");
+    await arrive(playerView());
+    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual(shown);
+  });
+
+  test("does not pass off old results as the answer to a new question", async () => {
+    replies[`${SEARCH}daz`] = { body: [hit("daze", "Daze")] };
+    replies[`${SEARCH}hook`] = { body: [hit("boat-hook", "Boat hook")] };
+    const answer = globalThis.fetch;
+    const held: (() => void)[] = [];
+    vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
+      if (path.startsWith("/api/table/rules?")) await new Promise<void>((resolve) => held.push(resolve));
+      return answer(path, init);
+    });
+    const release = async () => {
+      held.splice(0).forEach((go) => go());
+      await flushPromises();
+    };
+    const { app, router } = await open("/rules?q=daz");
+    await arrive(playerView());
+    expect(app.text()).toContain("Searching.");
+    await release();
+    expect(app.get(".hits").text()).toContain("Daze");
+    await router.replace("/rules?q=hook");
+    await flushPromises();
+    expect(app.text()).toContain("Searching.");
+    expect(app.find(".hits").exists()).toBe(false);
+    await release();
+    expect(app.get(".hits").text()).toContain("Boat hook");
   });
 
   test("is one tap from the sheet: pools, conditions and what is written on it", async () => {

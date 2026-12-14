@@ -52,7 +52,7 @@ const panel = useId();
     >
       <slot name="back" />
       <div class="screen-titles">
-        <h1>
+        <h1 tabindex="-1">
           <slot name="title">
             {{ title }}
           </slot>
@@ -133,7 +133,8 @@ html:has(.screen-head.sticky) {
   scroll-padding-top: 8rem;
 }
 .screen-titles {
-  flex: 1 1 9rem;
+  /* The viewport share keeps the title beside Back under enlarged text. */
+  flex: 1 1 min(9rem, 40vw);
   min-width: 0;
   overflow-wrap: break-word;
 }

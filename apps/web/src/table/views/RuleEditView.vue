@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
-import { type Audience, forgetLookedUp, lead, newRuleId, rulePath, rulesApi, type RuleView } from "../rules";
+import { focusNextScreen } from "../focus";
+import { type Audience, forgetLookedUp, lead, newRuleId, rulePath, rulesApi, search, type RuleView } from "../rules";
 import { useSession } from "../session";
 
 const store = useSession();
@@ -19,10 +20,22 @@ const text = ref("");
 // The server does not say who may read an entry, so an edit must not assume it.
 const audience = ref<Audience | "">(id ? "" : "player");
 const problem = ref("");
+const invalid = ref<"name" | "text" | "readers">();
 const busy = ref(false);
-const removing = ref(false);
+const confirming = ref<"restore" | "remove">();
 const offline = computed(() => store.status === "offline");
 const player = computed(() => store.view?.me.kind === "player");
+
+/** What the form held before anybody touched it. */
+const untouched = ref({ title: title.value, text: "", audience: audience.value });
+const dirty = computed(
+  () =>
+    !player.value &&
+    (title.value !== untouched.value.title ||
+      text.value !== untouched.value.text ||
+      audience.value !== untouched.value.audience),
+);
+watch([title, text, audience], () => (invalid.value = undefined));
 
 async function load() {
   if (!id || entry.value || offline.value) return;
@@ -32,15 +45,51 @@ async function load() {
     title.value = found.title;
     text.value = found.text || found.summary;
     if (found.audience) audience.value = found.audience;
+    untouched.value = { title: title.value, text: text.value, audience: audience.value };
   } catch (error) {
     problem.value = words(error);
   }
 }
 watch(offline, load, { immediate: true });
 
+/** Set when a change is stored, so that leaving no longer asks. */
+let done = false;
 function leave(to: string) {
+  done = true;
   if (router.options.history.state["back"] === to) router.back();
   else void router.replace(to);
+}
+
+const form = useTemplateRef<HTMLElement>("form");
+const focusOn = (selector: string) => nextTick(() => form.value?.querySelector<HTMLElement>(selector)?.focus());
+
+/** Where the person was going when asked about their unsaved words. */
+const heading = ref("");
+const keepEditing = useTemplateRef<HTMLButtonElement>("keepEditing");
+onBeforeRouteLeave((to) => {
+  if (done || !dirty.value) return true;
+  heading.value = to.fullPath;
+  void nextTick(() => keepEditing.value?.focus());
+  return false;
+});
+function discard() {
+  focusNextScreen(router);
+  leave(heading.value);
+}
+function keep() {
+  heading.value = "";
+  search.wanted = false;
+  void nextTick(() => document.querySelector<HTMLElement>(".screen-head .iconlink")?.focus());
+}
+
+function ask(what: "restore" | "remove") {
+  confirming.value = what;
+  void focusOn(".confirm-step .line");
+}
+function cancel() {
+  const what = confirming.value;
+  confirming.value = undefined;
+  void focusOn(`[data-ask="${what}"]`);
 }
 
 async function run(work: () => Promise<unknown>) {
@@ -59,8 +108,9 @@ function save() {
   const name = title.value.trim();
   const written = text.value.trim();
   const who = audience.value;
+  invalid.value = !name ? "name" : !written ? "text" : !who ? "readers" : undefined;
   if (!name || !written || !who) {
-    problem.value = !name ? "Give the rule a name." : !written ? "Write the text." : "Say who can read it.";
+    void focusOn(`[data-field="${invalid.value}"] :is(input, textarea)`);
     return;
   }
   const before = entry.value;
@@ -88,6 +138,8 @@ const useBookText = () =>
 const remove = () =>
   run(async () => {
     await rulesApi.restore(id);
+    done = true;
+    focusNextScreen(router);
     const view = store.view;
     if (view) forgetLookedUp(`${view.me.seat}:${view.session.number}`, id);
     await router.replace("/rules");
@@ -121,7 +173,8 @@ const remove = () =>
     <form
       v-else
       id="rule-form"
-      class="form rule-form"
+      ref="form"
+      class="form entry-form"
       novalidate
       @submit.prevent="save"
     >
@@ -131,59 +184,130 @@ const remove = () =>
       >
         Changing rules needs a connection.
       </p>
-      <label class="field">
-        Name
-        <input
-          v-model="title"
-          name="title"
-          maxlength="120"
+      <div
+        class="entry-field"
+        data-field="name"
+      >
+        <label class="field">
+          Name
+          <input
+            v-model="title"
+            name="title"
+            maxlength="120"
+            :aria-invalid="invalid === 'name'"
+            :aria-describedby="invalid === 'name' ? 'name-problem' : undefined"
+          >
+        </label>
+        <p
+          v-if="invalid === 'name'"
+          id="name-problem"
+          class="field-problem"
+          role="alert"
         >
-      </label>
-      <label class="field">
-        Text at our table
-        <textarea
-          v-model="text"
-          name="text"
-          rows="8"
-          maxlength="20000"
-        />
-      </label>
-      <fieldset class="readers">
+          Give the rule a name.
+        </p>
+      </div>
+      <div
+        class="entry-field"
+        data-field="text"
+      >
+        <label class="field">
+          Text at our table
+          <textarea
+            v-model="text"
+            name="text"
+            rows="8"
+            maxlength="20000"
+            :aria-invalid="invalid === 'text'"
+            :aria-describedby="invalid === 'text' ? 'text-problem' : undefined"
+          />
+        </label>
+        <p
+          v-if="invalid === 'text'"
+          id="text-problem"
+          class="field-problem"
+          role="alert"
+        >
+          Write the text.
+        </p>
+      </div>
+      <fieldset
+        class="audience"
+        data-field="readers"
+        :aria-describedby="invalid === 'readers' ? 'readers-problem' : undefined"
+      >
         <legend>Who can read it?</legend>
-        <label class="check">
-          <input
-            v-model="audience"
-            type="radio"
-            name="audience"
-            value="player"
-          >Everyone
-        </label>
-        <label class="check">
-          <input
-            v-model="audience"
-            type="radio"
-            name="audience"
-            value="gm"
-          >GM only
-        </label>
+        <div class="segmented">
+          <label>
+            <input
+              v-model="audience"
+              type="radio"
+              name="audience"
+              value="player"
+            >
+            <span>Everyone</span>
+          </label>
+          <label>
+            <input
+              v-model="audience"
+              type="radio"
+              name="audience"
+              value="gm"
+            >
+            <span>GM only</span>
+          </label>
+        </div>
+        <p
+          v-if="invalid === 'readers'"
+          id="readers-problem"
+          class="field-problem"
+          role="alert"
+        >
+          Say who can read it.
+        </p>
       </fieldset>
       <template v-if="entry?.changed && !entry.added">
         <p class="sub">
           The book text stays. You can go back to it at any time.
         </p>
+        <div
+          v-if="confirming === 'restore'"
+          class="confirm-step"
+          role="group"
+          aria-label="Use the book text again?"
+        >
+          <p>Use the book text again? Your table's text will be lost.</p>
+          <button
+            type="button"
+            class="btn destructive"
+            :disabled="busy || offline"
+            @click="useBookText"
+          >
+            Use the book text
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            @click="cancel"
+          >
+            Keep ours
+          </button>
+        </div>
         <button
+          v-else
           type="button"
           class="btn line"
+          data-ask="restore"
           :disabled="busy || offline"
-          @click="useBookText"
+          @click="ask('restore')"
         >
           <AppIcon name="undo" />Use the book text again
         </button>
       </template>
       <template v-if="entry?.added">
         <div
-          v-if="removing"
-          class="confirm-remove"
+          v-if="confirming === 'remove'"
+          class="confirm-step"
           role="group"
           aria-label="Remove this rule?"
         >
@@ -199,7 +323,7 @@ const remove = () =>
           <button
             type="button"
             class="btn line"
-            @click="removing = false"
+            @click="cancel"
           >
             Keep it
           </button>
@@ -208,7 +332,8 @@ const remove = () =>
           v-else
           type="button"
           class="btn destructive"
-          @click="removing = true"
+          data-ask="remove"
+          @click="ask('remove')"
         >
           Remove this rule
         </button>
@@ -222,7 +347,31 @@ const remove = () =>
       v-if="!player"
       #action
     >
+      <div
+        v-if="heading"
+        class="confirm-step"
+        role="group"
+        aria-label="Discard changes?"
+      >
+        <p>Discard changes?</p>
+        <button
+          type="button"
+          class="btn destructive"
+          @click="discard"
+        >
+          Discard
+        </button>
+        <button
+          ref="keepEditing"
+          type="button"
+          class="btn primary"
+          @click="keep"
+        >
+          Keep editing
+        </button>
+      </div>
       <button
+        v-else
         type="submit"
         form="rule-form"
         class="btn primary"
@@ -235,32 +384,26 @@ const remove = () =>
 </template>
 
 <style>
-.rule-form {
+.entry-form {
   padding-top: var(--space-3);
 }
-.readers {
+.entry-field {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-  padding: 0;
-  border: 0;
+  flex-direction: column;
+  gap: var(--space-1);
 }
-.readers legend {
-  font-weight: 500;
+.field-problem {
+  color: var(--wound);
 }
-.readers input {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
-  margin: 0;
-}
-.confirm-remove {
+.confirm-step {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-.confirm-remove p {
+.confirm-step p {
   flex: 1 1 100%;
+}
+.confirm-step .btn {
+  flex: 1 1 8rem;
 }
 </style>

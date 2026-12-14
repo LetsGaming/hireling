@@ -24,9 +24,10 @@ export function screenChecks(width: number) {
   test("has no horizontal overflow", async ({ page }) => {
     const overflowing = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
-      const outside = [...document.querySelectorAll("body *:not(.sr, .skip, svg *)")].filter(
-        (element) => element.getBoundingClientRect().right > width + 0.5,
-      );
+      const outside = [...document.querySelectorAll("body *:not(.sr, .skip, svg *)")].filter((element) => {
+        const box = element.getBoundingClientRect();
+        return box.right > width + 0.5 || box.left < -0.5;
+      });
       const panels = [...document.querySelectorAll(".over")].filter((el) => el.scrollWidth > el.clientWidth);
       return [...outside, ...panels].map((element) => `${element.tagName}.${element.getAttribute("class")}`);
     });

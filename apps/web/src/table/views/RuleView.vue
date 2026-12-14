@@ -50,6 +50,14 @@ const body = computed(() => {
   if (!found) return [];
   return paragraphs(found.text || (found.sections.length ? "" : found.summary));
 });
+const flat = (text: string) => text.replace(/\s+/g, " ").trim();
+/** The short answer, unless the text below opens with the same words. */
+const summary = computed(() => {
+  const found = entry.value;
+  if (!found?.text) return "";
+  const short = flat(found.summary).replace(/…$/, "");
+  return flat(found.text).startsWith(short) ? "" : found.summary;
+});
 const original = computed(() => {
   const before = entry.value?.original;
   return before ? { title: before.title, text: paragraphs(before.text || before.summary) } : null;
@@ -142,14 +150,19 @@ async function toggle() {
         </RouterLink>
       </p>
       <p
+        v-if="summary"
+        class="prose summary"
+        :class="{ off: entry.off }"
+      >
+        {{ summary }}
+      </p>
+      <p
         v-for="(part, index) in body"
         :key="index"
         class="prose"
         :class="{ off: entry.off }"
       >
-        <component :is="entry.off ? 's' : 'span'">
-          {{ part }}
-        </component>
+        {{ part }}
       </p>
       <details
         v-if="original"
@@ -249,6 +262,9 @@ async function toggle() {
   max-width: 65ch;
   font: 400 1.1875rem/1.6 var(--font-serif);
   white-space: pre-line;
+}
+.prose.summary {
+  font-weight: 700;
 }
 .prose.off {
   color: var(--soot);

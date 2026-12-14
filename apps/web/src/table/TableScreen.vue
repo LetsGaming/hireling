@@ -267,6 +267,7 @@ watch(
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2) var(--space-3);
+  margin-left: auto;
 }
 /* The strip takes what the title and the tabs leave: a longer message wraps inside it and moves nothing. */
 .screen-head.sticky .screen-titles {

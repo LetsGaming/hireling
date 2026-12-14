@@ -75,7 +75,8 @@ const recent = computed(() => {
   return view ? lookedUp(`${view.me.seat}:${view.session.number}`) : [];
 });
 
-const settled = computed(() => answered.value === asked() && !problem.value);
+const stale = computed(() => answered.value !== asked());
+const settled = computed(() => !stale.value && !problem.value);
 const missing = computed(() => Boolean(asked()) && settled.value && !hits.value.length);
 const announcement = computed(() => {
   if (!asked() || !settled.value) return "";
@@ -107,6 +108,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
           maxlength="100"
           enterkeyhint="search"
           autocomplete="off"
+          placeholder="Try one or two words"
         >
       </label>
     </form>
@@ -158,6 +160,13 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
         <AppIcon name="log" />Make a note of it
       </RouterLink>
     </div>
+    <p
+      v-else-if="asked() && stale"
+      class="table-notice sub"
+      role="status"
+    >
+      Searching.
+    </p>
     <ul
       v-else-if="asked()"
       class="hits"
@@ -196,7 +205,14 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
           Browse the book
         </h2>
         <p
-          v-if="settled && !hits.length"
+          v-if="stale"
+          class="sub"
+          role="status"
+        >
+          Searching.
+        </p>
+        <p
+          v-else-if="!hits.length"
           class="sub"
         >
           This game has no rules in Hireling yet. The admin can upload the rulebook.

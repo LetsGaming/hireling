@@ -57,7 +57,7 @@ async function leave() {
           {{ unsent ? "Leave and discard" : "Leave" }}
         </button>
         <RouterLink
-          class="btn line"
+          class="btn primary"
           to="/leave"
         >
           Stay

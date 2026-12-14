@@ -2,6 +2,7 @@
 import { nextTick, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import { focusNextScreen } from "./focus";
 import { search } from "./rules";
 
 /** Search and Menu, in the header of every screen of a seated phone. */
@@ -14,7 +15,10 @@ const trigger = useTemplateRef<HTMLButtonElement>("trigger");
 
 function find() {
   const field = route.path === "/rules" ? document.getElementById("rule-search") : null;
-  if (field) return field.focus();
+  if (field instanceof HTMLInputElement) {
+    field.focus();
+    return field.select();
+  }
   search.wanted = true;
   void router.push("/rules");
 }
@@ -36,6 +40,11 @@ watch(
   () => route.fullPath,
   () => close(),
 );
+
+function choose() {
+  focusNextScreen(router);
+  close();
+}
 
 function left(event: FocusEvent) {
   const next = event.relatedTarget;
@@ -82,7 +91,7 @@ function left(event: FocusEvent) {
         <li>
           <RouterLink
             to="/settings"
-            @click="close()"
+            @click="choose"
           >
             <AppIcon
               name="dot"
@@ -93,7 +102,7 @@ function left(event: FocusEvent) {
         <li>
           <RouterLink
             to="/leave"
-            @click="close()"
+            @click="choose"
           >
             <AppIcon
               name="undo"
@@ -104,7 +113,7 @@ function left(event: FocusEvent) {
         <li>
           <RouterLink
             to="/"
-            @click="close()"
+            @click="choose"
           >
             <AppIcon
               name="home"
@@ -122,6 +131,7 @@ function left(event: FocusEvent) {
   display: inline-flex;
   flex: none;
   gap: var(--space-2);
+  margin-left: auto;
 }
 .head-menu {
   position: relative;
@@ -133,13 +143,18 @@ function left(event: FocusEvent) {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  min-width: 3.25rem;
-  min-height: 3rem;
+  min-width: clamp(var(--touch-min), 3.25rem, 52px);
+  min-height: var(--touch-min);
   padding: 2px;
   background: var(--paper-raised);
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   line-height: 1.1;
+}
+/* Enlarged text must not make the header take the screen. */
+.head-btn .icon {
+  max-width: 24px;
+  max-height: 24px;
 }
 .head-btn span {
   font-size: min(1rem, max(16px, 4.6vw));
@@ -150,7 +165,7 @@ function left(event: FocusEvent) {
   top: calc(100% + 4px);
   z-index: 20;
   width: max-content;
-  min-width: 12rem;
+  min-width: min(12rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
   background: var(--paper-raised);
   border: 2px solid var(--rule-strong);
