@@ -281,6 +281,54 @@ describe("upload", () => {
     ...signedIn,
     "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic rules book" }] },
   };
+  const addProfile = async (app: VueWrapper) => {
+    const input = app.get<HTMLInputElement>("input[name=profile-file]");
+    Object.defineProperty(input.element, "files", { value: [new File(["id: mine"], "mine.yaml")], configurable: true });
+    await input.trigger("change");
+    await app.get(".book-profiles form").trigger("submit");
+    await flushPromises();
+  };
+
+  test("adds a profile of one's own, chooses it and deletes it again", async () => {
+    let own: { id: string; name: string; own: boolean }[] = [];
+    const { app } = await open("/admin/import", {
+      ...signedIn,
+      "GET /api/admin/import/profiles": () => ({ body: [{ id: "synthetic", name: "Synthetic" }, ...own] }),
+      "POST /api/admin/import/profiles": () => {
+        own = [{ id: "mine", name: "My Book", own: true }];
+        return { status: 201, body: { id: "mine", name: "My Book" } };
+      },
+      "DELETE /api/admin/import/profiles/mine": () => {
+        own = [];
+        return { status: 204 };
+      },
+    });
+    await addProfile(app);
+    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("mine");
+    expect(app.text()).toContain("My Book is ready to choose above.");
+
+    const press = async (text: string) => {
+      await app.findAll(".book-profiles button").find((b) => b.text().startsWith(text))?.trigger("click");
+      await flushPromises();
+    };
+    await press("Delete");
+    await press("Yes, delete it");
+    expect(app.text()).toContain("My Book is deleted.");
+    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("synthetic");
+  });
+
+  test("says what is wrong with a profile that cannot be used", async () => {
+    const { app } = await open("/admin/import", {
+      ...profiles,
+      "POST /api/admin/import/profiles": {
+        status: 422,
+        body: { error: "This profile cannot be used.", problems: ["layout: Field required"] },
+      },
+    });
+    await addProfile(app);
+    expect(app.get(".book-profiles [role=alert]").text()).toContain("layout: Field required");
+  });
+
   const choose = async (app: VueWrapper, file = new File(["%PDF-1.7"], "book.pdf", { type: "application/pdf" })) => {
     const input = app.get<HTMLInputElement>("input[type=file]");
     Object.defineProperty(input.element, "files", { value: [file], configurable: true });

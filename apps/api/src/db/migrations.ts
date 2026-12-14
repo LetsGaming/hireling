@@ -266,6 +266,16 @@ CREATE INDEX reference_documents_campaign ON reference_documents (campaign_id);
 ALTER TABLE reference_documents ADD COLUMN secret uuid NOT NULL DEFAULT gen_random_uuid();
 `,
   },
+  {
+    id: 17,
+    sql: `
+CREATE TABLE book_profiles (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  content text NOT NULL
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

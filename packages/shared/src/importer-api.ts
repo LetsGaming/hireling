@@ -64,7 +64,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create Job */
+        /**
+         * Create Job
+         * @description Takes the id of a built-in profile, or a profile of the caller's own.
+         */
         post: operations["create_job_jobs_post"];
         delete?: never;
         options?: never;
@@ -152,6 +155,23 @@ export interface paths {
         get: operations["profiles_profiles_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/profiles/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Profile */
+        post: operations["check_profile_profiles_check_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -319,6 +339,14 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Body_check_profile_profiles_check_post */
+        Body_check_profile_profiles_check_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_create_job_jobs_post */
         Body_create_job_jobs_post: {
             /**
@@ -327,7 +355,9 @@ export interface components {
              */
             file: string;
             /** Profile */
-            profile: string;
+            profile?: string | null;
+            /** Profile File */
+            profile_file?: string | null;
         };
         /** Body_import_adventure_adventures_post */
         Body_import_adventure_adventures_post: {
@@ -741,14 +771,12 @@ export interface operations {
                     "application/json": components["schemas"]["Job"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The profile cannot be used. */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
+                content?: never;
             };
         };
     };
@@ -957,6 +985,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Profile"][];
                 };
+            };
+        };
+    };
+    check_profile_profiles_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_check_profile_profiles_check_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description The profile cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -79,11 +79,20 @@ export const VIEWS: Record<string, View> = {
   upload: {
     url: "/admin/import",
     act: async (page) => {
-      await page.locator("input[type=file]").setInputFiles({
+      await page.locator("input[name=file]").setInputFiles({
         name: "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf",
         mimeType: "application/pdf",
         buffer: Buffer.from("%PDF-1.7"),
       });
+    },
+  },
+  "refused book profile": {
+    url: "/admin/import",
+    act: async (page) => {
+      const file = { name: "mine.yaml", mimeType: "text/yaml", buffer: Buffer.from("id: mine") };
+      await page.locator("input[name=profile-file]").setInputFiles(file);
+      await click(page, "Add the profile");
+      await expect(page.getByText("This profile cannot be used.")).toBeVisible();
     },
   },
   "removing an earlier import": { url: "/admin/import", act: (page) => click(page, "Remove import") },
@@ -91,7 +100,7 @@ export const VIEWS: Record<string, View> = {
     url: "/admin/import",
     scenario: { stuck: true },
     act: async (page) => {
-      await page.locator("input[type=file]").setInputFiles({
+      await page.locator("input[name=file]").setInputFiles({
         name: "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf",
         mimeType: "application/pdf",
         buffer: Buffer.from("%PDF-1.7"),
@@ -109,7 +118,7 @@ export const VIEWS: Record<string, View> = {
   "sheet names to resolve": {
     url: "/admin/characters",
     act: async (page) => {
-      await page.locator("input[type=file]").setInputFiles({ name: "sheets.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
+      await page.locator("input[name=file]").setInputFiles({ name: "sheets.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
       await click(page, "Read the sheets");
       await expect(page.getByRole("button", { name: "Add to the campaign" })).toBeVisible();
     },

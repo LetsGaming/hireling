@@ -1,6 +1,12 @@
 # Write an extraction profile
 
-A profile is a YAML file that describes how one book is printed. The importer has no other knowledge of a book. Profiles lie in [`services/importer/src/hireling_importer/profiles`](../services/importer/src/hireling_importer/profiles). The file name must be the profile's `id` with `.yaml`.
+A profile is a YAML file that describes how one book is printed. The importer has no other knowledge of a book.
+
+## Use your profile
+
+On the admin page, open **Add a rulebook**. Under **A book that is not listed**, add the file. It appears in the list at once, and a file with the same `id` replaces it, so you can correct it and try again. The page says which fields are missing or wrong. A profile is at most 64 KB and uses no YAML aliases. A book that takes longer than 15 minutes to read is given up.
+
+The profiles that come with Hireling lie in [`services/importer/src/hireling_importer/profiles`](../services/importer/src/hireling_importer/profiles). To add one there, name the file after its `id` with `.yaml`.
 
 Do not commit text from a published book, in a profile or anywhere else, unless its licence allows it.
 

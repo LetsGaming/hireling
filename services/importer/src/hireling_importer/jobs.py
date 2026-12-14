@@ -26,6 +26,7 @@ MAX_UPLOAD = 150 * 1024 * 1024
 _CHUNK = 1024 * 1024
 _PDF_MAGIC = b"%PDF-"
 EDITION = "players.pdf"
+UPLOADED_PROFILE = "profile.yaml"
 EDITION_WITHOUT_SETTING = "players-without-setting.pdf"
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _UNFINISHED = (JobStatus.queued, JobStatus.running)
@@ -94,7 +95,8 @@ def _progress(directory: Path, name: str) -> None:
 
 def _parse(directory: Path, profile_name: str) -> None:
     """Runs in a child process: reads the book and writes the draft and the player edition."""
-    profile = load_profile(profile_name)
+    uploaded = directory / UPLOADED_PROFILE
+    profile = load_profile(uploaded if uploaded.is_file() else profile_name)
     draft = build_draft(directory / "source.pdf", profile, partial(_progress, directory))
     player_edition.build(directory / "source.pdf", profile, directory / EDITION)
     if any(chapter.setting for chapter in profile.chapters):
@@ -139,12 +141,14 @@ class Jobs:
         path = self.root / job_id / name
         return path if job and job.status == JobStatus.done and path.is_file() else None
 
-    def create(self, upload: BinaryIO, profile: str) -> Job:
+    def create(self, upload: BinaryIO, profile: str, uploaded: bytes | None = None) -> Job:
         job_id = uuid.uuid4().hex
         directory = self.root / job_id
         directory.mkdir()
         try:
             _store(upload, directory / "source.pdf")
+            if uploaded is not None:
+                (directory / UPLOADED_PROFILE).write_bytes(uploaded)
         except BaseException:
             shutil.rmtree(directory, ignore_errors=True)
             raise

@@ -8,10 +8,12 @@ import multipart from "@fastify/multipart";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
 import { playerBook } from "../lookup/setting.js";
-import { type Importer, ImporterError } from "./client.js";
+import { type Importer, ImporterError, ProfileRejectedError } from "./client.js";
 import { createReviewStore, isListName, type ListName, SeedRefusedError, UnknownEntryError } from "./review.js";
 
 const MAX_BYTES = 150 * 1024 * 1024;
+/** The importer's own limit for a profile. */
+const MAX_PROFILE = 64 * 1024;
 
 export interface ImportOptions {
   db: Db;
@@ -71,6 +73,9 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
   });
 
   app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ProfileRejectedError) {
+      return reply.code(422).send({ error: "This profile cannot be used.", problems: error.problems });
+    }
     if (error instanceof UnknownEntryError) return reply.code(404).send({ error: "Not found." });
     if (error instanceof SeedRefusedError) {
       return reply.code(422).send({ error: "The accepted entries do not fit together.", problems: error.problems });
@@ -85,7 +90,36 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     throw error;
   });
 
-  app.get("/api/admin/import/profiles", () => importer.profiles());
+  app.get("/api/admin/import/profiles", async () => {
+    const own = await db.query<{ id: string; name: string }>("SELECT id, name FROM book_profiles ORDER BY name, id");
+    return [...(await importer.profiles()), ...own.rows.map((row) => ({ ...row, own: true }))];
+  });
+
+  /** Another profile of the same id takes the place of the stored one, as while one is being written. */
+  app.post("/api/admin/import/profiles", async (request, reply) => {
+    const upload = await request.file();
+    if (!upload) return reply.code(400).send({ error: "Send a profile file." });
+    const parts: Buffer[] = [];
+    let size = 0;
+    for await (const part of upload.file as AsyncIterable<Buffer>) {
+      size += part.length;
+      if (size <= MAX_PROFILE) parts.push(part);
+    }
+    if (size > MAX_PROFILE) return reply.code(413).send({ error: "A profile is at most 64 KB." });
+    const content = Buffer.concat(parts);
+    const { id, name } = await importer.checkProfile(content);
+    await db.query(
+      `INSERT INTO book_profiles (id, name, content) VALUES ($1, $2, $3)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, content = excluded.content`,
+      [id, name, content.toString("utf8")],
+    );
+    return reply.code(201).send({ id, name });
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/admin/import/profiles/:id", async (request, reply) => {
+    const gone = await db.query("DELETE FROM book_profiles WHERE id = $1 RETURNING 1", [request.params.id]);
+    return reply.code(gone.rows.length ? 204 : 404).send();
+  });
 
   app.post("/api/admin/imports", async (request, reply) => {
     const upload = await request.file();
@@ -111,7 +145,10 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       return reply.code(problem).send({ error: "Upload a PDF of at most 150 MB." });
     }
     try {
-      const job = await importer.createJob(path, String(profile.value));
+      const own = await db.query<{ content: string }>("SELECT content FROM book_profiles WHERE id = $1", [
+        String(profile.value),
+      ]);
+      const job = await importer.createJob(path, String(profile.value), own.rows[0]?.content);
       await db.query(
         `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps, file_name)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,

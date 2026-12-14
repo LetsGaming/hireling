@@ -112,7 +112,16 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
       const found = entries().find((entry) => entry.id === "marsh-wight");
       return reply(url.searchParams.has("revealGm") ? { ...found, body: gmBody, page: 5 } : found);
     }
-    if (path === "import/profiles") return reply([{ id: "synthetic", name: "Synthetic rules book" }]);
+    if (path === "import/profiles") {
+      if (route.request().method() === "POST") {
+        const problems = ["layout: Field required", `headings.0.font: ${FILE_NAME}`];
+        return route.fulfill({ status: 422, json: { error: "This profile cannot be used.", problems } });
+      }
+      return reply([
+        { id: "synthetic", name: "Synthetic rules book" },
+        { id: "mine", name: FILE_NAME, own: true },
+      ]);
+    }
     if (path === "imports/j1") {
       return reply({
         id: "j1",

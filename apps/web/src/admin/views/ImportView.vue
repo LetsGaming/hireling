@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
+import BookProfiles from "../BookProfiles.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError, MAX_BOOK_BYTES, type Profile } from "../api";
 import { useExplain } from "../explain";
@@ -21,11 +22,12 @@ const problem = ref("");
 const sending = ref<AbortController | null>(null);
 const percent = ref(0);
 
-async function loadProfiles() {
+/** Keeps the choice that is there, unless `wanted` names another. */
+async function loadProfiles(wanted = profile.value) {
   problem.value = "";
   try {
     profiles.value = await adminApi.profiles();
-    profile.value = profiles.value[0]?.id ?? "";
+    profile.value = profiles.value.some((p) => p.id === wanted) ? wanted : (profiles.value[0]?.id ?? "");
   } catch (error) {
     problem.value = explain(error);
   }
@@ -70,7 +72,7 @@ async function stop() {
   await focusOn("[type=submit]");
 }
 
-onMounted(loadProfiles);
+onMounted(() => loadProfiles());
 onUnmounted(cancel);
 </script>
 
@@ -85,7 +87,7 @@ onUnmounted(cancel);
       <button
         type="button"
         class="btn line"
-        @click="loadProfiles"
+        @click="loadProfiles()"
       >
         Try again
       </button>
@@ -97,7 +99,7 @@ onUnmounted(cancel);
       Reading the profiles.
     </p>
     <p v-else-if="!profiles.length">
-      The importer has no book profile. Add one to the importer, then reload this page.
+      The importer has no book profile. Add one below.
     </p>
     <form
       v-else
@@ -118,8 +120,7 @@ onUnmounted(cancel);
             :value="item.id"
           >{{ item.name }}</option>
         </select>
-        <span class="hint">Only the books listed here are supported. The profile tells the importer how the book is
-          laid out.</span>
+        <span class="hint">The profile tells the importer how the book is laid out.</span>
       </label>
       <label class="field">
         Book file
@@ -172,6 +173,12 @@ onUnmounted(cancel);
         Upload and read
       </button>
     </form>
+    <BookProfiles
+      v-if="profiles && !sending"
+      :profiles="profiles"
+      @added="loadProfiles"
+      @removed="loadProfiles()"
+    />
     <EarlierImports
       v-if="!sending"
       :profiles="profiles ?? []"

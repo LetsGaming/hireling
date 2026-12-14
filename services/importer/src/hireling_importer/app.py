@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from .adventures.api import router as adventures_router
 from .contract import Draft, Job, Profile
 from .jobs import EDITION_WITHOUT_SETTING, MAX_UPLOAD, Jobs, UploadError, work_dir
-from .profile import shipped_profiles
+from .profile import MAX_PROFILE, ProfileError, parse_profile, shipped_profiles
 from .references.api import router as references_router
 from .sheets.api import router as sheets_router
 
@@ -73,12 +73,39 @@ def profiles() -> list[Profile]:
     return shipped_profiles()
 
 
-@app.post("/jobs", status_code=202)
-def create_job(request: Request, file: UploadFile, profile: Annotated[str, Form()]) -> Job:
-    if profile not in {known.id for known in shipped_profiles(include_tests=True)}:
+_BAD_PROFILE = {422: {"description": "The profile cannot be used."}}
+
+
+def _read_profile(upload: UploadFile) -> tuple[Profile, bytes]:
+    content = upload.file.read(MAX_PROFILE + 1)
+    try:
+        found = parse_profile(content)
+    except ProfileError as error:
+        raise HTTPException(status_code=422, detail=error.problems) from error
+    return Profile(id=found.id, name=found.name), content
+
+
+@app.post("/profiles/check", responses=_BAD_PROFILE)
+def check_profile(file: UploadFile) -> Profile:
+    return _read_profile(file)[0]
+
+
+@app.post("/jobs", status_code=202, responses=_BAD_PROFILE)
+def create_job(
+    request: Request,
+    file: UploadFile,
+    profile: Annotated[str | None, Form()] = None,
+    profile_file: UploadFile | None = None,
+) -> Job:
+    """Takes the id of a built-in profile, or a profile of the caller's own."""
+    content = None
+    if profile_file is not None:
+        found, content = _read_profile(profile_file)
+        profile = found.id
+    elif profile not in {known.id for known in shipped_profiles(include_tests=True)}:
         raise HTTPException(status_code=422, detail="Unknown profile.")
     try:
-        return request.app.state.jobs.create(file.file, profile)
+        return request.app.state.jobs.create(file.file, profile, content)
     except UploadError as error:
         raise HTTPException(status_code=error.status, detail=error.detail) from error
 

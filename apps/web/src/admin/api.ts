@@ -23,7 +23,11 @@ export interface Job {
 export interface Profile {
   id: string;
   name: string;
+  /** Uploaded on this instance, so it can be deleted again. */
+  own?: boolean;
 }
+
+export const MAX_PROFILE_BYTES = 64 * 1024;
 
 export interface ImportSummary {
   id: string;
@@ -196,6 +200,12 @@ export const adminApi = {
   signIn: (password: string) => request("POST", "/api/admin/login", { json: { password } }),
   signOut: () => request("POST", "/api/admin/logout"),
   profiles: () => request<Profile[]>("GET", "/api/admin/import/profiles"),
+  addProfile(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Profile>("POST", "/api/admin/import/profiles", { form });
+  },
+  removeProfile: (id: string) => request("DELETE", `/api/admin/import/profiles/${encodeURIComponent(id)}`),
   bundledSystems: () => request<BundledSystem[]>("GET", "/api/admin/systems/bundled"),
   installBundled: (id: string) => request("POST", `/api/admin/systems/bundled/${encodeURIComponent(id)}`),
   uploadDefinition: (definition: unknown) => request("POST", "/api/admin/systems", { json: definition }),

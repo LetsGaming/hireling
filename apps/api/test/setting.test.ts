@@ -75,6 +75,7 @@ const importer: Importer = {
   referenceProfiles: async () => [],
   reference: async () => ({ kind: "setting", sections: [] }),
   createJob: async () => ({ ...job, status: "queued" }),
+  checkProfile: async () => ({ id: "own", name: "Own" }),
   job: async () => job,
   draft: async () => draftOf(brings.definition ?? book(brings.marked)),
   remove: async () => undefined,

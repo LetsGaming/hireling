@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .contract import Profile as ProfileSummary
 
@@ -274,6 +274,53 @@ def load_profile(source: str | Path) -> Profile:
     if path.suffix not in {".yaml", ".yml"}:
         path = PROFILE_DIR / f"{source}.yaml"
     return Profile.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+MAX_PROFILE = 64 * 1024
+_MAX_PROBLEMS = 20
+
+
+class ProfileError(Exception):
+    """Why an uploaded profile cannot be used, one line for each fault."""
+
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+class _NoAliases(yaml.SafeLoader):
+    """An alias lets a few lines stand for billions of values."""
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.events.AliasEvent):
+            raise yaml.YAMLError("aliases are not supported")
+        return super().compose_node(parent, index)
+
+
+def parse_profile(content: bytes) -> Profile:
+    """A profile somebody uploaded: the same model as a shipped one, read with care."""
+    if len(content) > MAX_PROFILE:
+        raise ProfileError([f"The profile is larger than {MAX_PROFILE // 1024} KB."])
+    try:
+        data = yaml.load(content.decode("utf-8"), Loader=_NoAliases)
+        profile = Profile.model_validate(data)
+    except UnicodeDecodeError:
+        raise ProfileError(["The file is not UTF-8 text."]) from None
+    except yaml.MarkedYAMLError as error:
+        line = f" in line {error.problem_mark.line + 1}" if error.problem_mark else ""
+        raise ProfileError([f"Not valid YAML{line}: {error.problem}."]) from None
+    except (yaml.YAMLError, RecursionError) as error:
+        reason = "it is nested too deeply" if isinstance(error, RecursionError) else str(error)
+        raise ProfileError([f"Not valid YAML: {reason}."]) from None
+    except ValidationError as error:
+        problems = [
+            f"{'.'.join(str(part) for part in fault['loc']) or 'profile'}: {fault['msg']}"[:200]
+            for fault in error.errors()[:_MAX_PROBLEMS]
+        ]
+        raise ProfileError(problems) from None
+    if any(known.id == profile.id for known in shipped_profiles(include_tests=True)):
+        raise ProfileError([f"id: {profile.id} is the id of a built-in profile. Choose another."])
+    return profile
 
 
 def shipped_profiles(include_tests: bool = False) -> list[ProfileSummary]:

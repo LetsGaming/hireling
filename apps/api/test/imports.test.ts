@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
 import type { Db } from "../src/db/db.js";
-import type { Importer, ImportDraft, ImportJob } from "../src/imports/client.js";
+import { type Importer, type ImportDraft, type ImportJob, ProfileRejectedError } from "../src/imports/client.js";
 import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
 
@@ -35,6 +35,7 @@ let app: FastifyInstance;
 let dataDir: string;
 let cookie: string;
 let removed: string[];
+let sent: { profile: string; own: string | undefined }[];
 
 const makeImporter = (): Importer => ({
   profiles: async () => [{ id: "synthetic", name: "Synthetic" }],
@@ -44,7 +45,15 @@ const makeImporter = (): Importer => ({
   referenceProfiles: async () => [],
   reference: async () => ({ kind: "setting" as const, sections: [] }),
   sheets: async () => ({ characters: [] }),
-  createJob: async () => job("queued"),
+  createJob: async (_path, profile, own) => {
+    sent.push({ profile, own });
+    return job("queued");
+  },
+  checkProfile: async (content) => {
+    const id = /^id: (\S+)/.exec(content.toString("utf8"))?.[1];
+    if (!id) throw new ProfileRejectedError(["layout: Field required"]);
+    return { id, name: "My Book" };
+  },
   job: async () => job("done"),
   draft: async () => draft,
   remove: async (id) => void removed.push(id),
@@ -58,6 +67,7 @@ let importer: Importer;
 
 beforeEach(async () => {
   removed = [];
+  sent = [];
   importer = makeImporter();
   db = await testDb();
   dataDir = await mkdtemp(join(tmpdir(), "hireling-"));
@@ -319,4 +329,56 @@ test("the list of imports says which books were saved", async () => {
   await call("POST", `${base}/accept-rest`);
   await call("POST", `${base}/seed`);
   expect(await saved()).toEqual([true]);
+});
+
+const profileForm = (content: string) => ({
+  headers: { "content-type": "multipart/form-data; boundary=p" },
+  payload: `--p\r\nContent-Disposition: form-data; name="file"; filename="p.yaml"\r\n\r\n${content}\r\n--p--\r\n`,
+});
+
+test("an uploaded profile is listed with the built-in ones, replaced by another of its id and deleted", async () => {
+  const send = async (content: string) =>
+    app.inject({
+      method: "POST",
+      url: "/api/admin/import/profiles",
+      ...profileForm(content),
+      headers: { cookie, ...profileForm(content).headers },
+    });
+  const list = async () =>
+    (await call("GET", "/api/admin/import/profiles")).json();
+
+  expect((await send("id: my-book")).json()).toEqual({ id: "my-book", name: "My Book" });
+  expect((await send("id: my-book")).statusCode).toBe(201);
+  expect(await list()).toEqual([
+    { id: "synthetic", name: "Synthetic" },
+    { id: "my-book", name: "My Book", own: true },
+  ]);
+
+  const refused = await send("broken");
+  expect(refused.statusCode).toBe(422);
+  expect(refused.json()).toEqual({ error: "This profile cannot be used.", problems: ["layout: Field required"] });
+  expect((await send("x".repeat(70_000))).statusCode).toBe(413);
+
+  await upload("%PDF-1.7 test");
+  expect(sent).toEqual([{ profile: "synthetic", own: undefined }]);
+  await app.inject({
+    method: "POST",
+    url: "/api/admin/imports",
+    headers: { cookie, "content-type": "multipart/form-data; boundary=j" },
+    payload: `--j\r\nContent-Disposition: form-data; name="profile"\r\n\r\nmy-book\r\n--j\r\nContent-Disposition: form-data; name="file"; filename="b.pdf"\r\n\r\n%PDF-1.7 b\r\n--j--\r\n`,
+  });
+  expect(sent[1]).toEqual({ profile: "my-book", own: "id: my-book" });
+
+  expect((await call("DELETE", "/api/admin/import/profiles/my-book")).statusCode).toBe(204);
+  expect((await call("DELETE", "/api/admin/import/profiles/my-book")).statusCode).toBe(404);
+  expect(await list()).toEqual([{ id: "synthetic", name: "Synthetic" }]);
+});
+
+test("only the admin reaches the profiles", async () => {
+  for (const [method, url] of [
+    ["POST", "/api/admin/import/profiles"],
+    ["DELETE", "/api/admin/import/profiles/my-book"],
+  ] as const) {
+    expect((await app.inject({ method, url })).statusCode).toBe(401);
+  }
 });

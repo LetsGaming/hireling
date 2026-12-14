@@ -17,7 +17,9 @@ export interface Importer {
   adventure(path: string, profile: string): Promise<ImporterApi["schemas"]["Adventure"]>;
   referenceProfiles(): Promise<ImporterApi["schemas"]["ReferenceProfileSummary"][]>;
   reference(path: string, profile: string): Promise<ImporterApi["schemas"]["Reference"]>;
-  createJob(path: string, profile: string): Promise<ImportJob>;
+  /** `own` is the text of an uploaded profile, which the importer does not keep. */
+  createJob(path: string, profile: string, own?: string): Promise<ImportJob>;
+  checkProfile(content: Buffer): Promise<ImportProfile>;
   job(id: string): Promise<ImportJob>;
   draft(id: string): Promise<ImportDraft>;
   remove(id: string): Promise<void>;
@@ -30,6 +32,13 @@ export interface Importer {
 export class ImporterError extends Error {
   constructor(readonly status: number) {
     super(`The importer answered ${status}.`);
+  }
+}
+
+/** What the importer says is wrong with an uploaded profile, one line for each fault. */
+export class ProfileRejectedError extends Error {
+  constructor(readonly problems: string[]) {
+    super("The importer cannot use this profile.");
   }
 }
 
@@ -72,9 +81,21 @@ export function httpImporter(baseUrl: string): Importer {
       form.set("file", await openAsBlob(path, { type: "application/pdf" }), "sheets.pdf");
       return call("/sheets", { method: "POST", body: form });
     },
-    async createJob(path, profile) {
+    async checkProfile(content) {
       const form = new FormData();
-      form.set("profile", profile);
+      form.set("file", new Blob([new Uint8Array(content)]), "profile.yaml");
+      const response = await fetch(new URL("/profiles/check", baseUrl), { method: "POST", body: form });
+      if (response.status === 422) {
+        const { detail } = (await response.json()) as { detail: string[] };
+        throw new ProfileRejectedError(detail);
+      }
+      if (!response.ok) throw new ImporterError(response.status);
+      return (await response.json()) as ImportProfile;
+    },
+    async createJob(path, profile, own) {
+      const form = new FormData();
+      if (own === undefined) form.set("profile", profile);
+      else form.set("profile_file", new Blob([own]), "profile.yaml");
       // A fixed name: the uploader's file name never reaches the importer.
       form.set("file", await openAsBlob(path, { type: "application/pdf" }), "book.pdf");
       return call("/jobs", { method: "POST", body: form });
