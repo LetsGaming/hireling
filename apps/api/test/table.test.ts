@@ -296,3 +296,14 @@ test("the GM changes a campaign's rules; a player cannot, and a GM-only addition
   await app.inject({ method: "DELETE", url: "/api/table/rules/saving-throw-rule", headers: { cookie: owner } });
   expect((await find(player, "saving"))[0]).not.toHaveProperty("off");
 });
+
+test("a screen is linked only to sections its viewer may read", async () => {
+  const hidden = definition.ruleEntries.map((entry) => ({ ...entry, audience: "gm" as const, edges: [] }));
+  await createSystemStore(db).save({ ...definition, ruleEntries: hidden });
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  const read = async (cookie: string) => (await app.inject({ url: "/api/table/definition", headers: { cookie } })).json();
+  expect(JSON.stringify(await read(player))).not.toContain("ruleEntry");
+  await claim(owner, { gm: true });
+  expect(JSON.stringify(await read(owner))).toContain('"ruleEntry":"frightened"');
+});

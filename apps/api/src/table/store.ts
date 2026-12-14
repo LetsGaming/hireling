@@ -142,26 +142,33 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   });
 
   /** Names every field, so a new part of a definition stays on the server until someone lists it. */
-  function publicDefinition(definition: SystemDefinition, gm: boolean) {
+  function publicDefinition(definition: SystemDefinition, gm: boolean, readable: ReadonlySet<string>) {
+    // A link to a section the viewer may not read would tell them that it exists.
+    const linked = <T extends { ruleEntry?: string }>(item: T): T => {
+      if (item.ruleEntry === undefined || readable.has(item.ruleEntry)) return item;
+      const rest = { ...item };
+      delete rest.ruleEntry;
+      return rest;
+    };
     return {
       system: { id: definition.system.id, name: definition.system.name },
-      attributes: definition.attributes,
-      skills: definition.skills.map(named),
-      abilities: definition.abilities.map(named),
-      items: definition.items.map(named),
-      keywords: definition.keywords.map(named),
+      attributes: definition.attributes.map(linked),
+      skills: definition.skills.map(named).map(linked),
+      abilities: definition.abilities.map(named).map(linked),
+      items: definition.items.map(named).map(linked),
+      keywords: definition.keywords.map(named).map(linked),
       pools: definition.pools
         .filter((pool) => gm || pool.scope !== "gm")
         .map(({ thresholds, ...pool }) => ({
-          ...pool,
+          ...linked(pool),
           ...(thresholds ? { thresholds: thresholds.map(({ above, label }) => ({ above, label })) } : {}),
         })),
       conditions: definition.conditions.map(({ id, label, modifiers, ruleEntry }) => ({
-        ...named({ id, label, ...(ruleEntry !== undefined ? { ruleEntry } : {}) }),
+        ...linked(named({ id, label, ...(ruleEntry !== undefined ? { ruleEntry } : {}) })),
         ...(modifiers ? { modifiers } : {}),
       })),
       testCategories: definition.testCategories.map(({ id, label, attribute, picksSkill, outcomes, ruleEntry }) => ({
-        ...(ruleEntry !== undefined ? { ruleEntry } : {}),
+        ...linked(ruleEntry !== undefined ? { ruleEntry } : {}),
         id,
         label,
         ...(attribute !== undefined ? { attribute } : {}),
@@ -179,7 +186,10 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     async definition(device: Device): Promise<PublicDefinition> {
-      return publicDefinition(await definitionOf(device.campaignId), await isGm(device));
+      const gm = await isGm(device);
+      const rules = await rulesOf(device.campaignId);
+      const readable = new Set(rules.filter((entry) => gm || entry.audience === "player").map((entry) => entry.id));
+      return publicDefinition(await definitionOf(device.campaignId), gm, readable);
     },
 
     async searchRules(device: Device, query: string): Promise<RuleHit[]> {
