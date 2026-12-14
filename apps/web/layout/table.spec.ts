@@ -128,6 +128,21 @@ for (const size of [
 }
 
 
+test("two conditions both show on a tall phone", async ({ page }) => {
+  await mockTableApi(page);
+  await open(page, "/play", { width: 390, height: 844, text: 16 });
+  await expect(page.locator(".sheet-strip .fit .chip:visible")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /more conditions/ })).toHaveCount(0);
+});
+
+test("the damage is sent without scrolling the panel of a short phone", async ({ page }) => {
+  await mockTableApi(page);
+  await open(page, "/party", { width: 360, height: 640, text: 16 });
+  await page.getByRole("button", { name: "Log damage" }).click();
+  await page.getByRole("radio", { name: "Someone else" }).check();
+  await expect(page.getByRole("button", { name: /^Log 1 damage/ })).toBeInViewport({ ratio: 1 });
+});
+
 const REMINDER = {
   id: "r1",
   ability: "Lamplight Vow of the Seventh Stair",
@@ -173,7 +188,7 @@ for (const size of SIZES) {
       async (page: Page) => {
         await putOff(page);
         // The result panel lies over the strip until it is closed.
-        await page.getByRole("button", { name: "Close" }).click();
+        await page.getByRole("button", { name: "Close" }).dispatchEvent("click");
         await page.getByRole("button", { name: "Open" }).click();
       },
     ],

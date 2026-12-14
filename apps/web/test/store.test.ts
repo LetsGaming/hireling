@@ -45,7 +45,11 @@ let sockets: FakeSocket[];
 let storage: ReturnType<typeof memory>;
 let ids = 0;
 
+/** What the server says about this phone's seat. */
+let seat: Parameters<typeof lobby>[0] = {};
+
 function start() {
+  seat = {};
   const store = createSessionStore({
     connect: () => {
       const socket = new FakeSocket();
@@ -53,7 +57,7 @@ function start() {
       return socket;
     },
     storage,
-    load: { lobby: async () => lobby(), definition: async () => definition },
+    load: { lobby: async () => lobby(seat), definition: async () => definition },
     newId: () => `id-${++ids}`,
   });
   store.start();
@@ -126,10 +130,12 @@ describe("connection", () => {
     expect(store.status).toBe("synced");
   });
 
-  test("stops and forgets everything when the seat is gone", () => {
+  test("stops and forgets everything when the seat is gone", async () => {
     const store = start();
     socket().view();
+    seat = { mine: null };
     socket().drop(4401);
+    await vi.advanceTimersByTimeAsync(0);
     expect(store.status).toBe("unseated");
     expect(store.view).toBeNull();
     expect([...storage.data.keys()]).toEqual([]);
@@ -137,13 +143,15 @@ describe("connection", () => {
     expect(sockets).toHaveLength(1);
   });
 
-  test("says how many unsent changes went with a lost seat", () => {
+  test("says how many unsent changes went with a lost seat", async () => {
     const store = start();
     socket().view();
     socket().drop();
     store.send(hurt(), label);
     vi.advanceTimersByTime(1000);
+    seat = { mine: null };
     socket().drop(4401);
+    await vi.advanceTimersByTimeAsync(0);
     expect(store.dropped).toBe(1);
   });
 

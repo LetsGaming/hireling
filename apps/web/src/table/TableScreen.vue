@@ -76,6 +76,10 @@ const position = computed(() => {
   return count > 1 ? `1 of ${count}` : undefined;
 });
 const asking = computed(() => !typing.value && store.asking.length > 0);
+const slipLeft = ref(-Infinity);
+watch(slip, (now, before) => {
+  if (before && !now) slipLeft.value = performance.now();
+});
 
 // A GM has no sheet, and a player no GM screen.
 watch(
@@ -197,7 +201,10 @@ watch(
         @later="store.later(nudge.id)"
         @keydown.esc="store.later(nudge.id)"
       />
-      <ResultPanel v-else />
+      <ResultPanel
+        v-else
+        :since="slipLeft"
+      />
     </template>
     <template
       v-if="!stripInHead && store.status !== 'unseated'"

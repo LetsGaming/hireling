@@ -216,8 +216,8 @@ input.tick {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   min-height: 0;
   margin: 0;
   padding: 0;

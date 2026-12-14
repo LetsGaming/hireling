@@ -1,5 +1,6 @@
 import type { Command, Lobby, PublicDefinition, SessionView } from "@hireling/shared";
 import { computed, reactive } from "vue";
+import { ApiError } from "../admin/api";
 
 export interface SocketLike {
   send(data: string): void;
@@ -170,7 +171,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     awaiting = true;
     next.onmessage = (event) => receive(JSON.parse(String(event.data)) as ServerMessage);
     next.onclose = (event) => {
-      if (event.code === UNSEATED) return unseat();
+      if (event.code === UNSEATED) return void confirmUnseated();
       lost();
     };
     clearInterval(heartbeat);
@@ -225,6 +226,17 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       later: [],
       asking: [],
     });
+  }
+
+  /** The seat is only given up when the server says so again; otherwise this is a broken connection. */
+  async function confirmUnseated(): Promise<void> {
+    close();
+    try {
+      if ((await load.lobby()).mine === null) return unseat();
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) return unseat();
+    }
+    lost();
   }
 
   function unseat(): void {

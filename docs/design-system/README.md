@@ -58,7 +58,7 @@ A pool's role and mark come from the system definition. Two harm pools on one sh
 
 On a short screen the boxes share a line with the step buttons, so that every pool fits above the dock.
 
-**Conditions on the sheet.** One row of fixed height above the pools: the chips that fit, "+N" that opens the whole list, Add, and "What you know" once something was revealed. Nothing added to it moves a pool. With enlarged text it is two rows, also of fixed height.
+**Conditions on the sheet.** A block of fixed height above the pools, one row of chips, or two on a tall screen: the chips that fit, "+N" that opens the whole list, Add, and "What you know" once something was revealed. Nothing added to it moves a pool. With enlarged text the controls take a second row of their own, also of fixed height.
 
 **Dock.** The bottom of a phone screen holds one status line and the primary action, at a height that never changes. Panels (a reminder, a test result) lie over the dock and grow upward. Pools never move because a message arrived.
 

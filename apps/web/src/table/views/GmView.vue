@@ -66,6 +66,13 @@ watch(
   { immediate: true },
 );
 
+/** The sheet links sit below the scene, so the header offers a way down to them. */
+function toCharacters() {
+  const heading = document.getElementById("party");
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView();
+}
+
 const scene = computed(() => store.view?.scenes.find((s) => s.current)?.name);
 
 const subtitle = computed(() => {
@@ -93,6 +100,13 @@ const subtitle = computed(() => {
         <RouterLink to="/settings">
           Settings
         </RouterLink>
+        <button
+          type="button"
+          class="link"
+          @click="toCharacters"
+        >
+          Sheets and reminders
+        </button>
       </nav>
     </template>
 
@@ -121,7 +135,10 @@ const subtitle = computed(() => {
           class="gm-panel"
           aria-labelledby="party"
         >
-          <h2 id="party">
+          <h2
+            id="party"
+            tabindex="-1"
+          >
             Characters
           </h2>
           <p
@@ -140,6 +157,12 @@ const subtitle = computed(() => {
               <p class="sub">
                 {{ player ? `${player}, on a phone` : "Not on a phone" }}
               </p>
+              <RouterLink
+                class="link"
+                :to="{ path: '/edit', query: { character: character.id } }"
+              >
+                Change {{ character.name }}'s sheet and reminders
+              </RouterLink>
               <PoolBlock
                 :rows="rows"
                 :target="target"
@@ -155,12 +178,6 @@ const subtitle = computed(() => {
                 :character="character"
                 :label="`${character.name}'s sheet`"
               />
-              <RouterLink
-                class="link"
-                :to="{ path: '/edit', query: { character: character.id } }"
-              >
-                Change {{ character.name }}'s sheet and reminders
-              </RouterLink>
             </li>
           </ul>
         </section>
@@ -300,6 +317,9 @@ const subtitle = computed(() => {
   .sections a[aria-current="page"] {
     border-color: Highlight;
   }
+}
+#party {
+  scroll-margin-top: 8rem;
 }
 .table-list li {
   display: flex;

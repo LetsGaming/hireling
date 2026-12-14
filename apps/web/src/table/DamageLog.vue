@@ -103,17 +103,19 @@ function log() {
           >{{ item.label }}
         </label>
       </fieldset>
-      <AmountPicker
-        v-model="amount"
-        label="Damage dealt"
-      />
-      <button
-        type="submit"
-        class="btn primary"
-        :disabled="!store.online || !against || !pool"
-      >
-        Log {{ amount }} damage
-      </button>
+      <div class="damage-foot">
+        <AmountPicker
+          v-model="amount"
+          label="Damage dealt"
+        />
+        <button
+          type="submit"
+          class="btn primary"
+          :disabled="!store.online || !against || !pool"
+        >
+          Log {{ amount }} damage
+        </button>
+      </div>
     </form>
   </SidePanel>
 </template>
@@ -123,6 +125,26 @@ function log() {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+.damage-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* The send button stays in view while the fields above scroll, where the panel is high enough for both. */
+@media (min-height: 30em) {
+  .damage-foot {
+    position: sticky;
+    bottom: -10px;
+    z-index: 1;
+    margin: 0 calc(-1 * var(--space-4)) -10px;
+    padding: var(--space-2) var(--space-4) 10px;
+    background: var(--paper-raised);
+    border-top: 1px solid var(--rule);
+  }
+  .over:has(.damage) {
+    scroll-padding-bottom: 12rem;
+  }
 }
 .picks {
   display: flex;

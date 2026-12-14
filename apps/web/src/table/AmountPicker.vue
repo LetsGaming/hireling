@@ -61,9 +61,9 @@ defineExpose({ pick });
   gap: var(--space-1);
 }
 .num-btn {
-  flex: 1 1 2.75rem;
+  flex: 1 1 3rem;
   max-width: 3.5rem;
-  min-width: 2.75rem;
+  min-width: 3rem;
   padding: 0;
 }
 .num-btn[aria-pressed="true"] {

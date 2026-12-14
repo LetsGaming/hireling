@@ -65,7 +65,7 @@ const party = computed(() =>
     </template>
 
     <template v-if="character">
-      <!-- Above the pools: one row of one height, whatever is added to it or revealed. -->
+      <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
       <section
         class="sheet-strip"
         aria-labelledby="conditions"
@@ -179,8 +179,8 @@ const party = computed(() =>
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: 3rem;
+  min-height: 3rem;
   padding-block: 7px;
   margin-block: -7px;
   color: inherit;
@@ -251,6 +251,20 @@ const party = computed(() =>
   border: 2px solid var(--party);
   border-radius: var(--radius-control);
   overflow: hidden;
+}
+/* A tall screen has room for a second row of chips. */
+@media (min-width: 19em) and (min-height: 46em) {
+  .sheet-strip {
+    height: calc(6rem + 3 * var(--space-2) + 1px);
+  }
+  .sheet-strip .chips.strip .fit {
+    flex-wrap: wrap;
+    align-content: flex-start;
+  }
+  .sheet-strip .chip {
+    height: 3rem;
+    min-width: 3rem;
+  }
 }
 /* Enlarged text: two rows of one height, so that still nothing moves. */
 @media (max-width: 19em) {

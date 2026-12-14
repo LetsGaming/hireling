@@ -121,6 +121,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   await expect(panel(wren.page)).toContainText("Hold the lamp high.");
   await wren.page.getByRole("button", { name: "Dismiss" }).dispatchEvent("click");
   await expect(panel(wren.page)).toContainText("Declared for Wren.");
+  // The panel ignores taps for a moment where a reminder just was; a person is slower than that anyway.
+  await wren.page.waitForTimeout(500);
   await wren.page.getByRole("button", { name: "Failed" }).click();
   await expect(gm.page.locator(".declared")).toContainText(["Wren: Saving ThrowFailed"]);
   expect(osk.received.join()).not.toContain("Hold the lamp high.");

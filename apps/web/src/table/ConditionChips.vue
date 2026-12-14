@@ -10,7 +10,7 @@ const { conditions, target, who = "", strip = false } = defineProps<{
   target: Target;
   /** Named in the button labels when several people's chips share a screen. */
   who?: string;
-  /** One row that never grows: what does not fit is counted on a button that opens the list. */
+  /** Rows that never grow: what does not fit is counted on a button that opens the list. */
   strip?: boolean;
 }>();
 const emit = defineEmits<{ add: []; list: [] }>();
@@ -19,6 +19,21 @@ const store = useSession();
 const area = useTemplateRef<HTMLElement>("area");
 const more = useTemplateRef<HTMLElement>("more");
 const shown = ref(Infinity);
+
+/** How many of the chips, in order, the rows hold when they break as a wrapping flex line does. */
+function fitting(widths: number[], room: number, rows: number): number {
+  let row = 1;
+  let used = 0;
+  const first = widths.findIndex((width) => {
+    if (used && used + width > room) {
+      row += 1;
+      used = 0;
+    }
+    used += width;
+    return row > rows || used > room;
+  });
+  return first < 0 ? widths.length : first;
+}
 
 /** Chips that do not fit stay in place unseen, so their widths can still be measured. */
 function fit() {
@@ -30,14 +45,15 @@ function fit() {
   const beside = getComputedStyle(box.parentElement as HTMLElement).display !== "contents";
   const button = beside && more.value ? more.value.offsetWidth + gap : 0;
   const room = box.clientWidth + button + gap;
-  if (widths.reduce((sum, width) => sum + width, 0) <= room) {
+  // The stylesheet lets the chips wrap where there is height for a second row.
+  const lines = getComputedStyle(box).flexWrap === "wrap" ? 2 : 1;
+  if (fitting(widths, room, lines) === widths.length) {
     shown.value = Infinity;
     return;
   }
   // The button takes its own width before any chip is placed; about 3rem until it is drawn.
   const left = room - (beside ? button || 56 : 0);
-  let used = 0;
-  shown.value = Math.max(1, widths.findIndex((width) => (used += width) > left));
+  shown.value = Math.max(1, fitting(widths, left, lines));
 }
 
 let observer: ResizeObserver | undefined;

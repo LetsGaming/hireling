@@ -6,7 +6,7 @@ import { useSession } from "./session";
 const store = useSession();
 const name = ref("");
 const scenes = computed(() => store.view?.scenes ?? []);
-/** What was added before the first scene belongs to none, and no scene can be opened to find it. */
+/** What was added before the first scene belongs to none yet. */
 const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.length ?? 0)));
 
 function add() {
@@ -61,7 +61,7 @@ function open(scene: { id: string; name: string }) {
       class="sub"
     >
       {{ unplaced }} {{ unplaced === 1 ? "entry" : "entries" }} here now {{ unplaced === 1 ? "belongs" : "belong" }} to
-      no scene. The first scene starts empty, and {{ unplaced === 1 ? "it does" : "they do" }} not come back.
+      no scene. The first scene you start takes {{ unplaced === 1 ? "it" : "them" }} in.
     </p>
   </div>
 </template>

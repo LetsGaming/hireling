@@ -302,12 +302,12 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: 3rem;
   overflow-wrap: anywhere;
 }
 .npc .chip {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  min-height: 3rem;
+  min-width: 3rem;
   padding: 0 var(--space-3);
 }
 .npc.down .npc-name {
@@ -329,12 +329,12 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
 }
 .npc-pool .track {
   flex: 0 1 auto;
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  min-height: 3rem;
+  min-width: 3rem;
 }
 .npc .step-btn {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  min-height: 3rem;
+  min-width: 3rem;
 }
 .npc .count {
   font: 700 1.25rem/1 var(--font-serif);

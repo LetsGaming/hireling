@@ -347,9 +347,21 @@ describe("what a player can tell from the sheet", () => {
     expect(button(app, "Undo")).toBeDefined();
   });
 
+  test("does not give up a seat the server still says this phone has", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    // A proxy or an origin mismatch is refused with the same code as a lost seat.
+    socket().onclose?.({ code: 4401 });
+    await flushPromises();
+    expect(app.text()).not.toContain("This phone holds no character");
+    expect(app.text()).toContain("Offline");
+    expect(app.text()).toContain("Wren");
+  });
+
   test("shows no connection state on a phone that holds no seat", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
     socket().onclose?.({ code: 4401 });
     await flushPromises();
     expect(app.text()).toContain("This phone holds no character");
@@ -778,6 +790,19 @@ describe("declaring a test", () => {
     expect(button(app, /^Skill Test/).text()).not.toContain("Shaken");
     await arrive({ ...view, tests: [declared({ test: "skill-test" })] });
     expect(app.get(".over .open-test .outcomes").findAll("button").map((b) => b.text())).toEqual(["Passed", "Skip"]);
+  });
+
+  test("says again what applies to the declared test", async () => {
+    const view = playerView();
+    (view.characters[0] as SessionView["characters"][number]).conditions = [{ instance: "c", condition: "shaken" }];
+    const { app } = await open("/play");
+    await arrive(view);
+    await button(app, "Declare test").trigger("click");
+    await button(app, /^Saving Throw/).trigger("click");
+    await arrive({ ...view, tests: [declared()] });
+    const text = app.get(".over").text().replace(/\s+/g, " ");
+    expect(text).toContain("Nerve.");
+    expect(text).toContain("Shaken −1 applies to you.");
   });
 
   test("needs a connection", async () => {
