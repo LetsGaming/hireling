@@ -1055,11 +1055,9 @@ describe("changing the sheet", () => {
     await ack(0);
     expect(commands().map((m) => m.command)).toEqual([
       { type: "pool.max", character: "wren", pool: "spark", max: 3 },
-      { type: "pool.change", target: { kind: "character", id: "wren" }, pool: "spark", delta: 3 },
     ]);
-    await ack(1);
     await button(app, "Remove Daze").trigger("click");
-    expect(commands()[2]?.command).toEqual({ type: "pool.remove", character: "wren", pool: "daze" });
+    expect(commands()[1]?.command).toEqual({ type: "pool.remove", character: "wren", pool: "daze" });
   });
 
   test("adds a defined ability and item by their ids", async () => {

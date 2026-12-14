@@ -93,7 +93,7 @@ export type SessionEvent =
   | { type: "reminder-setting-set"; character: string; ability: string; setting: "always" | "quiet" | "off" }
   | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string; self: boolean; note?: string }
   | { type: "entry-removed"; character: string; kind: "item" | "ability"; index: number; label: string }
-  | { type: "pool-max-set"; character: string; pool: string; max: number }
+  | { type: "pool-max-set"; character: string; pool: string; max: number; value?: number }
   | { type: "attribute-set"; character: string; attribute: string; value: number }
   | { type: "character-renamed"; character: string; name: string }
   | { type: "field-set"; character: string; field: string; value: string | string[] }
@@ -312,7 +312,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       const pools = own(state.characters, event.character)?.data.pools;
       if (!pools) break;
       const held = own(pools, event.pool);
-      const value = Math.min(held?.value ?? 0, event.max);
+      const value = Math.min(held?.value ?? event.value ?? 0, event.max);
       define(pools, event.pool, { value, max: event.max, ...(held?.label !== undefined ? { label: held.label } : {}) });
       break;
     }

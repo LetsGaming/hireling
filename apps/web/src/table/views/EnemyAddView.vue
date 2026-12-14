@@ -40,9 +40,6 @@ function added() {
     >
       Adding enemies needs a connection.
     </p>
-    <AddNpcForm
-      class="table-notice"
-      @added="added"
-    />
+    <AddNpcForm @added="added" />
   </TableScreen>
 </template>

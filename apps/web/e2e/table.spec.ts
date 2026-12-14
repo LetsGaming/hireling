@@ -216,9 +216,9 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByRole("button", { name: "End session", exact: true }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Session 1 ended" })).toBeVisible();
   await gm.page.getByRole("button", { name: /^Start session 2/ }).click();
-  await expect(gm.page.getByRole("checkbox", { name: /Resolve Dice back to full/ })).toBeChecked();
+  await expect(gm.page.getByRole("checkbox", { name: /Resolve Dice back to empty/ })).toBeChecked();
   await gm.page.getByRole("button", { name: "Start session 2" }).click();
-  await expect(osk.page.locator(".pool").filter({ hasText: "Resolve Dice" })).toContainText("5/5");
+  await expect(osk.page.locator(".pool").filter({ hasText: "Resolve Dice" })).toContainText("0/5");
 
   await osk.page.getByRole("link", { name: "Journal" }).click();
   await expect(osk.page.locator(".entries")).toContainText("Session 2 started");

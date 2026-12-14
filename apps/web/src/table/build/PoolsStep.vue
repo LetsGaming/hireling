@@ -35,10 +35,10 @@ function setMax(pool: Pool, max: number): boolean {
   if (!store.online) return false;
   const before = held.value[pool.id];
   const commands: Command[] = [{ type: "pool.max", character: character.id, pool: pool.id, max }];
-  let value = Math.min(before?.value ?? 0, max);
   const startsFull = (pool.start ?? (pool.role === "harm" ? "empty" : "full")) === "full";
-  // The server adds a pool at nothing and keeps the value of one that grows.
-  if (startsFull && (!before || before.value === before.max) && max > value) {
+  // The server starts a new pool where the definition says, and keeps the value of one that grows.
+  let value = before ? Math.min(before.value, max) : startsFull ? max : 0;
+  if (startsFull && before && before.value === before.max && max > value) {
     const target = { kind: "character", id: character.id } as const;
     commands.push({ type: "pool.change", target, pool: pool.id, delta: max - value });
     value = max;

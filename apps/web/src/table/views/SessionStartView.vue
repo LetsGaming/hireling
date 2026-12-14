@@ -17,7 +17,9 @@ const may = computed(() => Boolean(store.view && mayRun(store.view) && store.vie
 const skipped = ref<string[]>([]);
 
 type Pool = PublicDefinition["pools"][number];
-const startsEmpty = (pool: Pool) => (pool.start ?? (pool.role === "harm" ? "empty" : "full")) === "empty";
+/** As the server resets: a character's pools by their kind, shared ones empty unless they start full. */
+const startsEmpty = (pool: Pool) =>
+  (pool.start ?? (pool.scope !== "entity" || pool.role === "harm" ? "empty" : "full")) === "empty";
 
 /** Who would change, as far as this phone can see. */
 function changes(pool: Pool): string {

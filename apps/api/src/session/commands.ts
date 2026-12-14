@@ -218,9 +218,20 @@ export function resolve(
 
     case "pool.max": {
       // A pool of the definition, or one this sheet added for itself.
-      const added = own(editable(command.character).data.pools, command.pool)?.label !== undefined;
-      if (!added && poolScope(command.pool) !== "entity") fail("not-found");
-      return [{ type: "pool-max-set", character: command.character, pool: command.pool, max: command.max }];
+      const held = own(editable(command.character).data.pools, command.pool);
+      if (held?.label === undefined && poolScope(command.pool) !== "entity") fail("not-found");
+      const pool = definition.pools.find((p) => p.id === command.pool);
+      // A pool new to the sheet starts where the definition says a character's pools start.
+      const value = !held && pool && (pool.start ?? (pool.role === "harm" ? "empty" : "full")) === "full" ? command.max : 0;
+      return [
+        {
+          type: "pool-max-set",
+          character: command.character,
+          pool: command.pool,
+          max: command.max,
+          ...(held ? {} : { value }),
+        },
+      ];
     }
 
     case "pool.remove": {
@@ -255,7 +266,8 @@ export function resolve(
       const values = definition.pools
         .filter((pool) => command.reset.includes(pool.id))
         .flatMap((pool) => {
-          const start = pool.start ?? (pool.role === "harm" ? "empty" : "full");
+          // A table starts its shared pools empty, so a new session does too unless the definition says full.
+          const start = pool.start ?? (pool.scope !== "entity" || pool.role === "harm" ? "empty" : "full");
           const at = (max: number) => (start === "empty" ? 0 : max);
           if (pool.scope !== "entity") {
             const held = own(state.sharedPools, pool.id);

@@ -182,7 +182,7 @@ test("the GM pauses and ends a session, and the next one resets what the table c
   expect(view(state, gm).resets).toEqual(["resolve-dice"]);
   run(state, gm, { type: "session.start", reset: ["resolve-dice"] });
   expect(session()).toEqual({ number: 2, status: "open" });
-  expect(view(state, wren).sharedPools["resolve-dice"]?.value).toBe(5);
+  expect(view(state, wren).sharedPools["resolve-dice"]?.value).toBe(0);
 
   expect(refusal(wren, { type: "session.pause" }, state)).toBe("not-allowed");
   expect(refusal(gm, { type: "session.start", reset: [] }, state)).toBe("invalid");
@@ -230,4 +230,21 @@ test("an own pool's maximum can be changed like any other", () => {
   const pool = Object.keys(view(state, wren).characters[0]?.pools ?? {}).at(-1) as string;
   run(state, wren, { type: "pool.max", character: "wren", pool, max: 4 });
   expect(view(state, wren).characters[0]?.pools[pool]).toEqual({ value: 2, max: 4, label: "Luck" });
+});
+
+test("adding a pool during play starts it where the definition says, in one step", () => {
+  const state = newGame();
+  run(state, wren, { type: "pool.remove", character: "wren", pool: "spell-slots" });
+  run(state, wren, { type: "pool.max", character: "wren", pool: "spell-slots", max: 3 });
+  expect(view(state, wren).characters[0]?.pools["spell-slots"]).toEqual({ value: 3, max: 3 });
+  run(state, wren, { type: "pool.remove", character: "wren", pool: "hit-points" });
+  run(state, wren, { type: "pool.max", character: "wren", pool: "hit-points", max: 9 });
+  expect(view(state, wren).characters[0]?.pools["hit-points"]).toEqual({ value: 0, max: 9 });
+});
+
+test("a new session leaves a shared pool empty unless the definition starts it full", () => {
+  const state = newGame();
+  run(state, gm, { type: "session.end" });
+  run(state, gm, { type: "session.start", reset: ["resolve-dice"] });
+  expect(view(state, wren).sharedPools["resolve-dice"]?.value).toBe(0);
 });
