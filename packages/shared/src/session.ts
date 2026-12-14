@@ -52,6 +52,13 @@ export const Command = Type.Union([
   /** A room or encounter. A new one becomes the current one. */
   Type.Object({ type: Type.Literal("scene.add"), name: Short }, closed),
   Type.Object({ type: Type.Literal("scene.open"), scene: Id }, closed),
+  Type.Object({ type: Type.Literal("npc.rename"), npc: Id, label: Short }, closed),
+  Type.Object({ type: Type.Literal("npc.remove"), npc: Id }, closed),
+  /** Gives an enemy that is taking damage something to track it in. */
+  Type.Object({ type: Type.Literal("npc.pool"), npc: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
+  Type.Object({ type: Type.Literal("scene.rename"), scene: Id, name: Short }, closed),
+  /** Takes the enemies in it away too. */
+  Type.Object({ type: Type.Literal("scene.remove"), scene: Id }, closed),
   Type.Object({ type: Type.Literal("npc.down"), npc: Id, down: Type.Boolean() }, closed),
   Type.Object(
     { type: Type.Literal("damage.log"), against: Short, npc: Type.Optional(Id), pool: Id, amount: Type.Integer({ minimum: 1, maximum: 999 }) },

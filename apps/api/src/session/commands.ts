@@ -133,6 +133,26 @@ export function resolve(
       return [{ type: "scene-opened", scene: command.scene }];
     }
 
+    case "scene.rename":
+    case "scene.remove": {
+      if (!gm && hasGm) fail("not-allowed");
+      if (!own(state.scenes, command.scene)) fail("not-found");
+      return command.type === "scene.rename"
+        ? [{ type: "scene-renamed", scene: command.scene, name: command.name }]
+        : [{ type: "scene-removed", scene: command.scene }];
+    }
+
+    case "npc.rename":
+    case "npc.remove":
+    case "npc.pool": {
+      gmOnly();
+      if (!own(state.npcs, command.npc)) fail("not-found");
+      if (command.type === "npc.rename") return [{ type: "npc-renamed", npc: command.npc, label: command.label }];
+      if (command.type === "npc.remove") return [{ type: "npc-removed", npc: command.npc }];
+      if (poolScope(command.pool) !== "entity") fail("not-found");
+      return [{ type: "npc-pool-set", npc: command.npc, pool: command.pool, max: command.max }];
+    }
+
     case "npc.list":
     case "npc.down": {
       gmOnly();

@@ -97,6 +97,11 @@ export type SessionEvent =
   | { type: "field-set"; character: string; field: string; value: string | string[] }
   | { type: "intro-set"; character: string; text: string }
   | { type: "background-set"; character: string; sections: { heading: string; text: string }[] }
+  | { type: "npc-renamed"; npc: string; label: string }
+  | { type: "npc-removed"; npc: string }
+  | { type: "npc-pool-set"; npc: string; pool: string; max: number }
+  | { type: "scene-renamed"; scene: string; name: string }
+  | { type: "scene-removed"; scene: string }
   | { type: "session-paused" }
   | { type: "session-resumed" }
   | { type: "session-ended" }
@@ -207,6 +212,30 @@ export function apply(state: SessionState, event: SessionEvent): void {
       if (npc) npc.listed = event.listed;
       break;
     }
+    case "npc-renamed": {
+      const npc = own(state.npcs, event.npc);
+      if (npc) npc.label = event.label;
+      break;
+    }
+    case "npc-removed":
+      Reflect.deleteProperty(state.npcs, event.npc);
+      break;
+    case "npc-pool-set": {
+      const pools = own(state.npcs, event.npc)?.pools;
+      if (pools) define(pools, event.pool, { value: Math.min(own(pools, event.pool)?.value ?? 0, event.max), max: event.max });
+      break;
+    }
+    case "scene-renamed": {
+      const scene = own(state.scenes, event.scene);
+      if (scene) scene.name = event.name;
+      break;
+    }
+    case "scene-removed":
+      if (!own(state.scenes, event.scene)) break;
+      Reflect.deleteProperty(state.scenes, event.scene);
+      for (const [id, npc] of Object.entries(state.npcs)) if (npc.scene === event.scene) delete state.npcs[id];
+      if (state.scene === event.scene) state.scene = Object.keys(state.scenes).at(-1) ?? null;
+      break;
     case "scene-added":
       state.scenes[event.id] = { name: event.name };
       // Whoever was at the table before the first scene existed is in it.

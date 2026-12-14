@@ -163,3 +163,22 @@ test("the first scene keeps who was already at the table", () => {
   run(state, gm, { type: "scene.add", name: "First" });
   expect(view(state, gm).npcs).toHaveLength(2);
 });
+
+test("the GM renames and removes enemies and scenes, and gives an enemy a pool later", () => {
+  const state = newGame();
+  run(state, gm, { type: "scene.add", name: "Dock" });
+  run(state, gm, { type: "npc.add", label: "Wight", count: 2, listed: false });
+  const [first, second] = view(state, gm).npcs;
+  run(state, gm, { type: "npc.rename", npc: first?.id as string, label: "Toll keeper" });
+  run(state, gm, { type: "npc.pool", npc: first?.id as string, pool: "hit-points", max: 9 });
+  run(state, gm, { type: "npc.remove", npc: second?.id as string });
+  expect(view(state, gm).npcs).toEqual([expect.objectContaining({ label: "Toll keeper", pools: { "hit-points": { value: 0, max: 9 } } })]);
+
+  const scene = view(state, gm).scenes[0]?.id as string;
+  run(state, gm, { type: "scene.rename", scene, name: "Ferry" });
+  expect(view(state, gm).scenes[0]?.name).toBe("Ferry");
+  run(state, gm, { type: "scene.remove", scene });
+  expect(view(state, gm).scenes).toEqual([]);
+  expect(view(state, gm).npcs).toEqual([]);
+  expect(() => run(state, wren, { type: "npc.remove", npc: first?.id as string })).toThrow();
+});
