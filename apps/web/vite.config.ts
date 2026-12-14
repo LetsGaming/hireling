@@ -6,6 +6,8 @@ import { followSystemTheme } from "./follow-system-theme.ts";
 /** The app shell only. Nothing under /api is cached: the last view is kept by the session store. */
 const pwa = VitePWA({
   injectRegister: "script-defer",
+  // A new version takes over at once. Left waiting, a phone that keeps the app open stays old for days.
+  registerType: "autoUpdate",
   manifest: {
     name: "Hireling",
     short_name: "Hireling",
