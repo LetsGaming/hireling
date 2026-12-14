@@ -1,6 +1,169 @@
 {
   "components": {
     "schemas": {
+      "Adventure": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "const": "gm",
+            "title": "Audience",
+            "type": "string"
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/AdventureScene"
+            },
+            "title": "Scenes",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience",
+          "title",
+          "scenes"
+        ],
+        "title": "Adventure",
+        "type": "object"
+      },
+      "AdventureFact": {
+        "additionalProperties": false,
+        "description": "A titled part of a scene: a subsection or a boxed sidebar.",
+        "properties": {
+          "audience": {
+            "const": "gm",
+            "title": "Audience",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience",
+          "title",
+          "text"
+        ],
+        "title": "AdventureFact",
+        "type": "object"
+      },
+      "AdventureNpc": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "const": "gm",
+            "title": "Audience",
+            "type": "string"
+          },
+          "count": {
+            "description": "Left out when the text gives no number.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience",
+          "name"
+        ],
+        "title": "AdventureNpc",
+        "type": "object"
+      },
+      "AdventureScene": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "const": "gm",
+            "title": "Audience",
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/AdventureFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "npcs": {
+            "items": {
+              "$ref": "#/components/schemas/AdventureNpc"
+            },
+            "title": "Npcs",
+            "type": "array"
+          },
+          "page": {
+            "description": "1-based PDF page of the heading.",
+            "title": "Page",
+            "type": "integer"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/AdventureTest"
+            },
+            "title": "Tests",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience",
+          "title",
+          "page",
+          "text",
+          "npcs",
+          "tests",
+          "facts"
+        ],
+        "title": "AdventureScene",
+        "type": "object"
+      },
+      "AdventureTest": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "const": "gm",
+            "title": "Audience",
+            "type": "string"
+          },
+          "category": {
+            "description": "A test category of the system, by its label.",
+            "title": "Category",
+            "type": "string"
+          },
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "integer"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audience",
+          "category"
+        ],
+        "title": "AdventureTest",
+        "type": "object"
+      },
       "BackgroundBlock": {
         "additionalProperties": false,
         "properties": {
@@ -38,6 +201,26 @@
           "profile"
         ],
         "title": "Body_create_job_jobs_post",
+        "type": "object"
+      },
+      "Body_import_adventure_adventures_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "profile"
+        ],
+        "title": "Body_import_adventure_adventures_post",
         "type": "object"
       },
       "Body_import_sheets_sheets_post": {
@@ -602,6 +785,72 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/adventure-profiles": {
+      "get": {
+        "operationId": "adventure_profiles_adventure_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Profile"
+                  },
+                  "title": "Response Adventure Profiles Adventure Profiles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Adventure Profiles"
+      }
+    },
+    "/adventures": {
+      "post": {
+        "operationId": "import_adventure_adventures_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_adventure_adventures_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Adventure"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "description": "The file is too large."
+          },
+          "415": {
+            "description": "The file is not a PDF."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Adventure"
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",

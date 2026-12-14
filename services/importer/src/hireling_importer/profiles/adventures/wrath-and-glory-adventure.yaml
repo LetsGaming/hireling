@@ -1,0 +1,76 @@
+id: wrath-and-glory-adventure
+name: Wrath & Glory adventure
+pages: [3, 45]
+title_styles:
+  - { font: PrioriSerifOT-Bold, size: 44.8, color: 16777215 }
+layout:
+  bottom: 794
+  right: 610
+  # Sidebars are narrower; wider shapes are page backgrounds.
+  boxes: { max_width_ratio: 0.75 }
+  furniture:
+    - { font: DemocraticaOT-Bold, size: 14.2 }
+    - { font: PrioriSerifOT-Bold, size: 9 }
+  bullet_fonts: [onlyskulls]
+headings:
+  - { font: PrioriSerifOT-Bold, size: 49, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 26, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 25.1, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 22, level: 2 }
+  - { font: PrioriSerifOT-Bold, size: 19, level: 3 }
+  - { font: PrioriSerifOT-Bold, size: 15, level: 4 }
+  - { font: CaxtonStd-Bold, size: 18, level: 4 }
+scene_level: 2
+box_headings:
+  - { font: CaxtonStd-Bold, size: 18 }
+  - { font: CaxtonStd-Bold, size: 16.1 }
+  - { font: PrioriSerifOT-Bold, size: 10.9 }
+npcs:
+  name_styles:
+    - { font: CaxtonStd-Bold, size: 9, color: 16777215 }
+  card_styles:
+    - { font: CaxtonStd-Book, size: 8 }
+    - { font: CaxtonStd-Bold, size: 8 }
+    - { font: CaxtonStd-Book-SC700, size: 8 }
+    - { font: CaxtonStd-Bold-SC700, size: 8 }
+    - { font: CaxtonStd-Book, size: 7.7 }
+tests:
+  patterns:
+    - '(?:\bDN\s*(?P<difficulty>\d+)\s*)?(?<![\w-])(?P<name>{names}(?:\s*\([^)]*\))?(?:\s*(?:,|/|\bor\b|\band\b)\s*(?:\bDN\s*\d+\s*)?{names}(?:\s*\([^)]*\))?)*)\s+Tests?\b(?:\s*(?:\(|\bof\b)\s*DN\s*(?P<difficulty_after>\d+)\)?)?'
+  skill_category: Skill Test
+  skills:
+    - Athletics
+    - Awareness
+    - Ballistic Skill
+    - Cunning
+    - Deception
+    - Insight
+    - Intimidation
+    - Investigation
+    - Leadership
+    - Medicae
+    - Persuasion
+    - Pilot
+    - Psychic Mastery
+    - Scholar
+    - Stealth
+    - Survival
+    - Tech
+    - Tech-Use
+    - Weapon Skill
+  other_category: "{name} Test"
+  others:
+    - Strength
+    - Toughness
+    - Agility
+    - Initiative
+    - Willpower
+    - Intellect
+    - Fellowship
+    - Conviction
+    - Corruption
+    - Determination
+    - Fear
+    - Influence
+    - Resolve
+    - Terror

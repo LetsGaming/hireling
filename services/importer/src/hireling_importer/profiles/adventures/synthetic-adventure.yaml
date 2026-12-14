@@ -1,0 +1,29 @@
+id: synthetic-adventure
+name: Synthetic adventure
+test: true
+pages: [1, 4]
+title_styles:
+  - { font: Times-Bold, size: 26 }
+layout:
+  bottom: 730
+  right: 570
+  furniture:
+    - { font: Helvetica-Bold, size: 14 }
+    - { font: Helvetica-Bold, size: 8 }
+  bullet_fonts: [ZapfDingbats]
+headings:
+  - { font: Helvetica-Bold, size: 22, level: 2 }
+  - { font: Helvetica-Bold, size: 15, level: 4 }
+scene_level: 2
+box_headings:
+  - { font: Helvetica-Bold, size: 18 }
+npcs:
+  name_styles:
+    - { font: Helvetica-Bold, size: 10, color: 16777215 }
+tests:
+  patterns:
+    - '(?<![\w-])(?P<name>{names})(?:\s+Test)?\s+DN\s*(?P<difficulty>\d+)'
+  skill_category: Skill Test
+  skills: [Climb, Listen]
+  other_category: "{name} Test"
+  others: [Dread]

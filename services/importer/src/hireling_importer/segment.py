@@ -67,11 +67,11 @@ class Words:
         return head + tail
 
 
-class _Prose:
-    def __init__(self, profile: Profile, words: Words) -> None:
-        self.bullet_fonts = profile.layout.bullet_fonts
+class Prose:
+    def __init__(self, bullet_fonts: list[str], words: Words, labels: tuple[str, ...] = ()) -> None:
+        self.bullet_fonts = bullet_fonts
         self.words = words
-        self.labels = tuple(label for f in profile.formats for label in f.labels)
+        self.labels = labels
         self.previous: Line | None = None
 
     def add(self, paragraphs: list[str], line: Line) -> None:
@@ -106,6 +106,19 @@ class _Prose:
         )
 
 
+def continues_heading(heading: tuple[Line, int], line: Line, level: int) -> bool:
+    """Whether a heading line is the second line of the heading above it."""
+    previous, previous_level = heading
+    height = line.bbox[3] - line.bbox[1]
+    return (
+        level == previous_level
+        and line.spans[0].page == previous.spans[0].page
+        and -height < line.bbox[1] - previous.bbox[3] < _HEADING_GAP * height
+        and line.bbox[0] < previous.bbox[2]
+        and line.bbox[2] > previous.bbox[0]
+    )
+
+
 class _Segmenter:
     def __init__(self, document: Document, profile: Profile) -> None:
         self.document = document
@@ -136,7 +149,7 @@ class _Segmenter:
         self.current: Entry | None = None
         self.stack: list[Entry] = []
         self.heading: tuple[Line, int] | None = None
-        self.prose = _Prose(self.profile, self.words)
+        self.prose = self._new_prose()
         for number in range(chapter.pages[0], chapter.pages[1] + 1):
             if number not in pages:
                 break
@@ -154,6 +167,10 @@ class _Segmenter:
                     entry = self._open_current()
                     entry.tables.append(item.payload)
                     self._touch(entry)
+
+    def _new_prose(self) -> Prose:
+        labels = tuple(label for f in self.profile.formats for label in f.labels)
+        return Prose(self.profile.layout.bullet_fonts, self.words, labels)
 
     def _level(self, line: Line) -> tuple[int, bool]:
         """Heading level of a line, or 0, and whether a bookmark names it."""
@@ -208,7 +225,7 @@ class _Segmenter:
             self.prose.add(entry.paragraphs, line)
             self._touch(entry)
             return
-        if self.heading and self._continues(self.heading, line, level):
+        if self.heading and continues_heading(self.heading, line, level):
             self.current.title = self.words.join(self.current.title, line.text)
             marks = self.bookmarks.get(self.number, {})
             self.current.bookmarked |= marked or normalise(self.current.title) in marks
@@ -222,22 +239,10 @@ class _Segmenter:
             self.prose.previous = None
         self.heading = (line, level)
 
-    @staticmethod
-    def _continues(heading: tuple[Line, int], line: Line, level: int) -> bool:
-        previous, previous_level = heading
-        height = line.bbox[3] - line.bbox[1]
-        return (
-            level == previous_level
-            and line.spans[0].page == previous.spans[0].page
-            and -height < line.bbox[1] - previous.bbox[3] < _HEADING_GAP * height
-            and line.bbox[0] < previous.bbox[2]
-            and line.bbox[2] > previous.bbox[0]
-        )
-
     def _box(self, box: Box) -> None:
         styles = self.profile.box_headings
         title = [line for line in box.items if any(matches(line, style) for style in styles)]
-        prose = _Prose(self.profile, self.words)
+        prose = self._new_prose()
         paragraphs: list[str] = []
         for line in box.items:
             if line not in title:

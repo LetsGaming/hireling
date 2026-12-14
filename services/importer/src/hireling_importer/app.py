@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import FastAPI, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 
+from .adventures.api import router as adventures_router
 from .contract import Draft, Job, Profile
 from .jobs import MAX_UPLOAD, Jobs, UploadError, work_dir
 from .profile import shipped_profiles
@@ -51,6 +52,7 @@ async def _lifespan(app: FastAPI):
 app = FastAPI(title="Hireling importer", version="0.0.0", lifespan=_lifespan)
 app.add_middleware(_LimitBody)
 app.include_router(sheets_router)
+app.include_router(adventures_router)
 
 _NOT_FOUND = {404: {"description": "No such job."}}
 

@@ -131,3 +131,44 @@ class SheetCharacter(Contract):
 
 class SheetImport(Contract):
     characters: list[SheetCharacter]
+
+
+# The only audience of an adventure. Every part carries it, so no part can be passed on without it.
+GmOnly = Literal["gm"]
+
+
+class AdventureNpc(Contract):
+    audience: GmOnly
+    name: str
+    count: int | Omitted = Field(None, description="Left out when the text gives no number.")
+
+
+class AdventureTest(Contract):
+    audience: GmOnly
+    category: str = Field(description="A test category of the system, by its label.")
+    skill: str | Omitted = None
+    difficulty: int | Omitted = None
+
+
+class AdventureFact(Contract):
+    """A titled part of a scene: a subsection or a boxed sidebar."""
+
+    audience: GmOnly
+    title: str
+    text: str
+
+
+class AdventureScene(Contract):
+    audience: GmOnly
+    title: str
+    page: int = Field(description="1-based PDF page of the heading.")
+    text: str
+    npcs: list[AdventureNpc]
+    tests: list[AdventureTest]
+    facts: list[AdventureFact]
+
+
+class Adventure(Contract):
+    audience: GmOnly
+    title: str
+    scenes: list[AdventureScene]

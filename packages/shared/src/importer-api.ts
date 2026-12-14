@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/adventure-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Adventure Profiles */
+        get: operations["adventure_profiles_adventure_profiles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/adventures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Adventure */
+        post: operations["import_adventure_adventures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -145,6 +179,88 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Adventure */
+        Adventure: {
+            /**
+             * Audience
+             * @constant
+             */
+            audience: "gm";
+            /** Scenes */
+            scenes: components["schemas"]["AdventureScene"][];
+            /** Title */
+            title: string;
+        };
+        /**
+         * AdventureFact
+         * @description A titled part of a scene: a subsection or a boxed sidebar.
+         */
+        AdventureFact: {
+            /**
+             * Audience
+             * @constant
+             */
+            audience: "gm";
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** AdventureNpc */
+        AdventureNpc: {
+            /**
+             * Audience
+             * @constant
+             */
+            audience: "gm";
+            /**
+             * Count
+             * @description Left out when the text gives no number.
+             */
+            count?: number;
+            /** Name */
+            name: string;
+        };
+        /** AdventureScene */
+        AdventureScene: {
+            /**
+             * Audience
+             * @constant
+             */
+            audience: "gm";
+            /** Facts */
+            facts: components["schemas"]["AdventureFact"][];
+            /** Npcs */
+            npcs: components["schemas"]["AdventureNpc"][];
+            /**
+             * Page
+             * @description 1-based PDF page of the heading.
+             */
+            page: number;
+            /** Tests */
+            tests: components["schemas"]["AdventureTest"][];
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** AdventureTest */
+        AdventureTest: {
+            /**
+             * Audience
+             * @constant
+             */
+            audience: "gm";
+            /**
+             * Category
+             * @description A test category of the system, by its label.
+             */
+            category: string;
+            /** Difficulty */
+            difficulty?: number;
+            /** Skill */
+            skill?: string;
+        };
         /** BackgroundBlock */
         BackgroundBlock: {
             /** Heading */
@@ -154,6 +270,16 @@ export interface components {
         };
         /** Body_create_job_jobs_post */
         Body_create_job_jobs_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Profile */
+            profile: string;
+        };
+        /** Body_import_adventure_adventures_post */
+        Body_import_adventure_adventures_post: {
             /**
              * File
              * Format: binary
@@ -404,6 +530,73 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adventure_profiles_adventure_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"][];
+                };
+            };
+        };
+    };
+    import_adventure_adventures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_adventure_adventures_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Adventure"];
+                };
+            };
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is not a PDF. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;

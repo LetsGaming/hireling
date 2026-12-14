@@ -113,9 +113,9 @@ def boxout(page, x, top, bottom, title, *sentences):
     lines(page, x, y, prose(*sentences, width=46))
 
 
-def statblock(page, x, y):
+def statblock(page, x, y, name="MARSH WIGHT"):
     page.draw_rect((x - 6, y, x + COLUMN, y + 14), color=None, fill=BANNER_FILL)
-    page.insert_text((x + 80, y + 10), "MARSH WIGHT", fontname=SANS_BOLD, fontsize=10, color=(1, 1, 1))
+    page.insert_text((x + 80, y + 10), name, fontname=SANS_BOLD, fontsize=10, color=(1, 1, 1))
     page.draw_rect((x - 6, y + 18, x + COLUMN, y + 210), color=None, fill=(0.93, 0.93, 0.9))
 
     def row(top, cells, step, font=SERIF, start=0):
@@ -448,21 +448,34 @@ def handout():
 def adventure():
     doc = pymupdf.open()
     scenes = (
-        ("The Toll House", "Listen DN 3", "If the party bargains, go to The Ferry. Otherwise go to The Causeway."),
-        ("The Ferry", "Climb DN 2", "Continue to The Seventh Beacon."),
-        ("The Causeway", "Dread Test DN 3", "Continue to The Seventh Beacon."),
-        ("The Seventh Beacon", "Climb DN 4", "The adventure ends here."),
+        (
+            "The Toll House",
+            "Listen DN 3",
+            "Marsh Wight x3",
+            "If the party bargains, go to The Ferry. Otherwise go to The Causeway.",
+        ),
+        ("The Ferry", "Climb DN 2", "two Reed Stalkers wait in the shallows.", "Continue to The Seventh Beacon."),
+        ("The Causeway", "Dread Test DN 3", "A Marsh Wight keeps watch.", "Continue to The Seventh Beacon."),
+        ("The Seventh Beacon", "Climb DN 4", "Nothing stirs here.", "The adventure ends here."),
     )
-    for number, (title, test, after) in enumerate(scenes, start=1):
+    for number, (title, test, threats, after) in enumerate(scenes, start=1):
         page = new_page(doc, number=number)
+        if number == 1:
+            label(page, LEFT, 30, "The Drowned Causeway", 26, BOLD)
         y = heading(page, LEFT, 60, title)
         y = lines(page, LEFT, y, prose("Lamps gutter here and something moves below the boards.")) + 20
         y = heading(page, LEFT, y, "Tests", 15)
         y = lines(page, LEFT, y, [test]) + 20
         y = heading(page, LEFT, y, "Threats", 15)
-        y = lines(page, LEFT, y, ["Marsh Wight x3"]) + 20
+        y = lines(page, LEFT, y, prose(threats)) + 20
         y = heading(page, LEFT, y, "What next", 15)
         lines(page, LEFT, y, prose(after))
+        if number == 2:
+            boxout(page, RIGHT, 80, 200, "The Ferry Keeper", "She knows who cut the seventh rope.")
+
+    page = new_page(doc, number=len(scenes) + 1)
+    statblock(page, LEFT, 60)
+    statblock(page, LEFT, 320, "REED STALKER")
     return doc
 
 
