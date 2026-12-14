@@ -1,0 +1,12 @@
+id: synthetic-variant
+name: Synthetic rule variant
+test: true
+kind: variant
+pages: [[1, 4]]
+max_pages: 4
+tables: true
+layout:
+  bottom: 730
+  right: 570
+headings:
+  - { font: Helvetica-Bold, size: 15, level: 2 }

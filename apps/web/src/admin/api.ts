@@ -85,6 +85,17 @@ export interface AdventureCounts {
   facts: number;
 }
 
+export type ReferenceProfile = ImporterApi["schemas"]["ReferenceProfileSummary"];
+export type ReferenceKind = ReferenceProfile["kind"];
+
+/** A setting book or rule variant: the name the admin gave it and how many sections were read. */
+export interface ReferenceDocument {
+  id: string;
+  kind: ReferenceKind;
+  name: string;
+  sections: number;
+}
+
 export class ApiError extends Error {
   constructor(
     /** 0 when the server did not answer at all. */
@@ -139,7 +150,13 @@ export async function request<T = void>(method: string, path: string, { json, fo
 }
 
 /** `fetch` reports no upload progress, so the book is sent with XMLHttpRequest. */
-function send<T>(path: string, form: FormData, signal: AbortSignal, progress: (share: number) => void): Promise<T> {
+function send<T>(
+  path: string,
+  form: FormData,
+  signal: AbortSignal,
+  progress: (share: number) => void,
+  method = "POST",
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     signal.addEventListener("abort", () => xhr.abort());
@@ -152,7 +169,7 @@ function send<T>(path: string, form: FormData, signal: AbortSignal, progress: (s
       if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText) as T);
       else reject(failure(xhr.status, xhr.responseText, xhr.getResponseHeader("retry-after")));
     };
-    xhr.open("POST", path);
+    xhr.open(method, path);
     xhr.send(form);
   });
 }
@@ -209,6 +226,26 @@ export const adminApi = {
     return send<AdventureCounts>(`${campaign(id)}/adventure`, form, signal, progress);
   },
   removeAdventure: (id: string) => request("DELETE", `${campaign(id)}/adventure`),
+  referenceProfiles: () => request<ReferenceProfile[]>("GET", "/api/admin/reference-profiles"),
+  documents: (id: string) => request<ReferenceDocument[]>("GET", `${campaign(id)}/documents`),
+  /** Without `replaced` the file becomes a new document. */
+  uploadDocument(
+    id: string,
+    { profile, name, file, replaced }: { profile: string; name: string; file: File; replaced?: string | undefined },
+    signal: AbortSignal,
+    progress: (share: number) => void,
+  ) {
+    const form = new FormData();
+    form.append("profile", profile);
+    form.append("name", name);
+    form.append("file", file);
+    const path = `${campaign(id)}/documents`;
+    return replaced
+      ? send<ReferenceDocument>(`${path}/${encodeURIComponent(replaced)}`, form, signal, progress, "PUT")
+      : send<ReferenceDocument>(path, form, signal, progress);
+  },
+  removeDocument: (id: string, document: string) =>
+    request("DELETE", `${campaign(id)}/documents/${encodeURIComponent(document)}`),
   imports: () => request<ImportSummary[]>("GET", "/api/admin/imports"),
   remove: (id: string) => request("DELETE", job(id)),
   job: (id: string) => request<Job>("GET", job(id)),

@@ -450,6 +450,25 @@ def handout():
     y = heading(page, LEFT, 60, "Critical Hits", 15)
     lines(page, LEFT, y, prose("The starter rules replace the critical table with this one."))
     table(page, LEFT, 110, ["ROLL", "EFFECT"], [["1-3", "Target takes 1 Daze"], ["4-6", "Target is Spent"]], [60, 190], ruled=True)
+    y = heading(page, LEFT, 200, "Breather", 15)
+    lines(page, LEFT, y, prose("Under the starter rules a Breather also removes one point of Dread."))
+    return doc
+
+
+def setting():
+    doc = pymupdf.open()
+    page = new_page(doc, number=1)
+    y = heading(page, LEFT, 60, "Ferrywoman Ansa")
+    y = lines(page, LEFT, y, prose("She rows the night crossing and counts every passenger twice.")) + 20
+    y = heading(page, LEFT, y, "Her Price", 15)
+    y = lines(page, LEFT, y, prose("A story she has not heard before.")) + 20
+    y = heading(page, LEFT, y, "Reed Stalker")
+    lines(page, LEFT, y, prose("It waits in the shallows until a lamp goes out."))
+    boxout(page, RIGHT, 80, 200, "The Lantern Barge", "A flat hull that has not touched a quay in years.")
+
+    page = new_page(doc, number=2)
+    y = heading(page, LEFT, 60, "Tollgate")
+    lines(page, LEFT, y, prose("The toll town stands on black piles above the tide."))
     return doc
 
 
@@ -493,6 +512,7 @@ if __name__ == "__main__":
         ("character-sheets.pdf", character_sheets),
         ("handout.pdf", handout),
         ("adventure.pdf", adventure),
+        ("setting.pdf", setting),
     ):
         build().save(OUT / filename, garbage=4, deflate=True, no_new_id=True)
         print(filename)

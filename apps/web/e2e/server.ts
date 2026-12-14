@@ -24,4 +24,16 @@ app.post<{ Querystring: { room: string }; Body: object }>("/api/e2e/adventure", 
   ]);
   return reply.code(204).send();
 });
+app.post<{ Querystring: { room: string }; Body: { kind: string; name: string; sections: object[] } }>(
+  "/api/e2e/document",
+  async (request, reply) => {
+    const { kind, name, sections } = request.body;
+    await db.query(
+      `INSERT INTO reference_documents (id, campaign_id, kind, name, sections)
+       SELECT gen_random_uuid(), id, $1, $2, $3::jsonb FROM campaigns WHERE room_code = $4`,
+      [kind, name, JSON.stringify(sections), request.query.room],
+    );
+    return reply.code(204).send();
+  },
+);
 await app.listen({ host: "127.0.0.1", port: Number(process.env.PORT) });

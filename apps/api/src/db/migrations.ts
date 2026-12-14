@@ -246,6 +246,20 @@ ALTER TABLE campaigns ADD COLUMN setting_closed boolean NOT NULL DEFAULT false;
 ALTER TABLE import_jobs ADD COLUMN player_path_no_setting text;
 `,
   },
+  {
+    id: 15,
+    sql: `
+CREATE TABLE reference_documents (
+  id uuid PRIMARY KEY,
+  campaign_id uuid NOT NULL REFERENCES campaigns ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('setting', 'variant')),
+  name text NOT NULL,
+  sections jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX reference_documents_campaign ON reference_documents (campaign_id);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

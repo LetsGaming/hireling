@@ -158,6 +158,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reference-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reference Profiles */
+        get: operations["reference_profiles_reference_profiles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Reference */
+        post: operations["import_reference_references_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sheet-profiles": {
         parameters: {
             query?: never;
@@ -297,6 +331,16 @@ export interface components {
         };
         /** Body_import_adventure_adventures_post */
         Body_import_adventure_adventures_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Profile */
+            profile: string;
+        };
+        /** Body_import_reference_references_post */
+        Body_import_reference_references_post: {
             /**
              * File
              * Format: binary
@@ -482,6 +526,45 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** Reference */
+        Reference: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "setting" | "variant";
+            /** Sections */
+            sections: components["schemas"]["ReferenceSection"][];
+        };
+        /** ReferenceProfileSummary */
+        ReferenceProfileSummary: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "setting" | "variant";
+            /** Name */
+            name: string;
+        };
+        /** ReferenceSection */
+        ReferenceSection: {
+            /**
+             * Level
+             * @description A section belongs to the one before it with a lower level.
+             */
+            level: number;
+            /**
+             * Page
+             * @description 1-based PDF page of the heading.
+             */
+            page: number;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /** SheetCharacter */
         SheetCharacter: {
@@ -873,6 +956,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Profile"][];
+                };
+            };
+        };
+    };
+    reference_profiles_reference_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceProfileSummary"][];
+                };
+            };
+        };
+    };
+    import_reference_references_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_reference_references_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reference"];
+                };
+            };
+            /** @description The file is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is not a PDF. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

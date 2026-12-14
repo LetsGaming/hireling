@@ -1,0 +1,346 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import AppIcon from "../components/AppIcon.vue";
+import ProblemNote from "./ProblemNote.vue";
+import { adminApi, ApiError, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "./api";
+import { useExplain } from "./explain";
+import { focusOn } from "./focus";
+import { size } from "./format";
+
+const TOO_LARGE = "The file is too large. The limit is 150 MB.";
+const KINDS: Record<ReferenceKind, { noun: string; readers: string }> = {
+  setting: { noun: "Setting book", readers: "only the GM reads it" },
+  variant: { noun: "Rule variant", readers: "players read it" },
+};
+
+const { campaign } = defineProps<{ campaign: string }>();
+const explain = useExplain();
+/** Undefined while that is not known. */
+const documents = ref<ReferenceDocument[]>();
+const profiles = ref<ReferenceProfile[]>([]);
+const profile = ref("");
+const name = ref("");
+const file = ref<File | null>(null);
+const problem = ref("");
+const notice = ref("");
+/** The form that is open, or the question being asked. */
+const asking = ref<{ what: "add" | "replace" | "delete"; document?: ReferenceDocument }>();
+const sending = ref<AbortController | null>(null);
+const deleting = ref(false);
+const percent = ref(0);
+
+/** A replacement has to be of the same kind. */
+const offered = computed(() => {
+  const kind = asking.value?.document?.kind;
+  return kind ? profiles.value.filter((p) => p.kind === kind) : profiles.value;
+});
+
+async function load() {
+  problem.value = "";
+  try {
+    profiles.value = await adminApi.referenceProfiles();
+    documents.value = await adminApi.documents(campaign);
+  } catch (error) {
+    problem.value = explain(error);
+  }
+}
+
+function choose(event: Event) {
+  file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
+  problem.value = "";
+}
+
+async function ask(next: typeof asking.value) {
+  const was = asking.value;
+  asking.value = next;
+  name.value = next?.document?.name ?? "";
+  profile.value = offered.value[0]?.id ?? "";
+  file.value = null;
+  problem.value = "";
+  notice.value = "";
+  const back = was?.document ? `[data-document="${was.what}-${was.document.id}"]` : '[data-document="add"]';
+  await focusOn(next ? "[data-keep-documents]" : back);
+}
+
+async function submit() {
+  if (sending.value) return;
+  const book = file.value;
+  notice.value = "";
+  problem.value = !name.value.trim()
+    ? "Give it a name."
+    : !book
+      ? "Choose a PDF file first."
+      : book.size > MAX_BOOK_BYTES
+        ? TOO_LARGE
+        : "";
+  if (!book || problem.value) return focusOn(".documents .problem");
+  const controller = new AbortController();
+  sending.value = controller;
+  percent.value = 0;
+  void focusOn("[data-cancel-document]");
+  try {
+    const stored = await adminApi.uploadDocument(
+      campaign,
+      { profile: profile.value, name: name.value.trim(), file: book, replaced: asking.value?.document?.id },
+      controller.signal,
+      (share) => (percent.value = Math.floor(share * 100)),
+    );
+    notice.value = `${stored.name} is stored: ${stored.sections} sections.`;
+    asking.value = undefined;
+    documents.value = await adminApi.documents(campaign);
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+    }
+  } finally {
+    if (sending.value === controller) sending.value = null;
+  }
+  await focusOn(problem.value ? ".documents .problem" : ".documents-notice");
+}
+
+async function remove(gone: ReferenceDocument) {
+  deleting.value = true;
+  problem.value = "";
+  try {
+    await adminApi.removeDocument(campaign, gone.id);
+    documents.value = documents.value?.filter((d) => d.id !== gone.id);
+    asking.value = undefined;
+    notice.value = `${gone.name} is deleted.`;
+  } catch (error) {
+    problem.value = explain(error);
+  } finally {
+    deleting.value = false;
+  }
+  await focusOn(problem.value ? ".documents .problem" : ".documents-notice");
+}
+
+function cancel() {
+  sending.value?.abort();
+  sending.value = null;
+}
+
+onMounted(load);
+onUnmounted(cancel);
+</script>
+
+<template>
+  <section class="part documents">
+    <h2>Setting books and rule variants</h2>
+    <p>
+      A setting book adds entries that only the GM can open. A rule variant changes the wording of rules for everybody.
+      Only counts are shown here, never a name or a line of the text.
+    </p>
+    <p
+      class="documents-notice"
+      role="status"
+      tabindex="-1"
+    >
+      <template v-if="notice">
+        <AppIcon name="ok" /> {{ notice }}
+      </template>
+    </p>
+    <ProblemNote v-if="problem">
+      <p>{{ problem }}</p>
+      <button
+        v-if="documents === undefined"
+        type="button"
+        class="btn line"
+        @click="load"
+      >
+        Try again
+      </button>
+    </ProblemNote>
+    <p v-if="documents === undefined && !problem">
+      Reading the documents.
+    </p>
+    <ul
+      v-if="documents?.length"
+      class="document-list"
+    >
+      <li
+        v-for="item in documents"
+        :key="item.id"
+      >
+        <p>
+          <b>{{ item.name }}</b>
+          <span>{{ KINDS[item.kind].noun }}, {{ item.sections }} sections, {{ KINDS[item.kind].readers }}.</span>
+        </p>
+        <div
+          v-if="asking?.what === 'delete' && asking.document?.id === item.id"
+          class="actions"
+        >
+          <p>Delete {{ item.name }}?</p>
+          <button
+            type="button"
+            class="btn destructive"
+            :disabled="deleting"
+            @click="remove(item)"
+          >
+            <AppIcon name="no" />Yes, delete it
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            data-keep-documents
+            @click="ask(undefined)"
+          >
+            Keep it
+          </button>
+        </div>
+        <div
+          v-else-if="!asking"
+          class="actions"
+        >
+          <button
+            type="button"
+            class="btn line"
+            :data-document="`replace-${item.id}`"
+            @click="ask({ what: 'replace', document: item })"
+          >
+            Replace<span class="sr">{{ ` ${item.name}` }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn destructive"
+            :data-document="`delete-${item.id}`"
+            @click="ask({ what: 'delete', document: item })"
+          >
+            Delete<span class="sr">{{ ` ${item.name}` }}</span>
+          </button>
+        </div>
+      </li>
+    </ul>
+
+    <template v-if="documents !== undefined">
+      <form
+        v-if="asking && asking.what !== 'delete'"
+        class="form documents-form"
+        novalidate
+        @submit.prevent="submit"
+      >
+        <p v-if="asking.document">
+          The new file takes the place of {{ asking.document.name }}.
+        </p>
+        <p v-if="!offered.length">
+          The importer has no profile for this. Add one to the importer, then reload this page.
+        </p>
+        <label class="field">
+          Document profile
+          <select
+            v-model="profile"
+            name="document-profile"
+            :disabled="!!sending"
+          >
+            <option
+              v-for="item in offered"
+              :key="item.id"
+              :value="item.id"
+            >{{ item.name }} ({{ KINDS[item.kind].readers }})</option>
+          </select>
+          <span class="hint">Only the documents listed here are supported.</span>
+        </label>
+        <label class="field">
+          Name
+          <input
+            v-model="name"
+            name="document-name"
+            maxlength="60"
+            :disabled="!!sending"
+          >
+          <span class="hint">Shown with the entries it brings or changes.</span>
+        </label>
+        <label class="field">
+          Document file
+          <input
+            type="file"
+            name="document"
+            accept="application/pdf,.pdf"
+            :disabled="!!sending"
+            @change="choose"
+          >
+          <span v-if="file">{{ file.name }}, {{ size(file.size) }}</span>
+          <span class="hint">A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+        </label>
+        <template v-if="sending">
+          <p role="status">
+            <AppIcon name="clock" /> {{ percent < 100 ? "Sending the file." : "Sent. The server is reading it." }}
+            Keep this page open.
+          </p>
+          <progress
+            :value="percent"
+            max="100"
+            aria-label="Document upload"
+          />
+          <div class="actions">
+            <button
+              type="button"
+              class="btn line"
+              data-cancel-document
+              @click="cancel"
+            >
+              Cancel upload
+            </button>
+            <span>{{ percent }}%</span>
+          </div>
+        </template>
+        <div
+          v-else
+          class="actions"
+        >
+          <button
+            type="submit"
+            class="btn primary"
+            :disabled="!offered.length"
+          >
+            {{ asking.document ? "Replace it" : "Upload the document" }}
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            data-keep-documents
+            @click="ask(undefined)"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+      <div
+        v-else-if="!asking"
+        class="actions"
+      >
+        <button
+          type="button"
+          class="btn line"
+          data-document="add"
+          @click="ask({ what: 'add' })"
+        >
+          Add a document
+        </button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style>
+.document-list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.document-list li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.document-list li > p {
+  display: flex;
+  flex-direction: column;
+}
+.documents-form {
+  width: 100%;
+}
+.documents-notice:empty {
+  position: absolute;
+}
+</style>

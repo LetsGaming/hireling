@@ -223,6 +223,26 @@
         "title": "Body_import_adventure_adventures_post",
         "type": "object"
       },
+      "Body_import_reference_references_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "profile": {
+            "title": "Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "profile"
+        ],
+        "title": "Body_import_reference_references_post",
+        "type": "object"
+      },
       "Body_import_sheets_sheets_post": {
         "properties": {
           "definition": {
@@ -624,6 +644,91 @@
           "name"
         ],
         "title": "Profile",
+        "type": "object"
+      },
+      "Reference": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "setting",
+              "variant"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ReferenceSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "sections"
+        ],
+        "title": "Reference",
+        "type": "object"
+      },
+      "ReferenceProfileSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "setting",
+              "variant"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "ReferenceProfileSummary",
+        "type": "object"
+      },
+      "ReferenceSection": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "A section belongs to the one before it with a lower level.",
+            "title": "Level",
+            "type": "integer"
+          },
+          "page": {
+            "description": "1-based PDF page of the heading.",
+            "title": "Page",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text",
+          "page",
+          "level"
+        ],
+        "title": "ReferenceSection",
         "type": "object"
       },
       "SheetCharacter": {
@@ -1124,6 +1229,72 @@
           }
         },
         "summary": "Profiles"
+      }
+    },
+    "/reference-profiles": {
+      "get": {
+        "operationId": "reference_profiles_reference_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReferenceProfileSummary"
+                  },
+                  "title": "Response Reference Profiles Reference Profiles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Reference Profiles"
+      }
+    },
+    "/references": {
+      "post": {
+        "operationId": "import_reference_references_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_reference_references_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "description": "The file is too large."
+          },
+          "415": {
+            "description": "The file is not a PDF."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Reference"
       }
     },
     "/sheet-profiles": {

@@ -10,7 +10,7 @@ from .graph import Mentions, Node, link, summaries
 from .pdf import open_pdf
 from .profile import Profile
 from .segment import Entry, segment
-from .tables import Table
+from .tables import table_text
 from .templates import Terms, archetypes, statblocks, talents
 from .validate import LISTS, validate_definition
 from .vocabulary import vocabulary
@@ -26,14 +26,8 @@ STEPS = (
 Progress = Callable[[str], None]
 
 
-def _table_text(table: Table) -> str:
-    rows = [" | ".join(row.get(column, "") for column in table.columns) for row in table.rows]
-    head = [table.title, " | ".join(table.columns)]
-    return "\n".join(line for line in [*head, *rows, *table.notes] if line)
-
-
 def _entry_text(entry: Entry) -> str:
-    return "\n".join([*entry.paragraphs, *map(_table_text, entry.tables), *entry.sidebars])
+    return "\n".join([*entry.paragraphs, *map(table_text, entry.tables), *entry.sidebars])
 
 
 def _restricted(glossary: list[Term], nodes: list[Node], profile: Profile) -> tuple[set[str], set[str]]:

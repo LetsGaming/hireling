@@ -1,0 +1,30 @@
+id: wrath-and-glory-setting
+name: Wrath & Glory setting book
+kind: setting
+pages: [[3, 31], [33, 64]]
+layout:
+  bottom: 794
+  right: 610
+  # Sidebars are narrower; wider shapes are page backgrounds.
+  boxes: { max_width_ratio: 0.75 }
+  furniture:
+    - { font: DemocraticaOT-Bold, size: 14.2 }
+    - { font: PrioriSerifOT-Bold, size: 9 }
+  bullet_fonts: [onlyskulls]
+headings:
+  - { font: PrioriSerifOT-Bold, size: 45, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 44, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 43, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 41, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 40, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 35, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 30, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 26, level: 2 }
+  - { font: PrioriSerifOT-Bold, size: 22, level: 3 }
+  - { font: PrioriSerifOT-Bold, size: 19, level: 3 }
+  - { font: PrioriSerifOT-Bold, size: 15, level: 4 }
+  - { font: CaxtonStd-Bold-SC700, size: 18, level: 4 }
+box_headings:
+  - { font: CaxtonStd-Bold-SC700, size: 18 }
+  # The name printed on a statblock.
+  - { font: CaxtonStd-Bold, size: 9, color: 16777215 }

@@ -268,7 +268,7 @@ const remove = () =>
       </fieldset>
       <template v-if="entry?.changed && !entry.added">
         <p class="sub">
-          The book text stays. You can go back to it at any time.
+          {{ entry.source ? `The text of ${entry.source.name}` : "The book text" }} stays. You can go back to it at any time.
         </p>
         <div
           v-if="confirming === 'restore'"
@@ -276,7 +276,7 @@ const remove = () =>
           role="group"
           aria-label="Use the book text again?"
         >
-          <p>Use the book text again? Your table's text will be lost.</p>
+          <p>Use {{ entry.source ? `the text of ${entry.source.name}` : "the book text" }} again? Your table's text will be lost.</p>
           <button
             type="button"
             class="btn destructive"
@@ -385,6 +385,7 @@ const remove = () =>
 
 <style>
 .entry-form {
+  overflow-wrap: anywhere;
   padding-top: var(--space-3);
 }
 .entry-field {

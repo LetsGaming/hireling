@@ -1,5 +1,6 @@
 """Weapon, armour, gear and other grids, as rows keyed by column name."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .pdf import BBox, Document, raw_tables
@@ -90,10 +91,22 @@ def _is_card(grid: list[list[str | None]], labels: tuple[str, ...]) -> bool:
     return any(_clean(cell).startswith(labels) for row in grid for cell in row) if labels else False
 
 
+def table_text(table: Table) -> str:
+    rows = [" | ".join(row.get(column, "") for column in table.columns) for row in table.rows]
+    head = [table.title, " | ".join(table.columns)]
+    return "\n".join(line for line in [*head, *rows, *table.notes] if line)
+
+
 def extract_tables(document: Document, number: int, profile: Profile) -> list[Table]:
     labels = tuple(label for f in profile.formats for label in f.labels if label.endswith(":"))
+    return find_grids(document, number, labels, profile.tables)
+
+
+def find_grids(
+    document: Document, number: int, labels: tuple[str, ...] = (), kinds: Sequence[TableKind] = ()
+) -> list[Table]:
     return [
-        _build(number, bbox, title, body, profile.tables)
+        _build(number, bbox, title, body, list(kinds))
         for bbox, grid in raw_tables(document, number)
         if not _is_card(grid, labels)
         for title, body in _split(grid)

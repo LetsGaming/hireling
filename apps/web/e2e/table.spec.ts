@@ -288,9 +288,20 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   await finishWithPools(wren.page, "Wren");
 
   await gm.page.request.post(`/api/e2e/adventure?room=${code}`, { data: { title: "Invented", scenes: [scene] } });
+  const section = { title: "Marsh Wight", text: "A drowned watchman.", page: 6, level: 1 };
+  await gm.page.request.post(`/api/e2e/document?room=${code}`, {
+    data: { kind: "setting", name: "Coast book", sections: [section] },
+  });
+  hidden.push("drowned watchman", "Coast book");
   await gm.page.reload();
   await gm.page.getByRole("link", { name: "Adventure" }).click();
   await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
+  // The threat opens its setting entry in one tap.
+  await gm.page.getByRole("link", { name: "Marsh Wight" }).click();
+  await expect(gm.page.getByRole("heading", { level: 1, name: "Marsh Wight" })).toBeVisible();
+  await expect(gm.page.getByText("From Coast book, page 6")).toBeVisible();
+  await expect(gm.page.getByText("A drowned watchman.")).toBeVisible();
+  await gm.page.getByRole("button", { name: "Back" }).click();
   await gm.page.getByRole("button", { name: "Open this scene" }).click();
   await expect(gm.page.getByText("Already set up and running.")).toBeVisible();
 

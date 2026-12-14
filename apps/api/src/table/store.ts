@@ -14,6 +14,7 @@ import {
   ruleView,
   searchRules,
 } from "../lookup/rules.js";
+import { type ReferenceDocument, SETTING_ID, withDocuments } from "../lookup/documents.js";
 import { everInSetting, playerBook } from "../lookup/setting.js";
 import type { JournalEntry } from "../session/journal.js";
 
@@ -74,7 +75,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       [campaignId],
     );
     const overrides = rows.map((row) => ({ entry: row.entry_id, off: row.off, ...(row.body ? { body: row.body } : {}) }));
-    return layered((await definitionOf(campaignId)).ruleEntries, overrides);
+    const documents = await db.query<ReferenceDocument>(
+      "SELECT kind, name, sections FROM reference_documents WHERE campaign_id = $1 ORDER BY created_at, id",
+      [campaignId],
+    );
+    return layered(withDocuments((await definitionOf(campaignId)).ruleEntries, documents.rows), overrides);
   }
 
   /** The entries the device's holder may know of. The GM's own audience rule is applied on top. */
@@ -225,6 +230,13 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return publicDefinition(await definitionOf(device.campaignId), gm, closed, readable);
     },
 
+    /** The campaign's setting entries, for the GM's screens. */
+    async settingEntries(campaignId: string): Promise<{ id: string; title: string }[]> {
+      return (await rulesOf(campaignId))
+        .filter((entry) => entry.source?.kind === "setting")
+        .map(({ id, title }) => ({ id, title }));
+    },
+
     async searchRules(device: Device, query: string): Promise<RuleHit[]> {
       const { gm, entries } = await readableRules(device);
       return searchRules(entries, query, gm);
@@ -245,7 +257,10 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
      * how a table without a GM changes its rules.
      */
     async overrideRule(device: Device, admin: boolean, id: string, change: { off?: boolean; body?: RuleText }) {
-      if (!admin && !(await isGm(device))) throw new TableError("not-allowed");
+      const gm = await isGm(device);
+      if (!admin && !gm) throw new TableError("not-allowed");
+      // Answered alike whether it exists or not: an admin who plays must not learn which names do.
+      if (!gm && id.startsWith(SETTING_ID)) throw new TableError("not-found");
       const exists = (await rulesOf(device.campaignId)).some((entry) => entry.id === id);
       if (!exists && !change.body) throw new TableError("not-found");
       await db.query(

@@ -113,7 +113,11 @@ const ADVENTURE = {
       title: LONG,
       page: 12,
       text: `${WORDS}\n\n${WORDS}`,
-      npcs: [{ name: "Supercalifragilisticexpialidocious".repeat(2), count: 6, pools: { vigour: 9, daze: 4 } }],
+      npcs: [{ name: "Supercalifragilisticexpialidocious".repeat(2), count: 6, pools: { vigour: 9, daze: 4 }, entry: "daze" }],
+      links: [
+        { id: "daze", title: LONG },
+        { id: "spent", title: "Supercalifragilisticexpialidocious".repeat(2) },
+      ],
       tests: [
         { category: "saving-throw", difficulty: 3 },
         { category: "skill-test", skill: "rowing" },
@@ -142,6 +146,7 @@ const ENTRY = {
   page: 112,
   changed: true,
   off: true,
+  source: { kind: "variant", name: "Supercalifragilisticexpialidocious".repeat(2).slice(0, 60), page: 112 },
   original: { title: "Daze", summary: WORDS, text: WORDS },
   partOf: { id: "harm", title: "Harm and recovery" },
   sections: [{ id: "above", title: "Daze above Poise" }],

@@ -5,10 +5,12 @@ export interface AdventureScene {
   title: string;
   page: number;
   text: string;
-  npcs: { name: string; count?: number; pools?: Record<string, number> }[];
+  npcs: { name: string; count?: number; pools?: Record<string, number>; entry?: string }[];
   /** Named as the book names them, by id or label. */
   tests: { category: string; skill?: string; difficulty?: number }[];
   facts: { title: string; text: string }[];
+  /** Setting entries the text of the scene names. */
+  links?: { id: string; title: string }[];
 }
 
 export interface Adventure {

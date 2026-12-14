@@ -15,6 +15,8 @@ export interface Importer {
   sheets(path: string, definition: unknown, profile: string): Promise<SheetImport>;
   adventureProfiles(): Promise<ImportProfile[]>;
   adventure(path: string, profile: string): Promise<ImporterApi["schemas"]["Adventure"]>;
+  referenceProfiles(): Promise<ImporterApi["schemas"]["ReferenceProfileSummary"][]>;
+  reference(path: string, profile: string): Promise<ImporterApi["schemas"]["Reference"]>;
   createJob(path: string, profile: string): Promise<ImportJob>;
   job(id: string): Promise<ImportJob>;
   draft(id: string): Promise<ImportDraft>;
@@ -55,6 +57,13 @@ export function httpImporter(baseUrl: string): Importer {
       form.set("profile", profile);
       form.set("file", await openAsBlob(path, { type: "application/pdf" }), "adventure.pdf");
       return call("/adventures", { method: "POST", body: form });
+    },
+    referenceProfiles: () => call("/reference-profiles"),
+    async reference(path, profile) {
+      const form = new FormData();
+      form.set("profile", profile);
+      form.set("file", await openAsBlob(path, { type: "application/pdf" }), "reference.pdf");
+      return call("/references", { method: "POST", body: form });
     },
     async sheets(path, definition, profile) {
       const form = new FormData();

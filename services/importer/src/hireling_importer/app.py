@@ -8,6 +8,7 @@ from .adventures.api import router as adventures_router
 from .contract import Draft, Job, Profile
 from .jobs import EDITION_WITHOUT_SETTING, MAX_UPLOAD, Jobs, UploadError, work_dir
 from .profile import shipped_profiles
+from .references.api import router as references_router
 from .sheets.api import router as sheets_router
 
 # Room for the multipart framing around a file of the largest allowed size.
@@ -53,6 +54,7 @@ app = FastAPI(title="Hireling importer", version="0.0.0", lifespan=_lifespan)
 app.add_middleware(_LimitBody)
 app.include_router(sheets_router)
 app.include_router(adventures_router)
+app.include_router(references_router)
 
 _NOT_FOUND = {404: {"description": "No such job."}}
 

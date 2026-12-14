@@ -41,16 +41,26 @@ class Npcs(Section):
     )
 
 
-class AdventureProfile(Section):
+class BookProfile(Section):
+    """How a book's headings, boxes and columns are read."""
+
     id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
     name: str
     test: bool = Field(False, description="For the test suite; not offered for import.")
-    pages: PageRange = Field(description="PDF pages that hold the scenes.")
-    title_styles: list[Style] = Field(min_length=1, description="Styles of the title on page 1.")
+    title_styles: list[Style] = Field([], description="Styles of the title on page 1.")
     layout: Layout
     headings: list[Heading] = Field(min_length=1)
-    scene_level: int = Field(ge=1, description="A heading of this level or above starts a scene.")
+    scene_level: int = Field(
+        1, ge=1, description="A heading of this level or above starts a scene; a shape behind it is artwork."
+    )
     box_headings: list[Style] = []
+    npcs: Npcs | None = None
+
+
+class AdventureProfile(BookProfile):
+    pages: PageRange = Field(description="PDF pages that hold the scenes.")
+    title_styles: list[Style] = Field(min_length=1, description="Styles of the title on page 1.")
+    scene_level: int = Field(ge=1, description="A heading of this level or above starts a scene.")
     npcs: Npcs
     tests: Tests
 

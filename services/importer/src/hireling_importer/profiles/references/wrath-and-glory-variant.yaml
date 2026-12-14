@@ -1,0 +1,21 @@
+id: wrath-and-glory-variant
+name: Wrath & Glory rules document
+kind: variant
+pages: [[1, 12]]
+max_pages: 12
+tables: true
+layout:
+  bottom: 794
+  right: 610
+  boxes: { max_width_ratio: 0.75 }
+  furniture:
+    - { font: DemocraticaOT-Bold, size: 14.2 }
+    - { font: PrioriSerifOT-Bold, size: 9 }
+  bullet_fonts: [onlyskulls]
+headings:
+  - { font: PrioriSerifOT-Bold, size: 24.9, level: 1 }
+  - { font: PrioriSerifOT-Bold, size: 19, level: 3 }
+  - { font: PrioriSerifOT-Bold, size: 15, level: 4 }
+  - { font: CaxtonStd-Bold, size: 18, level: 4 }
+box_headings:
+  - { font: CaxtonStd-Bold, size: 18 }

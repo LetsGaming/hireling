@@ -1,14 +1,16 @@
 """Walks the pages of an adventure and splits them into scenes."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 from ..contract import Adventure, AdventureFact, AdventureNpc, AdventureScene, AdventureTest
 from ..found import display_name
-from ..layout import Box, content_lines, matches, page_flow
+from ..layout import Block, Box, content_lines, matches, page_flow
 from ..pdf import Document, Line, PageContent, read_lines, read_page
 from ..segment import Prose, Words, continues_heading
-from .profile import NAMES, AdventureProfile, Tests
+from ..tables import table_text
+from .profile import NAMES, AdventureProfile, BookProfile, Tests
 
 _NUMBER_WORDS = [
     "one",
@@ -40,6 +42,8 @@ class AdventureError(ValueError):
 class _Part:
     title: str
     paragraphs: list[str] = field(default_factory=list)
+    page: int = 1
+    level: int = 1
 
     @property
     def text(self) -> str:
@@ -48,17 +52,16 @@ class _Part:
 
 @dataclass
 class _Scene(_Part):
-    page: int = 1
     parts: list[_Part] = field(default_factory=list)
     cards: list[str] = field(default_factory=list)
     """Names on the statblocks printed inside the scene."""
 
 
-def _is_name(line: Line, profile: AdventureProfile) -> bool:
-    return any(matches(line, style) for style in profile.npcs.name_styles)
+def _is_name(line: Line, profile: BookProfile) -> bool:
+    return profile.npcs is not None and any(matches(line, style) for style in profile.npcs.name_styles)
 
 
-def _is_title(line: Line, profile: AdventureProfile) -> bool:
+def _is_title(line: Line, profile: BookProfile) -> bool:
     return any(matches(line, style) for style in profile.title_styles)
 
 
@@ -66,8 +69,8 @@ def _clean_name(text: str) -> str:
     return display_name(_REMARK.sub("", text).strip())
 
 
-class _Walker:
-    def __init__(self, profile: AdventureProfile, words: Words) -> None:
+class Walker:
+    def __init__(self, profile: BookProfile, words: Words) -> None:
         self.profile = profile
         self.words = words
         self.scenes: list[_Scene] = []
@@ -86,8 +89,8 @@ class _Walker:
     def level(self, line: Line) -> int:
         return next((h.level for h in self.profile.headings if matches(line, h)), 0)
 
-    def page(self, page: PageContent) -> None:
-        rules = self.profile.npcs
+    def page(self, page: PageContent, blocks: Sequence[Block] = ()) -> None:
+        card_styles = self.profile.npcs.card_styles if self.profile.npcs else []
         has_card = any(_is_name(line, self.profile) for line in page.lines)
         # A shape behind a scene heading is artwork, not a sidebar.
         openings = [line.bbox for line in page.lines if 0 < self.level(line) <= self.profile.scene_level]
@@ -99,7 +102,12 @@ class _Walker:
                 for x0, y0, x1, y1 in openings
             )
         )
-        for item in page_flow(replace(page, frames=frames), self.profile.layout):
+        for item in page_flow(replace(page, frames=frames), self.profile.layout, blocks):
+            if isinstance(item, Block):
+                self.heading = None
+                self.prose.previous = None
+                self.part.paragraphs.append(table_text(item.payload))
+                continue
             lines = item.items if isinstance(item, Box) else (item,)
             if page.number == 1:
                 lines = tuple(line for line in lines if not _is_title(line, self.profile))
@@ -107,7 +115,7 @@ class _Walker:
             for line in lines:
                 if _is_name(line, self.profile):
                     self.scene.cards.append(line.text)
-                elif not (has_card and any(matches(line, style) for style in rules.card_styles)):
+                elif not (has_card and any(matches(line, style) for style in card_styles)):
                     kept.append(line)
             if isinstance(item, Box):
                 self._box(kept)
@@ -124,10 +132,10 @@ class _Walker:
             self.part.title = self.words.join(self.part.title, line.text)
         else:
             if level <= self.profile.scene_level:
-                self.part = _Scene(line.text, page=line.spans[0].page)
+                self.part = _Scene(line.text, page=line.spans[0].page, level=level)
                 self.scenes.append(self.part)
             else:
-                self.part = _Part(line.text)
+                self.part = _Part(line.text, page=line.spans[0].page, level=level)
                 self.scene.parts.append(self.part)
             self.prose.previous = None
         self.heading = (line, level)
@@ -145,7 +153,7 @@ class _Walker:
         title = titles[0].text
         for line in titles[1:]:
             title = self.words.join(title, line.text)
-        self.scene.parts.append(_Part(title, paragraphs))
+        self.scene.parts.append(_Part(title, paragraphs, titles[0].spans[0].page, self.part.level + 1))
 
 
 class _Roster:
@@ -236,7 +244,7 @@ def parse(document: Document, profile: AdventureProfile) -> Adventure:
         for line in content_lines(page, profile.layout):
             words.learn(line.text)
 
-    walker = _Walker(profile, words)
+    walker = Walker(profile, words)
     for page in pages:
         walker.page(page)
     if not walker.scenes:

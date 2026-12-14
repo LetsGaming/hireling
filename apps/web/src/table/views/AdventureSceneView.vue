@@ -4,9 +4,11 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import { sceneName, setUp, testIds, tooLong } from "../adventure";
+import RuleRows from "../RuleRows.vue";
 import AdventureStatus from "../AdventureStatus.vue";
 import { tableApi, words } from "../api";
 import TableScreen from "../TableScreen.vue";
+import { rulePath } from "../rules";
 import { useSession } from "../session";
 import { testName } from "../tests";
 import { useAdventure } from "../useAdventure";
@@ -25,6 +27,7 @@ const threats = computed(() =>
     pools: Object.entries(npc.pools ?? {})
       .map(([id, max]) => `${store.definition?.pools.find((p) => p.id === id)?.label ?? id} ${max}`)
       .join(", "),
+    entry: npc.entry,
   })),
 );
 
@@ -156,13 +159,31 @@ async function openScene() {
             v-for="(threat, at) in threats"
             :key="at"
           >
-            <b>{{ threat.name }}</b>
+            <RouterLink
+              v-if="threat.entry"
+              class="threat-link"
+              :to="rulePath(threat.entry)"
+            >
+              <b>{{ threat.name }}</b><AppIcon
+                name="go"
+                :size="14"
+              />
+            </RouterLink>
+            <b v-else>{{ threat.name }}</b>
             <span
               v-if="threat.pools"
               class="sub"
             >{{ threat.pools }}</span>
           </li>
         </ul>
+      </section>
+
+      <section
+        v-if="scene.links?.length"
+        class="section"
+      >
+        <h2>Named here</h2>
+        <RuleRows :items="scene.links" />
       </section>
 
       <section
@@ -240,6 +261,13 @@ async function openScene() {
   gap: var(--space-1);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
+}
+.threat-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-height: 3rem;
 }
 .book-text {
   white-space: pre-line;

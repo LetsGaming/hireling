@@ -41,6 +41,8 @@ const makeImporter = (): Importer => ({
   sheetProfiles: async () => [],
     adventureProfiles: async () => [],
     adventure: async () => ({ audience: "gm" as const, title: "", scenes: [] }),
+  referenceProfiles: async () => [],
+  reference: async () => ({ kind: "setting" as const, sections: [] }),
   sheets: async () => ({ characters: [] }),
   createJob: async () => job("queued"),
   job: async () => job("done"),

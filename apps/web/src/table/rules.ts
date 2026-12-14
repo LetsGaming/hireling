@@ -19,6 +19,8 @@ export interface RuleHit {
   unavailable?: true;
   changed?: true;
   added?: true;
+  /** The setting book or rule variant it comes from, or that rewords it. */
+  source?: { kind: "setting" | "variant"; name: string; page: number };
 }
 
 type EdgeType = "reference" | "triggers" | "prerequisite" | "modifies";

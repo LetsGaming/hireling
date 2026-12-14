@@ -1,6 +1,6 @@
 import type { SystemDefinition } from "@hireling/shared";
 
-type RuleEntry = SystemDefinition["ruleEntries"][number];
+export type RuleEntry = SystemDefinition["ruleEntries"][number];
 export type EdgeType = RuleEntry["edges"][number]["type"];
 
 export interface RuleText {
@@ -8,6 +8,14 @@ export interface RuleText {
   summary: string;
   text?: string;
   audience: RuleEntry["audience"];
+}
+
+/** The reference document an entry, or its wording, comes from. */
+export interface Source {
+  kind: "setting" | "variant";
+  name: string;
+  /** Page of that document, not of the book. */
+  page: number;
 }
 
 /** What a campaign changed about one entry. A body without a matching entry is a new one. */
@@ -23,6 +31,7 @@ export type LayeredEntry = RuleEntry & {
   unavailable?: true;
   changed?: true;
   added?: true;
+  source?: Source;
   /** The book's version, with who was allowed to read it. */
   original?: RuleText;
 };
@@ -36,6 +45,7 @@ export interface RuleHit {
   unavailable?: true;
   changed?: true;
   added?: true;
+  source?: Source;
 }
 
 export interface RuleView extends RuleHit {
@@ -55,7 +65,7 @@ const MAX_HITS = 30;
 const MAX_ROOTS = 200;
 
 /** The definition's entries as one campaign has them. The definition itself is never changed. */
-export function layered(entries: RuleEntry[], overrides: Override[]): LayeredEntry[] {
+export function layered(entries: LayeredEntry[], overrides: Override[]): LayeredEntry[] {
   const byId = new Map<string, LayeredEntry>(entries.map((entry) => [entry.id, { ...entry }]));
   for (const { entry: id, off, body } of overrides) {
     const base = byId.get(id);
@@ -67,7 +77,7 @@ export function layered(entries: RuleEntry[], overrides: Override[]): LayeredEnt
     if (!body) continue;
     if (!base.added) {
       const { title, summary, text, audience } = base;
-      base.original = { title, summary, audience, ...(text !== undefined ? { text } : {}) };
+      base.original ??= { title, summary, audience, ...(text !== undefined ? { text } : {}) };
       base.changed = true;
     }
     // A rewrite replaces the wording as a whole: a text left over could be one its new audience may not read.
@@ -95,7 +105,9 @@ export function layered(entries: RuleEntry[], overrides: Override[]): LayeredEnt
 const visibleTo = (entries: LayeredEntry[], gm: boolean): LayeredEntry[] =>
   gm ? entries : entries.filter((entry) => entry.audience === "player");
 
-const hit = ({ id, title, summary, page, off, unavailable, changed, added }: LayeredEntry): RuleHit => ({
+/** That an entry came from the setting book is the GM's to know, even once the GM has shared its words. */
+const hit = ({ id, title, summary, page, off, unavailable, changed, added, source }: LayeredEntry, gm: boolean): RuleHit => ({
+  ...(source && (gm || source.kind !== "setting") ? { source } : {}),
   id,
   title,
   summary,
@@ -124,7 +136,7 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
     return visibleTo(entries, gm)
       .filter((entry) => entry.parent === undefined)
       .slice(0, MAX_ROOTS)
-      .map(hit);
+      .map((entry) => hit(entry, gm));
   }
   const holds = (text: string) => words.every((word) => text.toLowerCase().includes(word));
   return visibleTo(entries, gm)
@@ -132,7 +144,7 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
     .map((entry) => ({ entry, rank: rankOf(entry.title.toLowerCase(), words) }))
     .sort((a, b) => a.rank - b.rank || a.entry.title.localeCompare(b.entry.title))
     .slice(0, MAX_HITS)
-    .map(({ entry }) => hit(entry));
+    .map(({ entry }) => hit(entry, gm));
 }
 
 const withoutAudience = ({ title, summary, text }: RuleText) => ({
@@ -159,7 +171,7 @@ export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): Rule
 
   const above = entry.parent === undefined ? undefined : visible.get(entry.parent);
   return {
-    ...hit(entry),
+    ...hit(entry, gm),
     ...(gm ? { audience: entry.audience } : {}),
     ...(above ? { partOf: { id: above.id, title: above.title } } : {}),
     sections: [...visible.values()].filter((e) => e.parent === id).map((e) => ({ id: e.id, title: e.title })),

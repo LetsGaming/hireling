@@ -1,0 +1,17 @@
+id: synthetic-setting
+name: Synthetic setting book
+test: true
+kind: setting
+pages: [[1, 2]]
+layout:
+  bottom: 730
+  right: 570
+  furniture:
+    - { font: Helvetica-Bold, size: 14 }
+    - { font: Helvetica-Bold, size: 8 }
+  bullet_fonts: [ZapfDingbats]
+headings:
+  - { font: Helvetica-Bold, size: 22, level: 2 }
+  - { font: Helvetica-Bold, size: 15, level: 4 }
+box_headings:
+  - { font: Helvetica-Bold, size: 18 }

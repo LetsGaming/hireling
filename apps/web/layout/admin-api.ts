@@ -75,6 +75,18 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     if (path === "campaigns/c1/adventure") {
       return adventure ? reply({ scenes: 14, threats: 37, tests: 52, facts: 120 }) : reply({ error: "Not found." }, 404);
     }
+    if (path === "reference-profiles") {
+      return reply([
+        { id: "setting", name: LONG, kind: "setting" },
+        { id: "variant", name: "Synthetic rule variant", kind: "variant" },
+      ]);
+    }
+    if (path === "campaigns/c1/documents") {
+      return reply([
+        { id: "d1", kind: "setting", name: "Supercalifragilisticexpialidocious".repeat(2).slice(0, 60), sections: 165 },
+        { id: "d2", kind: "variant", name: "House rules", sections: 3 },
+      ]);
+    }
     if (path === "invites") return reply({ invite: "K7M2Q9XDAB" });
     if (path === "sheet-profiles") return reply([{ id: "synthetic", name: "Synthetic sheet" }]);
     if (path === "campaigns/c1/characters/import") return reply(sheetImport);

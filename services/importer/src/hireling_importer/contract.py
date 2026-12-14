@@ -172,3 +172,24 @@ class Adventure(Contract):
     audience: GmOnly
     title: str
     scenes: list[AdventureScene]
+
+
+ReferenceKind = Literal["setting", "variant"]
+
+
+class ReferenceProfileSummary(Contract):
+    id: str
+    name: str
+    kind: ReferenceKind
+
+
+class ReferenceSection(Contract):
+    title: str
+    text: str
+    page: int = Field(description="1-based PDF page of the heading.")
+    level: int = Field(description="A section belongs to the one before it with a lower level.")
+
+
+class Reference(Contract):
+    kind: ReferenceKind
+    sections: list[ReferenceSection]
