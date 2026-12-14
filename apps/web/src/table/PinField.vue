@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import { ref, useId } from "vue";
+
+const { label, autocomplete, hint = undefined, problem = undefined } = defineProps<{
+  label: string;
+  autocomplete: "new-password" | "current-password";
+  hint?: string;
+  problem?: string | undefined;
+}>();
+const pin = defineModel<string>({ required: true });
+const shown = ref(false);
+const wrong = useId();
+</script>
+
+<template>
+  <div class="pin-field">
+    <label class="field">
+      {{ label }}
+      <input
+        v-model="pin"
+        data-field="pin"
+        :type="shown ? 'text' : 'password'"
+        maxlength="20"
+        autocapitalize="off"
+        spellcheck="false"
+        :autocomplete="autocomplete"
+        :aria-invalid="problem ? true : undefined"
+        :aria-describedby="problem ? wrong : undefined"
+      >
+      <span
+        v-if="hint"
+        class="hint"
+      >{{ hint }}</span>
+    </label>
+    <p
+      v-if="problem"
+      :id="wrong"
+      class="field-problem"
+      role="alert"
+    >
+      {{ problem }}
+    </p>
+    <label class="check">
+      <input
+        v-model="shown"
+        type="checkbox"
+        class="tick"
+      >Show PIN
+    </label>
+  </div>
+</template>

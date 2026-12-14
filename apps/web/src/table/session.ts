@@ -1,4 +1,5 @@
 import { tableApi } from "./api";
+import { clearDrafts } from "./build/drafts";
 import { createSessionStore, LOOKED_UP, type SessionStore, type SocketLike } from "./store";
 
 let store: SessionStore | undefined;
@@ -27,6 +28,7 @@ export function useSession(): SessionStore {
 
 /** After leaving or claiming: the next screen must not show what the last seat could see. */
 export function resetSession(): void {
+  clearDrafts();
   if (store) store.reset();
   else {
     localStorage.removeItem("hireling.cache");

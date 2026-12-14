@@ -2,6 +2,7 @@
 import type { CharacterView, Command, PublicDefinition } from "@hireling/shared";
 import { computed } from "vue";
 import { useSession } from "../session";
+import { useDraft, useStepCommit } from "./drafts";
 import ReadRule from "./ReadRule.vue";
 import SavedField from "./SavedField.vue";
 import { mirror } from "./mirror";
@@ -13,6 +14,22 @@ const store = useSession();
 type Pool = PublicDefinition["pools"][number];
 const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
 const held = mirror(() => character.pools);
+/** The pools the book does not name. */
+const own = computed(() =>
+  Object.entries(held.value).flatMap(([id, { label, max }]) => (label === undefined ? [] : [{ id, label, max }])),
+);
+
+const MAX = 999;
+const name = useDraft(`${character.id} pool`);
+const most = useDraft(`${character.id} pool max`);
+function add() {
+  const label = name.value.trim();
+  const max = Number(String(most.value).trim());
+  if (!label || !Number.isInteger(max) || max < 1 || max > MAX) return;
+  const command = { type: "pool.add", character: character.id, label, max } as const;
+  if (store.send(command, { done: `${label} added`, short: label })) name.value = most.value = "";
+}
+useStepCommit(add);
 
 function setMax(pool: Pool, max: number): boolean {
   if (!store.online) return false;
@@ -31,7 +48,7 @@ function setMax(pool: Pool, max: number): boolean {
   return true;
 }
 
-function remove(pool: Pool) {
+function remove(pool: { id: string; label: string }) {
   const label = { done: `${pool.label} taken off the sheet`, short: pool.label };
   if (!store.send({ type: "pool.remove", character: character.id, pool: pool.id }, label)) return;
   held.value = Object.fromEntries(Object.entries(held.value).filter(([id]) => id !== pool.id));
@@ -71,7 +88,53 @@ function remove(pool: Pool) {
         Remove<span class="sr">{{ ` ${pool.label}` }}</span>
       </button>
     </li>
+    <li
+      v-for="pool in own"
+      :key="pool.id"
+      class="pool-setting"
+      :data-pool="pool.id"
+    >
+      <p class="own-pool">
+        <b>{{ pool.label }}</b>, maximum {{ pool.max }}
+      </p>
+      <button
+        type="button"
+        class="link"
+        :disabled="!store.online"
+        @click="remove(pool)"
+      >
+        Remove<span class="sr">{{ ` ${pool.label}` }}</span>
+      </button>
+    </li>
   </ul>
+  <form
+    class="add-row"
+    data-add="pool"
+    @submit.prevent="add"
+  >
+    <label class="field">
+      Own pool, name
+      <input
+        v-model="name"
+        maxlength="120"
+      >
+    </label>
+    <label class="field own-max">
+      Maximum
+      <input
+        v-model="most"
+        inputmode="numeric"
+        maxlength="3"
+      >
+    </label>
+    <button
+      type="submit"
+      class="btn line"
+      :disabled="!store.online || !name.trim() || !String(most).trim()"
+    >
+      Add pool
+    </button>
+  </form>
 </template>
 
 <style>
@@ -82,6 +145,13 @@ function remove(pool: Pool) {
   gap: var(--space-2);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
+}
+.own-pool {
+  flex: 1 1 9rem;
+  align-self: center;
+}
+.add-row .own-max {
+  flex: 0 1 6rem;
 }
 .pool-setting .field {
   flex: 1 1 9rem;

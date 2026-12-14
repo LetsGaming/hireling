@@ -20,7 +20,15 @@ export function poolItems(
     level,
   }: { scopes: Pool["scope"][]; locked?: boolean; changed?: string[]; owner?: string; level?: number },
 ): PoolListItem[] {
-  return definition.pools.flatMap((pool) => {
+  // A sheet's own pools are not in the definition; they follow the ones that are.
+  const named: Pool[] = scopes.includes("entity")
+    ? Object.entries(pools).flatMap(([id, { label }]) =>
+        label === undefined
+          ? []
+          : [{ id, label, scope: "entity", role: "own", valueWord: "held", min: 0, maxFrom: "sheet", reset: "none" }],
+      )
+    : [];
+  return [...definition.pools, ...named].flatMap((pool) => {
     const held = Object.hasOwn(pools, pool.id) && scopes.includes(pool.scope) ? pools[pool.id] : undefined;
     if (!held) return [];
     const over = pool.thresholds?.filter((t) => held.value > t.above).at(-1);
@@ -106,9 +114,14 @@ export const SECTION_LABELS: Record<string, string> = {
   background: "Background",
 };
 
-export function sectionLabel(definition: PublicDefinition | null, section: string): string {
+export function sectionLabel(
+  definition: PublicDefinition | null,
+  section: string,
+  pools: Record<string, PoolValue> = {},
+): string {
   // Skill totals are shared together with the attributes, so the name says both.
   if (section === "attributes" && skillsOf(definition).length) return "Attributes and skills";
   if (!section.startsWith("pool:")) return SECTION_LABELS[section] ?? section;
-  return definition?.pools.find((pool) => `pool:${pool.id}` === section)?.label ?? section.slice(5);
+  const id = section.slice(5);
+  return definition?.pools.find((pool) => pool.id === id)?.label ?? pools[id]?.label ?? id;
 }

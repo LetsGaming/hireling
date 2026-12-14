@@ -18,54 +18,72 @@ const { character, label, level = 3, open = false } = defineProps<{
 }>();
 const store = useSession();
 
-const attributes = computed(() =>
-  (store.definition?.attributes ?? []).flatMap((a) => {
-    const value = character.attributes?.[a.id];
-    return value === undefined ? [] : [{ ...a, value }];
+interface Row {
+  key: string;
+  label: string;
+  value?: string | number | undefined;
+  rule?: string | undefined;
+  text?: string | undefined;
+}
+
+const scores = (
+  known: { id: string; label: string; ruleEntry?: string }[],
+  held: Record<string, number> | undefined,
+  kind: "attribute" | "skill",
+): Row[] => [
+  ...known.flatMap(({ id, label, ruleEntry }) => {
+    const value = held?.[id];
+    return value === undefined ? [] : [{ key: id, label, value, rule: ruleEntry }];
   }),
+  ...(character.own ?? []).filter((e) => e.kind === kind).map(({ id, label, value }) => ({ key: id, label, value })),
+];
+
+/** What is looked up most during play comes first. */
+const groups = computed(() =>
+  [
+    {
+      title: "Attributes",
+      rows: scores(store.definition?.attributes ?? [], character.attributes, "attribute"),
+    },
+    { title: "Skills", rows: scores(skillsOf(store.definition), character.skills, "skill") },
+    {
+      title: "Abilities",
+      rows: (character.abilities ?? []).map(
+        (a): Row => ({ key: a.id, label: a.label, rule: entryOf(store.definition?.abilities, a.id), text: a.text }),
+      ),
+    },
+    {
+      title: "Items",
+      rows: (character.items ?? []).map(
+        (item, index): Row => ({
+          key: `${index} ${item.label}`,
+          label: item.label,
+          rule: entryOf(store.definition?.items, item.id),
+          value: item.note,
+        }),
+      ),
+    },
+  ].filter((group) => group.rows.length),
 );
-const skills = computed(() =>
-  skillsOf(store.definition).flatMap((skill) => {
-    const value = character.skills?.[skill.id];
-    return value === undefined ? [] : [{ ...skill, value }];
-  }),
-);
-const abilities = computed(() =>
-  (character.abilities ?? []).map((a) => ({ ...a, rule: entryOf(store.definition?.abilities, a.id) })),
-);
-const items = computed(() =>
-  (character.items ?? []).map((item) => ({ ...item, rule: entryOf(store.definition?.items, item.id) })),
-);
-/** The card's words that the system explains; the others say nothing more than the card does. */
-const keywords = computed(() =>
-  (store.definition?.cardFields ?? [])
-    .filter((field) => field.kind === "list")
-    .flatMap((field) => [character.fields[field.id] ?? []].flat())
-    .flatMap((word) => {
-      const rule = entryOf(store.definition?.keywords, word);
-      const label = store.definition?.keywords?.find((k) => k.id === word || k.label === word)?.label;
-      return rule === undefined || label === undefined ? [] : [{ label, rule }];
-    }),
-);
+
 const portrait = computed(() => ownPicture(character.portrait));
 const facts = computed(() =>
   (store.definition?.cardFields ?? []).flatMap((field) => {
     const value = field.kind === "text" || field.kind === "list" ? character.fields[field.id] : undefined;
-    const text = value === undefined ? "" : [value].flat().join(", ");
-    return text ? [{ id: field.id, label: field.label, text }] : [];
+    const words = (value === undefined ? [] : [value].flat()).filter(Boolean).map((word) => ({
+      word,
+      /** Only a word the system explains leads anywhere. */
+      rule: field.kind === "list" ? entryOf(store.definition?.keywords, word) : undefined,
+    }));
+    return words.length ? [{ id: field.id, label: field.label, words }] : [];
   }),
 );
 const introLabel = computed(
   () => store.definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction",
 );
+const card = computed(() => Boolean(portrait.value) || facts.value.length > 0);
 const any = computed(
-  () =>
-    Boolean(portrait.value || character.intro) ||
-    facts.value.length > 0 ||
-    skills.value.length > 0 ||
-    keywords.value.length > 0 ||
-    attributes.value.length > 0 ||
-    Boolean(character.abilities?.length || character.items?.length || character.background?.length),
+  () => groups.value.length > 0 || card.value || Boolean(character.intro || character.background?.length),
 );
 </script>
 
@@ -74,28 +92,87 @@ const any = computed(
     :is="open ? 'div' : 'details'"
     v-if="any"
     class="details"
+    :class="{ open }"
   >
     <summary v-if="!open">
       {{ label }}
     </summary>
-    <img
-      v-if="portrait"
-      class="portrait"
-      :src="portrait"
-      :alt="`Portrait of ${character.name}`"
+    <template
+      v-for="group in groups"
+      :key="group.title"
     >
-    <dl
-      v-if="facts.length"
-      class="attributes"
-    >
-      <div
-        v-for="fact in facts"
-        :key="fact.id"
+      <component :is="`h${level}`">
+        {{ group.title }}
+      </component>
+      <ul>
+        <li
+          v-for="row in group.rows"
+          :key="row.key"
+          class="sheet-line"
+        >
+          <component
+            :is="row.rule ? RouterLink : 'div'"
+            class="sheet-row"
+            v-bind="row.rule ? { to: rulePath(row.rule) } : {}"
+          >
+            <span class="sheet-row-name">{{ row.label }}</span>
+            <span class="sheet-row-value">{{ row.value }}<AppIcon
+              v-if="row.rule"
+              name="go"
+              :size="14"
+            /></span>
+          </component>
+          <p
+            v-if="row.text"
+            class="written"
+          >
+            {{ row.text }}
+          </p>
+        </li>
+      </ul>
+    </template>
+    <template v-if="card">
+      <component :is="`h${level}`">
+        Card
+      </component>
+      <img
+        v-if="portrait"
+        class="portrait"
+        :src="portrait"
+        :alt="`Portrait of ${character.name}`"
       >
-        <dt>{{ fact.label }}</dt>
-        <dd>{{ fact.text }}</dd>
-      </div>
-    </dl>
+      <dl
+        v-if="facts.length"
+        class="card-facts"
+      >
+        <div
+          v-for="fact in facts"
+          :key="fact.id"
+          class="sheet-line"
+        >
+          <dt>{{ fact.label }}</dt>
+          <dd>
+            <span
+              v-for="item in fact.words"
+              :key="item.word"
+              class="card-word"
+            >
+              <RouterLink
+                v-if="item.rule"
+                class="rule-link"
+                :to="rulePath(item.rule)"
+              >
+                {{ item.word }}<AppIcon
+                  name="go"
+                  :size="14"
+                />
+              </RouterLink>
+              <template v-else>{{ item.word }}</template>
+            </span>
+          </dd>
+        </div>
+      </dl>
+    </template>
     <template v-if="character.intro">
       <component :is="`h${level}`">
         {{ introLabel }}
@@ -103,132 +180,6 @@ const any = computed(
       <p class="written">
         {{ character.intro }}
       </p>
-    </template>
-    <dl
-      v-if="attributes.length"
-      class="attributes"
-    >
-      <div
-        v-for="item in attributes"
-        :key="item.id"
-      >
-        <dt>
-          <RouterLink
-            v-if="item.ruleEntry"
-            class="rule-link"
-            :to="rulePath(item.ruleEntry)"
-          >
-            {{ item.label }}<AppIcon
-              name="go"
-              :size="14"
-            />
-          </RouterLink>
-          <template v-else>
-            {{ item.label }}
-          </template>
-        </dt>
-        <dd>{{ item.value }}</dd>
-      </div>
-    </dl>
-    <template v-if="skills.length">
-      <component :is="`h${level}`">
-        Skills
-      </component>
-      <dl class="attributes">
-        <div
-          v-for="item in skills"
-          :key="item.id"
-        >
-          <dt>
-            <RouterLink
-              v-if="item.ruleEntry"
-              class="rule-link"
-              :to="rulePath(item.ruleEntry)"
-            >
-              {{ item.label }}<AppIcon
-                name="go"
-                :size="14"
-              />
-            </RouterLink>
-            <template v-else>
-              {{ item.label }}
-            </template>
-          </dt>
-          <dd>{{ item.value }}</dd>
-        </div>
-      </dl>
-    </template>
-    <template v-if="abilities.length">
-      <component :is="`h${level}`">
-        Abilities
-      </component>
-      <ul>
-        <li
-          v-for="ability in abilities"
-          :key="ability.id"
-        >
-          <RouterLink
-            v-if="ability.rule"
-            class="rule-link"
-            :to="rulePath(ability.rule)"
-          >
-            <b>{{ ability.label }}</b><AppIcon
-              name="go"
-              :size="14"
-            />
-          </RouterLink>
-          <b v-else>{{ ability.label }}</b>
-          <p v-if="ability.text">
-            {{ ability.text }}
-          </p>
-        </li>
-      </ul>
-    </template>
-    <template v-if="items.length">
-      <component :is="`h${level}`">
-        Items
-      </component>
-      <ul>
-        <li
-          v-for="(item, index) in items"
-          :key="index"
-        >
-          <RouterLink
-            v-if="item.rule"
-            class="rule-link"
-            :to="rulePath(item.rule)"
-          >
-            {{ item.label }}<AppIcon
-              name="go"
-              :size="14"
-            />
-          </RouterLink>
-          <template v-else>
-            {{ item.label }}
-          </template>
-        </li>
-      </ul>
-    </template>
-    <template v-if="keywords.length">
-      <component :is="`h${level}`">
-        Keywords
-      </component>
-      <ul>
-        <li
-          v-for="word in keywords"
-          :key="word.label"
-        >
-          <RouterLink
-            class="rule-link"
-            :to="rulePath(word.rule)"
-          >
-            {{ word.label }}<AppIcon
-              name="go"
-              :size="14"
-            />
-          </RouterLink>
-        </li>
-      </ul>
     </template>
     <template v-if="character.background?.length">
       <component :is="`h${level}`">
@@ -255,18 +206,81 @@ const any = computed(
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.details.open {
+  padding-top: var(--space-3);
+}
 .details summary {
   display: list-item;
   min-height: 3rem;
   padding: var(--space-3) 0;
   cursor: pointer;
 }
-.details :is(h3, h4) {
-  margin: var(--space-3) 0 var(--space-1);
-  font-size: 1.1875rem;
+.details :is(h2, h3, h4) {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: 1.25rem;
+}
+.details.open > :is(h2, h3, h4):first-child {
+  margin-top: 0;
 }
 .written {
   white-space: pre-line;
+}
+.sheet-line {
+  border-bottom: 1px solid var(--rule);
+}
+.sheet-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  min-height: 3.75rem;
+  padding: var(--space-2) 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.sheet-row-name {
+  font-size: 1.1875rem;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.sheet-row-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--soot);
+  text-align: right;
+}
+.sheet-line > .written {
+  padding-bottom: var(--space-2);
+}
+.card-facts {
+  margin: 0;
+}
+.card-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 3rem;
+}
+.card-facts dt {
+  color: var(--soot);
+}
+.card-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin: 0 0 0 auto;
+}
+.card-word:not(:last-child)::after {
+  content: ",";
 }
 .rule-link {
   display: inline-flex;
@@ -275,26 +289,5 @@ const any = computed(
   min-height: 3rem;
   min-width: 3rem;
   color: var(--ink);
-}
-.attributes dt,
-.attributes dd {
-  align-self: center;
-}
-.attributes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: 0;
-}
-.attributes div {
-  display: flex;
-  gap: var(--space-2);
-}
-.attributes dt {
-  color: var(--soot);
-}
-.attributes dd {
-  margin: 0;
-  font-weight: 700;
 }
 </style>

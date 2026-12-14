@@ -223,3 +223,11 @@ test("a sheet holds what the book does not name: own scores, own pools, notes on
   expect(mine().skills).not.toHaveProperty("climb");
   expect(refusal(osk, { type: "own.add", character: "wren", kind: "attribute", label: "x", value: 1 }, state)).toBe("not-allowed");
 });
+
+test("an own pool's maximum can be changed like any other", () => {
+  const state = newGame();
+  run(state, wren, { type: "pool.add", character: "wren", label: "Luck", max: 2 });
+  const pool = Object.keys(view(state, wren).characters[0]?.pools ?? {}).at(-1) as string;
+  run(state, wren, { type: "pool.max", character: "wren", pool, max: 4 });
+  expect(view(state, wren).characters[0]?.pools[pool]).toEqual({ value: 2, max: 4, label: "Luck" });
+});

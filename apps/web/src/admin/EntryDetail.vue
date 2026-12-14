@@ -321,9 +321,6 @@ defineExpose({
   flex-direction: column;
   gap: var(--space-2);
 }
-.field-problem {
-  font-weight: 700;
-}
 .detail-entry [aria-invalid="true"] {
   border-color: var(--ink);
   border-style: dashed;

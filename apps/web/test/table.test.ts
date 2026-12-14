@@ -722,7 +722,7 @@ describe("what was written on the sheet", () => {
     const { app } = await open("/character");
     await arrive(view);
     const details = app.get(".details").text();
-    for (const part of ["Calling", "Lamp Warden", "Warden, Lamplit", "Rows at night.", "Rowing", "Owes a token."]) {
+    for (const part of ["Calling", "Lamp Warden", "Warden", "Lamplit", "Rows at night.", "Rowing", "Owes a token."]) {
       expect(details).toContain(part);
     }
     expect(app.get(".details img").attributes("src")).toBe("/api/table/portraits/p1");
@@ -1415,5 +1415,205 @@ describe("looking up a rule", () => {
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/rules/ferry-sense");
     expect(app.find(".over .slip").exists()).toBe(false);
+  });
+});
+
+describe("choosing a character without a name", () => {
+  const free = lobby({
+    mine: null,
+    characters: [
+      { id: "wren", name: "Wren Aldous", fields: {}, heldBy: null, pin: false },
+      { id: "osk", name: "Osk Ferrow", fields: {}, heldBy: null, pin: true },
+    ],
+  });
+
+  test("moves to the name field and says there what is missing", async () => {
+    replies["GET /api/table"] = { body: free };
+    const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    const { app } = await open("/claim");
+    await app.get("input[type=radio]").setValue(true);
+    await button(app, "Play Wren Aldous").trigger("click");
+    await flushPromises();
+    const name = app.get<HTMLInputElement>("input[name=player]");
+    expect(document.activeElement).toBe(name.element);
+    expect(scrolled.mock.contexts).toContain(name.element);
+    expect(name.attributes("aria-invalid")).toBe("true");
+    expect(app.get(`#${name.attributes("aria-describedby")}`).text()).toBe("Enter your name.");
+    await name.setValue("Ana");
+    expect(app.find(".field-problem").exists()).toBe(false);
+    scrolled.mockRestore();
+  });
+
+  test("docks a new character until one is picked, and names a locked one", async () => {
+    replies["GET /api/table"] = { body: free };
+    const { app, router } = await open("/claim");
+    expect(app.text()).toContain("PIN needed");
+    await app.get("input[type=radio]").setValue(true);
+    expect(app.get(".dock").text()).not.toContain("New blank character");
+    await router.push("/claim?step=new");
+    await router.push("/claim");
+    await flushPromises();
+  });
+
+  test("shows the PIN on request", async () => {
+    replies["GET /api/table"] = { body: free };
+    const { app } = await open("/claim?step=new");
+    expect(app.find("input[type=password]").exists()).toBe(true);
+    await app.get(".pin-field input[type=checkbox]").setValue(true);
+    expect(app.find("input[type=password]").exists()).toBe(false);
+  });
+});
+
+describe("a picture off a phone", () => {
+  test("is made smaller before it is sent", async () => {
+    const drawImage = vi.fn();
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 4000, height: 3000, close: () => undefined }));
+    const context = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage, fillRect: () => undefined } as unknown as CanvasRenderingContext2D);
+    const blob = vi
+      .spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementation((done, type) => done(new Blob(["small"], { type: type ?? "" })));
+    const { tableApi } = await import("../src/table/api.ts");
+    const sent = vi.spyOn(tableApi, "portrait").mockResolvedValue(undefined);
+    const { app } = await open("/edit");
+    await arrive(playerView());
+    const input = app.get<HTMLInputElement>("input[type=file]");
+    const large = new File([new Uint8Array(3 * 1024 * 1024)], "photo.png", { type: "image/png" });
+    Object.defineProperty(input.element, "files", { value: [large] });
+    await input.trigger("change");
+    await flushPromises();
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1024, 768);
+    expect(sent.mock.calls[0]?.[1]).toMatchObject({ type: "image/jpeg", size: 5 });
+    expect(app.text()).toContain("Picture saved.");
+    context.mockRestore();
+    blob.mockRestore();
+  });
+});
+
+describe("what the book does not name", () => {
+  const ack = async (at: number) => {
+    socket().receive({ type: "ack", id: commands()[at]?.id, positions: [at + 1] });
+    await flushPromises();
+  };
+  const written = (): SessionView => {
+    const view = sheet();
+    const wren = view.characters[0] as SessionView["characters"][number];
+    wren.skills = { rowing: 2 };
+    wren.own = [
+      { id: "own-1", kind: "attribute", label: "Luck", value: 4 },
+      { id: "own-2", kind: "skill", label: "Whistling", value: 1 },
+    ];
+    wren.items = [{ label: "Lantern oil", note: "3" }];
+    wren.abilities = [{ id: "vow", label: "Lamplight Vow", text: "Helps a companion nearby." }];
+    wren.pools["own-3"] = { value: 1, max: 4, label: "Favours" };
+    return view;
+  };
+
+  test("is added, changed and removed on the steps", async () => {
+    const { app, router } = await open("/edit?step=attributes");
+    await arrive(written());
+    await app.get("[data-value=own-1] input").setValue("5");
+    await app.get("[data-value=own-1] button").trigger("click");
+    await app.get("[data-add=own-attribute] input").setValue("Grit");
+    await app.get("[data-add=own-attribute]").trigger("submit");
+    await router.push("/edit?step=skills");
+    await flushPromises();
+    await app.get("[data-value=rowing] button").trigger("click");
+    await router.push("/edit?step=abilities");
+    await flushPromises();
+    await app.get("[data-add=ability] input").setValue("Night Eyes");
+    await app.get("[data-add=ability] textarea").setValue("Sees in the dark.");
+    await app.get("[data-add=ability]").trigger("submit");
+    await router.push("/edit?step=items");
+    await flushPromises();
+    expect(app.text()).toContain("3");
+    await app.get("[data-add=item] input").setValue("Rope");
+    await app.get("[data-add=item] input[inputmode=numeric]").setValue("2");
+    await app.get("[data-add=item]").trigger("submit");
+    await router.push("/edit?step=pools");
+    await flushPromises();
+    await button(app, "Remove Favours").trigger("click");
+    const [name, max] = app.findAll("[data-add=pool] input");
+    await name?.setValue("Omens");
+    await max?.setValue("3");
+    await app.get("[data-add=pool]").trigger("submit");
+    for (let at = 0; at < 8; at++) await ack(at);
+    const own = { character: "wren" };
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "own.set", ...own, id: "own-1", value: 5 },
+      { type: "own.set", ...own, id: "own-1", value: null },
+      { type: "own.add", ...own, kind: "attribute", label: "Grit", value: 0 },
+      { type: "skill.set", ...own, skill: "rowing", value: null },
+      { type: "entry.add", ...own, kind: "ability", label: "Night Eyes", note: "Sees in the dark." },
+      { type: "entry.add", ...own, kind: "item", label: "Rope", note: "2" },
+      { type: "pool.remove", ...own, pool: "own-3" },
+      { type: "pool.add", ...own, label: "Omens", max: 3 },
+    ]);
+  });
+
+  test("is read on the sheet with its notes", async () => {
+    const { app, router } = await open("/character");
+    await arrive(written());
+    const details = app.get(".details").text();
+    for (const part of ["Luck4", "Whistling1", "Lantern oil3", "Helps a companion nearby."]) {
+      expect(details).toContain(part);
+    }
+    await router.push("/play");
+    await flushPromises();
+    expect(app.findAll(".pool-name").map((n) => n.text())).toContain("Favours");
+  });
+
+  test("has its pools on the party and GM screens", async () => {
+    const { app, router } = await open("/party");
+    const view = written();
+    const osk = view.characters[1] as SessionView["characters"][number];
+    osk.pools["own-4"] = { value: 2, max: 2, label: "Debts" };
+    await arrive(view);
+    expect(app.get(".mate-pools").text()).toContain("Debts 2 of 2 held");
+    await router.push("/share");
+    await flushPromises();
+    expect(app.text()).toContain("Favours");
+  });
+});
+
+describe("text not yet added", () => {
+  test("stays a draft while a rule is read, and is added on the next step", async () => {
+    replies["GET /api/table/rules/boat-hook"] = { status: 404, body: { error: "not-found" } };
+    const { app, router } = await open("/edit?step=items");
+    await arrive(sheet());
+    await app.get("[data-add=item] input").setValue("Ro");
+    await app.get("input[type=search]").setValue("boat");
+    await app.get(".read-rule").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/rules/boat-hook");
+    expect(commands()).toEqual([]);
+    router.back();
+    await flushPromises();
+    expect(app.get<HTMLInputElement>("[data-add=item] input").element.value).toBe("Ro");
+    expect(app.get<HTMLInputElement>("input[type=search]").element.value).toBe("boat");
+    await button(app, "Next: Pools").trigger("click");
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "entry.add", character: "wren", kind: "item", label: "Ro" },
+    ]);
+  });
+});
+
+describe("leaving the steps", () => {
+  test("goes back to where they were opened from and says the sheet is saved", async () => {
+    const { app, router } = await open("/character");
+    await arrive(sheet());
+    await router.push("/edit?from=character&step=pools");
+    await flushPromises();
+    await button(app, "Finish").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/character");
+    expect(app.get(".dock").text()).toContain("Sheet saved.");
+    await router.push("/edit?from=character");
+    await flushPromises();
+    await button(app, "Back").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/character");
   });
 });

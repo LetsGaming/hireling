@@ -35,7 +35,12 @@ function view(seat: "player" | "gm"): SessionView {
         abilities: [{ id: "a", label: "Lamplight Vow", text: WORDS }],
         background: [{ heading: "Secrets", text: WORDS }],
         sharing: seat === "player" ? { "pool:vigour": "party" } : {},
-        items: [{ label: "Brass lamp with a shutter that sticks in wet weather" }],
+        items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }],
+        skills: { rowing: 2 },
+        own: [
+          { id: "own-1", kind: "attribute", label: "Standing with the ferry families", value: 2 },
+          { id: "own-2", kind: "skill", label: "Whistling", value: 1 },
+        ],
       },
       { ...osk, abilities: [{ id: "a", label: "Ferry Sense" }] },
     ],

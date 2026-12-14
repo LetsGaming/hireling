@@ -311,14 +311,9 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "pool-max-set": {
       const pools = own(state.characters, event.character)?.data.pools;
       if (!pools) break;
-      const value = own(pools, event.pool)?.value ?? 0;
-      // Defining a key that came from outside must not reach the object's prototype.
-      Object.defineProperty(pools, event.pool, {
-        value: { value: Math.min(value, event.max), max: event.max },
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
+      const held = own(pools, event.pool);
+      const value = Math.min(held?.value ?? 0, event.max);
+      define(pools, event.pool, { value, max: event.max, ...(held?.label !== undefined ? { label: held.label } : {}) });
       break;
     }
     case "character-renamed": {

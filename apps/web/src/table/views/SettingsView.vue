@@ -116,17 +116,15 @@ async function setPin() {
         <input
           v-model="current"
           type="password"
-          inputmode="numeric"
           maxlength="20"
           autocomplete="current-password"
         >
       </label>
       <label class="field">
-        New PIN, {{ PIN_LENGTH }} digits or more
+        New PIN, {{ PIN_LENGTH }} characters or more
         <input
           v-model="pin"
           type="password"
-          inputmode="numeric"
           maxlength="20"
           autocomplete="new-password"
         >
@@ -136,7 +134,6 @@ async function setPin() {
         <input
           v-model="again"
           type="password"
-          inputmode="numeric"
           maxlength="20"
           autocomplete="new-password"
         >

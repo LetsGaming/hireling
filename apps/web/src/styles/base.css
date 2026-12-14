@@ -201,6 +201,13 @@ input::file-selector-button {
   min-width: 0;
   font-weight: 500;
 }
+.field-problem {
+  font-weight: 700;
+}
+input[aria-invalid="true"] {
+  border-color: var(--wound);
+  border-style: dashed;
+}
 .hint {
   color: var(--soot);
   font-weight: 400;

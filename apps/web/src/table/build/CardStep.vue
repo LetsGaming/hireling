@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { CharacterView, Command } from "@hireling/shared";
-import { computed, onBeforeUnmount, reactive } from "vue";
+import { computed } from "vue";
 import { useSession } from "../session";
 import ListField from "./ListField.vue";
 import PortraitField from "./PortraitField.vue";
 import SavedField from "./SavedField.vue";
+import { useDraft, useStepCommit } from "./drafts";
 import { mirror } from "./mirror";
 
 /** Name, card, portrait, introduction and background of one character. */
@@ -31,7 +32,8 @@ const setIntro = (text: string) => send({ type: "character.intro", character: ch
 
 /** Absent when this viewer may not see it; a list sent from here would then wipe it. */
 const sections = mirror(() => character.background ?? []);
-const fresh = reactive({ heading: "", text: "" });
+const heading = useDraft(`${character.id} heading`);
+const text = useDraft(`${character.id} text`);
 
 function write(next: { heading: string; text: string }[]): boolean {
   if (!send({ type: "character.background", character: character.id, sections: next }, HEADING)) return false;
@@ -42,12 +44,12 @@ const change = (index: number, part: "heading" | "text", value: string) =>
   write(sections.value.map((section, i) => (i === index ? { ...section, [part]: value } : section)));
 
 function add() {
-  const heading = fresh.heading.trim();
-  const text = fresh.text.trim();
-  if (!heading && !text) return;
-  if (write([...sections.value, { heading: heading || HEADING, text }])) fresh.heading = fresh.text = "";
+  const title = heading.value.trim();
+  const body = text.value.trim();
+  if (!title && !body) return;
+  if (write([...sections.value, { heading: title || HEADING, text: body }])) heading.value = text.value = "";
 }
-onBeforeUnmount(add);
+useStepCommit(add);
 </script>
 
 <template>
@@ -65,6 +67,7 @@ onBeforeUnmount(add);
     >
       <ListField
         v-if="field.kind === 'list'"
+        :id="`${character.id} ${field.id}`"
         :label="field.label"
         :values="[character.fields[field.id] ?? []].flat()"
         :suggestions="suggestions"
@@ -140,14 +143,14 @@ onBeforeUnmount(add);
         <label class="field">
           New heading
           <input
-            v-model="fresh.heading"
+            v-model="heading"
             maxlength="120"
           >
         </label>
         <label class="field">
           New text
           <textarea
-            v-model="fresh.text"
+            v-model="text"
             rows="4"
             :maxlength="MAX_TEXT"
           />
@@ -155,7 +158,7 @@ onBeforeUnmount(add);
         <button
           type="submit"
           class="btn line"
-          :disabled="!(fresh.heading.trim() || fresh.text.trim())"
+          :disabled="!(heading.trim() || text.trim())"
         >
           Add section
         </button>

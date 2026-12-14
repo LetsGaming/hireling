@@ -95,6 +95,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     failed: [] as FailedItem[],
     last: null as LastChange | null,
     notice: "",
+    /** Said once everything on its way has arrived. */
+    closing: "",
     /** Something was revealed that has not been opened yet. */
     unread: false,
     reading: false,
@@ -222,6 +224,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       failed: [],
       last: null,
       notice: "",
+      closing: "",
       unread: false,
       reading: false,
       reminding: false,
@@ -339,6 +342,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         };
       } else state.last = null;
     }
+    if (!state.queue.length && state.closing) {
+      state.notice = state.closing;
+      state.closing = "";
+    }
     delivered(id, true);
     persist();
     pump();
@@ -346,6 +353,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   function fail(item: Item, reason: string): void {
     take(item.id);
+    state.closing = "";
     state.failed.push({ ...item, reason });
   }
 
@@ -383,6 +391,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     const extra = { ...(offline ? { offline } : {}), ...(spends ? { spends } : {}) };
     state.queue.push({ id, command, action: action ?? id, ...label, ...extra });
     state.notice = "";
+    state.closing = "";
     persist();
     pump();
     return true;
@@ -528,6 +537,12 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     sendAll(commands: Command[], label: Label): void {
       const action = newId();
       for (const command of commands) enqueue(command, label, action);
+    },
+
+    /** Says something in the strip, after the changes still on their way. */
+    say(message: string): void {
+      if (state.queue.length) state.closing = message;
+      else state.notice = message;
     },
 
     undo(): void {

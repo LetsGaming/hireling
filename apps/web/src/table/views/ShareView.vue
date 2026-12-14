@@ -6,7 +6,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import AudiencePicker from "../AudiencePicker.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
-import { audienceName, people, sectionLabel } from "../sheet";
+import { audienceName, people, poolItems, sectionLabel } from "../sheet";
 
 const store = useSession();
 const mine = computed(() => store.view?.characters.find((c) => c.mine));
@@ -21,12 +21,10 @@ const sections = computed(() => {
     "abilities",
     "items",
     "background",
-    ...definition.pools
-      .filter((pool) => pool.scope === "entity" && Object.hasOwn(mine.value?.pools ?? {}, pool.id))
-      .map((pool) => `pool:${pool.id}`),
+    ...poolItems(definition, mine.value.pools, { scopes: ["entity"] }).map((pool) => `pool:${pool.id}`),
   ].map((id) => ({
     id,
-    label: sectionLabel(definition, id),
+    label: sectionLabel(definition, id, mine.value?.pools),
     // The introduction is public until its owner hides it.
     audience: mine.value?.sharing?.[id] ?? (id === "intro" ? "party" : "owner"),
   }));

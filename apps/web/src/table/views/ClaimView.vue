@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { Lobby, PublicDefinition } from "@hireling/shared";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
 import CharacterCard from "../CharacterCard.vue";
+import NameField from "../NameField.vue";
+import PinField from "../PinField.vue";
 import { type Claim, reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
 import { resetSession } from "../session";
@@ -24,6 +26,19 @@ const problem = ref("");
 const busy = ref(false);
 const pin = ref("");
 const name = ref("");
+/** What is wrong with one field. It is said beside that field, which may be far above the button. */
+const wrong = ref<{ field: "player" | "name" | "pin"; text: string } | null>(null);
+const content = useTemplateRef<HTMLElement>("content");
+const problemOf = (field: "player" | "name" | "pin") => (wrong.value?.field === field ? wrong.value.text : undefined);
+
+async function refuse(field: "player" | "name" | "pin", text: string) {
+  wrong.value = { field, text };
+  await nextTick();
+  const input = content.value?.querySelector<HTMLElement>(`[data-field="${field}"]`);
+  input?.focus({ preventScroll: true });
+  input?.scrollIntoView({ block: "center" });
+}
+watch([player, name, pin], () => (wrong.value = null));
 
 /** "list", "new", "pin" or "takeover", from the address so that Back works. */
 const step = computed(() => (typeof route.query["step"] === "string" ? route.query["step"] : "list"));
@@ -41,13 +56,26 @@ async function load() {
 onMounted(load);
 watch(step, () => {
   problem.value = "";
+  wrong.value = null;
   pin.value = "";
 });
-watch(picked, () => (pin.value = ""));
+watch(picked, async () => {
+  pin.value = "";
+  wrong.value = null;
+  await nextTick();
+  // A PIN field that opens under the dock is not seen.
+  content.value?.querySelector(".claim-pin")?.scrollIntoView({ block: "nearest" });
+});
 
 const SHORT_PIN = "A PIN has 6 characters or more.";
 /** Nobody holds it and no PIN locks it, so whoever takes it may set one. */
 const unclaimed = (item: Lobby["characters"][number]) => !item.mine && !item.heldBy && !item.pin;
+
+const stateOf = (item: Lobby["characters"][number]) => {
+  if (item.mine) return "On this phone";
+  if (item.heldBy) return `Taken by ${item.heldBy}`;
+  return item.pin ? "PIN needed" : "Free";
+};
 
 const chosen = computed(() => {
   if (picked.value === NEW) return "Create a character";
@@ -59,10 +87,7 @@ const chosen = computed(() => {
 });
 
 async function claim(what: Omit<Claim, "playerName">) {
-  if (!player.value.trim()) {
-    problem.value = "Enter your name.";
-    return;
-  }
+  if (!player.value.trim()) return refuse("player", "Enter your name.");
   busy.value = true;
   problem.value = "";
   try {
@@ -77,7 +102,7 @@ async function claim(what: Omit<Claim, "playerName">) {
       await load();
     } else if (reasonOf(error) === "invalid" && what.pin && what.character) {
       // The list cannot tell a character nobody has played from one that was left without a PIN.
-      problem.value = "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.";
+      void refuse("pin", "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.");
     } else problem.value = words(error);
   } finally {
     busy.value = false;
@@ -91,13 +116,14 @@ async function choose() {
   if (!found) return (problem.value = "Pick a character first.");
   if (found.mine) return router.push("/play");
   if (found.heldBy) return router.push({ query: { step: "takeover", c: found.id } });
-  if (pin.value && pin.value.length < 6) return (problem.value = SHORT_PIN);
+  if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
   return claim({ character: found.id, ...(pin.value ? { pin: pin.value } : {}) });
 }
 
 function create() {
-  if (!name.value.trim()) return (problem.value = "Give the character a name.");
-  if (pin.value && pin.value.length < 6) return (problem.value = SHORT_PIN);
+  if (!player.value.trim()) return refuse("player", "Enter your name.");
+  if (!name.value.trim()) return refuse("name", "Give the character a name.");
+  if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
   return claim({
     // Maximums are set on the sheet's own steps, which follow.
     newCharacter: { name: name.value.trim(), pools: {} },
@@ -109,7 +135,7 @@ const takeOver = () =>
   claim(subject.value === GM ? { gm: true, takeOver: true } : { character: subject.value, takeOver: true });
 
 function withPin() {
-  if (!pin.value) return (problem.value = "Enter the PIN.");
+  if (!pin.value) return refuse("pin", "Enter the PIN.");
   return claim({ character: subject.value, pin: pin.value, takeOver: true });
 }
 
@@ -149,7 +175,10 @@ const subtitle = computed(() => {
       </RouterLink>
     </template>
 
-    <div class="claim">
+    <div
+      ref="content"
+      class="claim"
+    >
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
         <button
@@ -169,15 +198,13 @@ const subtitle = computed(() => {
       </p>
 
       <template v-else-if="lobby && step === 'list'">
-        <label class="field">
-          Your name
-          <input
-            v-model="player"
-            name="player"
-            maxlength="60"
-            autocomplete="nickname"
-          >
-        </label>
+        <NameField
+          v-model="player"
+          label="Your name"
+          field="player"
+          autocomplete="nickname"
+          :problem="problemOf('player')"
+        />
         <fieldset class="choices">
           <legend class="sr">
             Who are you playing?
@@ -193,27 +220,22 @@ const subtitle = computed(() => {
                 :definition="definition"
                 :intro="item.intro"
                 :portrait="item.portrait"
-                :state="item.mine ? 'On this phone' : item.heldBy ? `Taken by ${item.heldBy}` : 'Free'"
+                :state="stateOf(item)"
                 :icon="item.mine ? 'ok' : item.heldBy || item.pin ? 'lock' : 'dot'"
                 :held="!item.mine && item.heldBy !== null"
                 :selectable="item.mine || !item.pin"
                 :checked="picked === item.id"
                 @pick="picked = item.id"
               />
-              <label
+              <PinField
                 v-if="picked === item.id && unclaimed(item)"
-                class="field claim-pin"
-              >
-                PIN, if you want one
-                <input
-                  v-model="pin"
-                  type="password"
-                  inputmode="numeric"
-                  maxlength="20"
-                  autocomplete="new-password"
-                >
-                <span class="hint">6 digits or more. It keeps others from reading the private parts.</span>
-              </label>
+                v-model="pin"
+                class="claim-pin"
+                label="PIN, if you want one"
+                hint="6 characters or more. It keeps others from reading the private parts."
+                autocomplete="new-password"
+                :problem="problemOf('pin')"
+              />
               <RouterLink
                 v-if="item.pin && !item.mine"
                 class="link"
@@ -263,32 +285,26 @@ const subtitle = computed(() => {
         novalidate
         @submit.prevent="create"
       >
-        <label class="field">
-          Your name
-          <input
-            v-model="player"
-            maxlength="60"
-            autocomplete="nickname"
-          >
-        </label>
-        <label class="field">
-          Character name
-          <input
-            v-model="name"
-            maxlength="60"
-          >
-        </label>
-        <label class="field">
-          PIN, if you want one
-          <input
-            v-model="pin"
-            type="password"
-            inputmode="numeric"
-            maxlength="20"
-            autocomplete="new-password"
-          >
-          <span class="hint">6 digits or more. It keeps others from taking the character.</span>
-        </label>
+        <NameField
+          v-model="player"
+          label="Your name"
+          field="player"
+          autocomplete="nickname"
+          :problem="problemOf('player')"
+        />
+        <NameField
+          v-model="name"
+          label="Character name"
+          field="name"
+          :problem="problemOf('name')"
+        />
+        <PinField
+          v-model="pin"
+          label="PIN, if you want one"
+          hint="6 characters or more. It keeps others from taking the character."
+          autocomplete="new-password"
+          :problem="problemOf('pin')"
+        />
         <button
           type="submit"
           class="btn primary"
@@ -305,38 +321,32 @@ const subtitle = computed(() => {
         novalidate
         @submit.prevent="withPin"
       >
-        <label class="field">
-          Your name
-          <input
-            v-model="player"
-            maxlength="60"
-            autocomplete="nickname"
-          >
-        </label>
-        <label class="field">
-          PIN
-          <input
-            v-model="pin"
-            type="password"
-            inputmode="numeric"
-            maxlength="20"
-            autocomplete="current-password"
-          >
-        </label>
+        <NameField
+          v-model="player"
+          label="Your name"
+          field="player"
+          autocomplete="nickname"
+          :problem="problemOf('player')"
+        />
+        <PinField
+          v-model="pin"
+          label="PIN"
+          autocomplete="current-password"
+          :problem="problemOf('pin')"
+        />
         <p class="sub">
           Entering it moves this character to this phone. Without a PIN, ask the admin.
         </p>
       </form>
 
       <template v-else-if="lobby && step === 'takeover'">
-        <label class="field">
-          Your name
-          <input
-            v-model="player"
-            maxlength="60"
-            autocomplete="nickname"
-          >
-        </label>
+        <NameField
+          v-model="player"
+          label="Your name"
+          field="player"
+          autocomplete="nickname"
+          :problem="problemOf('player')"
+        />
         <p>The phone that holds it now is signed out of it.</p>
       </template>
     </div>
@@ -344,10 +354,18 @@ const subtitle = computed(() => {
     <template #dock>
       <ScreenDock v-if="lobby && step !== 'new'">
         <button
-          v-if="step === 'list'"
+          v-if="step === 'list' && !picked"
           type="button"
           class="btn primary"
-          :disabled="busy || !picked"
+          @click="router.push({ query: { step: NEW } })"
+        >
+          <AppIcon name="plus" />New blank character
+        </button>
+        <button
+          v-else-if="step === 'list'"
+          type="button"
+          class="btn primary"
+          :disabled="busy"
           @click="choose"
         >
           {{ chosen }}

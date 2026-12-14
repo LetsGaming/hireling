@@ -56,7 +56,7 @@ const sharing = computed(() => {
     .filter(([section, audience]) => section !== "intro" && audience !== "owner")
     .map(
       ([section, audience]) =>
-        `${sectionLabel(store.definition, section)} with ${audience === "party" ? "the party" : "chosen players"}`,
+        `${sectionLabel(store.definition, section, mine.value?.pools)} with ${audience === "party" ? "the party" : "chosen players"}`,
     );
   return own.length ? `You share ${list(own)}.` : "You share nothing beyond your card.";
 });

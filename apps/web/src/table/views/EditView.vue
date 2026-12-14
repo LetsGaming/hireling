@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, nextTick, provide } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import CardStep from "../build/CardStep.vue";
+import { STEP_COMMITS } from "../build/drafts";
 import EntriesStep from "../build/EntriesStep.vue";
 import PoolsStep from "../build/PoolsStep.vue";
 import ValuesStep from "../build/ValuesStep.vue";
 import TableScreen from "../TableScreen.vue";
 import { focusNextScreen } from "../focus";
 import { useSession } from "../session";
-import { skillsOf } from "../sheet";
 
 const store = useSession();
 const route = useRoute();
@@ -21,32 +21,52 @@ const character = computed(() =>
   store.view?.characters.find((c) => (gm.value ? c.id === route.query["character"] : c.mine)),
 );
 
-/** A step the system has nothing for is left out. */
-const steps = computed(() => {
-  const definition = store.definition;
-  return [
-    { id: "card", label: "Card", used: true },
-    { id: "attributes", label: "Attributes", used: Boolean(definition?.attributes.length) },
-    { id: "skills", label: "Skills", used: skillsOf(definition).length > 0 },
-    { id: "abilities", label: "Abilities", used: true },
-    { id: "items", label: "Items", used: true },
-    { id: "pools", label: "Pools", used: Boolean(definition?.pools.some((p) => p.scope === "entity")) },
-  ].filter((step) => step.used);
+/** Every sheet can hold scores and pools of its own, so no step is ever empty. */
+const steps = [
+  { id: "card", label: "Card" },
+  { id: "attributes", label: "Attributes" },
+  { id: "skills", label: "Skills" },
+  { id: "abilities", label: "Abilities" },
+  { id: "items", label: "Items" },
+  { id: "pools", label: "Pools" },
+] as const;
+const at = computed(() => Math.max(0, steps.findIndex((step) => step.id === route.query["step"])));
+const step = computed(() => steps[at.value] ?? steps[0]);
+const next = computed(() => steps[at.value + 1]);
+/** Where the steps were opened from. */
+const origin = computed(() => {
+  if (gm.value) return { path: "/gm", back: "Back to the table" };
+  return route.query["from"] === "character"
+    ? { path: "/character", back: "Back to skills and gear" }
+    : { path: "/play", back: "Back to sheet" };
 });
-const at = computed(() => Math.max(0, steps.value.findIndex((step) => step.id === route.query["step"])));
-const step = computed(() => steps.value[at.value] ?? { id: "card", label: "Card" });
-const next = computed(() => steps.value[at.value + 1]);
-const sheet = computed(() => (gm.value ? "/gm" : "/play"));
 
-/** Without a step it leads to the sheet. */
+const commits = new Set<() => void>();
+provide(STEP_COMMITS, commits);
+
+function commit() {
+  for (const each of commits) each();
+}
+
+/** Without a step it leads back to where the steps were opened from. */
 function go(id: string | undefined) {
+  commit();
   focusNextScreen(router);
-  void router.push(id ? { query: { ...route.query, step: id } } : sheet.value);
+  void router.push(id ? { query: { ...route.query, step: id } } : origin.value.path);
+}
+
+async function finish() {
+  commit();
+  focusNextScreen(router);
+  await router.push(origin.value.path);
+  // The fields save themselves as the steps go away, which has to come first.
+  await nextTick();
+  if (store.online) store.say("Sheet saved.");
 }
 
 const subtitle = computed(() =>
   character.value
-    ? `${character.value.name}. Step ${at.value + 1} of ${steps.value.length}. Saved as you go.`
+    ? `${character.value.name}. Step ${at.value + 1} of ${steps.length}. Saved as you go.`
     : undefined,
 );
 </script>
@@ -60,12 +80,12 @@ const subtitle = computed(() =>
     <template #back>
       <RouterLink
         class="iconlink"
-        :to="sheet"
+        :to="origin.path"
       >
         <AppIcon
           name="back"
           :size="24"
-        /><span class="sr">{{ gm ? "Back to the table" : "Back to sheet" }}</span>
+        /><span class="sr">{{ origin.back }}</span>
       </RouterLink>
     </template>
 
@@ -151,7 +171,7 @@ const subtitle = computed(() =>
         <button
           type="button"
           class="btn primary"
-          @click="go(next?.id)"
+          @click="next ? go(next.id) : finish()"
         >
           {{ next ? `Next: ${next.label}` : "Finish" }}
         </button>

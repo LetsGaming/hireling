@@ -36,13 +36,16 @@ const character = computed(() => store.view?.characters.find((c) => c.mine));
       :level="2"
       open
     />
-    <p>
+    <template
+      v-if="character"
+      #action
+    >
       <RouterLink
-        class="link"
-        to="/edit"
+        class="btn line"
+        to="/edit?from=character"
       >
         Change the sheet
       </RouterLink>
-    </p>
+    </template>
   </TableScreen>
 </template>

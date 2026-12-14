@@ -216,10 +216,12 @@ export function resolve(
       return [{ type: "entry-removed", character, kind, index, label }];
     }
 
-    case "pool.max":
-      editable(command.character);
-      if (poolScope(command.pool) !== "entity") fail("not-found");
+    case "pool.max": {
+      // A pool of the definition, or one this sheet added for itself.
+      const added = own(editable(command.character).data.pools, command.pool)?.label !== undefined;
+      if (!added && poolScope(command.pool) !== "entity") fail("not-found");
       return [{ type: "pool-max-set", character: command.character, pool: command.pool, max: command.max }];
+    }
 
     case "pool.remove": {
       const pools = editable(command.character).data.pools;

@@ -4,10 +4,10 @@ import { computed, ref } from "vue";
 import { ApiError } from "../../admin/api";
 import { tableApi, words } from "../api";
 import { ownPicture } from "../sheet";
+import { shrink } from "./picture";
 
 const { character, label } = defineProps<{ character: CharacterView; label: string }>();
 
-const MAX_BYTES = 2 * 1024 * 1024;
 const message = ref("");
 const picture = computed(() => ownPicture(character.portrait));
 
@@ -15,10 +15,14 @@ async function upload(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   if (!file) return;
-  if (file.size > MAX_BYTES) return void (message.value = "That picture is larger than 2 MB.");
   message.value = "Sending the picture.";
   try {
-    await tableApi.portrait(character.id, file);
+    const small = await shrink(file).catch(() => null);
+    if (!small) {
+      message.value = "That picture could not be read. Choose a PNG or JPEG.";
+      return;
+    }
+    await tableApi.portrait(character.id, small);
     message.value = "Picture saved.";
   } catch (error) {
     message.value =
@@ -40,7 +44,7 @@ async function upload(event: Event) {
     >
     <label class="field">
       {{ label }}
-      <span class="hint">A PNG or JPEG up to 2 MB. Others at the table can see it.</span>
+      <span class="hint">A photo or a drawing. Others at the table can see it.</span>
       <input
         type="file"
         accept="image/png,image/jpeg"

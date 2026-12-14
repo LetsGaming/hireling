@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useId } from "vue";
+import { useId } from "vue";
+import { useDraft, useStepCommit } from "./drafts";
 import { mirror } from "./mirror";
 
 /** A card field that holds several words. */
-const { label, values, suggestions, save } = defineProps<{
+const { id, label, values, suggestions, save } = defineProps<{
+  /** Names the draft of this field among all sheets. */
+  id: string;
   label: string;
   values: string[];
   suggestions: string[];
@@ -12,7 +15,7 @@ const { label, values, suggestions, save } = defineProps<{
 
 const MAX_WORDS = 20;
 const words = mirror(() => values);
-const typed = ref("");
+const typed = useDraft(id);
 const options = useId();
 
 function send(next: string[]): boolean {
@@ -28,30 +31,11 @@ function add() {
     .filter((word) => word && !words.value.includes(word));
   if (!fresh.length || send([...words.value, ...fresh].slice(0, MAX_WORDS))) typed.value = "";
 }
-onBeforeUnmount(add);
+useStepCommit(add);
 </script>
 
 <template>
   <div class="list-field">
-    <ul
-      v-if="words.length"
-      :aria-label="label"
-    >
-      <li
-        v-for="(word, index) in words"
-        :key="word"
-        class="sheet-entry-head"
-      >
-        <b>{{ word }}</b>
-        <button
-          type="button"
-          class="link"
-          @click="send(words.filter((_, i) => i !== index))"
-        >
-          Remove<span class="sr">{{ ` ${word}` }}</span>
-        </button>
-      </li>
-    </ul>
     <form
       class="add-row"
       :data-list="label"
@@ -81,5 +65,24 @@ onBeforeUnmount(add);
         Add<span class="sr">{{ ` to ${label}` }}</span>
       </button>
     </form>
+    <ul
+      v-if="words.length"
+      :aria-label="label"
+    >
+      <li
+        v-for="(word, index) in words"
+        :key="word"
+        class="sheet-entry-head"
+      >
+        <b>{{ word }}</b>
+        <button
+          type="button"
+          class="link"
+          @click="send(words.filter((_, i) => i !== index))"
+        >
+          Remove<span class="sr">{{ ` ${word}` }}</span>
+        </button>
+      </li>
+    </ul>
   </div>
 </template>
