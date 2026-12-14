@@ -426,6 +426,11 @@ test("a removed note's words leave the event log, whether removed or undone", as
   expect((await wren.send({ type: "note.remove", note: first }))?.type).toBe("ack");
   expect((await wren.send({ type: "undo", position: added?.positions?.[0] as number }))?.type).toBe("ack");
 
+  // The GM takes back anything at the table, but not what someone else wrote down: that would erase it.
+  const kept = await wren.send({ type: "note.add", text: "PRIVATE-WORDS", audience: "owner" });
+  expect((await gm.send({ type: "undo", position: kept?.positions?.[0] as number }))?.type).toBe("refused");
+  expect(await record()).toContain("PRIVATE-WORDS");
+
   const events = await record();
   expect(events).not.toContain("FIRST-WORDS");
   expect(events).not.toContain("UNDONE-WORDS");
