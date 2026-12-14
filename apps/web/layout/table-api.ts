@@ -102,6 +102,27 @@ const SCENES = [
   { id: "s2", name: "Ferry landing", current: false },
 ];
 
+const ADVENTURE = {
+  scenes: [
+    {
+      title: LONG,
+      page: 12,
+      text: `${WORDS}\n\n${WORDS}`,
+      npcs: [{ name: "Supercalifragilisticexpialidocious".repeat(2), count: 6, pools: { vigour: 9, daze: 4 } }],
+      tests: [
+        { category: "saving-throw", difficulty: 3 },
+        { category: "skill-test", skill: "rowing" },
+        { category: "Supercalifragilisticexpialidocious".repeat(2), difficulty: 4 },
+      ],
+      facts: [
+        { title: LONG, text: WORDS },
+        { title: "A long one", text: `${WORDS} `.repeat(20) },
+      ],
+    },
+    { title: "Ferry landing", page: 14, text: "", npcs: [], tests: [], facts: [] },
+  ],
+};
+
 const ASSETS = [
   { id: "a1", kind: "enemy", name: `Toll keeper of ${LONG}`, version: 2, pools: { vigour: 9, daze: 4 }, note: WORDS },
   { id: "a2", kind: "item", name: "Supercalifragilisticexpialidocious".repeat(2), version: 1 },
@@ -160,6 +181,9 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/definition") return route.fulfill({ json: definition });
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
+    if (path === "/api/table/adventure") {
+      return seat === "gm" ? route.fulfill({ json: ADVENTURE }) : route.fulfill({ status: 404, json: { error: "Not found." } });
+    }
     if (path === "/api/table/assets") {
       if (route.request().method() === "POST") return route.fulfill({ status: 201, json: { id: "a3" } });
       // As the server does it: the book and the numbers are the GM's.

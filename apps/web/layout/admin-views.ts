@@ -22,6 +22,17 @@ export const VIEWS: Record<string, View> = {
     },
   },
   "managing a campaign": { url: "/admin/campaigns/c1" },
+  "a campaign with an adventure": { url: "/admin/campaigns/c1", scenario: { adventure: true } },
+  "replacing an adventure": {
+    url: "/admin/campaigns/c1",
+    scenario: { adventure: true },
+    act: (page) => click(page, "Replace the adventure"),
+  },
+  "deleting an adventure": {
+    url: "/admin/campaigns/c1",
+    scenario: { adventure: true },
+    act: (page) => click(page, "Delete the adventure"),
+  },
   "resetting a PIN": { url: "/admin/campaigns/c1", act: (page) => click(page, /Reset PIN/) },
   "deleting a character": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete Osk") },
   "deleting a campaign": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete this campaign") },

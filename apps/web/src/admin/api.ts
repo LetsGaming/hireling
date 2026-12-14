@@ -75,6 +75,14 @@ export interface SheetChoice {
   id: string;
 }
 
+/** All that is told about a stored adventure: whoever uploads it may also play in it. */
+export interface AdventureCounts {
+  scenes: number;
+  threats: number;
+  tests: number;
+  facts: number;
+}
+
 export class ApiError extends Error {
   constructor(
     /** 0 when the server did not answer at all. */
@@ -189,6 +197,15 @@ export const adminApi = {
     request<{ added: string[] }>("POST", `/api/admin/character-imports/${encodeURIComponent(id)}/commit`, {
       json: { choices, skip },
     }),
+  adventureProfiles: () => request<Profile[]>("GET", "/api/admin/adventure-profiles"),
+  adventure: (id: string) => request<AdventureCounts>("GET", `${campaign(id)}/adventure`),
+  uploadAdventure(id: string, profile: string, file: File, signal: AbortSignal, progress: (share: number) => void) {
+    const form = new FormData();
+    form.append("profile", profile);
+    form.append("file", file);
+    return send<AdventureCounts>(`${campaign(id)}/adventure`, form, signal, progress);
+  },
+  removeAdventure: (id: string) => request("DELETE", `${campaign(id)}/adventure`),
   imports: () => request<ImportSummary[]>("GET", "/api/admin/imports"),
   remove: (id: string) => request("DELETE", job(id)),
   job: (id: string) => request<Job>("GET", job(id)),

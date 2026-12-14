@@ -1,5 +1,6 @@
 import type { Lobby, PublicDefinition } from "@hireling/shared";
 import { ApiError, request } from "../admin/api";
+import type { Adventure } from "./adventure";
 
 export interface Claim {
   playerName: string;
@@ -42,6 +43,7 @@ export interface Asset {
 export const MAX_ASSETS = 20;
 
 export const tableApi = {
+  adventure: () => request<Adventure>("GET", "/api/table/adventure"),
   systems: () => request<{ id: string; name: string }[]>("GET", "/api/systems"),
   createCampaign: (json: { name: string; systemId: string; invite?: string }) =>
     request<{ id: string; roomCode: string }>("POST", "/api/campaigns", { json }),

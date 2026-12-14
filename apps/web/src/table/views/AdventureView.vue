@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import RuledList from "../../components/RuledList.vue";
+import { sceneName, setUp } from "../adventure";
+import AdventureStatus from "../AdventureStatus.vue";
+import TableScreen from "../TableScreen.vue";
+import { useSession } from "../session";
+import { useAdventure } from "../useAdventure";
+
+const store = useSession();
+const router = useRouter();
+const { adventure, problem, load } = useAdventure();
+
+const items = computed(() =>
+  (adventure.value?.scenes ?? []).map((scene, index) => {
+    const found = setUp(scene, store.view?.scenes ?? []);
+    return {
+      id: String(index),
+      label: sceneName(scene),
+      hint: found ? (found.current ? "Running" : "Set up") : `Page ${scene.page}`,
+      ...(found ? { icon: "ok" as const } : {}),
+      href: `/adventure/${index}`,
+    };
+  }),
+);
+
+function go(id: string, event: MouseEvent) {
+  if (event.ctrlKey || event.metaKey) return;
+  event.preventDefault();
+  void router.push(`/adventure/${id}`);
+}
+</script>
+
+<template>
+  <TableScreen
+    title="Adventure"
+    subtitle="Only the GM sees this"
+    :anchor-bottom="false"
+  >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        to="/gm"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back</span>
+      </RouterLink>
+    </template>
+
+    <RuledList
+      v-if="adventure"
+      :items="items"
+      @select="go"
+    />
+    <AdventureStatus
+      v-else
+      :state="adventure === null ? 'none' : 'waiting'"
+      :problem="problem"
+      @retry="load"
+    />
+  </TableScreen>
+</template>

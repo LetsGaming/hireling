@@ -1121,3 +1121,46 @@ describe("a character of a campaign", () => {
     expect(app.text()).toContain("Wren Aldous is deleted.");
   });
 });
+
+describe("the adventure of a campaign", () => {
+  const PATH = "/api/admin/campaigns/c1/adventure";
+  const counts = { scenes: 4, threats: 7, tests: 9, facts: 12 };
+  const detail = {
+    name: "The causeway",
+    roomCode: "ABC234",
+    systemId: "synthetic",
+    system: "Synthetic",
+    version: 1,
+    latest: 1,
+    seats: [],
+    characters: [],
+  };
+  const routes = (adventure: Handler): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/admin/campaigns/c1": { body: detail },
+    "GET /api/admin/adventure-profiles": { body: [{ id: "demo", name: "Demo adventure" }] },
+    [`GET ${PATH}`]: adventure,
+    [`DELETE ${PATH}`]: { status: 204 },
+  });
+
+  test("shows counts only, warns a player and deletes after a confirmation", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes({ body: counts }));
+    const part = app.get(".adventure");
+    expect(part.text()).toContain("never a name or a line of the text");
+    expect(part.text()).toContain("do not open the GM screens");
+    expect(part.findAll("dd").map((d) => d.text())).toEqual(["4", "7", "9", "12"]);
+    await click(app, "Delete the adventure");
+    expect(sent("DELETE", PATH)).toHaveLength(0);
+    await click(app, "Yes, delete it");
+    expect(sent("DELETE", PATH)).toHaveLength(1);
+    expect(part.text()).toContain("The adventure is deleted.");
+  });
+
+  test("offers an upload when there is none, and asks for a file", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes({ status: 404, body: { error: "Not found." } }));
+    expect(app.get(".adventure").text()).toContain("Demo adventure");
+    await app.get(".adventure form").trigger("submit");
+    await flushPromises();
+    expect(app.get(".adventure [role=alert]").text()).toContain("Choose a PDF file first.");
+  });
+});

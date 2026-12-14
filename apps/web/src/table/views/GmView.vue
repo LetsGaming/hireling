@@ -16,12 +16,14 @@ import RevealPanel from "../gm/RevealPanel.vue";
 import TestList from "../gm/TestList.vue";
 import SceneCard from "../SceneCard.vue";
 import { jumpTo } from "../focus";
+import { useAdventure } from "../useAdventure";
 import { sessionAction } from "../running";
 import { useMedia } from "../media";
 import { useSession } from "../session";
 import { playerName, poolItems } from "../sheet";
 
 const store = useSession();
+const { adventure } = useAdventure();
 /** Where the header has room for the last change and stays in view. */
 const roomy = useMedia("(min-width: 53.75em) and (min-height: 40em)");
 /** What the condition panel adds to. */
@@ -158,6 +160,16 @@ const subtitle = computed(() => {
               name="paper"
               :size="18"
             />Saved
+          </RouterLink>
+          <RouterLink
+            v-if="adventure"
+            class="btn line"
+            to="/adventure"
+          >
+            <AppIcon
+              name="book"
+              :size="18"
+            />Adventure
           </RouterLink>
         </section>
         <section

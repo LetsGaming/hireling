@@ -12,6 +12,8 @@ export interface Scenario {
   down?: boolean;
   /** Saving the book works. */
   saves?: boolean;
+  /** The campaign already has an adventure. */
+  adventure?: boolean;
   /** Nothing is uploaded or started yet. */
   fresh?: boolean;
 }
@@ -55,7 +57,7 @@ function entries() {
 
 /** Answers the API as the server would, so the real app can be laid out without one. */
 export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
-  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false } = scenario;
+  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false, adventure = false } = scenario;
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/admin/", "");
@@ -68,6 +70,10 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     if (path === "/api/systems") return reply(fresh ? [] : [{ id: "synthetic", name: CAMPAIGN.system }]);
     if (path === "campaigns") return reply(fresh ? [] : [{ id: "c1", name: LONG, roomCode: "ABC234" }]);
     if (path === "campaigns/c1") return reply(CAMPAIGN);
+    if (path === "adventure-profiles") return reply([{ id: "synthetic", name: "Synthetic adventure" }]);
+    if (path === "campaigns/c1/adventure") {
+      return adventure ? reply({ scenes: 14, threats: 37, tests: 52, facts: 120 }) : reply({ error: "Not found." }, 404);
+    }
     if (path === "invites") return reply({ invite: "K7M2Q9XDAB" });
     if (path === "sheet-profiles") return reply([{ id: "synthetic", name: "Synthetic sheet" }]);
     if (path === "campaigns/c1/characters/import") return reply(sheetImport);

@@ -5,6 +5,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import JoinCode from "../../table/JoinCode.vue";
 import JoinSteps from "../../table/JoinSteps.vue";
 import AdminScreen from "../AdminScreen.vue";
+import AdventurePart from "../AdventurePart.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError, type CampaignDetail } from "../api";
 import { useExplain } from "../explain";
@@ -320,6 +321,8 @@ async function remove() {
           </li>
         </ul>
       </section>
+
+      <AdventurePart :campaign="id" />
 
       <section class="part">
         <h2>More</h2>

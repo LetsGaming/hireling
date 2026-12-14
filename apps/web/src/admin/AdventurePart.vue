@@ -1,0 +1,305 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from "vue";
+import AppIcon from "../components/AppIcon.vue";
+import ProblemNote from "./ProblemNote.vue";
+import { type AdventureCounts, adminApi, ApiError, MAX_BOOK_BYTES, type Profile } from "./api";
+import { useExplain } from "./explain";
+import { focusOn } from "./focus";
+import { size } from "./format";
+
+const TOO_LARGE = "The file is too large. The limit is 150 MB.";
+
+const { campaign } = defineProps<{ campaign: string }>();
+const explain = useExplain();
+/** Null when there is none, undefined while that is not known. */
+const counts = ref<AdventureCounts | null>();
+const profiles = ref<Profile[]>([]);
+const profile = ref("");
+const file = ref<File | null>(null);
+const problem = ref("");
+const notice = ref("");
+const asking = ref<"replace" | "delete" | null>(null);
+const sending = ref<AbortController | null>(null);
+const deleting = ref(false);
+const percent = ref(0);
+
+async function load() {
+  problem.value = "";
+  try {
+    profiles.value = await adminApi.adventureProfiles();
+    profile.value = profiles.value[0]?.id ?? "";
+    counts.value = await adminApi.adventure(campaign).catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
+  } catch (error) {
+    problem.value = explain(error);
+  }
+}
+
+function choose(event: Event) {
+  file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
+  problem.value = "";
+}
+
+async function ask(what: typeof asking.value) {
+  const was = asking.value;
+  asking.value = what;
+  file.value = null;
+  problem.value = "";
+  notice.value = "";
+  await focusOn(what ? "[data-keep-adventure]" : `[data-adventure="${was}"]`);
+}
+
+async function submit() {
+  if (sending.value) return;
+  const book = file.value;
+  notice.value = "";
+  problem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
+  if (!book || problem.value) return focusOn(".adventure .problem");
+  const controller = new AbortController();
+  sending.value = controller;
+  percent.value = 0;
+  void focusOn("[data-cancel-adventure]");
+  try {
+    counts.value = await adminApi.uploadAdventure(campaign, profile.value, book, controller.signal, (share) => {
+      percent.value = Math.floor(share * 100);
+    });
+    notice.value = "The adventure is stored. The GM finds it on the table screen.";
+    asking.value = null;
+    file.value = null;
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+    }
+  } finally {
+    if (sending.value === controller) sending.value = null;
+  }
+  await focusOn(problem.value ? ".adventure .problem" : ".adventure-notice");
+}
+
+async function remove() {
+  deleting.value = true;
+  problem.value = "";
+  try {
+    await adminApi.removeAdventure(campaign);
+    counts.value = null;
+    asking.value = null;
+    notice.value = "The adventure is deleted.";
+  } catch (error) {
+    problem.value = explain(error);
+  } finally {
+    deleting.value = false;
+  }
+  await focusOn(problem.value ? ".adventure .problem" : ".adventure-notice");
+}
+
+function cancel() {
+  sending.value?.abort();
+  sending.value = null;
+}
+
+onMounted(load);
+onUnmounted(cancel);
+</script>
+
+<template>
+  <section class="part adventure">
+    <h2>Adventure</h2>
+    <p>
+      Only counts are shown here, never a name or a line of the text, so you can upload it even if you play in it.
+    </p>
+    <p class="adventure-warning">
+      <AppIcon name="warn" />
+      <span>If you play in this adventure, do not open the GM screens of this campaign: they show all of it.</span>
+    </p>
+    <p
+      class="adventure-notice"
+      role="status"
+      tabindex="-1"
+    >
+      <template v-if="notice">
+        <AppIcon name="ok" /> {{ notice }}
+      </template>
+    </p>
+    <ProblemNote v-if="problem">
+      <p>{{ problem }}</p>
+      <button
+        v-if="counts === undefined"
+        type="button"
+        class="btn line"
+        @click="load"
+      >
+        Try again
+      </button>
+    </ProblemNote>
+    <p v-if="counts === undefined && !problem">
+      Reading the adventure.
+    </p>
+    <dl
+      v-if="counts"
+      class="adventure-counts"
+    >
+      <div><dt>Scenes</dt><dd>{{ counts.scenes }}</dd></div>
+      <div><dt>Threats</dt><dd>{{ counts.threats }}</dd></div>
+      <div><dt>Tests</dt><dd>{{ counts.tests }}</dd></div>
+      <div><dt>Facts</dt><dd>{{ counts.facts }}</dd></div>
+    </dl>
+
+    <template v-if="counts !== undefined">
+      <p v-if="(counts === null || asking === 'replace') && !profiles.length">
+        The importer has no adventure profile. Add one to the importer, then reload this page.
+      </p>
+      <form
+        v-else-if="counts === null || asking === 'replace'"
+        class="form adventure-form"
+        novalidate
+        @submit.prevent="submit"
+      >
+        <p v-if="counts">
+          The new file takes the place of the stored adventure. Scenes already set up at the table stay.
+        </p>
+        <label class="field">
+          Adventure profile
+          <select
+            v-model="profile"
+            name="adventure-profile"
+            :disabled="!!sending"
+          >
+            <option
+              v-for="item in profiles"
+              :key="item.id"
+              :value="item.id"
+            >{{ item.name }}</option>
+          </select>
+          <span class="hint">Only the adventures listed here are supported.</span>
+        </label>
+        <label class="field">
+          Adventure file
+          <input
+            type="file"
+            name="adventure"
+            accept="application/pdf,.pdf"
+            :disabled="!!sending"
+            @change="choose"
+          >
+          <span v-if="file">{{ file.name }}, {{ size(file.size) }}</span>
+          <span class="hint">A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+        </label>
+        <template v-if="sending">
+          <p role="status">
+            <AppIcon name="clock" /> {{ percent < 100 ? "Sending the file." : "Sent. The server is reading it." }}
+            Keep this page open.
+          </p>
+          <progress
+            :value="percent"
+            max="100"
+            aria-label="Adventure upload"
+          />
+          <div class="actions">
+            <button
+              type="button"
+              class="btn line"
+              data-cancel-adventure
+              @click="cancel"
+            >
+              Cancel upload
+            </button>
+            <span>{{ percent }}%</span>
+          </div>
+        </template>
+        <div
+          v-else
+          class="actions"
+        >
+          <button
+            type="submit"
+            class="btn primary"
+          >
+            {{ counts ? "Replace it" : "Upload the adventure" }}
+          </button>
+          <button
+            v-if="counts"
+            type="button"
+            class="btn line"
+            data-keep-adventure
+            @click="ask(null)"
+          >
+            Keep the current one
+          </button>
+        </div>
+      </form>
+      <div
+        v-else-if="asking === 'delete'"
+        class="part"
+      >
+        <p>Delete the adventure? Scenes already set up at the table stay.</p>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn destructive"
+            :disabled="deleting"
+            @click="remove"
+          >
+            <AppIcon name="no" />Yes, delete it
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            data-keep-adventure
+            @click="ask(null)"
+          >
+            Keep it
+          </button>
+        </div>
+      </div>
+      <div
+        v-else
+        class="actions"
+      >
+        <button
+          type="button"
+          class="btn line"
+          data-adventure="replace"
+          @click="ask('replace')"
+        >
+          Replace the adventure
+        </button>
+        <button
+          type="button"
+          class="btn destructive"
+          data-adventure="delete"
+          @click="ask('delete')"
+        >
+          Delete the adventure
+        </button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style>
+.adventure-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+.adventure-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+}
+.adventure-counts dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.adventure-form {
+  width: 100%;
+}
+.adventure-notice:empty {
+  position: absolute;
+}
+</style>

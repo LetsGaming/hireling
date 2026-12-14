@@ -238,3 +238,78 @@ test("a GM and two players share a table", async ({ browser }) => {
 
   for (const device of [gm, wren, osk]) await device.context.close();
 });
+
+test("a GM opens a scene of an adventure and a player learns nothing from it", async ({ browser }) => {
+  const [gm, wren] = [await phone(browser), await phone(browser)];
+  const scene = {
+    title: "The drowned chapel",
+    page: 4,
+    text: "The altar stands in black water.",
+    npcs: [{ name: "Marsh Wight", count: 2 }],
+    tests: [{ category: "Saving Throw", difficulty: 12 }],
+    facts: [{ title: "The bell rope", text: "It was cut from below." }],
+  };
+  const hidden = [scene.title, scene.text, "Marsh Wight", "bell rope", "cut from below"];
+
+  await gm.page.goto("/campaigns/new");
+  const { invite } = (await (await gm.page.request.get("/api/e2e/invite")).json()) as { invite: string };
+  await gm.page.getByLabel("Campaign name").fill("Chapel");
+  await gm.page.getByLabel("Invite code").fill(invite);
+  await gm.page.getByRole("button", { name: "Start the campaign" }).click();
+  await gm.page.getByRole("button", { name: "I am the GM, open the table" }).click();
+  await gm.page.getByLabel("Your name").fill("Gwen");
+  await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();
+  await gm.page.getByRole("button", { name: "Run the game" }).click();
+  const code = /Room code ([A-Z0-9]+)/.exec((await gm.page.getByText(/GM\. Room code/).textContent()) ?? "")?.[1] as string;
+
+  await createAs(wren.page, code, "Ana", "Wren");
+  for (const step of ["Attributes", "Skills", "Abilities", "Items", "Pools"]) await next(wren.page, step);
+  await finishWithPools(wren.page, "Wren");
+
+  await gm.page.request.post(`/api/e2e/adventure?room=${code}`, { data: { title: "Invented", scenes: [scene] } });
+  await gm.page.reload();
+  await gm.page.getByRole("link", { name: "Adventure" }).click();
+  await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
+  await gm.page.getByRole("button", { name: "Open this scene" }).click();
+  await expect(gm.page.getByText("Already set up and running.")).toBeVisible();
+
+  // Declared after the scene was opened: once it arrives, the rest would have arrived too.
+  await gm.page.getByRole("button", { name: /^Saving Throw/ }).click();
+  await expect(wren.page.locator(".over")).toContainText("Declared for Wren.");
+  await wren.page.getByRole("button", { name: "Close" }).click();
+  for (const secret of hidden) {
+    expect(wren.received.join()).not.toContain(secret);
+    await expect(wren.page.getByText(secret)).toHaveCount(0);
+  }
+  await wren.page.getByRole("link", { name: "Journal" }).click();
+  await expect(wren.page.locator(".entries")).toContainText("Saving Throw");
+  for (const secret of hidden) await expect(wren.page.getByText(secret)).toHaveCount(0);
+  await wren.page.getByRole("link", { name: "Sheet" }).click();
+
+  await gm.page.getByRole("link", { name: "To the table" }).click();
+  await expect(gm.page.locator(".npc")).toHaveCount(2);
+  await expect(gm.page.locator(".npc").first()).toContainText("0/22");
+
+  // A second scene takes over; opening the first again returns to it without adding anything.
+  await gm.page.getByRole("link", { name: "New scene" }).click();
+  await gm.page.getByLabel("Scene name").fill("Elsewhere");
+  await gm.page.getByRole("button", { name: "Start this scene" }).click();
+  await expect(gm.page.locator(".npc")).toHaveCount(0);
+  await gm.page.getByRole("link", { name: "Adventure" }).click();
+  await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
+  await gm.page.getByRole("button", { name: "Open this scene" }).click();
+  await expect(gm.page.getByText("was already set up. Switched to it.")).toBeVisible();
+  await gm.page.getByRole("link", { name: "To the table" }).click();
+  await expect(gm.page.locator(".npc")).toHaveCount(2);
+
+  // A prepared fact reaches the player when the GM reveals it, and only then.
+  expect(wren.received.join()).not.toContain("cut from below");
+  const prepared = gm.page.locator(".facts-known li").filter({ hasText: "cut from below" });
+  await expect(prepared).toHaveCount(1);
+  await prepared.getByText("Reveal to more").click();
+  await prepared.getByRole("checkbox", { name: "Wren" }).check();
+  await prepared.getByRole("button", { name: "Reveal", exact: true }).click();
+  await expect.poll(() => wren.received.join()).toContain("cut from below");
+
+  for (const device of [gm, wren]) await device.context.close();
+});

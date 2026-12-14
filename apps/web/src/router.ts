@@ -11,6 +11,8 @@ import ReviewView from "./admin/views/ReviewView.vue";
 import SetupView from "./admin/views/SetupView.vue";
 import SignInView from "./admin/views/SignInView.vue";
 import UnreachableView from "./admin/views/UnreachableView.vue";
+import AdventureSceneView from "./table/views/AdventureSceneView.vue";
+import AdventureView from "./table/views/AdventureView.vue";
 import CharacterSheetView from "./table/views/CharacterSheetView.vue";
 import ClaimView from "./table/views/ClaimView.vue";
 import EditView from "./table/views/EditView.vue";
@@ -65,6 +67,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/session/start", component: SessionStartView, meta: { title: "Start session" } },
       { path: "/scenes", component: ScenesView, meta: { title: "Scenes" } },
       { path: "/scenes/new", component: SceneNewView, meta: { title: "New scene" } },
+      { path: "/adventure", component: AdventureView, meta: { seat: "gm", title: "Adventure" } },
+      { path: "/adventure/:index(\\d+)", component: AdventureSceneView, props: true, meta: { seat: "gm", title: "Adventure scene" } },
       { path: "/enemies/add", component: EnemyAddView, meta: { seat: "gm", title: "Add enemies" } },
       { path: "/leave/handover", component: HandoverView, meta: { seat: "gm", title: "Hand over" } },
       { path: "/settings", component: SettingsView, meta: { title: "Settings" } },

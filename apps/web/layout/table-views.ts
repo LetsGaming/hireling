@@ -141,6 +141,17 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     },
   },
   "sheet with what is written on it": { url: "/character", act: synced },
+  "adventure scenes": { url: "/adventure", scenario: gm, act: synced },
+  "adventure scene": { url: "/adventure/0", scenario: gm, act: synced },
+  "adventure scene just opened": {
+    url: "/adventure/0",
+    scenario: gm,
+    act: async (page) => {
+      await synced(page);
+      await click(page, "Open this scene");
+      await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    },
+  },
   "GM party": { url: "/party", scenario: gm, act: synced },
   "leave, GM": { url: "/leave", scenario: gm, act: synced },
   "give up the character": { url: "/leave/free", act: synced },
