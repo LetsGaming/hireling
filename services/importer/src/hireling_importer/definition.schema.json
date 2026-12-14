@@ -211,6 +211,18 @@
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
           },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "full"
+              },
+              {
+                "type": "string",
+                "const": "empty"
+              }
+            ]
+          },
           "reset": {
             "anyOf": [
               {

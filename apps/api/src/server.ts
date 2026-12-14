@@ -13,7 +13,8 @@ await migrate(db);
 const app = await buildApp({
   db,
   trustedProxies: process.env.TRUSTED_PROXIES?.split(",").filter(Boolean) ?? [],
-  secureCookies: process.env.COOKIE_SECURE !== "false",
+  // Left out, each cookie follows the protocol its request came over.
+  ...(process.env.COOKIE_SECURE ? { secureCookies: process.env.COOKIE_SECURE !== "false" } : {}),
   imports: {
     importer: httpImporter(process.env.IMPORTER_URL ?? "http://127.0.0.1:8000"),
     dataDir: process.env.DATA_DIR ?? "data",

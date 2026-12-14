@@ -84,10 +84,14 @@ test("parallel guesses are all counted", async () => {
   expect(results.filter((r) => !r.ok && r.reason === "wrong-password")).toHaveLength(3);
 });
 
-test("cookies are secure unless the operator turns that off", async () => {
+test("cookies are secure over HTTPS, and the operator can force it either way", async () => {
   const code = await setupCode();
-  const created = await post("/api/admin/setup", { code, password });
+  const forced = await buildApp({ db, secureCookies: true });
+  const created = await forced.inject({ method: "POST", url: "/api/admin/setup", payload: { code, password } });
   expect(created.cookies.map((c) => c.secure)).toEqual([true, true]);
+  // Over plain HTTP, a phone on a home network must be able to keep them.
+  const byProtocol = await post("/api/admin/login", { password });
+  expect(byProtocol.cookies.map((c) => c.secure)).toEqual([undefined, undefined]);
   const plain = await buildApp({ db, secureCookies: false });
   const signedIn = await plain.inject({ method: "POST", url: "/api/admin/login", payload: { password } });
   expect(signedIn.cookies.map((c) => c.secure)).toEqual([undefined, undefined]);

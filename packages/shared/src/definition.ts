@@ -51,6 +51,8 @@ const Pool = Type.Object(
     maxFrom: Type.Optional(Type.Literal("sheet")),
     thresholds: Type.Optional(Type.Array(Threshold)),
     ruleEntry: Type.Optional(Id),
+    /** Where a new character's value begins. Without it: harm starts empty, everything else full. */
+    start: Type.Optional(Type.Union([Type.Literal("full"), Type.Literal("empty")])),
     reset: Type.Union([Type.Literal("none"), Type.Literal("session-start"), Type.Literal("rest")]),
   },
   closed,

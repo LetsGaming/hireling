@@ -22,6 +22,7 @@ export class TableError extends Error {
 }
 
 const INVITE_DAYS = 7;
+const UNBOUNDED = 999;
 const ROOM_CODE_LENGTH = 6;
 
 export interface Device {
@@ -91,8 +92,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       .flatMap((pool) => {
         const max = pool.max ?? (Object.hasOwn(pools, pool.id) ? pools[pool.id] : undefined);
         if (max === undefined) return [];
-        // A harm pool starts empty; a pool to spend starts full.
-        return [[pool.id, { value: pool.role === "harm" ? 0 : max, max }] as const];
+        const start = pool.start ?? (pool.role === "harm" ? "empty" : "full");
+        return [[pool.id, { value: start === "empty" ? 0 : max, max }] as const];
       });
     return {
       name,
@@ -267,18 +268,25 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const token = await newDevice(id);
       await db.query("UPDATE campaigns SET owner_device = $2 WHERE id = $1", [id, digest(token)]);
       const shared: SessionEvent[] = definition.pools
-        .filter((pool) => pool.scope !== "entity" && pool.max !== undefined)
-        .map((pool) => ({ type: "shared-pool-added", pool: pool.id, value: 0, max: pool.max as number }));
+        .filter((pool) => pool.scope !== "entity")
+        .map((pool) => ({
+          type: "shared-pool-added",
+          pool: pool.id,
+          value: 0,
+          ...(pool.max === undefined ? { max: UNBOUNDED, unbounded: true as const } : { max: pool.max }),
+        }));
       if (shared.length > 0) await sessions.system(session, shared);
       return { id, roomCode, token };
     },
 
     /** The room code admits a device to a campaign. It holds no seat yet. */
-    async join(roomCode: string): Promise<{ token: string; campaignId: string }> {
+    async join(roomCode: string, held?: string): Promise<{ token: string; campaignId: string }> {
       const { rows } = await db.query<{ id: string }>("SELECT id FROM campaigns WHERE room_code = $1", [
         roomCode.trim().toUpperCase(),
       ]);
       if (!rows[0]) throw new TableError("not-found");
+      // A phone already known to this campaign stays itself: a new identity would lose what it owns.
+      if (held && (await this.device(held))?.campaignId === rows[0].id) return { token: held, campaignId: rows[0].id };
       return { token: await newDevice(rows[0].id), campaignId: rows[0].id };
     },
 

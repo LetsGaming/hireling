@@ -66,6 +66,8 @@ def _pool(rule: PoolRule) -> dict:
     if rule.mark:
         record["mark"] = rule.mark
     record |= {"maxFrom": "sheet"} if rule.max is None else {"max": rule.max}
+    if rule.start:
+        record["start"] = rule.start
     return record | {"reset": rule.reset}
 
 

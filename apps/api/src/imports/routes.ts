@@ -243,6 +243,10 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     accepted: await review.acceptHighConfidence(request.params.id),
   }));
 
+  app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-rest", async (request) => ({
+    accepted: await review.acceptRest(request.params.id),
+  }));
+
   app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-gm-unseen", async (request) => ({
     accepted: await review.acceptGmUnseen(request.params.id),
   }));

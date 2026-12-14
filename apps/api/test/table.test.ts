@@ -307,3 +307,41 @@ test("a screen is linked only to sections its viewer may read", async () => {
   await claim(owner, { gm: true });
   expect(JSON.stringify(await read(owner))).toContain('"ruleEntry":"frightened"');
 });
+
+test("a pool starts where the definition says, and a shared pool needs no maximum", async () => {
+  const pools = definition.pools.map((pool) => {
+    if (pool.id === "spell-slots") return { ...pool, start: "empty" as const };
+    if (pool.id !== "resolve-dice") return pool;
+    const open = { ...pool, maxFrom: "sheet" as const };
+    delete open.max;
+    return open;
+  });
+  await createSystemStore(db).save({ ...definition, pools });
+  const { owner } = await campaign();
+  await claim(owner, newCharacter("Ash"));
+  const view = (await phone(owner)).view();
+  expect(view.characters[0]?.pools["spell-slots"]).toEqual({ value: 0, max: 2 });
+  expect(view.sharedPools["resolve-dice"]).toEqual({ value: 0, max: 999, unbounded: true });
+});
+
+test("joining again with the same phone keeps the campaign it started", async () => {
+  const { owner, roomCode } = await campaign();
+  const again = await post("/api/join", { roomCode }, owner);
+  expect(tableCookie(again)).toBe(owner);
+  expect((await claim(owner, { gm: true })).statusCode).toBeLessThan(300);
+});
+
+test("a cookie is marked secure only when the request came over HTTPS", async () => {
+  const { roomCode } = await campaign();
+  const plain = await post("/api/join", { roomCode });
+  expect(plain.cookies[0]?.secure).toBeFalsy();
+  const proxied = await buildApp({ db, trustedProxies: ["127.0.0.1"] });
+  const secure = await proxied.inject({
+    method: "POST",
+    url: "/api/join",
+    payload: { roomCode },
+    headers: { "x-forwarded-proto": "https" },
+  });
+  expect(secure.cookies[0]?.secure).toBe(true);
+  await proxied.close();
+});

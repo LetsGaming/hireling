@@ -21,7 +21,7 @@ export interface AppOptions {
   imports?: { importer: Importer; dataDir: string };
 }
 
-export async function buildApp({ db, trustedProxies = [], secureCookies = true, imports }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp({ db, trustedProxies = [], secureCookies, imports }: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ trustProxy: trustedProxies.length > 0 ? trustedProxies : false });
   await app.register(cookie);
   await app.register(rateLimit, { global: false });

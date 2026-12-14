@@ -188,6 +188,16 @@ export function createReviewStore(db: Db) {
       return rows.length;
     },
 
+    /** Takes what is still undecided and readable. GM entries have their own, unopened way. */
+    async acceptRest(jobId: string): Promise<number> {
+      const { rows } = await db.query(
+        `UPDATE draft_entries SET status = 'accepted'
+         WHERE job_id = $1 AND status = 'pending' AND audience <> 'gm' RETURNING 1`,
+        [jobId],
+      );
+      return rows.length;
+    },
+
     /** Lets a reviewer who plays take the GM's entries into the system without reading any of them. */
     async acceptGmUnseen(jobId: string): Promise<number> {
       const { rows } = await db.query(

@@ -1,4 +1,4 @@
-import type { CharacterView, ConditionInstance, PublicDefinition, ShareAudience, SessionView, Lobby } from "@hireling/shared";
+import type { CharacterView, ConditionInstance, PublicDefinition, ShareAudience, SessionView, Lobby, PoolValue } from "@hireling/shared";
 import type { PoolListItem } from "../components/types";
 
 type Pool = PublicDefinition["pools"][number];
@@ -10,7 +10,7 @@ export const signed = (value: number): string => (value < 0 ? `−${-value}` : `
 /** The rows of the pools a viewer holds, in the order the system lists them. */
 export function poolItems(
   definition: PublicDefinition,
-  pools: Record<string, { value: number; max: number }>,
+  pools: Record<string, PoolValue>,
   {
     scopes,
     locked = false,
@@ -34,7 +34,7 @@ export function poolItems(
         id: pool.id,
         label: pool.label,
         value: held.value,
-        max: held.max,
+        max: held.unbounded ? undefined : held.max,
         role: pool.role,
         mark: pool.mark,
         valueWord: pool.valueWord,

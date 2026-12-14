@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
-import { ADMIN_COOKIE, requireAdmin } from "../auth/routes.js";
+import { ADMIN_COOKIE, requireAdmin, secureFor } from "../auth/routes.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
@@ -23,7 +23,7 @@ const STATUS: Record<TableError["reason"], number> = {
 export interface TableRouteOptions {
   tables: Tables;
   auth: AdminAuth;
-  secureCookies: boolean;
+  secureCookies?: boolean | undefined;
 }
 
 export function registerTableRoutes(app: FastifyInstance, { tables, auth, secureCookies }: TableRouteOptions): void {
@@ -37,7 +37,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
       path: "/api",
       httpOnly: true,
       sameSite: "strict",
-      secure: secureCookies,
+      secure: secureFor(reply.request, secureCookies),
       maxAge: 180 * 24 * 3600,
     });
 
@@ -145,7 +145,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     "/api/join",
     { ...STRICT, ...body(["roomCode"], { roomCode: { type: "string", maxLength: 20 } }) },
     async (request, reply) => {
-      const { token } = await tables.join(request.body.roomCode);
+      const { token } = await tables.join(request.body.roomCode, request.cookies[TABLE_COOKIE]);
       setDevice(reply, token);
       return reply.code(204).send();
     },

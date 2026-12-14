@@ -65,7 +65,7 @@ export interface NpcState {
 export type SessionEvent =
   | { type: "character-added"; id: string; seat: string | null; data: CharacterData }
   | { type: "character-seated"; id: string; seat: string | null }
-  | { type: "shared-pool-added"; pool: string; value: number; max: number }
+  | { type: "shared-pool-added"; pool: string; value: number; max: number; unbounded?: true }
   | { type: "pool-changed"; target: Target; pool: string; delta: number }
   | { type: "condition-added"; target: Target; condition: ConditionInstance }
   | { type: "condition-removed"; target: Target; instance: string }
@@ -156,7 +156,11 @@ export function apply(state: SessionState, event: SessionEvent): void {
       break;
     }
     case "shared-pool-added":
-      state.sharedPools[event.pool] = { value: event.value, max: event.max };
+      state.sharedPools[event.pool] = {
+        value: event.value,
+        max: event.max,
+        ...(event.unbounded ? { unbounded: event.unbounded } : {}),
+      };
       break;
     case "pool-changed": {
       const pool = own(poolsOf(state, event.target) ?? {}, event.pool);

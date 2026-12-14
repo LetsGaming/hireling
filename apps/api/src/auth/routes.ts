@@ -9,13 +9,20 @@ const PASSWORD = { type: "string", minLength: 10, maxLength: 200 } as const;
 // Per client address, on top of the per-account lockout.
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 
+/**
+ * Unless forced, a cookie is `Secure` exactly when its request came over HTTPS: a phone on a home
+ * network over plain HTTP would otherwise drop it and never keep its seat.
+ */
+export const secureFor = (request: FastifyRequest, forced: boolean | undefined): boolean =>
+  forced ?? request.protocol === "https";
+
 function setCookies(reply: FastifyReply, tokens: Tokens, secure: boolean): void {
   const options = { path: "/api", httpOnly: true, sameSite: "strict" as const, secure };
   reply.setCookie(ADMIN_COOKIE, tokens.session, options);
   reply.setCookie(DEVICE_COOKIE, tokens.device, { ...options, maxAge: 365 * 24 * 3600 });
 }
 
-export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secureCookies: boolean): void {
+export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secureCookies?: boolean | undefined): void {
   app.get("/api/admin/state", async (request) => ({
     hasAdmin: await auth.hasAdmin(),
     signedIn: await auth.isSession(request.cookies[ADMIN_COOKIE]),
@@ -37,7 +44,7 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secur
     async (request, reply) => {
       const tokens = await auth.claim(request.body.code, request.body.password);
       if (!tokens) return reply.code(403).send({ error: "The setup code is wrong or already used." });
-      setCookies(reply, tokens, secureCookies);
+      setCookies(reply, tokens, secureFor(request, secureCookies));
       return reply.code(204).send();
     },
   );
@@ -62,7 +69,7 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secur
         const status = result.reason === "locked" ? 429 : 401;
         return reply.code(status).send({ error: "Sign-in failed. Check the password or wait and try again." });
       }
-      setCookies(reply, result, secureCookies);
+      setCookies(reply, result, secureFor(request, secureCookies));
       return reply.code(204).send();
     },
   );

@@ -23,7 +23,7 @@ pytest
 
 Run the whole stack with `docker compose up --build`, then open http://localhost:8080.
 
-Sign-in cookies are marked `Secure`, so reach the app over HTTPS (or `localhost`). To sign in over plain HTTP on a private network, start it with `COOKIE_SECURE=false`.
+Over plain HTTP on a home network everything works except what browsers allow only on HTTPS: installing the app, using it offline and keeping the screen on. On HTTPS the sign-in cookies are marked `Secure`; set `COOKIE_SECURE=true` to refuse anything else.
 
 ## Documents
 

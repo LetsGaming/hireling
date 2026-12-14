@@ -82,6 +82,14 @@ const counts = computed(() => {
 const sure = computed(() => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence === "high"));
 const gmAmong = (list: ReviewEntry[]) => list.filter((e) => e.audience === "gm").length;
 const gmPending = computed(() => gmAmong((entries.value ?? []).filter((e) => e.status === "pending")));
+/** What finishing now would leave out, by kind. GM entries are only counted as a whole. */
+const leftOut = computed(() => {
+  const open = (entries.value ?? []).filter((e) => e.status === "pending" && e.audience !== "gm");
+  return Object.entries(LISTS).flatMap(([name, words]) => {
+    const count = open.filter((e) => e.list === name).length;
+    return count ? [{ name, text: plural(count, words[0].toLowerCase(), words[1].toLowerCase()) }] : [];
+  });
+});
 const previous = computed(() => listed.value.findLast((i) => selected.value !== null && i < selected.value));
 const following = computed(() => listed.value.find((i) => selected.value !== null && i > selected.value));
 
@@ -262,6 +270,13 @@ const acceptSure = () =>
     notice.value = `${plural(accepted, "entry", "entries")} accepted.`;
   });
 
+const seedWithRest = () =>
+  finishing(async () => {
+    await adminApi.acceptRest(id);
+    await reload();
+    seeded.value = await adminApi.seed(id);
+  });
+
 async function acceptUnopened() {
   await finishing(async () => {
     const { accepted } = await adminApi.acceptGmUnseen(id);
@@ -392,10 +407,31 @@ onMounted(load);
               {{ gmPending }} of them are GM only.
             </template>
           </p>
+          <ul
+            v-if="asking === 'seed' && leftOut.length"
+            class="left-out"
+          >
+            <li
+              v-for="item in leftOut"
+              :key="item.name"
+            >
+              {{ item.text }}
+            </li>
+          </ul>
           <div class="actions">
             <button
+              v-if="asking === 'seed' && leftOut.length"
               type="button"
               class="btn primary"
+              :disabled="busy"
+              @click="seedWithRest"
+            >
+              Accept these and seed
+            </button>
+            <button
+              type="button"
+              class="btn"
+              :class="asking === 'seed' && leftOut.length ? 'line' : 'primary'"
               :disabled="busy"
               @click="asking === 'bulk' ? acceptSure() : seed()"
             >

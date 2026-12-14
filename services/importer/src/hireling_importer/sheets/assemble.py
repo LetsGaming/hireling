@@ -32,6 +32,7 @@ class Pool(Record):
     scope: str
     role: str
     max: int | None = None
+    start: str | None = None
 
 
 class Definition(BaseModel):
@@ -71,8 +72,8 @@ def _pools(parsed: ParsedSheet, pools: list[Pool], warnings: list[FieldWarning])
     for pool in own:
         maximum = parsed.pools.get(pool.id, pool.max)
         if maximum is not None:
-            # A harm pool starts empty; a pool to spend starts full.
-            values[pool.id] = PoolValue(value=0 if pool.role == "harm" else maximum, max=maximum)
+            start = pool.start or ("empty" if pool.role == "harm" else "full")
+            values[pool.id] = PoolValue(value=0 if start == "empty" else maximum, max=maximum)
         elif pool.id not in parsed.optional_pools:
             warnings.append(FieldWarning(field=f"pools.{pool.id}", message="No maximum on the sheet."))
     for key in sorted(parsed.pools.keys() - {pool.id for pool in own}):

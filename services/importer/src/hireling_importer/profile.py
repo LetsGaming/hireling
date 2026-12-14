@@ -103,6 +103,7 @@ class PoolRule(Section):
     value_word: str
     min: int = 0
     max: int | None = Field(None, description="Left out when each character sheet carries the maximum.")
+    start: Literal["full", "empty"] | None = None
     reset: Literal["none", "session-start", "rest"]
 
 

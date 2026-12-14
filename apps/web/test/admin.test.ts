@@ -836,6 +836,22 @@ describe("review", () => {
     expect(app.text()).toContain("version 3");
   });
 
+  test("says which kinds finishing would leave out, and can take them", async () => {
+    let taken = false;
+    const { app } = await review("", {
+      [`POST ${base}/accept-rest`]: () => {
+        taken = true;
+        return { body: { accepted: 2 } };
+      },
+      [`POST ${base}/seed`]: { body: { systemId: "emberdeep", version: 1 } },
+    });
+    await click(app, "Finish and seed");
+    expect(app.findAll(".left-out li").length).toBeGreaterThan(0);
+    await click(app, "Accept these and seed");
+    expect(taken).toBe(true);
+    expect(app.text()).toContain("version 1");
+  });
+
   test("shows a long list in parts", async () => {
     const many = Array.from({ length: 230 }, (_, i) => ({ ...(reviewEntries()[1] as ReviewEntry), id: `rule-${i}` }));
     const { app } = await review("", {}, many);

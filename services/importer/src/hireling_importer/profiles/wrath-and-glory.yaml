@@ -71,7 +71,7 @@ pool_rules:
   Glory: { scope: party, role: party, value_word: held, max: 6, reset: session-start }
   Ruin: { scope: gm, role: gm, value_word: held, reset: session-start }
   Faith: { scope: entity, role: own, value_word: held, reset: session-start }
-  Corruption: { scope: entity, role: own, value_word: gained, reset: none }
+  Corruption: { scope: entity, role: own, value_word: gained, reset: none, start: empty }
 test_rules:
   Skill Test: { picks_skill: true }
 templates:

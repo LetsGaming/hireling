@@ -173,6 +173,9 @@ test("GM entries can be taken in without being read", async () => {
   await call("POST", `${base}/entries/ruleEntries/frightened/status`, { status: "pending" });
   expect((await call("POST", `${base}/accept-gm-unseen`)).json()).toEqual({ accepted: 2 });
   expect((await call("GET", `${base}/entries?status=pending&list=ruleEntries`)).json()).toHaveLength(1);
+  // What is left is readable and undecided; one request takes it, and never a GM entry's content.
+  expect((await call("POST", `${base}/accept-rest`)).statusCode).toBe(200);
+  expect((await call("GET", `${base}/entries?status=pending`)).json()).toEqual([]);
 });
 
 test("a refused seed says nothing about what a GM entry is or refers to", async () => {

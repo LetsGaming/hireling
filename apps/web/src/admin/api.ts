@@ -173,6 +173,7 @@ export const adminApi = {
   setStatus: (id: string, target: ReviewEntry, status: ReviewStatus) =>
     request("POST", `${entry(id, target)}/status`, { json: { status } }),
   acceptHigh: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-high`),
+  acceptRest: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-rest`),
   acceptGmUnseen: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-gm-unseen`),
   createInvite: () => request<{ invite: string }>("POST", "/api/admin/invites", { json: {} }),
   seed: (id: string) => request<{ systemId: string; version: number }>("POST", `${job(id)}/seed`),

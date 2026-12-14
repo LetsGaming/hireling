@@ -121,6 +121,8 @@ export type Target = Static<typeof Target>;
 export interface PoolValue {
   value: number;
   max: number;
+  /** There is no real maximum; `max` only bounds what can be typed. */
+  unbounded?: true;
 }
 
 export interface ConditionInstance {
