@@ -11,6 +11,7 @@ import { registerTableRoutes, TABLE_COOKIE } from "./table/routes.js";
 import { createTables } from "./table/store.js";
 import type { Importer } from "./imports/client.js";
 import { registerImportRoutes, registerPlayerBook } from "./imports/routes.js";
+import { registerCampaignRoutes } from "./table/manage.js";
 
 export interface AppOptions {
   db: Db;
@@ -35,6 +36,7 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
 
   const sessions = createSessions(db);
   const tables = createTables(db, sessions);
+  registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth) });
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
   await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies }));
   registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);

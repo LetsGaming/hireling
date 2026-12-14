@@ -178,6 +178,28 @@ export function createSessions(db: Db) {
       return () => session.listeners.delete(listener);
     },
 
+    /** Reads the definition of a campaign again, after it moved to another version. */
+    async reload(campaignId: string): Promise<void> {
+      for (const [sessionId, opened] of live) {
+        const session = await opened;
+        if (session.campaignId !== campaignId) continue;
+        await inTurn(session, async () => {
+          session.definition = (await load(sessionId)).definition;
+          notify(session);
+        });
+      }
+    },
+
+    /** Drops a campaign that no longer exists. Its watchers find out they are no longer seated. */
+    async forget(campaignId: string): Promise<void> {
+      for (const [sessionId, opened] of live) {
+        const session = await opened;
+        if (session.campaignId !== campaignId) continue;
+        live.delete(sessionId);
+        notify(session);
+      }
+    },
+
     /** Tells every watcher to look again, after something outside the event stream changed. */
     async refresh(sessionId: string): Promise<void> {
       notify(await open(sessionId));
