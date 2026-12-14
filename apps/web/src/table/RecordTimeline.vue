@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import AudiencePicker from "./AudiencePicker.vue";
 import { type Line, type Note, timeOf } from "./journal";
@@ -87,6 +88,13 @@ function remove(note: Note) {
           :size="16"
         />{{ row.signed.tag }}</span>
       </div>
+      <RouterLink
+        v-if="row.signed && !row.signed.note.waiting"
+        class="link"
+        :to="{ path: '/saved', query: { from: row.signed.note.id } }"
+      >
+        Save a name from this note
+      </RouterLink>
       <details
         v-if="editable && row.signed?.note.mine && !row.signed.note.waiting"
         class="details"

@@ -25,6 +25,22 @@ export interface JournalEntry {
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
 }
 
+/** The shape `GET /api/table/assets` answers with. */
+export interface Asset {
+  /** Absent for a statblock of the rulebook. */
+  id?: string;
+  kind: "enemy" | "item";
+  name: string;
+  version: number;
+  /** Pool maxima, sent to the GM only. */
+  pools?: Record<string, number>;
+  note?: string;
+  fromBook?: true;
+}
+
+/** The server answers with no more names than this. */
+export const MAX_ASSETS = 20;
+
 export const tableApi = {
   systems: () => request<{ id: string; name: string }[]>("GET", "/api/systems"),
   createCampaign: (json: { name: string; systemId: string; invite?: string }) =>
@@ -43,6 +59,10 @@ export const tableApi = {
   leave: () => request("POST", "/api/table/leave", { json: {} }),
   journal: () => request<JournalEntry[]>("GET", "/api/table/journal"),
   handover: () => request<{ code: string }>("POST", "/api/table/gm/handover", { json: {} }),
+  assets: (q = "") => request<Asset[]>("GET", `/api/table/assets${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  saveAsset: (json: { npc: string; name: string } | { kind: Asset["kind"]; name: string; note?: string }) =>
+    request<{ id: string }>("POST", "/api/table/assets", { json }),
+  removeAsset: (id: string) => request("DELETE", `/api/table/assets/${encodeURIComponent(id)}`),
 };
 
 const REASONS: Record<string, string> = {

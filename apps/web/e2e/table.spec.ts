@@ -140,6 +140,16 @@ test("a GM and two players share a table", async ({ browser }) => {
   await osk.page.getByRole("button", { name: "Log 2 damage" }).click();
   await expect(osk.page.locator(".hit-total")).toHaveText(/Toll keeper\s*2/);
   await expect(gm.page.locator(".npc")).toContainText("5/9");
+
+  // An enemy saved from the table is offered by part of its name, with its maximum.
+  await gm.page.getByRole("button", { name: "Edit Toll keeper" }).click();
+  await gm.page.getByRole("button", { name: "Save to use again" }).click();
+  await expect(gm.page.getByText("Toll keeper saved to use again.")).toBeVisible();
+  await gm.page.getByRole("link", { name: "Add enemies" }).click();
+  await gm.page.getByLabel("Name", { exact: true }).fill("Toll k");
+  await gm.page.getByRole("button", { name: /^Toll keeper/ }).click();
+  await expect(gm.page.getByLabel("Hit Points, maximum")).toHaveValue("9");
+  await gm.page.getByRole("link", { name: "Back" }).click();
   await osk.page.getByRole("link", { name: "Sheet" }).click();
 
   // An ability written down at the table, with a reminder, is told to its owner on a declaration.

@@ -72,12 +72,20 @@ function add() {
         Try again
       </button>
     </div>
-    <a
-      v-if="past.length"
-      class="link past-link"
-      href="#past"
-      @click.prevent="jumpTo('past')"
-    >Past sessions</a>
+    <div class="journal-links">
+      <RouterLink
+        class="link"
+        to="/saved"
+      >
+        Saved names
+      </RouterLink>
+      <a
+        v-if="past.length"
+        class="link past-link"
+        href="#past"
+        @click.prevent="jumpTo('past')"
+      >Past sessions</a>
+    </div>
     <h2 class="journal-head">
       Session {{ number }}{{ state }}
     </h2>
@@ -150,8 +158,10 @@ function add() {
 .journal-head {
   padding-top: var(--space-3);
 }
-.past-link {
-  align-self: flex-start;
+.journal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 .past li {
   border-bottom: 1px solid var(--rule);

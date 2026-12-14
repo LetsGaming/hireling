@@ -1,0 +1,329 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { RouterLink, useRoute } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import { type Asset, MAX_ASSETS, tableApi, words } from "../api";
+import { maximaOf } from "../assets";
+import TableScreen from "../TableScreen.vue";
+import { useSession } from "../session";
+
+const store = useSession();
+const route = useRoute();
+const gm = computed(() => store.view?.me.kind === "gm");
+/** The journal note a name is being taken from. */
+const from = computed(() => String(route.query["from"] ?? ""));
+const source = computed(() => store.view?.notes.find((note) => note.id === from.value));
+const back = computed(() => (gm.value && !from.value ? "/gm" : "/journal"));
+/** A player's saved note is read by everyone, so only words the party already reads are copied by themselves. */
+const copied = computed(() => gm.value || source.value?.audience === "party");
+
+const found = ref<Asset[]>();
+const query = ref("");
+const full = ref(false);
+const problem = ref("");
+let asked = 0;
+
+async function load() {
+  const turn = ++asked;
+  try {
+    const answer = await tableApi.assets(query.value.trim());
+    if (turn !== asked) return;
+    full.value = answer.length >= MAX_ASSETS;
+    found.value = answer.filter((asset) => !asset.fromBook);
+    problem.value = "";
+  } catch (error) {
+    if (turn === asked) problem.value = words(error);
+  }
+}
+watch(
+  () => [store.online, query.value.trim()] as const,
+  ([online]) => {
+    if (online) void load();
+  },
+  { immediate: true },
+);
+
+const name = ref("");
+const kind = ref<Asset["kind"]>("enemy");
+const note = ref("");
+const done = ref("");
+const busy = ref(false);
+const failed = ref("");
+const field = useTemplateRef<HTMLInputElement>("field");
+
+watch(
+  () => source.value?.id,
+  async (id) => {
+    if (!id) return;
+    if (copied.value && !note.value) note.value = source.value?.text ?? "";
+    await nextTick();
+    field.value?.focus();
+  },
+  { immediate: true },
+);
+
+async function save() {
+  const value = name.value.trim();
+  if (!value) return void (failed.value = "Give it a name.");
+  busy.value = true;
+  failed.value = "";
+  done.value = "";
+  const text = note.value.trim();
+  try {
+    await tableApi.saveAsset({ kind: kind.value, name: value, ...(text ? { note: text } : {}) });
+    done.value = `${value} saved.`;
+    name.value = "";
+    note.value = "";
+    await load();
+  } catch (error) {
+    failed.value = words(error);
+  } finally {
+    busy.value = false;
+  }
+}
+
+const removing = ref("");
+const list = useTemplateRef<HTMLElement>("list");
+
+/** The buttons swap places, so the focus is put on the harmless one. */
+async function ask(id: string) {
+  removing.value = id;
+  await nextTick();
+  list.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
+}
+
+async function remove(asset: Asset) {
+  if (!asset.id) return;
+  busy.value = true;
+  done.value = "";
+  try {
+    await tableApi.removeAsset(asset.id);
+    done.value = `${asset.name} removed.`;
+    removing.value = "";
+    await load();
+  } catch (error) {
+    problem.value = words(error);
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <TableScreen
+    title="Saved"
+    subtitle="Names to use again"
+    :anchor-bottom="false"
+  >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        :to="back"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back</span>
+      </RouterLink>
+    </template>
+
+    <p
+      v-if="!store.online"
+      class="table-notice sub"
+    >
+      Saved names need a connection.
+    </p>
+    <p
+      role="status"
+      class="saved-done"
+    >
+      <template v-if="done">
+        <AppIcon
+          name="ok"
+          :size="16"
+        />{{ done }}
+      </template>
+    </p>
+    <p
+      v-if="problem"
+      role="alert"
+    >
+      {{ problem }}
+    </p>
+    <label
+      v-if="full || query"
+      class="field"
+    >
+      Find a saved name
+      <input
+        v-model="query"
+        name="saved-find"
+        maxlength="120"
+        autocomplete="off"
+      >
+    </label>
+    <p
+      v-if="full"
+      class="sub"
+    >
+      Only {{ MAX_ASSETS }} are shown. Type part of a name to find another.
+    </p>
+    <p
+      v-if="found && !found.length"
+      class="table-notice sub"
+    >
+      {{ query.trim() ? "No saved name matches." : "Nothing saved yet." }}
+    </p>
+    <ul
+      ref="list"
+      class="saved-list"
+    >
+      <li
+        v-for="asset in found"
+        :key="asset.id"
+      >
+        <div class="saved-row">
+          <span class="saved-name">
+            <b>{{ asset.name }}</b>
+            <span class="sub">{{ [asset.kind === "enemy" ? "Enemy" : "Item", maximaOf(asset, store.definition)].filter(Boolean).join(". ") }}</span>
+            <span v-if="asset.note">{{ asset.note }}</span>
+          </span>
+          <button
+            v-if="removing !== asset.id"
+            type="button"
+            class="btn destructive"
+            :disabled="!store.online"
+            @click="ask(asset.id!)"
+          >
+            Remove<span class="sr">{{ ` ${asset.name}` }}</span>
+          </button>
+        </div>
+        <div
+          v-if="removing === asset.id"
+          class="saved-confirm"
+          role="group"
+          :aria-label="`Remove ${asset.name}?`"
+        >
+          <p>Remove {{ asset.name }} from the saved names? It cannot be brought back. What is already on the table stays.</p>
+          <button
+            type="button"
+            class="btn destructive"
+            :disabled="!store.online || busy"
+            @click="remove(asset)"
+          >
+            Remove
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            data-keep
+            @click="removing = ''"
+          >
+            Keep it
+          </button>
+        </div>
+      </li>
+    </ul>
+
+    <h2 class="saved-head">
+      Note a new name
+    </h2>
+    <blockquote
+      v-if="source"
+      class="saved-source"
+    >
+      <p class="sub">
+        From {{ source.mine ? "your" : "a shared" }} note{{ copied ? "" : ", not copied because the party does not read it" }}
+      </p>
+      <p>{{ source.text }}</p>
+    </blockquote>
+    <form
+      class="form saved-new"
+      novalidate
+      @submit.prevent="save"
+    >
+      <label class="field">
+        Name
+        <input
+          ref="field"
+          v-model="name"
+          name="saved-name"
+          maxlength="120"
+          autocomplete="off"
+        >
+      </label>
+      <label class="field">
+        Kind
+        <select
+          v-model="kind"
+          name="saved-kind"
+        >
+          <option value="enemy">Enemy</option>
+          <option value="item">Item</option>
+        </select>
+      </label>
+      <label class="field">
+        Note
+        <textarea
+          v-model="note"
+          name="saved-note"
+          rows="3"
+          maxlength="2000"
+        />
+      </label>
+      <p class="sub">
+        {{ gm ? "Players do not see what the GM saves." : "Everyone at the table sees the name and its note." }}
+      </p>
+      <p role="alert">
+        {{ failed }}
+      </p>
+      <button
+        type="submit"
+        class="btn primary"
+        :disabled="!store.online || busy"
+      >
+        Save the name
+      </button>
+    </form>
+  </TableScreen>
+</template>
+
+<style>
+.saved-done:empty,
+.saved-new [role="alert"]:empty {
+  position: absolute;
+}
+.saved-list > li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.saved-row,
+.saved-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.saved-name {
+  display: flex;
+  flex: 1 1 10rem;
+  flex-direction: column;
+  min-width: 0;
+}
+.saved-confirm p {
+  flex: 1 1 100%;
+}
+.saved-head {
+  padding-block: var(--space-4) var(--space-2);
+}
+.saved-source {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 4px solid var(--rule-strong);
+  overflow-wrap: anywhere;
+}
+.saved-new {
+  padding-bottom: var(--space-4);
+}
+</style>

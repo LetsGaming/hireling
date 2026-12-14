@@ -1881,3 +1881,90 @@ describe("taking the GM seat with a code", () => {
     expect(app.text()).toContain("That code does not work.");
   });
 });
+
+describe("saved names", () => {
+  const asGm = async (path: string) => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const opened = await open(path);
+    await arrive(gmView());
+    return opened;
+  };
+  const posted = () => calls.filter((c) => c.method === "POST" && c.path === "/api/table/assets").map((c) => c.body);
+  const hound = { id: "a1", kind: "enemy", name: "Toll hound", version: 1, pools: { vigour: 4, daze: 2 } };
+
+  test("the GM saves an enemy from the Edit panel under the name of its group", async () => {
+    replies["POST /api/table/assets"] = { status: 201, body: { id: "a1" } };
+    const { app } = await asGm("/gm");
+    await button(app, "Edit Wight 2").trigger("click");
+    await button(app, "Save to use again").trigger("click");
+    await flushPromises();
+    expect(posted()).toEqual([{ npc: "w2", name: "Wight" }]);
+    expect(app.get(".npc-saved").text()).toBe("Wight saved to use again.");
+  });
+
+  test("offers saved and book enemies for part of a name and fills every maximum", async () => {
+    replies["GET /api/table/assets?q=toll"] = {
+      body: [hound, { kind: "enemy", name: "Toll wraith", version: 1, pools: { vigour: 7 }, fromBook: true }],
+    };
+    const { app } = await asGm("/enemies/add");
+    await app.get("input[name=npc-name]").setValue("toll");
+    await flushPromises();
+    expect(app.findAll(".choice").map((c) => c.text())).toEqual([
+      expect.stringContaining("Saved. Vigour 4, Daze 2"),
+      expect.stringContaining("From the book. Vigour 7"),
+    ]);
+    await app.findAll(".choice")[0]?.trigger("click");
+    await flushPromises();
+    expect(app.findAll(".choice")).toHaveLength(0);
+    expect((app.get("input[name=npc-name]").element as HTMLInputElement).value).toBe("Toll hound");
+    await app.get("input[name=npc-max]").setValue(5);
+    await app.get(".npc-add").trigger("submit");
+    expect(commands()[0]?.command).toMatchObject({
+      label: "Toll hound",
+      pool: { id: "vigour", max: 5 },
+      extra: [{ id: "daze", max: 2 }],
+    });
+  });
+
+  test("a player notes a name and removes one only after asking", async () => {
+    replies["GET /api/table/assets"] = { body: [{ id: "a2", kind: "enemy", name: "Marsh thing", version: 1 }] };
+    replies["POST /api/table/assets"] = { status: 201, body: { id: "a3" } };
+    replies["DELETE /api/table/assets/a2"] = { status: 204 };
+    const { app } = await open("/saved");
+    await arrive(playerView());
+    await app.get("input[name=saved-name]").setValue("Reed walker");
+    await app.get("textarea[name=saved-note]").setValue("Came from the reeds.");
+    await app.get(".saved-new").trigger("submit");
+    await flushPromises();
+    expect(posted()).toEqual([{ kind: "enemy", name: "Reed walker", note: "Came from the reeds." }]);
+    await button(app, "Remove Marsh thing").trigger("click");
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await button(app, "Remove").trigger("click");
+    await flushPromises();
+    expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/table/assets/a2")).toBe(true);
+    await offline();
+    expect(app.text()).toContain("Saved names need a connection.");
+    expect(button(app, "Save the name").element.disabled).toBe(true);
+  });
+
+  test("copies the words of a journal note only when the party already reads them", async () => {
+    replies["GET /api/table/assets"] = { body: [] };
+    const view = playerView();
+    view.notes = [
+      { id: "n1", text: "The keeper wants a token.", author: "seat-osk", mine: false, audience: "party" },
+      { id: "n2", text: "Owes the ferrywoman.", author: view.me.seat, mine: true, audience: "owner" },
+    ];
+    const { app, router } = await open("/journal");
+    await arrive(view);
+    expect(app.findAll("a").filter((a) => a.text() === "Save a name from this note")).toHaveLength(2);
+    const note = () => (app.get("textarea[name=saved-note]").element as HTMLTextAreaElement).value;
+    await router.push("/saved?from=n1");
+    await flushPromises();
+    expect(note()).toBe("The keeper wants a token.");
+    await router.push("/journal");
+    await router.push("/saved?from=n2");
+    await flushPromises();
+    expect(app.text()).toContain("Owes the ferrywoman.");
+    expect(note()).toBe("");
+  });
+});

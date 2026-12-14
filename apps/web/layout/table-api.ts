@@ -102,6 +102,12 @@ const SCENES = [
   { id: "s2", name: "Ferry landing", current: false },
 ];
 
+const ASSETS = [
+  { id: "a1", kind: "enemy", name: `Toll keeper of ${LONG}`, version: 2, pools: { vigour: 9, daze: 4 }, note: WORDS },
+  { id: "a2", kind: "item", name: "Supercalifragilisticexpialidocious".repeat(2), version: 1 },
+  { kind: "enemy", name: "Toll hound", version: 1, pools: { vigour: 3 }, fromBook: true },
+];
+
 const ENTRY = {
   id: "daze",
   title: "Daze above the Poise of a creature that has walked the causeway",
@@ -154,6 +160,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/definition") return route.fulfill({ json: definition });
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
+    if (path === "/api/table/assets") {
+      if (route.request().method() === "POST") return route.fulfill({ status: 201, json: { id: "a3" } });
+      // As the server does it: the book and the numbers are the GM's.
+      const asked = new URL(route.request().url()).searchParams.get("q");
+      const seen = ASSETS.filter((asset) => (asset.fromBook ? seat === "gm" && asked : true));
+      return route.fulfill({ json: seat === "gm" ? seen : seen.map((asset) => ({ ...asset, pools: undefined })) });
+    }
     if (path === "/api/table/gm/handover") return route.fulfill({ json: { code: "K7M2Q9XDAB" } });
     if (path === "/api/table/rules") {
       const q = new URL(route.request().url()).searchParams.get("q");

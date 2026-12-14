@@ -150,6 +150,15 @@ const subtitle = computed(() => {
               :size="18"
             />Add enemies
           </RouterLink>
+          <RouterLink
+            class="btn line"
+            to="/saved"
+          >
+            <AppIcon
+              name="paper"
+              :size="18"
+            />Saved
+          </RouterLink>
         </section>
         <section
           class="gm-panel"

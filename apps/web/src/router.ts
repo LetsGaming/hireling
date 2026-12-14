@@ -32,6 +32,7 @@ import PartyView from "./table/views/PartyView.vue";
 import PlayView from "./table/views/PlayView.vue";
 import RuleEditView from "./table/views/RuleEditView.vue";
 import RulesView from "./table/views/RulesView.vue";
+import SavedView from "./table/views/SavedView.vue";
 import RuleView from "./table/views/RuleView.vue";
 import SettingsView from "./table/views/SettingsView.vue";
 import ShareView from "./table/views/ShareView.vue";
@@ -56,6 +57,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/edit", component: EditView, meta: { title: "Change the sheet" } },
       { path: "/share", component: ShareView, meta: { seat: "player", title: "What I share" } },
       { path: "/journal", component: JournalView, meta: { title: "Journal" } },
+      { path: "/saved", component: SavedView, meta: { title: "Saved" } },
       { path: "/gm", component: GmView, meta: { seat: "gm", title: "Table" } },
       { path: "/journal/:number(\\d+)", component: PastSessionView, meta: { title: "Past session" } },
       { path: "/session", component: SessionView, meta: { title: "Session" } },

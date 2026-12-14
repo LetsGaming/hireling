@@ -266,6 +266,39 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "new scene": { url: "/scenes/new", scenario: gm, act: synced },
   "add enemies": { url: "/enemies/add", scenario: gm, act: synced },
   "GM editing an enemy": { url: "/gm", scenario: gm, act: (page) => click(page, "Edit Wight 2") },
+  "add enemies, offered a saved one": {
+    url: "/enemies/add",
+    scenario: gm,
+    act: async (page) => {
+      await page.getByLabel("Name", { exact: true }).fill("Toll");
+      await expect(page.getByRole("button", { name: /From the book/ })).toBeVisible();
+    },
+  },
+  "add enemies, filled from a saved one": {
+    url: "/enemies/add",
+    scenario: gm,
+    act: async (page) => {
+      await page.getByLabel("Name", { exact: true }).fill("Toll");
+      await click(page, /^Toll keeper of/);
+      await expect(page.getByText(/^Filled in from/)).toBeVisible();
+    },
+  },
+  "GM having saved an enemy": {
+    url: "/gm",
+    scenario: gm,
+    act: async (page) => {
+      await click(page, "Edit Wight 2");
+      await click(page, "Save to use again");
+      await expect(page.getByText(/saved to use again/)).toBeVisible();
+    },
+  },
+  saved: { url: "/saved", act: synced },
+  "saved, GM removing one": {
+    url: "/saved",
+    scenario: gm,
+    act: (page) => click(page, /^Remove Toll keeper/),
+  },
+  "saved, from a note": { url: "/saved?from=n2", act: synced },
   "party without a GM": { url: "/party", scenario: { noGm: true }, act: synced },
   "GM adding a condition": { url: "/gm", scenario: gm, act: (page) => click(page, /a condition to Osk/) },
 };

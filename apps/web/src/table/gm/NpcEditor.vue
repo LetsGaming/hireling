@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { NpcView } from "@hireling/shared";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
+import AppIcon from "../../components/AppIcon.vue";
+import { tableApi, words } from "../api";
 import { useSession } from "../session";
 
 const { npc } = defineProps<{ npc: NpcView }>();
@@ -38,6 +40,27 @@ function setPool() {
   if (store.send({ type: "npc.pool", npc: npc.id, pool: pool.value.id, max: top }, { done, short: npc.label })) emit("done");
 }
 
+const saving = ref(false);
+const saved = ref("");
+const stem = (label: string) => label.replace(/ \d+$/, "");
+
+async function save() {
+  let label = name.value.trim() || npc.label;
+  // One of a numbered group is saved under the group's name, so that adding it again numbers it afresh.
+  const grouped = store.view?.npcs.some((other) => other.id !== npc.id && stem(other.label) === stem(npc.label));
+  if (label === npc.label && grouped) label = stem(label);
+  saving.value = true;
+  problem.value = "";
+  try {
+    await tableApi.saveAsset({ npc: npc.id, name: label });
+    saved.value = `${label} saved to use again.`;
+  } catch (error) {
+    problem.value = words(error);
+  } finally {
+    saving.value = false;
+  }
+}
+
 const removing = ref(false);
 const keep = useTemplateRef<HTMLButtonElement>("keep");
 /** The buttons swap places, so the focus is put on the harmless one. */
@@ -55,6 +78,25 @@ function remove() {
 
 <template>
   <div class="npc-edit">
+    <button
+      type="button"
+      class="btn line npc-save"
+      :disabled="!store.online || saving || Boolean(saved)"
+      @click="save"
+    >
+      Save to use again
+    </button>
+    <p
+      role="status"
+      class="npc-saved"
+    >
+      <template v-if="saved">
+        <AppIcon
+          name="ok"
+          :size="16"
+        />{{ saved }}
+      </template>
+    </p>
     <form
       class="npc-edit-line"
       @submit.prevent="rename"
@@ -165,7 +207,8 @@ function remove() {
   min-width: 0;
   padding: var(--space-2) 0;
 }
-.npc-edit [role="alert"]:empty {
+.npc-edit [role="alert"]:empty,
+.npc-saved:empty {
   position: absolute;
 }
 .npc-edit-line,
