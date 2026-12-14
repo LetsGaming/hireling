@@ -14,7 +14,7 @@ import ResultPanel from "./ResultPanel.vue";
 import SessionChoices from "./SessionChoices.vue";
 import SidePanel from "./SidePanel.vue";
 import { answer, slipFor } from "./reminders";
-import { peek, peekKey, sessionState } from "./running";
+import { peek, peekKey, sessionSince, sessionState } from "./running";
 import { useSession } from "./session";
 
 const {
@@ -53,6 +53,16 @@ const covered = computed(() => home && stopped.value !== undefined && peek.key !
 const heading = computed(() => {
   if (!covered.value || !stopped.value) return title;
   return stopped.value.status === "paused" ? "Paused" : `Session ${stopped.value.number} ended`;
+});
+
+const coveredSubtitle = computed(() => {
+  if (!stopped.value) return undefined;
+  const campaign = store.lobby?.campaign.name;
+  const since = sessionSince(stopped.value);
+  if (!since) return campaign;
+  if (stopped.value.status === "paused") return `Session ${stopped.value.number}, ${since}`;
+  const ended = `${since.charAt(0).toUpperCase()}${since.slice(1)}`;
+  return campaign ? `${campaign}. ${ended}` : ended;
 });
 
 const items = computed<NavItem[]>(() => [
@@ -124,7 +134,7 @@ watch(
 <template>
   <AppScreen
     :title="heading"
-    :subtitle="covered ? store.lobby?.campaign.name : subtitle"
+    :subtitle="covered ? coveredSubtitle : subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
     :announcement="slip ? `Reminder: ${slip.title}` : announcement"

@@ -41,5 +41,16 @@ function added() {
       Adding enemies needs a connection.
     </p>
     <AddNpcForm @added="added" />
+
+    <template #action>
+      <button
+        type="submit"
+        form="npc-add"
+        class="btn primary"
+        :disabled="!store.online"
+      >
+        Add to the scene
+      </button>
+    </template>
   </TableScreen>
 </template>

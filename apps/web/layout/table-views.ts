@@ -153,6 +153,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   settings: { url: "/settings", act: synced },
   leave: { url: "/leave", act: synced },
   "GM table": { url: "/gm", scenario: gm, act: synced },
+  "GM reading scene notes": { url: "/gm", scenario: gm, act: (page) => click(page, "Your notes") },
   "GM with damage selected": {
     url: "/gm",
     scenario: gm,
@@ -258,7 +259,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/scenes",
     scenario: gm,
     act: async (page) => {
-      await click(page, /^Change Ferry/);
+      await click(page, /^Rename or remove Ferry/);
       await click(page, "Remove scene");
     },
   },

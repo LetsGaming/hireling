@@ -1,5 +1,6 @@
 import type { SessionView } from "@hireling/shared";
 import { reactive } from "vue";
+import { whenOf } from "./journal";
 
 export type SessionStatus = SessionView["session"]["status"];
 
@@ -17,6 +18,10 @@ export const sessionAction: Record<SessionStatus, string> = {
 
 export const sessionState = ({ number, status }: SessionView["session"]): string =>
   status === "paused" ? `Session ${number} is paused` : `Session ${number} ended`;
+
+/** "since 20:45" or "ended 7 December, 20:45"; empty while the session runs. */
+export const sessionSince = ({ status, since }: SessionView["session"]): string =>
+  status === "open" || !since ? "" : `${status === "paused" ? "since" : "ended"} ${whenOf(since)}`;
 
 /** The paused or ended state this device chose to look past; the next change of state shows again. */
 export const peek = reactive({ key: "" });

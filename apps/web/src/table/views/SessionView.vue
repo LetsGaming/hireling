@@ -2,7 +2,8 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
-import { homeOf } from "../running";
+import { dayOf } from "../journal";
+import { homeOf, sessionSince } from "../running";
 import SessionChoices from "../SessionChoices.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
@@ -10,9 +11,15 @@ import { useSession } from "../session";
 const store = useSession();
 const home = computed(() => homeOf(store.view));
 const session = computed(() => store.view?.session);
-const subtitle = computed(() =>
-  session.value ? { open: "Running", paused: "Paused", ended: "Ended" }[session.value.status] : undefined,
-);
+const subtitle = computed(() => {
+  if (!session.value) return undefined;
+  const { status, lastPlayed } = session.value;
+  const word = { open: "Running", paused: "Paused", ended: "Ended" }[status];
+  if (status === "open") return lastPlayed ? `${word}, last played ${dayOf(lastPlayed)}` : word;
+  const since = sessionSince(session.value);
+  if (!since) return word;
+  return status === "paused" ? `${word} ${since}` : `${since.charAt(0).toUpperCase()}${since.slice(1)}`;
+});
 </script>
 
 <template>

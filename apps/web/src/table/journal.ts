@@ -20,6 +20,9 @@ const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long" }
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 export const dayOf = (at: string): string => day.format(new Date(at));
 export const timeOf = (at: string): string => clock.format(new Date(at));
+/** The time alone for today, else with its day. */
+export const whenOf = (at: string): string =>
+  dayOf(at) === dayOf(new Date().toISOString()) ? timeOf(at) : `${dayOf(at)}, ${timeOf(at)}`;
 
 /** What happened, in words, with the names of the system. */
 export function sentence(entry: JournalEntry, definition: PublicDefinition | null, view: ShownView | null): string {

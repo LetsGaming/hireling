@@ -9,3 +9,10 @@ export function focusNextScreen(router: Router): void {
     void nextTick(() => document.querySelector<HTMLElement>("h1")?.focus());
   });
 }
+
+/** Scrolls to a heading on this screen and puts the focus on it; it needs `tabindex="-1"`. */
+export function jumpTo(id: string): void {
+  const heading = document.getElementById(id);
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView();
+}

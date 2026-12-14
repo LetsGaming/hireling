@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AudiencePicker from "../AudiencePicker.vue";
+import { jumpTo } from "../focus";
 import { dayOf, useJournal } from "../journal";
 import TableScreen from "../TableScreen.vue";
 import RecordTimeline from "../RecordTimeline.vue";
@@ -19,7 +20,8 @@ const audience = ref<ShareAudience>("owner");
 
 const { lines, problem, read, load } = useJournal();
 const number = computed(() => store.view?.session.number ?? 1);
-const current = computed(() => lines.value.filter((line) => line.session === number.value));
+/** Newest first: what was just written is at the top. */
+const current = computed(() => lines.value.filter((line) => line.session === number.value).reverse());
 /** Newest first, each with the day it began. */
 const past = computed(() =>
   Array.from({ length: number.value - 1 }, (_, index) => number.value - 1 - index).map((session) => {
@@ -47,6 +49,7 @@ function add() {
     title="Journal"
     :subtitle="store.lobby?.campaign.name"
     current="journal"
+    :anchor-bottom="false"
   >
     <div
       v-if="!store.online"
@@ -69,6 +72,12 @@ function add() {
         Try again
       </button>
     </div>
+    <a
+      v-if="past.length"
+      class="link past-link"
+      href="#past"
+      @click.prevent="jumpTo('past')"
+    >Past sessions</a>
     <h2 class="journal-head">
       Session {{ number }}{{ state }}
     </h2>
@@ -83,7 +92,11 @@ function add() {
       editable
     />
     <template v-if="past.length">
-      <h2 class="journal-head">
+      <h2
+        id="past"
+        class="journal-head"
+        tabindex="-1"
+      >
         Past sessions
       </h2>
       <ul class="past">
@@ -136,6 +149,9 @@ function add() {
 <style>
 .journal-head {
   padding-top: var(--space-3);
+}
+.past-link {
+  align-self: flex-start;
 }
 .past li {
   border-bottom: 1px solid var(--rule);

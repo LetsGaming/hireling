@@ -22,8 +22,8 @@ const gm = computed(() => store.view?.me.kind === "gm");
 
 const choices = computed<Choice[]>(() => {
   const { number, status } = session.value;
-  const run = (id: string, label: string, hint: string): Choice[] =>
-    may.value ? [{ id, label, hint: store.online ? hint : "Needs a connection", disabled: !store.online }] : [];
+  const run = (id: string, label: string, hint: string, primary = false): Choice[] =>
+    may.value ? [{ id, label, primary, hint: store.online ? hint : "Needs a connection", disabled: !store.online }] : [];
   const end = run("end", "End session", "Done for today. You see a summary first");
   const read: Choice = { id: "journal", label: "Read the journal", hint: "What happened so far" };
   const look: Choice[] = onHome
@@ -31,10 +31,10 @@ const choices = computed<Choice[]>(() => {
     : [];
   const start: Choice = { id: "home", label: "Start page", hint: "Close up" };
   if (status === "paused") {
-    return [...run("resume", "Resume session", "Carry on where you stopped"), ...end, ...look, read, start];
+    return [...run("resume", "Resume session", "Carry on where you stopped", true), ...end, ...look, read, start];
   }
   if (status === "ended") {
-    return [...run("start", `Start session ${number + 1}`, "Next time. You check the refills first"), read, ...look, start];
+    return [...run("start", `Start session ${number + 1}`, "Next time. You check the refills first", true), read, ...look, start];
   }
   return [...run("pause", "Pause", "A break. Nothing changes, nothing is reset"), ...end];
 });
@@ -66,9 +66,12 @@ function choose(id: string) {
     <p v-if="session.status === 'paused'">
       Sheets, scene and journal are kept. You can still read the rules and write notes.
     </p>
-    <p v-else-if="session.status === 'ended'">
-      Everything is kept for next time.
-    </p>
+    <template v-else-if="session.status === 'ended'">
+      <p v-if="session.note">
+        "{{ session.note }}"
+      </p>
+      <p>Everything is kept for next time.</p>
+    </template>
     <ChoiceList
       :choices="choices"
       @choose="choose"

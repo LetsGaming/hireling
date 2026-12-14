@@ -129,7 +129,7 @@ function remove(scene: { id: string; name: string }) {
               :aria-expanded="changing === scene.id"
               @click="change(scene)"
             >
-              Change<span class="sr">{{ ` ${scene.name}` }}</span>
+              Rename or remove<span class="sr">{{ ` ${scene.name}` }}</span>
             </button>
           </div>
           <div

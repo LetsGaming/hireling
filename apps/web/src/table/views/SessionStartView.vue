@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
+import { dayOf } from "../journal";
 import { homeOf, mayRun } from "../running";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
@@ -12,6 +13,13 @@ const store = useSession();
 const router = useRouter();
 const home = computed(() => homeOf(store.view));
 const number = computed(() => (store.view?.session.number ?? 1) + 1);
+const note = computed(() => store.view?.session.note);
+/** Before the next one starts, `since` is when the last one ended and `lastPlayed` the one before that. */
+const lastTime = computed(() => {
+  const session = store.view?.session;
+  const at = session?.status === "ended" ? (session.since ?? session.lastPlayed) : session?.lastPlayed;
+  return at ? `Last time: ${dayOf(at)}` : store.lobby?.campaign.name;
+});
 const may = computed(() => Boolean(store.view && mayRun(store.view) && store.view.session.status === "ended"));
 /** Ticked unless a person takes the tick away. */
 const skipped = ref<string[]>([]);
@@ -68,7 +76,7 @@ function start() {
 <template>
   <TableScreen
     :title="`Start session ${number}`"
-    :subtitle="store.lobby?.campaign.name"
+    :subtitle="lastTime"
   >
     <template #back>
       <RouterLink
@@ -82,6 +90,12 @@ function start() {
       </RouterLink>
     </template>
 
+    <p
+      v-if="may && note"
+      class="table-notice"
+    >
+      "{{ note }}"
+    </p>
     <template v-if="!may">
       <p>The next session starts after this one has ended, and at a table with a GM only the GM starts it.</p>
     </template>

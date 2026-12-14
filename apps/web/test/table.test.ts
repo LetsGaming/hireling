@@ -3,6 +3,7 @@ import type { Command, Lobby, SessionView } from "@hireling/shared";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createMemoryHistory } from "vue-router";
+import { dayOf, whenOf } from "../src/table/journal.ts";
 import { definition, gmView, lobby, playerView } from "./table-data.ts";
 
 interface Call {
@@ -572,13 +573,13 @@ describe("skills, portraits and scenes", () => {
   test("renames a scene, and removes one only after asking", async () => {
     const { app } = await open("/scenes");
     await arrive({ ...gmView(), scenes });
-    await button(app, "Change Ferry").trigger("click");
+    await button(app, "Rename or remove Ferry").trigger("click");
     await app.get("input[name=scene-name]").setValue("Ferry landing");
     await app.get(".scene-rename").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "scene.rename", scene: "s2", name: "Ferry landing" });
     socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
     await arrive({ ...gmView(), scenes });
-    await button(app, "Change Ferry").trigger("click");
+    await button(app, "Rename or remove Ferry").trigger("click");
     await button(app, "Remove scene").trigger("click");
     expect(app.text()).toContain("The enemies in it are removed too.");
     expect(commands()).toHaveLength(1);
@@ -1750,6 +1751,62 @@ describe("a session", () => {
     expect(commands()[0]?.command).toEqual({ type: "session.start", reset: ["spark"] });
   });
 
+  test("keeps a line for next time and shows it with the time to everyone", async () => {
+    const { app, router } = await open("/session/end");
+    await arrive({ ...playerView(), hasGm: false });
+    await app.get("input[name=session-note]").setValue("  The token is still missing.  ");
+    await button(app, "End session").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "session.end", note: "The token is still missing." });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    const since = "2026-03-02T19:30:00.000Z";
+    const note = "The token is still missing.";
+    await arrive({ ...playerView(), session: { number: 1, status: "ended", since, note } });
+    await router.push("/play");
+    await flushPromises();
+    expect(app.text()).toContain(`"${note}"`);
+    expect(app.get(".screen-subtitle").text()).toContain(`Ended ${whenOf(since)}`);
+    expect(app.find(".choice.primary").exists()).toBe(false);
+  });
+
+  test("marks the next step, and dates the last session where the next one starts", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app, router } = await open("/gm");
+    const since = "2026-03-02T19:30:00.000Z";
+    await arrive({ ...gmView(), session: { number: 4, status: "paused", since } });
+    expect(app.get(".choice.primary").text()).toContain("Resume session");
+    expect(app.get(".screen-subtitle").text()).toBe(`Session 4, since ${whenOf(since)}`);
+    const note = "Ask about the beacon.";
+    const lastPlayed = "2026-02-23T19:30:00.000Z";
+    await arrive({ ...gmView(), session: { number: 4, status: "ended", since, lastPlayed, note } });
+    expect(app.get(".choice.primary").text()).toContain("Start session 5");
+    await router.push("/session/start");
+    await flushPromises();
+    expect(app.get(".screen-subtitle").text()).toBe(`Last time: ${dayOf(since)}`);
+    expect(app.text()).toContain(`"${note}"`);
+    await arrive({ ...gmView(), session: { number: 5, status: "open", lastPlayed: since } });
+    await router.push("/session");
+    await flushPromises();
+    expect(app.get(".screen-subtitle").text()).toBe(`Running, last played ${dayOf(since)}`);
+  });
+
+  test("keeps the GM's notes on a scene", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app, router } = await open("/scenes/new");
+    await arrive(gmView());
+    await app.get("input[name=scene-name]").setValue("Toll house");
+    await app.get("textarea[name=scene-notes]").setValue("The keeper lies.");
+    await app.get("#scene-new").trigger("submit");
+    await flushPromises();
+    expect(commands()[0]?.command).toEqual({ type: "scene.add", name: "Toll house", notes: "The keeper lies." });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    await arrive({ ...gmView(), scenes: [{ id: "s1", name: "Toll house", current: true, notes: "The keeper lies." }] });
+    expect(router.currentRoute.value.path).toBe("/gm");
+    expect(app.get(".scene-card").text()).not.toContain("The keeper lies.");
+    await button(app, "Your notes").trigger("click");
+    expect(app.get(".scene-notes").text()).toBe("The keeper lies.");
+    expect(app.get(".scene-card").text()).not.toContain("A scene is the place");
+  });
+
   test("says that it needs a connection", async () => {
     const { app } = await open("/session");
     await arrive({ ...playerView(), hasGm: false });
@@ -1785,6 +1842,18 @@ describe("the journal", () => {
     expect(router.currentRoute.value.path).toBe("/journal/1");
     expect(app.get(".entries").text()).toContain("The keeper wants a token.");
     expect(app.get(".entries").text()).toContain("Osk Ferrow's note");
+  });
+
+  test("puts the newest first and links to past sessions from the top", async () => {
+    replies["GET /api/table/journal"] = { body: record };
+    const { app } = await open("/journal");
+    await arrive({ ...playerView(), session: { number: 2, status: "open" } });
+    const today = app.get(".entries").text();
+    expect(today.indexOf("Vigour +2")).toBeLessThan(today.indexOf("Session 2 started"));
+    const link = app.get(".past-link");
+    expect(link.element.compareDocumentPosition(app.get(".entries").element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await link.trigger("click");
+    expect(document.activeElement?.id).toBe("past");
   });
 
   test("keeps the notes and says so without a connection", async () => {

@@ -12,12 +12,14 @@ const router = useRouter();
 const may = computed(() => Boolean(store.view && mayRun(store.view)));
 const back = computed(() => (store.view?.me.kind === "gm" ? "/gm" : "/party"));
 const name = ref("");
+const notes = ref("");
 
 function add() {
   const value = name.value.trim();
   if (!value) return;
   const done = `Scene: ${value}`;
-  if (!store.send({ type: "scene.add", name: value }, { done, short: done })) return;
+  const text = notes.value.trim();
+  if (!store.send({ type: "scene.add", name: value, ...(text ? { notes: text } : {}) }, { done, short: done })) return;
   focusNextScreen(router);
   void router.push(back.value);
 }
@@ -59,6 +61,16 @@ function add() {
           name="scene-name"
           maxlength="120"
         >
+      </label>
+      <label class="field">
+        Your notes
+        <span class="hint">{{ store.view?.hasGm ? "Only the GM sees these." : "Everyone at the table sees these." }}</span>
+        <textarea
+          v-model="notes"
+          name="scene-notes"
+          rows="4"
+          maxlength="2000"
+        />
       </label>
       <p class="sub">
         It becomes the running scene. The one before is kept as it is.

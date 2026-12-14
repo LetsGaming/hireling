@@ -15,6 +15,7 @@ import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
 import TestList from "../gm/TestList.vue";
 import SceneCard from "../SceneCard.vue";
+import { jumpTo } from "../focus";
 import { sessionAction } from "../running";
 import { useMedia } from "../media";
 import { useSession } from "../session";
@@ -68,6 +69,7 @@ watch(
 
 /** Everything the GM has is on this screen or one tap from it. */
 const parts = computed(() => [
+  { id: "enemies", label: "Enemies" },
   { id: "party", label: "Characters" },
   ...(store.definition?.testCategories.length ? [{ id: "tests", label: "Tests" }] : []),
   { id: "shared", label: "Shared pools" },
@@ -75,15 +77,12 @@ const parts = computed(() => [
   { id: "table", label: "Join code" },
 ]);
 
-function jump(id: string) {
-  const heading = document.getElementById(id);
-  heading?.focus({ preventScroll: true });
-  heading?.scrollIntoView();
-}
-
 const subtitle = computed(() => {
   const code = store.lobby?.campaign.roomCode;
-  return code ? `GM seat. Room code ${code}` : "GM seat";
+  const session = store.view?.session;
+  const state = { open: "", paused: " paused", ended: " ended" }[session?.status ?? "open"];
+  const seat = session ? `Session ${session.number}${state}, GM` : "GM seat";
+  return code ? `${seat}. Room code ${code}` : seat;
 });
 </script>
 
@@ -106,11 +105,12 @@ const subtitle = computed(() => {
         :key="part.id"
         class="btn line"
         :href="`#${part.id}`"
-        @click.prevent="jump(part.id)"
+        @click.prevent="jumpTo(part.id)"
       >
         {{ part.label }}
       </a>
       <RouterLink
+        v-if="roomy"
         class="btn line"
         to="/session"
       >
@@ -126,15 +126,20 @@ const subtitle = computed(() => {
           class="gm-panel"
           aria-labelledby="scene"
         >
+          <SceneCard />
           <div class="gm-head">
+            <h3
+              id="enemies"
+              tabindex="-1"
+            >
+              Enemies
+            </h3>
             <span
               v-if="!store.online"
               class="sub"
             >Changes need a connection</span>
             <GmSeal />
           </div>
-          <SceneCard />
-          <h3>Enemies</h3>
           <NpcRoster @condition="(targets) => (adding = targets)" />
           <RouterLink
             class="btn line"
@@ -284,6 +289,22 @@ const subtitle = computed(() => {
       </div>
     </div>
 
+    <!-- Without a dock, the wide screen keeps this beside the jump links. -->
+    <template
+      v-if="!roomy"
+      #action
+    >
+      <RouterLink
+        class="btn line"
+        to="/session"
+      >
+        <AppIcon
+          name="clock"
+          :size="18"
+        />{{ sessionAction[store.view?.session.status ?? "open"] }}
+      </RouterLink>
+    </template>
+
     <template
       v-if="adding || declaring"
       #overlay
@@ -317,7 +338,8 @@ const subtitle = computed(() => {
     gap: var(--space-6);
   }
 }
-.gm-panel h2 {
+.gm-panel h2,
+#enemies {
   scroll-margin-top: 8rem;
 }
 .gm-jump {
@@ -365,10 +387,26 @@ const subtitle = computed(() => {
 .gm-panel h3 {
   margin-top: var(--space-2);
 }
+.gm-head h3 {
+  margin: 0;
+}
 .gm-character {
   padding-bottom: var(--space-3);
 }
 .gm-panel .pool.changed {
   background: var(--paper-sunken);
+}
+/* A short phone shows the first enemy without scrolling. */
+@media (max-width: 40em) {
+  .gm-jump {
+    padding-top: var(--space-2);
+  }
+  .gm-grid {
+    padding-top: 0;
+  }
+  .gm-panel {
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
 }
 </style>

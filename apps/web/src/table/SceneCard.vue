@@ -1,22 +1,48 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, useId } from "vue";
 import { RouterLink } from "vue-router";
 import { useSession } from "./session";
 
 /** What the scene is now and the way to change it. */
 const store = useSession();
 const scenes = computed(() => store.view?.scenes ?? []);
-const current = computed(() => scenes.value.find((s) => s.current)?.name);
+const current = computed(() => scenes.value.find((s) => s.current));
+/** The scene whose notes are open: closed at first, long ones would push the enemies off the screen. */
+const open = ref("");
+const panel = useId();
 /** What was added before the first scene belongs to none yet. */
 const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.length ?? 0)));
 </script>
 
 <template>
   <div class="scene-card">
-    <h2 id="scene">
-      {{ current ? `Scene: ${current}` : "No scene yet" }}
-    </h2>
-    <p class="sub">
+    <!-- Beside the name, so that a scene with notes is no taller. -->
+    <div class="scene-title">
+      <h2 id="scene">
+        {{ current ? `Scene: ${current.name}` : "No scene yet" }}
+      </h2>
+      <button
+        v-if="current?.notes"
+        type="button"
+        class="chip"
+        :aria-expanded="open === current.id"
+        :aria-controls="open === current.id ? panel : undefined"
+        @click="open = open === current.id ? '' : current.id"
+      >
+        Your notes
+      </button>
+    </div>
+    <p
+      v-if="current?.notes && open === current.id"
+      :id="panel"
+      class="scene-notes"
+    >
+      {{ current.notes }}
+    </p>
+    <p
+      v-if="!current"
+      class="sub"
+    >
       A scene is the place or moment you play now. It keeps its own enemies. Change the scene and this one is kept as it
       is.
     </p>
@@ -52,6 +78,23 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
   gap: var(--space-2);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.scene-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.scene-title h2 {
+  flex: 1;
+  min-width: 0;
+}
+.scene-title .chip {
+  flex: none;
+  min-height: 3rem;
+  padding: 0 var(--space-3);
+}
+.scene-notes {
+  white-space: pre-line;
 }
 .scene-actions {
   display: flex;

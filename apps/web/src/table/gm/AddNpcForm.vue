@@ -46,6 +46,7 @@ function add() {
 
 <template>
   <form
+    id="npc-add"
     class="npc-add"
     novalidate
     @submit.prevent="add"
@@ -112,13 +113,6 @@ function add() {
     >
       {{ problem }}
     </p>
-    <button
-      type="submit"
-      class="btn line wide-field"
-      :disabled="!store.online"
-    >
-      Add to the scene
-    </button>
   </form>
 </template>
 

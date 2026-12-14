@@ -73,11 +73,16 @@ watch(
       <p class="handover-code">
         {{ code }}
       </p>
+      <p class="sub">
+        This screen makes a new code each time you open it. A code from before no longer works.
+      </p>
       <CopyButton
         :text="code"
         label="Copy the code"
       />
-      <h2>What the new GM does</h2>
+      <h2 class="handover-steps-head">
+        What the new GM does
+      </h2>
       <ol class="handover-steps">
         <li>Opens Join a table and types the room code <b>{{ store.lobby?.campaign.roomCode }}</b>.</li>
         <li>Picks "Take the GM seat with a code".</li>
@@ -102,10 +107,18 @@ watch(
 <style>
 .handover-code {
   padding-block: var(--space-3);
-  font: 700 2rem/1.2 var(--font-serif);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.2;
+  /* Enlarged text must not break the code, which is read out as one. */
+  font-size: min(2rem, 9vw);
   letter-spacing: 0.08em;
   text-align: center;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.handover-steps-head {
+  padding-top: var(--space-4);
 }
 .handover-steps {
   padding-left: 1.5rem;

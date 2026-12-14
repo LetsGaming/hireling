@@ -98,7 +98,7 @@ const JOURNAL = [
 ];
 
 const SCENES = [
-  { id: "s1", name: "The toll house at the far end of the causeway", current: true },
+  { id: "s1", name: "The toll house at the far end of the causeway", current: true, notes: WORDS },
   { id: "s2", name: "Ferry landing", current: false },
 ];
 

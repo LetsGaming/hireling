@@ -15,6 +15,7 @@ const emit = defineEmits<{ choose: [id: string] }>();
       <button
         type="button"
         class="choice"
+        :class="{ primary: choice.primary }"
         :disabled="choice.disabled"
         @click="emit('choose', choice.id)"
       >
@@ -53,6 +54,10 @@ const emit = defineEmits<{ choose: [id: string] }>();
 }
 .choice:hover:not(:disabled) {
   border-color: var(--lantern-ink);
+}
+.choice.primary {
+  border-width: 4px;
+  border-color: var(--lantern);
 }
 .choice-main {
   flex: 1;

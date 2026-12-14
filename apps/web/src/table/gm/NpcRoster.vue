@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Command, NpcView, Target } from "@hireling/shared";
-import { computed, onMounted, onUnmounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import { MAX_BOXES } from "../../components/boxes";
 import AmountPicker from "../AmountPicker.vue";
@@ -104,12 +104,60 @@ function undoKey(event: KeyboardEvent) {
   event.preventDefault();
   store.undo();
 }
-onMounted(() => window.addEventListener("keydown", undoKey));
-onUnmounted(() => window.removeEventListener("keydown", undoKey));
+const root = useTemplateRef<HTMLElement>("root");
+const bar = useTemplateRef<HTMLElement>("bar");
+const rootStyle = document.documentElement.style;
+
+const footOf = () => root.value?.closest(".screen")?.querySelector<HTMLElement>(":scope > .screen-foot");
+
+/** Sticks the bar above the foot and tells the page how much room focus needs below. Returns the foot's share. */
+function fit(): number {
+  const foot = footOf();
+  if (!foot) return 0;
+  const style = getComputedStyle(foot);
+  // A short screen tucks part of a sticky foot below the edge, or lets it scroll with the page.
+  const height = style.position === "sticky" ? foot.offsetHeight + (parseFloat(style.bottom) || 0) : 0;
+  root.value?.style.setProperty("--foot", `${height}px`);
+  if (bar.value) rootStyle.setProperty("--hit-room", `${height + bar.value.offsetHeight}px`);
+  return height;
+}
+
+let resized: ResizeObserver | undefined;
+/** A sticky bar cannot rise above its list, so a list low on the screen is scrolled up to clear the foot. */
+watch(
+  bar,
+  (now, before) => {
+    if (before) resized?.unobserve(before);
+    if (!now) return;
+    resized?.observe(now);
+    const height = fit();
+    if (getComputedStyle(now).position !== "sticky") return;
+    const over = now.getBoundingClientRect().bottom - (window.innerHeight - height);
+    if (over > 0) window.scrollBy(0, over);
+  },
+  { flush: "post" },
+);
+
+onMounted(() => {
+  window.addEventListener("keydown", undoKey);
+  window.addEventListener("resize", fit);
+  const foot = footOf();
+  if (foot) {
+    resized = new ResizeObserver(() => fit());
+    resized.observe(foot);
+  }
+});
+onUnmounted(() => {
+  window.removeEventListener("keydown", undoKey);
+  window.removeEventListener("resize", fit);
+  resized?.disconnect();
+  rootStyle.removeProperty("--hit-room");
+});
 </script>
 
 <template>
   <div
+    ref="root"
     class="npcs"
     @keydown="keys"
   >
@@ -143,6 +191,54 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
         >
           Edit<span class="sr">{{ ` ${npc.label}` }}</span>
         </button>
+        <div
+          v-for="[id, pool] in Object.entries(npc.pools ?? {})"
+          :key="id"
+          class="npc-pool"
+        >
+          <span class="npc-boxes">
+            <!-- For pointing only: the steps beside it do the same from a keyboard. -->
+            <button
+              v-if="pool.max <= MAX_BOXES"
+              type="button"
+              class="track"
+              tabindex="-1"
+              :disabled="!store.online"
+              @click="correct(npc, $event)"
+            >
+              <span
+                class="boxes"
+                aria-hidden="true"
+              >
+                <span
+                  v-for="n in pool.max"
+                  :key="n"
+                  class="box"
+                  :class="{ on: n <= pool.value }"
+                  :data-box="n"
+                />
+              </span>
+              <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
+            </button>
+            <span class="count">{{ pool.value }}/{{ pool.max }}<span class="sr">{{ ` ${poolLabel(id)}` }}</span></span>
+          </span>
+          <button
+            type="button"
+            class="step-btn square"
+            :disabled="!store.online || pool.value <= 0"
+            @click="change(npc, -1)"
+          >
+            <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
+          </button>
+          <button
+            type="button"
+            class="step-btn square"
+            :disabled="!store.online || pool.value >= pool.max"
+            @click="change(npc, 1)"
+          >
+            <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
+          </button>
+        </div>
         <div class="chips">
           <button
             type="button"
@@ -199,52 +295,6 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
             />Mark down?<span class="sr">{{ ` ${npc.label}` }}</span>
           </button>
         </div>
-        <div
-          v-for="[id, pool] in Object.entries(npc.pools ?? {})"
-          :key="id"
-          class="npc-pool"
-        >
-          <!-- For pointing only: the steps beside it do the same from a keyboard. -->
-          <button
-            v-if="pool.max <= MAX_BOXES"
-            type="button"
-            class="track"
-            tabindex="-1"
-            :disabled="!store.online"
-            @click="correct(npc, $event)"
-          >
-            <span
-              class="boxes"
-              aria-hidden="true"
-            >
-              <span
-                v-for="n in pool.max"
-                :key="n"
-                class="box"
-                :class="{ on: n <= pool.value }"
-                :data-box="n"
-              />
-            </span>
-            <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
-          </button>
-          <span class="count">{{ pool.value }}/{{ pool.max }}<span class="sr">{{ ` ${poolLabel(id)}` }}</span></span>
-          <button
-            type="button"
-            class="step-btn square"
-            :disabled="!store.online || pool.value <= 0"
-            @click="change(npc, -1)"
-          >
-            <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
-          </button>
-          <button
-            type="button"
-            class="step-btn square"
-            :disabled="!store.online || pool.value >= pool.max"
-            @click="change(npc, 1)"
-          >
-            <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
-          </button>
-        </div>
         <NpcEditor
           v-if="editing === npc.id"
           :npc="npc"
@@ -255,6 +305,7 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
 
     <div
       v-if="chosen.length"
+      ref="bar"
       class="hit"
     >
       <p><b>{{ chosen.length }} selected.</b> One attack, logged on each.</p>
@@ -343,6 +394,19 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
   max-width: 100%;
   margin-left: auto;
 }
+.npc-boxes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+/* A phone has no width for the boxes and the steps beside a name: the boxes stay with it, the steps follow. */
+@media (max-width: 40em) {
+  .npc-pool {
+    display: contents;
+  }
+}
 .npc-pool .track {
   flex: 0 1 auto;
   min-height: 3rem;
@@ -378,15 +442,11 @@ onUnmounted(() => window.removeEventListener("keydown", undoKey));
 @media (min-height: 34em) {
   .npcs .hit {
     position: sticky;
-    bottom: 0;
+    bottom: var(--foot, 0px);
     z-index: 2;
   }
-  .screen:has(.screen-foot .dock) .npcs .hit {
-    /* The dock: one status line, its padding and its rule. */
-    bottom: calc(3rem + 21px);
-  }
   html:has(.hit) {
-    scroll-padding-bottom: 20rem;
+    scroll-padding-bottom: calc(var(--hit-room, 20rem) + var(--space-2));
   }
 }
 /* Keys: of no use to a thumb, and a narrow bar has no room for the hint. */

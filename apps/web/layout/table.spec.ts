@@ -69,6 +69,42 @@ for (const size of [LAPTOP, { name: "360px", width: 360, height: 640, text: 16 }
   });
 }
 
+for (const size of [LAPTOP, { name: "390x844", width: 390, height: 844, text: 16 }, { name: "360x640", width: 360, height: 640, text: 16 }]) {
+  test(`nothing covers the buttons of the damage bar, ${size.name}`, async ({ page }) => {
+    await mockTableApi(page, { seat: "gm", npcs: 3 });
+    await open(page, "/gm", size);
+    await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+    await page.getByRole("checkbox", { name: "Wight 2" }).check();
+    for (const name of [/^Log 1 damage/, /^Heal 1/, /^Condition on 1/]) {
+      const button = page.getByRole("button", { name });
+      await expect
+        .poll(() =>
+          button.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            return [0.05, 0.5, 0.95].every((x) =>
+              [0.05, 0.5, 0.95].every((y) =>
+                element.contains(document.elementFromPoint(box.left + box.width * x, box.top + box.height * y)),
+              ),
+            );
+          }),
+        )
+        .toBe(true);
+    }
+  });
+}
+
+test("the first enemy is in the first screen of a short phone", async ({ page }) => {
+  await mockTableApi(page, { seat: "gm" });
+  await open(page, "/gm", { width: 360, height: 640, text: 16 });
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  const dock = (await page.locator(".dock").boundingBox())?.y ?? 0;
+  const row = page.locator(".npc").first();
+  for (const part of [row.locator(".pick"), row.getByRole("button", { name: /^Edit/ }), row.locator(".track")]) {
+    const box = await part.boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= dock + 0.5, JSON.stringify({ box, dock })).toBeTruthy();
+  }
+});
+
 test("a roster row is one line on a laptop", async ({ page }) => {
   await mockTableApi(page, { seat: "gm" });
   await open(page, "/gm", LAPTOP);

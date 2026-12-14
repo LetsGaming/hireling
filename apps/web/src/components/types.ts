@@ -44,6 +44,8 @@ export interface Choice {
   label: string;
   hint?: string | undefined;
   disabled?: boolean | undefined;
+  /** The one to take when in doubt. */
+  primary?: boolean | undefined;
 }
 
 export interface RuledItem {

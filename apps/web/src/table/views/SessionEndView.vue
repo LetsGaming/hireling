@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
@@ -16,9 +16,12 @@ const characters = computed(() => store.view?.characters.length ?? 0);
 
 const KEPT = ["Pools, conditions and gear", "Journal and notes", "Scenes and who is in them"];
 
+const note = ref("");
+
 function end() {
   const done = `Session ${number.value} ended`;
-  if (!store.send({ type: "session.end" }, { done, short: done })) return;
+  const line = note.value.trim();
+  if (!store.send({ type: "session.end", ...(line ? { note: line } : {}) }, { done, short: done })) return;
   focusNextScreen(router);
   void router.push(home.value);
 }
@@ -54,6 +57,17 @@ function end() {
         />Kept</span>
       </li>
     </ul>
+    <label
+      v-if="may"
+      class="field"
+    >
+      One line for next time (optional)
+      <input
+        v-model="note"
+        name="session-note"
+        maxlength="2000"
+      >
+    </label>
     <p
       v-if="!may"
       class="sub"

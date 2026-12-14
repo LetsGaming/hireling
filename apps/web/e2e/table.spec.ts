@@ -67,7 +67,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByLabel("Your name").fill("Gwen");
   await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();
   await gm.page.getByRole("button", { name: "Run the game" }).click();
-  const code = /Room code ([A-Z0-9]+)/.exec((await gm.page.getByText(/GM seat\. Room code/).textContent()) ?? "")?.[1];
+  const code = /Room code ([A-Z0-9]+)/.exec((await gm.page.getByText(/GM\. Room code/).textContent()) ?? "")?.[1];
   expect(code).toBeTruthy();
 
   await createAs(wren.page, code as string, "Ana", "Wren");
