@@ -128,7 +128,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   app.get("/api/admin/imports", async () => {
     const { rows } = await db.query(
-      `SELECT id, profile, status, file_name AS "fileName", created_at AS "createdAt"
+      `SELECT id, profile, status, file_name AS "fileName", created_at AS "createdAt",
+         EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved
        FROM import_jobs ORDER BY created_at DESC`,
     );
     return rows;

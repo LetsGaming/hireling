@@ -18,11 +18,12 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
     const { rows } = await db.query<{
       name: string;
       roomCode: string;
+      systemId: string;
       system: string;
       version: number;
       latest: number;
     }>(
-      `SELECT c.name, c.room_code AS "roomCode", s.name AS system, c.definition_version AS version,
+      `SELECT c.name, c.room_code AS "roomCode", c.system_id AS "systemId", s.name AS system, c.definition_version AS version,
          (SELECT MAX(version) FROM definitions d WHERE d.system_id = c.system_id) AS latest
        FROM campaigns c JOIN systems s ON s.id = c.system_id WHERE c.id = $1`,
       [id],
@@ -30,6 +31,11 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
     const found = rows[0];
     return found && { ...found, version: Number(found.version), latest: Number(found.latest) };
   }
+
+  app.get("/api/admin/campaigns", { preHandler: guard }, async () => {
+    const { rows } = await db.query(`SELECT id, name, room_code AS "roomCode" FROM campaigns ORDER BY created_at DESC`);
+    return rows;
+  });
 
   app.get<{ Params: { id: string } }>(
     "/api/admin/campaigns/:id",
@@ -42,7 +48,13 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
          FROM seats WHERE campaign_id = $1 ORDER BY kind, display_name`,
         [request.params.id],
       );
-      return { ...campaign, seats: seats.rows };
+      const { rows } = await db.query<{ id: string }>("SELECT id FROM game_sessions WHERE campaign_id = $1", [
+        request.params.id,
+      ]);
+      // Names and whether someone has them: nothing else of a character is the admin's business here.
+      const view = rows[0] && (await sessions.view(rows[0].id, { seat: "", kind: "gm" }));
+      const characters = (view?.characters ?? []).map((c) => ({ id: c.id, name: c.name, claimed: c.seat !== null }));
+      return { ...campaign, seats: seats.rows, characters };
     },
   );
 

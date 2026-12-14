@@ -69,11 +69,6 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
     warnings: character.warnings,
   });
 
-  app.get("/api/admin/campaigns", { preHandler: guard }, async () => {
-    const { rows } = await db.query(`SELECT id, name, room_code AS "roomCode" FROM campaigns ORDER BY created_at DESC`);
-    return rows;
-  });
-
   app.get("/api/admin/sheet-profiles", { preHandler: guard }, () => importer.sheetProfiles());
 
   app.post<{ Params: { id: string } }>(

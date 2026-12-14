@@ -281,3 +281,14 @@ test("a seated phone reads the player edition of its campaign's book, never the 
   await db.query("DELETE FROM seeds");
   expect((await app.inject({ url: "/api/table/book", headers: { cookie } })).statusCode).toBe(404);
 });
+
+test("the list of imports says which books were saved", async () => {
+  const base = await imported();
+  const saved = async () => ((await call("GET", "/api/admin/imports")).json() as { saved: boolean }[]).map((i) => i.saved);
+  expect(await saved()).toEqual([false]);
+  await call("POST", `${base}/accept-high`);
+  await call("POST", `${base}/accept-gm-unseen`);
+  await call("POST", `${base}/accept-rest`);
+  await call("POST", `${base}/seed`);
+  expect(await saved()).toEqual([true]);
+});

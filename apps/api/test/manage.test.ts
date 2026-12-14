@@ -85,3 +85,14 @@ test("a player gives their own character a picture, and only a picture", async (
   expect(await readdir(dataDir)).toHaveLength(1);
   await withFiles.close();
 });
+
+test("campaigns are listed with their system and characters, with or without an importer", async () => {
+  const { id } = await campaign();
+  expect((await call("GET", "/api/admin/campaigns")).json()).toEqual([
+    { id, name: "Demo", roomCode: expect.any(String) },
+  ]);
+  expect((await call("GET", `/api/admin/campaigns/${id}`)).json()).toMatchObject({
+    systemId: "emberdeep",
+    characters: [{ name: "Ash", claimed: true }],
+  });
+});
