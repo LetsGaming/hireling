@@ -96,3 +96,15 @@ test("campaigns are listed with their system and characters, with or without an 
     characters: [{ name: "Ash", claimed: true }],
   });
 });
+
+test("deleting a character removes it, its seat and what the record says about it", async () => {
+  const { id, table } = await campaign();
+  const character = (await call("GET", "/api/table", undefined, table)).json().characters[0].id as string;
+  const url = `/api/admin/campaigns/${id}/characters/${character}`;
+  expect((await call("DELETE", url, undefined, table)).statusCode).toBe(401);
+  expect((await call("DELETE", url)).statusCode).toBe(204);
+  expect((await call("GET", "/api/table", undefined, table)).json()).toMatchObject({ mine: null, characters: [] });
+  expect((await db.query("SELECT 1 FROM seats")).rows).toEqual([]);
+  expect(JSON.stringify((await db.query("SELECT payload FROM events")).rows)).not.toContain("Ash");
+  expect((await call("DELETE", url)).statusCode).toBe(404);
+});

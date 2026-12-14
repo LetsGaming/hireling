@@ -90,6 +90,27 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
     },
   );
 
+  app.delete<{ Params: { id: string; character: string } }>(
+    "/api/admin/campaigns/:id/characters/:character",
+    { preHandler: guard, schema: { params: { type: "object", properties: { id: uuid, character: uuid } } } },
+    async (request, reply) => {
+      const { id, character } = request.params;
+      const { rows } = await db.query<{ id: string }>("SELECT id FROM game_sessions WHERE campaign_id = $1", [id]);
+      if (!rows[0]) return reply.code(404).send({ error: "Not found." });
+      const view = await sessions.view(rows[0].id, { seat: "", kind: "gm" });
+      const portrait = view.characters.find((c) => c.id === character)?.portrait?.split("/").at(-1);
+      // The seat first, so that no phone is left pointing at a character that is gone.
+      await db.query("DELETE FROM seats WHERE campaign_id = $1 AND character_id = $2", [id, character]);
+      if (!(await sessions.erase(rows[0].id, character))) return reply.code(404).send({ error: "Not found." });
+      const file = await db.query<{ path: string }>(
+        "DELETE FROM files WHERE id::text = $1 AND campaign_id = $2 AND kind = 'portrait' RETURNING path",
+        [portrait ?? "", id],
+      );
+      if (file.rows[0]) await unlink(file.rows[0].path).catch(() => undefined);
+      return reply.code(204).send();
+    },
+  );
+
   app.delete<{ Params: { id: string } }>(
     "/api/admin/campaigns/:id",
     { preHandler: guard, schema: byId },

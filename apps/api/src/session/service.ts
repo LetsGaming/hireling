@@ -209,6 +209,21 @@ export function createSessions(db: Db) {
       }
     },
 
+    /** Takes a character out of the record for good: every event about it is erased. */
+    async erase(sessionId: string, character: string): Promise<boolean> {
+      const session = await open(sessionId);
+      return inTurn(session, async () => {
+        if (!Object.hasOwn(session.state.characters, character)) return false;
+        const about = (value: unknown): boolean =>
+          value === character || (typeof value === "object" && value !== null && Object.values(value).some(about));
+        const events = await store.read(sessionId);
+        await store.erase(sessionId, events.filter((event) => about(event.payload)).map((event) => event.position));
+        session.state = await readState(sessionId);
+        notify(session);
+        return true;
+      });
+    },
+
     /** Drops a campaign that no longer exists. Its watchers find out they are no longer seated. */
     async forget(campaignId: string): Promise<void> {
       for (const [sessionId, opened] of live) {
