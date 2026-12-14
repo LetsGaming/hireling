@@ -22,6 +22,7 @@ export class TableError extends Error {
 }
 
 const INVITE_DAYS = 7;
+const HANDOVER_MINUTES = 30;
 const UNBOUNDED = 999;
 const ROOM_CODE_LENGTH = 6;
 
@@ -36,6 +37,8 @@ export interface Claim {
   character?: string;
   newCharacter?: { name: string; pools: Record<string, number> };
   gm?: boolean;
+  /** Given by the GM to whoever takes over the seat. */
+  code?: string;
   pin?: string;
   /** Set when the sender agreed to take a seat another device holds. */
   takeOver?: boolean;
@@ -70,6 +73,15 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     );
     const overrides = rows.map((row) => ({ entry: row.entry_id, off: row.off, ...(row.body ? { body: row.body } : {}) }));
     return layered((await definitionOf(campaignId)).ruleEntries, overrides);
+  }
+
+  async function takeHandover(campaignId: string, code: string): Promise<boolean> {
+    const used = await db.query(
+      "DELETE FROM gm_handovers WHERE campaign_id = $1 AND code_hash = $2 AND expires_at > $3 RETURNING 1",
+      [campaignId, digest(code.trim().toUpperCase()), now()],
+    );
+    if (used.rows.length === 0) throw new TableError("not-allowed");
+    return true;
   }
 
   async function isGm(device: Device): Promise<boolean> {
@@ -233,6 +245,18 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       await db.query("DELETE FROM rule_overrides WHERE campaign_id = $1 AND entry_id = $2", [device.campaignId, id]);
     },
 
+    /** A one-time code with which another phone takes the GM seat. A newer one replaces it. */
+    async createHandover(device: Device): Promise<string> {
+      if (!(await isGm(device))) throw new TableError("not-allowed");
+      const code = newCode(10);
+      await db.query(
+        `INSERT INTO gm_handovers (campaign_id, code_hash, expires_at) VALUES ($1, $2, $3)
+         ON CONFLICT (campaign_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at`,
+        [device.campaignId, digest(code), new Date(now().getTime() + HANDOVER_MINUTES * 60_000)],
+      );
+      return code;
+    },
+
     /** A one-time code that lets someone who is not the admin start a campaign. */
     async createInvite(): Promise<string> {
       const code = newCode(10);
@@ -369,8 +393,9 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const chosen = [claim.character, claim.newCharacter, claim.gm].filter(Boolean).length;
       if (chosen !== 1) throw new TableError("invalid");
 
-      // The campaign's creator decides who runs it.
-      if (claim.gm && !(await ownedBy(device))) throw new TableError("not-allowed");
+      // The campaign's creator decides who runs it, or the GM does by handing over a code.
+      const handed = claim.gm && claim.code ? await takeHandover(device.campaignId, claim.code) : false;
+      if (claim.gm && !handed && !(await ownedBy(device))) throw new TableError("not-allowed");
 
       let characterId = claim.character ?? null;
       if (claim.newCharacter) characterId = crypto.randomUUID();
@@ -392,8 +417,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
           const guarded = await db.query("SELECT 1 FROM seats WHERE id = $1 AND pin_hash IS NOT NULL", [seatId]);
           if (guarded.rows.length === 0) throw new TableError("invalid");
         }
-        await checkPin(seatId, claim.pin);
-        if (existing.rows[0]?.held && !claim.takeOver) throw new TableError("taken");
+        // The GM who made the code already agreed, PIN and all.
+        if (!handed) {
+          await checkPin(seatId, claim.pin);
+          if (existing.rows[0]?.held && !claim.takeOver) throw new TableError("taken");
+        }
       } else {
         seatId = crypto.randomUUID();
         const pinHash = claim.pin && !claim.gm ? await hashPassword(claim.pin) : null;

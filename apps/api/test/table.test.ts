@@ -358,3 +358,19 @@ test("an entry tells the GM who may read it, and says whether there is a book", 
   await claim(owner, { gm: true });
   expect(await read(owner)).toMatchObject({ audience: "player" });
 });
+
+test("the GM hands their seat to another phone with a code that works once", async () => {
+  const { owner, roomCode } = await campaign();
+  await claim(owner, { gm: true });
+  const [next, third] = [await join(roomCode), await join(roomCode)];
+  expect((await post("/api/table/gm/handover", {}, next)).statusCode).toBeGreaterThanOrEqual(400);
+  const { code } = (await post("/api/table/gm/handover", {}, owner)).json() as { code: string };
+
+  expect((await claim(third, { gm: true })).statusCode).toBe(403);
+  expect((await claim(third, { gm: true, code: "WRONGCODE" })).statusCode).toBe(403);
+  expect((await claim(next, { gm: true, code: code.toLowerCase() })).statusCode).toBe(204);
+  expect((await claim(third, { gm: true, code })).statusCode).toBe(403);
+  const lobby = async (cookie: string) => (await app.inject({ url: "/api/table", headers: { cookie } })).json();
+  expect((await lobby(owner)).mine).toBeNull();
+  expect((await lobby(next)).mine).not.toBeNull();
+});

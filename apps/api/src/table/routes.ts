@@ -155,6 +155,11 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     return device ? tables.lobby(device) : reply;
   });
 
+  app.post("/api/table/gm/handover", STRICT, async (request, reply) => {
+    const device = await seated(request, reply);
+    return device ? { code: await tables.createHandover(device) } : reply;
+  });
+
   app.post<{ Body: Claim & { playerName: string } }>(
     "/api/table/claim",
     {
@@ -172,6 +177,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
           },
         },
         gm: { type: "boolean" },
+        code: { type: "string", maxLength: 20 },
         pin: { type: "string", minLength: 6, maxLength: 20 },
         takeOver: { type: "boolean" },
       }),

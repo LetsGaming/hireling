@@ -220,6 +220,16 @@ CREATE TABLE seeds (
 );
 `,
   },
+  {
+    id: 12,
+    sql: `
+CREATE TABLE gm_handovers (
+  campaign_id uuid PRIMARY KEY REFERENCES campaigns ON DELETE CASCADE,
+  code_hash text NOT NULL,
+  expires_at timestamptz NOT NULL
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
