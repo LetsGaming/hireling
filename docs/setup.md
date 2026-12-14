@@ -32,6 +32,7 @@ Put settings into a file named `.env` next to `compose.yaml`.
 | `WEB_PORT` | `8080` | Port of the interface. `127.0.0.1:8080` accepts connections from the server alone. |
 | `COOKIE_SECURE` | empty | See below. |
 | `IMPORTER_MEMORY` | `2g` | Memory limit of the importer. |
+| `PROXY_ADDRESSES` | empty | Addresses or ranges of the proxies in front of Hireling, separated by commas. See below. |
 
 ## HTTPS or plain HTTP
 
@@ -59,7 +60,13 @@ hireling.example.org {
 
 Another proxy must pass the `Host` header and WebSocket upgrades, set `X-Forwarded-Proto`, and accept uploads of 151 MB.
 
-Behind a proxy, all clients count as one address for the limit on sign-in and join attempts (10 a minute for each action).
+Sign-in and join attempts are limited to 10 a minute for each client address and action. Behind a proxy, name it in `PROXY_ADDRESSES`, or everyone counts as the proxy and shares one limit:
+
+```
+PROXY_ADDRESSES=192.168.1.10
+```
+
+Name every proxy between the clients and Hireling, also a service such as Cloudflare with all its [ranges](https://www.cloudflare.com/ips/). Hireling takes the client address from `X-Forwarded-For`, which each of them must pass on. Name only your own proxies and services: whoever is named can claim any client address.
 
 ### Private network
 

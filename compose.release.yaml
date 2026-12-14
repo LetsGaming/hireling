@@ -55,6 +55,9 @@ services:
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8080}:80"
+    environment:
+      # Proxies in front of this one, as addresses or ranges. Empty: whoever connects is the client.
+      PROXY_ADDRESSES: ${PROXY_ADDRESSES:-}
     depends_on:
       - api
 

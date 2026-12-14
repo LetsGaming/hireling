@@ -76,3 +76,16 @@ const first = await new Promise((resolve, reject) => {
 assert.equal(first.view?.characters.length, 1, "the new character is not at the table");
 console.log("smoke: a player alone joins and receives the table");
 
+
+// Nothing is named as a proxy here, so an address a client claims for itself must not buy it a fresh limit.
+const attempts = [];
+for (let n = 1; n <= 12; n++) {
+  const response = await fetch(new URL("/api/join", base), {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-for": `203.0.113.${n}` },
+    body: JSON.stringify({ roomCode: "NOPE23" }),
+  });
+  attempts.push(response.status);
+}
+if (!attempts.includes(429)) throw new Error(`a forged address was believed: ${attempts.join(" ")}`);
+console.log("smoke: a forged client address does not reset the join limit");
