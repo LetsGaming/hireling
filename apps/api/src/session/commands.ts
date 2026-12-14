@@ -207,6 +207,31 @@ export function resolve(
         { type: "attribute-set", character: command.character, attribute: command.attribute, value: command.value },
       ];
 
+    case "character.name":
+      editable(command.character);
+      return [{ type: "character-renamed", character: command.character, name: command.name }];
+
+    case "character.field": {
+      editable(command.character);
+      // A picture and the introduction have their own ways.
+      const known = definition.cardFields.find((f) => f.id === command.field);
+      if (!known || (known.kind !== "text" && known.kind !== "list")) fail("not-found");
+      return [{ type: "field-set", character: command.character, field: command.field, value: command.value }];
+    }
+
+    case "character.intro":
+      editable(command.character);
+      return [{ type: "intro-set", character: command.character, text: command.text }];
+
+    case "character.background":
+      editable(command.character);
+      return [{ type: "background-set", character: command.character, sections: command.sections }];
+
+    case "skill.set":
+      editable(command.character);
+      if (!definition.skills.some((s) => s.id === command.skill)) fail("not-found");
+      return [{ type: "skill-set", character: command.character, skill: command.skill, value: command.value }];
+
     case "test.declare": {
       const category = definition.testCategories.find((c) => c.id === command.test) ?? fail("not-found");
       if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) fail("not-found");

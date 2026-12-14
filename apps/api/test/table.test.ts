@@ -335,6 +335,8 @@ test("a cookie is marked secure only when the request came over HTTPS", async ()
   const { roomCode } = await campaign();
   const plain = await post("/api/join", { roomCode });
   expect(plain.cookies[0]?.secure).toBeFalsy();
+  const unsaid = await app.inject({ method: "POST", url: "/api/join", payload: { roomCode }, headers: { origin: "https://table.example" } });
+  expect(unsaid.cookies[0]?.secure).toBe(true);
   const proxied = await buildApp({ db, trustedProxies: ["127.0.0.1"] });
   const secure = await proxied.inject({
     method: "POST",

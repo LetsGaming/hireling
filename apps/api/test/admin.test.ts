@@ -89,9 +89,9 @@ test("cookies are secure over HTTPS, and the operator can force it either way", 
   const forced = await buildApp({ db, secureCookies: true });
   const created = await forced.inject({ method: "POST", url: "/api/admin/setup", payload: { code, password } });
   expect(created.cookies.map((c) => c.secure)).toEqual([true, true]);
-  // Over plain HTTP, a phone on a home network must be able to keep them.
-  const byProtocol = await post("/api/admin/login", { password });
-  expect(byProtocol.cookies.map((c) => c.secure)).toEqual([undefined, undefined]);
+  // The admin's cookies never follow the protocol: only an operator may give them to plain HTTP.
+  const byDefault = await post("/api/admin/login", { password });
+  expect(byDefault.cookies.map((c) => c.secure)).toEqual([true, true]);
   const plain = await buildApp({ db, secureCookies: false });
   const signedIn = await plain.inject({ method: "POST", url: "/api/admin/login", payload: { password } });
   expect(signedIn.cookies.map((c) => c.secure)).toEqual([undefined, undefined]);

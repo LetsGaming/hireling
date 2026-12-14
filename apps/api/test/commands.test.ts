@@ -138,3 +138,32 @@ test("a player edits their own gear, talents and maximums, and no one else's", (
   expect(refusal(wren, { type: "pool.max", character: "wren", pool: "gloom", max: 3 }, state)).toBe("not-found");
   expect(refusal(wren, { type: "entry.add", character: "wren", kind: "ability", label: "x", ref: "nope" }, state)).toBe("not-found");
 });
+
+test("a player writes every part of their own sheet, and no one else's", () => {
+  const state = newGame();
+  run(state, wren, { type: "character.name", character: "wren", name: "Wren Aldous" });
+  run(state, wren, { type: "character.field", character: "wren", field: "calling", value: "Lamp Warden" });
+  run(state, wren, { type: "character.field", character: "wren", field: "keywords", value: ["WARDEN", "Lampborn"] });
+  run(state, wren, { type: "character.intro", character: "wren", text: "Keeps the vigil." });
+  run(state, wren, { type: "character.background", character: "wren", sections: [{ heading: "Secret", text: "OWN" }] });
+  run(state, wren, { type: "skill.set", character: "wren", skill: "climb", value: 3 });
+
+  expect(view(state, wren).characters[0]).toMatchObject({
+    name: "Wren Aldous",
+    fields: { calling: "Lamp Warden", keywords: ["WARDEN", "Lampborn"] },
+    intro: "Keeps the vigil.",
+    background: [{ heading: "Secret", text: "OWN" }],
+    skills: { climb: 3 },
+  });
+  expect(JSON.stringify(view(state, osk))).not.toContain("OWN");
+
+  run(state, wren, { type: "character.field", character: "wren", field: "calling", value: "" });
+  run(state, wren, { type: "character.intro", character: "wren", text: "" });
+  expect(view(state, wren).characters[0]?.fields).not.toHaveProperty("calling");
+  expect(view(state, wren).characters[0]).not.toHaveProperty("intro");
+
+  expect(refusal(osk, { type: "character.name", character: "wren", name: "x" }, state)).toBe("not-allowed");
+  expect(refusal(wren, { type: "character.field", character: "wren", field: "portrait", value: "x" }, state)).toBe("not-found");
+  expect(refusal(wren, { type: "character.field", character: "wren", field: "__proto__", value: "x" }, state)).toBe("not-found");
+  expect(refusal(wren, { type: "skill.set", character: "wren", skill: "nope", value: 1 }, state)).toBe("not-found");
+});

@@ -91,7 +91,12 @@ export type SessionEvent =
   | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string; self: boolean }
   | { type: "entry-removed"; character: string; kind: "item" | "ability"; index: number; label: string }
   | { type: "pool-max-set"; character: string; pool: string; max: number }
-  | { type: "attribute-set"; character: string; attribute: string; value: number };
+  | { type: "attribute-set"; character: string; attribute: string; value: number }
+  | { type: "character-renamed"; character: string; name: string }
+  | { type: "field-set"; character: string; field: string; value: string | string[] }
+  | { type: "intro-set"; character: string; text: string }
+  | { type: "background-set"; character: string; sections: { heading: string; text: string }[] }
+  | { type: "skill-set"; character: string; skill: string; value: number };
 
 export const emptyState = (): SessionState => ({
   characters: {},
@@ -119,6 +124,11 @@ export const own = <T>(record: Record<string, T>, id: string): T | undefined =>
 
 /** Ids hold no spaces, so two of them joined with one cannot collide. */
 export const settingKey = (character: string, ability: string): string => `${character} ${ability}`;
+
+/** Sets a key that came from outside without touching the object's prototype. */
+const define = <T>(record: Record<string, T>, key: string, value: T): void => {
+  Object.defineProperty(record, key, { value, enumerable: true, writable: true, configurable: true });
+};
 
 const raise = (state: SessionState, reminders: Reminder[]): void => {
   for (const reminder of reminders) state.reminders[reminder.id] = { ...reminder };
@@ -260,16 +270,38 @@ export function apply(state: SessionState, event: SessionEvent): void {
       });
       break;
     }
+    case "character-renamed": {
+      const data = own(state.characters, event.character)?.data;
+      if (data) data.name = event.name;
+      break;
+    }
+    case "field-set": {
+      const fields = own(state.characters, event.character)?.data.fields;
+      if (!fields) break;
+      if (event.value.length === 0) Reflect.deleteProperty(fields, event.field);
+      else define(fields, event.field, structuredClone(event.value));
+      break;
+    }
+    case "intro-set": {
+      const data = own(state.characters, event.character)?.data;
+      if (!data) break;
+      if (event.text) data.intro = event.text;
+      else delete data.intro;
+      break;
+    }
+    case "background-set": {
+      const data = own(state.characters, event.character)?.data;
+      if (data) data.background = structuredClone(event.sections);
+      break;
+    }
+    case "skill-set": {
+      const data = own(state.characters, event.character)?.data;
+      if (data) define((data.skills ??= {}), event.skill, event.value);
+      break;
+    }
     case "attribute-set": {
       const attributes = own(state.characters, event.character)?.data.attributes;
-      if (attributes) {
-        Object.defineProperty(attributes, event.attribute, {
-          value: event.value,
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
-      }
+      if (attributes) define(attributes, event.attribute, event.value);
       break;
     }
     case "tests-declared":

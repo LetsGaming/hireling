@@ -10,11 +10,12 @@ const PASSWORD = { type: "string", minLength: 10, maxLength: 200 } as const;
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 
 /**
- * Unless forced, a cookie is `Secure` exactly when its request came over HTTPS: a phone on a home
- * network over plain HTTP would otherwise drop it and never keep its seat.
+ * For a seat cookie only. Unless forced, it is `Secure` when the page is on HTTPS: a phone on a home
+ * network over plain HTTP would otherwise drop it and never keep its seat. The page's own origin
+ * counts too, in case an HTTPS proxy in front does not say what it saw.
  */
 export const secureFor = (request: FastifyRequest, forced: boolean | undefined): boolean =>
-  forced ?? request.protocol === "https";
+  forced ?? (request.protocol === "https" || (request.headers.origin?.startsWith("https://") ?? false));
 
 function setCookies(reply: FastifyReply, tokens: Tokens, secure: boolean): void {
   const options = { path: "/api", httpOnly: true, sameSite: "strict" as const, secure };
@@ -44,7 +45,7 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secur
     async (request, reply) => {
       const tokens = await auth.claim(request.body.code, request.body.password);
       if (!tokens) return reply.code(403).send({ error: "The setup code is wrong or already used." });
-      setCookies(reply, tokens, secureFor(request, secureCookies));
+      setCookies(reply, tokens, secureCookies ?? true);
       return reply.code(204).send();
     },
   );
@@ -69,7 +70,7 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secur
         const status = result.reason === "locked" ? 429 : 401;
         return reply.code(status).send({ error: "Sign-in failed. Check the password or wait and try again." });
       }
-      setCookies(reply, result, secureFor(request, secureCookies));
+      setCookies(reply, result, secureCookies ?? true);
       return reply.code(204).send();
     },
   );

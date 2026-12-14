@@ -111,6 +111,29 @@ export const Command = Type.Union([
   ),
   /** Writes what an ability reacts to, during play. An empty list silences it. */
   Type.Object({ type: Type.Literal("triggers.set"), ability: Id, triggers: Type.Array(Trigger, { maxItems: 12 }) }, closed),
+  /** The parts of a sheet its owner writes. An empty value clears it. */
+  Type.Object({ type: Type.Literal("character.name"), character: Id, name: Short }, closed),
+  Type.Object(
+    {
+      type: Type.Literal("character.field"),
+      character: Id,
+      field: Id,
+      value: Type.Union([Type.String({ maxLength: 120 }), Type.Array(Short, { maxItems: 20 })]),
+    },
+    closed,
+  ),
+  Type.Object({ type: Type.Literal("character.intro"), character: Id, text: Type.String({ maxLength: 4000 }) }, closed),
+  Type.Object(
+    {
+      type: Type.Literal("character.background"),
+      character: Id,
+      sections: Type.Array(Type.Object({ heading: Short, text: Type.String({ maxLength: 4000 }) }, closed), {
+        maxItems: 20,
+      }),
+    },
+    closed,
+  ),
+  Type.Object({ type: Type.Literal("skill.set"), character: Id, skill: Id, value: Type.Integer({ minimum: 0, maximum: 999 }) }, closed),
   Type.Object({ type: Type.Literal("undo"), position: Type.Integer({ minimum: 1 }) }, closed),
 ]);
 
