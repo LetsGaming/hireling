@@ -220,6 +220,12 @@ export function resolve(
       if (poolScope(command.pool) !== "entity") fail("not-found");
       return [{ type: "pool-max-set", character: command.character, pool: command.pool, max: command.max }];
 
+    case "pool.remove": {
+      const pools = editable(command.character).data.pools;
+      if (!own(pools, command.pool)) fail("not-found");
+      return [{ type: "pool-removed", character: command.character, pool: command.pool }];
+    }
+
     case "attribute.set":
       editable(command.character);
       if (!definition.attributes.some((a) => a.id === command.attribute)) fail("not-found");

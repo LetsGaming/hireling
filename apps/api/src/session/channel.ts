@@ -7,6 +7,7 @@ import type { Viewer } from "./project.js";
 import type { Sessions } from "./service.js";
 
 export interface Member {
+  campaignId: string;
   sessionId: string;
   viewer: Viewer;
 }

@@ -65,6 +65,8 @@ export interface NpcState {
 /** Events are the resolved facts: ids are already chosen, so replay gives the same state. */
 export type SessionEvent =
   | { type: "character-added"; id: string; seat: string | null; data: CharacterData }
+  | { type: "portrait-set"; character: string; portrait: string }
+  | { type: "pool-removed"; character: string; pool: string }
   | { type: "character-seated"; id: string; seat: string | null }
   | { type: "shared-pool-added"; pool: string; value: number; max: number; unbounded?: true }
   | { type: "pool-changed"; target: Target; pool: string; delta: number }
@@ -171,6 +173,16 @@ export function apply(state: SessionState, event: SessionEvent): void {
         sharing: {},
       };
       break;
+    case "portrait-set": {
+      const data = own(state.characters, event.character)?.data;
+      if (data) data.portrait = event.portrait;
+      break;
+    }
+    case "pool-removed": {
+      const pools = own(state.characters, event.character)?.data.pools;
+      if (pools) Reflect.deleteProperty(pools, event.pool);
+      break;
+    }
     case "character-seated": {
       const character = own(state.characters, event.id);
       if (character) character.seat = event.seat;

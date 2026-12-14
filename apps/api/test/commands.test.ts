@@ -189,3 +189,10 @@ test("the GM pauses and ends a session, and the next one resets what the table c
   run(state, wren, { type: "session.pause" }, false);
   expect(session().status).toBe("paused");
 });
+
+test("a pool a character does not use can be taken off their sheet", () => {
+  const state = newGame();
+  run(state, wren, { type: "pool.remove", character: "wren", pool: "spell-slots" });
+  expect(view(state, wren).characters[0]?.pools).not.toHaveProperty("spell-slots");
+  expect(refusal(osk, { type: "pool.remove", character: "wren", pool: "hit-points" }, state)).toBe("not-allowed");
+});

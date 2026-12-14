@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -12,6 +13,7 @@ import { createTables } from "./table/store.js";
 import type { Importer } from "./imports/client.js";
 import { registerImportRoutes, registerPlayerBook } from "./imports/routes.js";
 import { registerCampaignRoutes } from "./table/manage.js";
+import { registerPortraitUpload } from "./characters/portrait.js";
 
 export interface AppOptions {
   db: Db;
@@ -42,6 +44,8 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
   registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
   registerPlayerBook(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
   if (imports) {
+    const member = (request: FastifyRequest) => tables.member(request.cookies[TABLE_COOKIE]);
+    await app.register((scope) => registerPortraitUpload(scope, { db, sessions, dataDir: imports.dataDir, member }));
     await app.register((scope) =>
       registerCharacterRoutes(scope, { db, sessions, ...imports, guard: requireAdmin(auth) }),
     );

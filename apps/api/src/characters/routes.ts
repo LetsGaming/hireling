@@ -199,6 +199,11 @@ export function registerPortraitRoute(
       [request.params.id, campaignId],
     );
     if (!rows[0]) return reply.code(404).send({ error: "Not found." });
-    return reply.type("image/png").header("cache-control", "private, max-age=86400").send(createReadStream(rows[0].path));
+    const type = rows[0].path.endsWith(".jpg") ? "image/jpeg" : "image/png";
+    return reply
+      .type(type)
+      .header("x-content-type-options", "nosniff")
+      .header("cache-control", "private, max-age=86400")
+      .send(createReadStream(rows[0].path));
   });
 }

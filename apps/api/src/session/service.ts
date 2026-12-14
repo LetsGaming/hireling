@@ -18,6 +18,7 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "entry-removed",
   "pool-max-set",
   "attribute-set",
+  "pool-removed",
   "character-renamed",
   "field-set",
   "intro-set",

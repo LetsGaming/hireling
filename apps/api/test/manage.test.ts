@@ -1,8 +1,12 @@
+import { mkdtemp, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
 import type { Db } from "../src/db/db.js";
+import type { Importer } from "../src/imports/client.js";
 import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
 import { definition } from "./session-fixtures.js";
@@ -50,4 +54,34 @@ test("deleting a campaign takes its record of play with it", async () => {
   for (const name of ["events", "seats", "devices", "game_sessions"]) {
     expect((await db.query(`SELECT 1 FROM ${name}`)).rows, name).toEqual([]);
   }
+});
+
+test("a player gives their own character a picture, and only a picture", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "hireling-portrait-"));
+  const withFiles = await buildApp({ db, imports: { importer: {} as Importer, dataDir } });
+  const { table } = await campaign();
+  const view = async () => (await withFiles.inject({ url: "/api/table", headers: { cookie: table } })).json();
+  const character = (await view()).characters[0].id as string;
+  const send = (content: Buffer, cookie = table) =>
+    withFiles.inject({
+      method: "POST",
+      url: `/api/table/characters/${character}/portrait`,
+      headers: { cookie, "content-type": "multipart/form-data; boundary=b" },
+      payload: Buffer.concat([
+        Buffer.from('--b\r\nContent-Disposition: form-data; name="file"; filename="me.png"\r\n\r\n'),
+        content,
+        Buffer.from("\r\n--b--\r\n"),
+      ]),
+    });
+
+  expect((await send(Buffer.from("<svg onload=alert(1)>"))).statusCode).toBe(415);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("x")]);
+  expect((await send(png, "")).statusCode).toBe(401);
+  const { portrait } = (await send(png)).json() as { portrait: string };
+  const served = await withFiles.inject({ url: portrait, headers: { cookie: table } });
+  expect(served.headers["content-type"]).toBe("image/png");
+  expect((await view()).characters[0].portrait).toBe(portrait);
+  await send(png);
+  expect(await readdir(dataDir)).toHaveLength(1);
+  await withFiles.close();
 });

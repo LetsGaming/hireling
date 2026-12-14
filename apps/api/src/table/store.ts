@@ -314,6 +314,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       ]);
       if (!rows[0]) return null;
       return {
+        campaignId: device.campaignId,
         sessionId: await currentSession(device.campaignId),
         viewer: { seat: device.seatId, kind: rows[0].kind },
       };
