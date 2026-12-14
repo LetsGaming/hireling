@@ -356,6 +356,10 @@
           "ruleEntry": {
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "setting": {
+            "type": "boolean",
+            "const": true
           }
         },
         "additionalProperties": false
@@ -711,6 +715,10 @@
           "ruleEntry": {
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "setting": {
+            "type": "boolean",
+            "const": true
           }
         },
         "additionalProperties": false
@@ -756,6 +764,10 @@
           "ruleEntry": {
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "setting": {
+            "type": "boolean",
+            "const": true
           }
         },
         "additionalProperties": false
@@ -810,6 +822,10 @@
           "keywords"
         ],
         "properties": {
+          "setting": {
+            "type": "boolean",
+            "const": true
+          },
           "id": {
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"

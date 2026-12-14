@@ -190,6 +190,20 @@ def _drop_unknown_pools(entities: list[Found], pools: set[str]) -> None:
             entity.confidence, entity.reason = Confidence.check, "a pool of the card is not in the vocabulary"
 
 
+def _mark_setting(records: list[Found], profile: Profile, setting_only: set[str]) -> None:
+    """Carries the setting chapter's mark to what was read from it, so that it closes with it."""
+    spans = [chapter.pages for chapter in profile.chapters if chapter.setting]
+    for found in records:
+        if found.list_name == "keywords":
+            marked = found.record["label"].casefold() in setting_only
+        else:
+            marked = found.list_name in ("abilities", "items", "entities") and any(
+                first <= (found.page or 0) <= last for first, last in spans
+            )
+        if marked:
+            found.record["setting"] = True
+
+
 def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda step: None) -> Draft:
     document = open_pdf(path)
     progress("sections")
@@ -223,6 +237,7 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     link(nodes, Mentions(glossary, names, nodes), profile)
     found += _rule_entries(entries, nodes, profile)
     _explain(found, nodes)
+    _mark_setting(found, profile, setting_only)
 
     found += [Found("cardFields", dict(field)) for field in profile.card_fields]
 

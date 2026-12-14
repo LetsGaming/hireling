@@ -18,6 +18,20 @@ export async function knowsSetting(db: Db, systemId: string, version: number): P
   return rows[0]?.known === true;
 }
 
+/**
+ * Ids that any saved version of the system put in the setting chapter. A campaign's own rewrite
+ * outlives the entry it replaced, so the current version alone does not say what it came from.
+ */
+export async function everInSetting(db: Db, campaignId: string): Promise<Set<string>> {
+  const { rows } = await db.query<{ id: string }>(
+    `SELECT DISTINCT entry->>'id' AS id FROM campaigns c
+     JOIN definitions d ON d.system_id = c.system_id, jsonb_array_elements(d.body->'ruleEntries') AS entry
+     WHERE c.id = $1 AND entry->'setting' = 'true'::jsonb`,
+    [campaignId],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
 export interface PlayerBook {
   file: string;
   /** PDF page minus printed page. */

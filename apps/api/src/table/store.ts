@@ -14,7 +14,7 @@ import {
   ruleView,
   searchRules,
 } from "../lookup/rules.js";
-import { playerBook } from "../lookup/setting.js";
+import { everInSetting, playerBook } from "../lookup/setting.js";
 import type { JournalEntry } from "../session/journal.js";
 
 export class TableError extends Error {
@@ -78,14 +78,16 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   /** The entries the device's holder may know of. The GM's own audience rule is applied on top. */
-  async function readableRules(device: Device): Promise<{ gm: boolean; entries: LayeredEntry[] }> {
+  async function readableRules(device: Device): Promise<{ gm: boolean; closed: boolean; entries: LayeredEntry[] }> {
     const gm = await isGm(device);
     const entries = await rulesOf(device.campaignId);
-    if (gm) return { gm, entries };
+    if (gm) return { gm, closed: false, entries };
     const { rows } = await db.query<{ setting_closed: boolean }>("SELECT setting_closed FROM campaigns WHERE id = $1", [
       device.campaignId,
     ]);
-    return { gm, entries: rows[0]?.setting_closed ? entries.filter((entry) => !entry.setting) : entries };
+    if (!rows[0]?.setting_closed) return { gm, closed: false, entries };
+    const marked = await everInSetting(db, device.campaignId);
+    return { gm, closed: true, entries: entries.filter((entry) => !entry.setting && !marked.has(entry.id)) };
   }
 
   async function takeHandover(campaignId: string, code: string): Promise<boolean> {
@@ -168,7 +170,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   });
 
   /** Names every field, so a new part of a definition stays on the server until someone lists it. */
-  function publicDefinition(definition: SystemDefinition, gm: boolean, readable: ReadonlySet<string>) {
+  function publicDefinition(definition: SystemDefinition, gm: boolean, closed: boolean, readable: ReadonlySet<string>) {
+    const open = <T extends { setting?: true }>(list: T[]): T[] => (closed ? list.filter((item) => !item.setting) : list);
     // A link to a section the viewer may not read would tell them that it exists.
     const linked = <T extends { ruleEntry?: string }>(item: T): T => {
       if (item.ruleEntry === undefined || readable.has(item.ruleEntry)) return item;
@@ -180,9 +183,9 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       system: { id: definition.system.id, name: definition.system.name },
       attributes: definition.attributes.map(linked),
       skills: definition.skills.map(named).map(linked),
-      abilities: definition.abilities.map(named).map(linked),
-      items: definition.items.map(named).map(linked),
-      keywords: definition.keywords.map(named).map(linked),
+      abilities: open(definition.abilities).map(named).map(linked),
+      items: open(definition.items).map(named).map(linked),
+      keywords: open(definition.keywords).map(named).map(linked),
       pools: definition.pools
         .filter((pool) => gm || pool.scope !== "gm")
         .map(({ thresholds, ...pool }) => ({
@@ -217,9 +220,9 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     async definition(device: Device): Promise<PublicDefinition> {
-      const { gm, entries } = await readableRules(device);
+      const { gm, closed, entries } = await readableRules(device);
       const readable = new Set(entries.filter((entry) => gm || entry.audience === "player").map((entry) => entry.id));
-      return publicDefinition(await definitionOf(device.campaignId), gm, readable);
+      return publicDefinition(await definitionOf(device.campaignId), gm, closed, readable);
     },
 
     async searchRules(device: Device, query: string): Promise<RuleHit[]> {

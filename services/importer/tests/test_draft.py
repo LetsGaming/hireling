@@ -5,7 +5,7 @@ import pytest
 import yaml
 from conftest import BOOK
 
-from hireling_importer.draft import build_draft
+from hireling_importer.draft import Found, _mark_setting, build_draft
 from hireling_importer.graph import summaries
 from hireling_importer.profile import Anchor, load_profile
 from hireling_importer.segment import Entry, segment
@@ -194,6 +194,17 @@ def test_a_heading_without_text_of_its_own_lists_its_sections(profile) -> None:
         entry("c", "Vigour", "a", ["How much you can take."]),
     ]
     assert summaries(entries, profile)["a"] == "Guard, Vigour"
+
+
+def test_what_was_read_from_the_setting_chapter_says_so(profile) -> None:
+    first = next(chapter.pages[0] for chapter in profile.chapters if chapter.setting)
+    records = [
+        Found("items", {"id": "inside"}, first),
+        Found("items", {"id": "outside"}, first - 1),
+        Found("keywords", {"id": "mirefolk", "label": "Mirefolk"}),
+    ]
+    _mark_setting(records, profile, {"mirefolk"})
+    assert [record.record.get("setting") for record in records] == [True, None, True]
 
 
 def test_entries_of_the_setting_chapter_say_so(book, profile) -> None:

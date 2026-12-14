@@ -64,7 +64,7 @@ let app: FastifyInstance;
 let dataDir: string;
 let admin: string;
 /** What the next import brings. */
-let brings: { marked: boolean; withoutSetting: boolean };
+let brings: { marked: boolean; withoutSetting: boolean; definition?: SystemDefinition };
 
 const importer: Importer = {
   profiles: async () => [],
@@ -74,7 +74,7 @@ const importer: Importer = {
   adventure: async () => ({ audience: "gm", title: "", scenes: [] }),
   createJob: async () => ({ ...job, status: "queued" }),
   job: async () => job,
-  draft: async () => draftOf(book(brings.marked)),
+  draft: async () => draftOf(brings.definition ?? book(brings.marked)),
   remove: async () => undefined,
   playerEdition: async (_id, target) => {
     await writeFile(target, "%PDF-1.7 players");
@@ -262,4 +262,38 @@ test("removing an import removes the copy without the chapter too", async () => 
   expect(await readdir(dataDir)).toHaveLength(3);
   await call("DELETE", base);
   expect(await readdir(dataDir)).toEqual([]);
+});
+
+/** Imports the book as given and moves the campaign to it. */
+async function upgrade(id: string, definition: SystemDefinition): Promise<void> {
+  brings = { marked: true, withoutSetting: true, definition };
+  await save(await upload());
+  expect((await call("POST", `/api/admin/campaigns/${id}/update`)).statusCode).toBe(200);
+}
+
+test("closed, a rewritten section stays hidden after a newer book drops the original", async () => {
+  const { id, player, gm } = await table();
+  const rewrite = { body: { title: "Marsh rewritten", audience: "player", summary: "Rewritten lore." } };
+  expect((await call("PUT", "/api/table/rules/marsh", rewrite, gm)).statusCode).toBe(204);
+  await close(id);
+  await upgrade(id, { ...book(true), ruleEntries: book(true).ruleEntries.filter((entry) => entry.id !== "marsh") });
+  expect((await get("/api/table/rules/marsh", player)).statusCode).toBe(404);
+  expect((await get("/api/table/rules?q=rewritten", player)).body).not.toContain("Rewritten");
+  expect((await get("/api/table/rules/marsh", gm)).statusCode).toBe(200);
+});
+
+test("closed, items, abilities and keywords of the chapter are not offered to players", async () => {
+  const { id, player, gm } = await table();
+  const base = book(true);
+  await close(id);
+  await upgrade(id, {
+    ...base,
+    keywords: [...base.keywords, { id: "mirefolk", label: "Mirefolk", setting: true }],
+    abilities: [...base.abilities, { id: "mire-step", label: "Mire Step", triggers: [], setting: true }],
+    items: [...base.items, { id: "eel-spear", label: "Eel Spear", kind: "weapon", traits: [], stats: {}, setting: true }],
+  });
+  for (const name of ["Mirefolk", "Mire Step", "Eel Spear"]) {
+    expect((await get("/api/table/definition", player)).body).not.toContain(name);
+    expect((await get("/api/table/definition", gm)).body).toContain(name);
+  }
 });

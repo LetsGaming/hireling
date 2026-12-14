@@ -85,7 +85,8 @@ const TestCategory = Type.Object(
   closed,
 );
 
-const Keyword = Type.Object({ id: Id, label: Label, ruleEntry: Type.Optional(Id) }, closed);
+const Setting = Type.Optional(Type.Literal(true));
+const Keyword = Type.Object({ id: Id, label: Label, ruleEntry: Type.Optional(Id), setting: Setting }, closed);
 
 const Subject = Type.Union([Type.Literal("owner"), Type.Literal("actor")]);
 const Bounds = {
@@ -141,7 +142,14 @@ export const Trigger = Type.Object(
 );
 
 const Ability = Type.Object(
-  { id: Id, label: Label, text: Type.Optional(Type.String()), triggers: Type.Array(Trigger), ruleEntry: Type.Optional(Id) },
+  {
+    id: Id,
+    label: Label,
+    text: Type.Optional(Type.String()),
+    triggers: Type.Array(Trigger),
+    ruleEntry: Type.Optional(Id),
+    setting: Setting,
+  },
   closed,
 );
 
@@ -153,6 +161,7 @@ const Item = Type.Object(
     traits: Type.Array(Id),
     stats: Type.Optional(Type.Record(Type.String(), Type.String())),
     ruleEntry: Type.Optional(Id),
+    setting: Setting,
   },
   closed,
 );
@@ -164,6 +173,7 @@ const EntityType = Type.Object(
 
 const Entity = Type.Object(
   {
+    setting: Setting,
     id: Id,
     label: Label,
     type: Id,

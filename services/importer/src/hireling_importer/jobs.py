@@ -8,7 +8,9 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -43,10 +45,24 @@ def work_dir() -> Path:
     return Path(os.environ.get("HIRELING_IMPORTER_WORK_DIR") or default)
 
 
+def _patiently[T](action: Callable[[], T]) -> T:
+    """Windows refuses to replace a file that is being read, and to read one that is being replaced."""
+    for _ in range(50):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(0.01)
+    return action()
+
+
 def _write(path: Path, text: str) -> None:
     partial = path.with_suffix(".partial")
     partial.write_text(text, encoding="utf-8")
-    partial.replace(path)
+    _patiently(lambda: partial.replace(path))
+
+
+def _read(path: Path) -> str:
+    return _patiently(lambda: path.read_text(encoding="utf-8"))
 
 
 def _store(upload: BinaryIO, target: Path) -> None:
@@ -67,7 +83,7 @@ def _progress(directory: Path, name: str) -> None:
     state = directory / "job.json"
     if not state.is_file():
         return
-    job = Job.model_validate_json(state.read_text(encoding="utf-8"))
+    job = Job.model_validate_json(_read(state))
     for step in job.steps:
         if step.state == JobStatus.running:
             step.state = JobStatus.done
@@ -110,7 +126,7 @@ class Jobs:
     def get(self, job_id: str) -> Job | None:
         if not _ID.match(job_id) or not self._state(job_id).is_file():
             return None
-        return Job.model_validate_json(self._state(job_id).read_text(encoding="utf-8"))
+        return Job.model_validate_json(_read(self._state(job_id)))
 
     def draft(self, job_id: str) -> Draft | None:
         job = self.get(job_id)
