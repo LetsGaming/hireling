@@ -8,9 +8,11 @@ import { useSession } from "./session";
 import { ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
-const { character, label, level = 3 } = defineProps<{
+const { character, label, level = 3, open = false } = defineProps<{
   character: CharacterView;
   label: string;
+  /** Shown as a page of its own instead of folded away. */
+  open?: boolean;
   /** The heading level of the parts, to fit the outline around them. */
   level?: number;
 }>();
@@ -68,11 +70,14 @@ const any = computed(
 </script>
 
 <template>
-  <details
+  <component
+    :is="open ? 'div' : 'details'"
     v-if="any"
     class="details"
   >
-    <summary>{{ label }}</summary>
+    <summary v-if="!open">
+      {{ label }}
+    </summary>
     <img
       v-if="portrait"
       class="portrait"
@@ -239,7 +244,10 @@ const any = computed(
         </p>
       </div>
     </template>
-  </details>
+  </component>
+  <p v-else-if="open">
+    Nothing is written on this sheet yet.
+  </p>
 </template>
 
 <style>

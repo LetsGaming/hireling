@@ -489,7 +489,7 @@ describe("skills, portraits and scenes", () => {
   ];
 
   test("shows the skill totals and the portrait served by this instance", async () => {
-    const { app } = await open("/play");
+    const { app } = await open("/character");
     const view = playerView();
     const wren = view.characters[0] as SessionView["characters"][number];
     wren.skills = { rowing: 4 };
@@ -500,7 +500,7 @@ describe("skills, portraits and scenes", () => {
   });
 
   test("never loads a picture from elsewhere", async () => {
-    const { app } = await open("/play");
+    const { app } = await open("/character");
     const view = playerView();
     (view.characters[0] as SessionView["characters"][number]).portrait = "https://example.org/p.png";
     await arrive(view);
@@ -719,7 +719,7 @@ describe("what was written on the sheet", () => {
       background: [{ heading: "Secrets", text: "Owes a token." }],
       portrait: "/api/table/portraits/p1",
     });
-    const { app } = await open("/play");
+    const { app } = await open("/character");
     await arrive(view);
     const details = app.get(".details").text();
     for (const part of ["Calling", "Lamp Warden", "Warden, Lamplit", "Rows at night.", "Rowing", "Owes a token."]) {
@@ -1389,11 +1389,16 @@ describe("looking up a rule", () => {
     wren.fields = { ...wren.fields, keywords: ["Warden"] };
     const { app, router } = await open("/play");
     await arrive(view);
-    const hrefs = app.findAll("a").map((a) => a.attributes("href"));
-    for (const id of ["daze", "shaken", "nerve", "rowing", "ferry-sense", "boat-hook", "warden"]) {
-      expect(hrefs).toContain(`/rules/${id}`);
+    const links = () => app.findAll("a").map((a) => a.attributes("href"));
+    for (const id of ["daze", "shaken"]) expect(links()).toContain(`/rules/${id}`);
+    expect(links()).not.toContain("/rules/vigour");
+    await router.push("/character");
+    await flushPromises();
+    for (const id of ["nerve", "rowing", "ferry-sense", "boat-hook", "warden"]) {
+      expect(links()).toContain(`/rules/${id}`);
     }
-    expect(hrefs).not.toContain("/rules/vigour");
+    await router.push("/play");
+    await flushPromises();
     expect(button(app, /^Remove Shaken/).element.disabled).toBe(false);
     await app.get("a.pool-title").trigger("click");
     await flushPromises();

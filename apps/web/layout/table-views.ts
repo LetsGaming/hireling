@@ -128,12 +128,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await click(page, "Menu");
     },
   },
-  "sheet with what is written on it": {
-    url: "/play",
-    act: async (page) => {
-      await page.getByText("Character details").click();
-    },
-  },
+  "sheet with what is written on it": { url: "/character", act: synced },
   "GM party": { url: "/party", scenario: gm, act: synced },
   "leave, GM": { url: "/leave", scenario: gm, act: synced },
   "give up the character": { url: "/leave/free", act: synced },

@@ -7,7 +7,6 @@ import ConditionChips from "../ConditionChips.vue";
 import ConditionPanel from "../ConditionPanel.vue";
 import DeclarePanel from "../DeclarePanel.vue";
 import PoolBlock from "../PoolBlock.vue";
-import SheetDetails from "../SheetDetails.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
@@ -117,10 +116,6 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
-      <SheetDetails
-        :character="character"
-        label="Character details"
-      />
       <p>
         <RouterLink
           class="link"
@@ -141,17 +136,26 @@ const party = computed(() =>
     </p>
 
     <template
-      v-if="character && store.definition?.testCategories.length"
+      v-if="character"
       #action
     >
-      <button
-        type="button"
-        class="btn primary"
-        :disabled="!store.online"
-        @click="declaring = true"
-      >
-        {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
-      </button>
+      <div class="sheet-actions">
+        <RouterLink
+          class="btn line"
+          to="/character"
+        >
+          Skills and gear
+        </RouterLink>
+        <button
+          v-if="store.definition?.testCategories.length"
+          type="button"
+          class="btn primary"
+          :disabled="!store.online"
+          @click="declaring = true"
+        >
+          {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
+        </button>
+      </div>
     </template>
 
     <template
@@ -185,6 +189,14 @@ const party = computed(() =>
 </template>
 
 <style>
+.sheet-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.sheet-actions > * {
+  flex: 1;
+  text-align: center;
+}
 .title-link {
   position: relative;
   z-index: 1;

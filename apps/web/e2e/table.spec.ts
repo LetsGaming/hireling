@@ -84,10 +84,11 @@ test("a GM and two players share a table", async ({ browser }) => {
   await wren.page.getByRole("button", { name: "Add item" }).click();
   await next(wren.page, "Pools");
   await finishWithPools(wren.page, "Wren");
-  await wren.page.getByText("Character details").click();
+  await wren.page.getByRole("link", { name: "Skills and gear" }).click();
   for (const written of ["Lamp Warden", "Climb", "Night Eyes", "Coil of rope", PRIVATE]) {
     await expect(wren.page.locator(".details")).toContainText(written);
   }
+  await wren.page.getByRole("link", { name: "Back to sheet" }).click();
 
   // Every step can be skipped.
   await createAs(osk.page, code as string, "Mira", "Osk");
