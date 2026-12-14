@@ -141,7 +141,7 @@ export const Trigger = Type.Object(
 );
 
 const Ability = Type.Object(
-  { id: Id, label: Label, text: Type.Optional(Type.String()), triggers: Type.Array(Trigger) },
+  { id: Id, label: Label, text: Type.Optional(Type.String()), triggers: Type.Array(Trigger), ruleEntry: Type.Optional(Id) },
   closed,
 );
 

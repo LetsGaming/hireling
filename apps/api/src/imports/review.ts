@@ -237,7 +237,10 @@ export function createReviewStore(db: Db) {
         const hidden = new Set(gm.rows.map((row) => `${row.list}/${row.id}`));
         throw new SeedRefusedError(seedProblems(result.issues, lists, hidden));
       }
-      return systems.save(definition);
+      const saved = await systems.save(definition);
+      // Which book a version came from, so a table can open its pages.
+      await db.query("UPDATE import_jobs SET seeded_version = $2 WHERE id = $1", [jobId, saved.version]);
+      return saved;
     },
   };
 }
@@ -288,6 +291,7 @@ function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
     testCategories: definition.testCategories.map(optionalRule),
     keywords: definition.keywords.map(optionalRule),
     items: definition.items.map(optionalRule),
+    abilities: definition.abilities.map(optionalRule),
     conditions: definition.conditions.map(optionalRule),
     pools: definition.pools.map((pool) =>
       optionalRule(pool.thresholds ? { ...pool, thresholds: pool.thresholds.map(optionalRule) } : pool),

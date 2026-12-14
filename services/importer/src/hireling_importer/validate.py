@@ -47,7 +47,7 @@ def _predicate_references(predicate: dict) -> Iterator[tuple[str, str]]:
 
 def _references(definition: dict) -> Iterator[tuple[str, str, str]]:
     """Every (place, list, id) that has to exist."""
-    for name in ("attributes", "skills", "pools", "testCategories", "keywords", "items"):
+    for name in ("attributes", "skills", "pools", "testCategories", "keywords", "items", "abilities"):
         for record in definition[name]:
             if "ruleEntry" in record:
                 yield f"{name} {record['id']}", "ruleEntries", record["ruleEntry"]

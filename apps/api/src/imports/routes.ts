@@ -33,6 +33,29 @@ interface JobRow {
 
 const ENUM = (...values: string[]) => ({ type: "string", enum: values }) as const;
 
+/** The player edition of the book behind a campaign: the copy without the GM's pages, and no other. */
+export function registerPlayerBook(
+  app: FastifyInstance,
+  db: Db,
+  campaignOf: (token: string | undefined) => Promise<string | null>,
+  cookie: string,
+): void {
+  app.get("/api/table/book", async (request, reply) => {
+    const campaignId = await campaignOf(request.cookies[cookie]);
+    if (!campaignId) return reply.code(401).send({ error: "Join with a room code first." });
+    const { rows } = await db.query<{ file: string }>(
+      `SELECT j.player_path AS file FROM campaigns c
+       JOIN import_jobs j ON j.system->>'id' = c.system_id AND j.player_path IS NOT NULL
+       WHERE c.id = $1
+       ORDER BY (j.seeded_version = c.definition_version) DESC NULLS LAST, j.created_at DESC
+       LIMIT 1`,
+      [campaignId],
+    );
+    if (!rows[0]) return reply.code(404).send({ error: "This campaign has no book to open." });
+    return reply.type("application/pdf").header("cache-control", "private, no-store").send(createReadStream(rows[0].file));
+  });
+}
+
 export async function registerImportRoutes(app: FastifyInstance, options: ImportOptions): Promise<void> {
   const { db, importer, dataDir, guard } = options;
   const review = createReviewStore(db);

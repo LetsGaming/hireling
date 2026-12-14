@@ -60,8 +60,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
       schema: {
         querystring: {
           type: "object",
-          required: ["q"],
-          properties: { q: { type: "string", maxLength: 100 } },
+          properties: { q: { type: "string", maxLength: 100, default: "" } },
           additionalProperties: false,
         },
       },

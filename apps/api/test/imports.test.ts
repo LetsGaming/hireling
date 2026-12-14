@@ -259,3 +259,18 @@ test("unknown jobs and entries are not found", async () => {
   expect((await call("POST", `${base}/entries/pools/nope/status`, { status: "accepted" })).statusCode).toBe(404);
   expect((await call("PUT", `${base}/entries/nonsense/x`, {})).statusCode).toBe(404);
 });
+
+test("a seated phone reads the player edition of its campaign's book, never the full one", async () => {
+  const base = await imported();
+  await call("POST", `${base}/accept-high`);
+  await call("POST", `${base}/accept-gm-unseen`);
+  await call("POST", `${base}/accept-rest`);
+  const { systemId } = (await call("POST", `${base}/seed`)).json() as { systemId: string };
+
+  expect((await app.inject("/api/table/book")).statusCode).toBe(401);
+  const created = await call("POST", "/api/campaigns", { name: "Reading", systemId });
+  const cookie = `hireling_table=${created.cookies.find((c) => c.name === "hireling_table")?.value}`;
+  const book = await app.inject({ url: "/api/table/book", headers: { cookie } });
+  expect(book.statusCode).toBe(200);
+  expect(book.body).toBe("%PDF-1.7 players");
+});

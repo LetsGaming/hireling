@@ -50,6 +50,7 @@ export interface RuleView extends RuleHit {
 }
 
 const MAX_HITS = 30;
+const MAX_ROOTS = 200;
 
 /** The definition's entries as one campaign has them. The definition itself is never changed. */
 export function layered(entries: RuleEntry[], overrides: Override[]): LayeredEntry[] {
@@ -103,10 +104,18 @@ const hit = ({ id, title, summary, page, off, unavailable, changed, added }: Lay
   ...(added ? { added } : {}),
 });
 
-/** Every word must occur. Entries with all of them in the title come first, then by title. */
+/**
+ * Every word must occur. Entries with all of them in the title come first, then by title. With no
+ * words, the sections nothing else contains, in the book's order, so it can be browsed.
+ */
 export function searchRules(entries: LayeredEntry[], query: string, gm: boolean): RuleHit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [];
+  if (words.length === 0) {
+    return visibleTo(entries, gm)
+      .filter((entry) => entry.parent === undefined)
+      .slice(0, MAX_ROOTS)
+      .map(hit);
+  }
   const holds = (text: string) => words.every((word) => text.toLowerCase().includes(word));
   return visibleTo(entries, gm)
     .filter((entry) => holds(`${entry.title} ${entry.summary} ${entry.text ?? ""}`))

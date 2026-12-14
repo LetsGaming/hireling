@@ -67,13 +67,15 @@ def _rule_nodes(entries: list[Entry], glossary: list[Term], gm_only: set[str]) -
 
 
 def _explain(records: list[Found], nodes: list[Node]) -> None:
-    """Points keywords and items at the section of their name, where the book has one."""
+    """Points keywords, items and abilities at the section of their name, where the book has one."""
     by_title: dict[str, str] = {}
     for node in nodes:
         if node.audience == "player":
             by_title.setdefault(slug(node.title), node.id)
     for item in records:
-        if item.list_name in ("keywords", "items") and (target := by_title.get(slug(item.record["label"]))):
+        if item.list_name in ("keywords", "items", "abilities") and (
+            target := by_title.get(slug(item.record["label"]))
+        ):
             item.record["ruleEntry"] = target
 
 

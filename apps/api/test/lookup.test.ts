@@ -20,7 +20,6 @@ test("finds every word anywhere in an entry, titles first, and hides GM entries 
   expect(searchRules(entries, "SOAKED", false).map((h) => h.id)).toEqual(["soaked", "drying"]);
   expect(searchRules(entries, "soaked ends", false).map((h) => h.id)).toEqual(["drying"]);
   expect(searchRules(entries, "soaked", true).map((h) => h.id)).toEqual(["soaked", "secret", "drying"]);
-  expect(searchRules(entries, "   ", false)).toEqual([]);
 });
 
 test("shows what an entry is connected to, without naming what the viewer may not see", () => {
@@ -70,4 +69,9 @@ test("a section names the one it is part of and the sections in it", () => {
   expect(ruleView(book, "traits", false)?.sections).toEqual([{ id: "guard", title: "guard" }]);
   expect(ruleView(book, "guard", false)?.partOf).toEqual({ id: "traits", title: "traits" });
   expect(ruleView(book, "traits", true)?.sections).toHaveLength(2);
+});
+
+test("with nothing asked, lists what the book begins with", () => {
+  const book = [entry("b"), entry("a"), entry("inside", { parent: "a" }), entry("gm-part", { audience: "gm" })];
+  expect(searchRules(book, "", false).map((h) => h.id)).toEqual(["b", "a"]);
 });

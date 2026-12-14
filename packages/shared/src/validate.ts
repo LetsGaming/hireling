@@ -116,7 +116,7 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
       }
     };
 
-  for (const list of ["attributes", "skills", "pools", "testCategories", "keywords", "items"] as const) {
+  for (const list of ["attributes", "skills", "pools", "testCategories", "keywords", "items", "abilities"] as const) {
     for (const { id, ruleEntry } of definition[list]) from(list, id)("ruleEntries", ruleEntry);
   }
   for (const entry of definition.ruleEntries) from("ruleEntries", entry.id)("ruleEntries", entry.parent);

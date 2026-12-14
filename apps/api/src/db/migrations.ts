@@ -203,6 +203,10 @@ CREATE TABLE rule_overrides (
     id: 9,
     sql: `ALTER TABLE draft_entries ADD COLUMN position integer;`,
   },
+  {
+    id: 10,
+    sql: `ALTER TABLE import_jobs ADD COLUMN seeded_version integer;`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
