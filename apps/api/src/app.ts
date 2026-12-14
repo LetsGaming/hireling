@@ -14,6 +14,7 @@ import type { Importer } from "./imports/client.js";
 import { registerImportRoutes, registerPlayerBook } from "./imports/routes.js";
 import { registerCampaignRoutes } from "./table/manage.js";
 import { registerPortraitUpload } from "./characters/portrait.js";
+import { registerAssetRoutes } from "./table/assets.js";
 
 export interface AppOptions {
   db: Db;
@@ -40,6 +41,8 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
   const tables = createTables(db, sessions);
   const handover = (campaignId: string) => tables.handoverFor(campaignId);
   registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth), handover });
+  const seatedAs = (request: FastifyRequest) => tables.member(request.cookies[TABLE_COOKIE]);
+  registerAssetRoutes(app, { db, sessions, member: seatedAs, definitionOf: (id) => tables.definitionFor(id) });
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
   await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies }));
   registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);

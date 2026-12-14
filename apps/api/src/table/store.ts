@@ -199,6 +199,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return (await db.query<{ id: string; name: string }>("SELECT id, name FROM systems ORDER BY name")).rows;
     },
 
+    /** The whole definition of a campaign, for the server's own use. */
+    definitionFor(campaignId: string): Promise<SystemDefinition> {
+      return definitionOf(campaignId);
+    },
+
     async definition(device: Device): Promise<PublicDefinition> {
       const gm = await isGm(device);
       const rules = await rulesOf(device.campaignId);

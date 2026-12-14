@@ -43,6 +43,10 @@ export const Command = Type.Union([
       label: Short,
       count: Type.Integer({ minimum: 1, maximum: 50 }),
       pool: Type.Optional(Type.Object({ id: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed)),
+      /** Further pools, for an enemy saved with more than one. */
+      extra: Type.Optional(
+        Type.Array(Type.Object({ id: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed), { maxItems: 8 }),
+      ),
       /** Players see the name. Numbers and conditions stay with the GM. */
       listed: Type.Boolean(),
     },

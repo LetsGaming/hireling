@@ -113,14 +113,14 @@ export function resolve(
 
     case "npc.add": {
       gmOnly();
-      const { pool } = command;
-      if (pool && poolScope(pool.id) !== "entity") fail("not-found");
+      const given = [...(command.pool ? [command.pool] : []), ...(command.extra ?? [])];
+      if (given.some((pool) => poolScope(pool.id) !== "entity")) fail("not-found");
       return Array.from({ length: command.count }, (_, index) => ({
         type: "npc-added",
         id: newId(),
         label: command.count === 1 ? command.label : `${command.label} ${index + 1}`,
         listed: command.listed,
-        pools: pool ? { [pool.id]: { value: 0, max: pool.max } } : {},
+        pools: Object.fromEntries(given.map((pool) => [pool.id, { value: 0, max: pool.max }])),
       }));
     }
 

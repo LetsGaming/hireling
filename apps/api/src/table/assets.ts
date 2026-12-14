@@ -1,0 +1,147 @@
+import type { SystemDefinition } from "@hireling/shared";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { Db } from "../db/db.js";
+import type { Viewer } from "../session/project.js";
+import type { Sessions } from "../session/service.js";
+
+export interface Asset {
+  /** Absent for a statblock of the rulebook, which is used as it is. */
+  id?: string;
+  kind: "enemy" | "item";
+  name: string;
+  version: number;
+  /** Pool maxima of an enemy. Never sent to players. */
+  pools?: Record<string, number>;
+  note?: string;
+  fromBook?: true;
+}
+
+export interface AssetOptions {
+  db: Db;
+  sessions: Sessions;
+  member: (request: FastifyRequest) => Promise<{ sessionId: string; campaignId: string; viewer: Viewer } | null>;
+  definitionOf: (campaignId: string) => Promise<SystemDefinition>;
+}
+
+const MAX_HITS = 20;
+const NAME = { type: "string", minLength: 1, maxLength: 120 } as const;
+
+/**
+ * What a table saves to use again. Using one copies it, so changing or removing it later leaves what
+ * is already on the table, and what was, as it is.
+ */
+export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member, definitionOf }: AssetOptions): void {
+  /** The newest version of every saved name the viewer may see. */
+  async function saved(campaignId: string, gm: boolean): Promise<Asset[]> {
+    const { rows } = await db.query<{
+      id: string;
+      kind: Asset["kind"];
+      name: string;
+      version: number;
+      body: { pools?: Record<string, number>; note?: string };
+    }>(
+      `SELECT DISTINCT ON (kind, lower(name), audience) id, kind, name, version, body FROM assets
+       WHERE campaign_id = $1 AND ($2 OR audience = 'player')
+       ORDER BY kind, lower(name), audience, version DESC`,
+      [campaignId, gm],
+    );
+    return rows.map(({ id, kind, name, version, body }) => ({
+      id,
+      kind,
+      name,
+      version: Number(version),
+      // Numbers are the GM's, whatever a stored asset happens to hold.
+      ...(gm && body.pools ? { pools: body.pools } : {}),
+      ...(body.note !== undefined ? { note: body.note } : {}),
+    }));
+  }
+
+  app.get<{ Querystring: { q: string } }>(
+    "/api/table/assets",
+    { schema: { querystring: { type: "object", properties: { q: { ...NAME, minLength: 0, default: "" } } } } },
+    async (request, reply) => {
+      const who = await member(request);
+      if (!who) return reply.code(401).send({ error: "Choose a character first." });
+      const gm = who.viewer.kind === "gm";
+      const asked = request.query.q.trim().toLowerCase();
+      // The book's statblocks are the Gamemaster's.
+      const statblocks: Asset[] =
+        gm && asked
+          ? (await definitionOf(who.campaignId)).entities.filter((e) => e.audience === "gm").map((entity) => ({
+              kind: "enemy",
+              name: entity.label,
+              version: 1,
+              pools: Object.fromEntries(
+                Object.entries(entity.pools ?? {}).flatMap(([id, pool]) => (pool.max ? [[id, pool.max]] : [])),
+              ),
+              fromBook: true,
+            }))
+          : [];
+      return [...(await saved(who.campaignId, gm)), ...statblocks]
+        .filter((asset) => asset.name.toLowerCase().includes(asked))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .slice(0, MAX_HITS);
+    },
+  );
+
+  app.post<{ Body: { npc?: string; kind?: Asset["kind"]; name?: string; note?: string } }>(
+    "/api/table/assets",
+    {
+      schema: {
+        body: {
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            npc: { type: "string", format: "uuid" },
+            kind: { enum: ["enemy", "item"] },
+            name: NAME,
+            note: { type: "string", maxLength: 2000 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const who = await member(request);
+      if (!who) return reply.code(401).send({ error: "Choose a character first." });
+      const gm = who.viewer.kind === "gm";
+      const { npc, note } = request.body;
+      let { name, kind } = request.body;
+      let pools: Record<string, number> | undefined;
+      if (npc !== undefined) {
+        const found = gm ? (await sessions.view(who.sessionId, who.viewer)).npcs.find((n) => n.id === npc) : undefined;
+        if (!found) return reply.code(404).send({ error: "Not found." });
+        kind = "enemy";
+        name ??= found.label;
+        pools = Object.fromEntries(Object.entries(found.pools ?? {}).map(([id, pool]) => [id, pool.max]));
+      }
+      if (!name || !kind) return reply.code(400).send({ error: "Give it a name." });
+      const audience = gm ? "gm" : "player";
+      const id = crypto.randomUUID();
+      await db.query(
+        `INSERT INTO assets (id, campaign_id, version, kind, name, audience, body)
+         SELECT $1, $2, COALESCE(MAX(version), 0) + 1, $3, $4, $5, $6::jsonb FROM assets
+         WHERE campaign_id = $2 AND kind = $3 AND lower(name) = lower($4) AND audience = $5`,
+        [id, who.campaignId, kind, name, audience, JSON.stringify({ pools, note })],
+      );
+      return reply.code(201).send({ id });
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/table/assets/:id",
+    { schema: { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } } },
+    async (request, reply) => {
+      const who = await member(request);
+      if (!who) return reply.code(401).send({ error: "Choose a character first." });
+      // Every version of that name goes; a player only removes what players saved.
+      const gone = await db.query(
+        `DELETE FROM assets a USING assets chosen
+         WHERE chosen.id = $1 AND chosen.campaign_id = $2 AND ($3 OR chosen.audience = 'player')
+           AND a.campaign_id = chosen.campaign_id AND a.kind = chosen.kind
+           AND lower(a.name) = lower(chosen.name) AND a.audience = chosen.audience RETURNING 1`,
+        [request.params.id, who.campaignId, who.viewer.kind === "gm"],
+      );
+      return reply.code(gone.rows.length ? 204 : 404).send();
+    },
+  );
+}

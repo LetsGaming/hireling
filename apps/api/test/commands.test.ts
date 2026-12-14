@@ -263,3 +263,9 @@ test("a session keeps a line for next time and when it paused and ended; a scene
   expect(view(state, gm).scenes[0]?.notes).toBe("SCENE-SECRET");
   expect(JSON.stringify(view(state, wren))).not.toContain("SCENE-SECRET");
 });
+
+test("an enemy can come with several pools at once", () => {
+  const state = newGame();
+  run(state, gm, { type: "npc.add", label: "Wight", count: 1, listed: false, pool: { id: "hit-points", max: 9 }, extra: [{ id: "spell-slots", max: 2 }] });
+  expect(view(state, gm).npcs[0]?.pools).toEqual({ "hit-points": { value: 0, max: 9 }, "spell-slots": { value: 0, max: 2 } });
+});

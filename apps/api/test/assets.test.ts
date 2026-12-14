@@ -1,0 +1,69 @@
+import type { FastifyInstance } from "fastify";
+import { beforeEach, expect, test } from "vitest";
+import { buildApp } from "../src/app.js";
+import { createAdminAuth } from "../src/auth/admin.js";
+import type { Db } from "../src/db/db.js";
+import { createSessions } from "../src/session/service.js";
+import { createSystemStore } from "../src/systems/store.js";
+import { testDb } from "./helpers.js";
+import { definition } from "./session-fixtures.js";
+
+let db: Db;
+let app: FastifyInstance;
+let gm: string;
+let player: string;
+
+const cookieOf = (response: { cookies: { name: string; value: string }[] }) =>
+  `hireling_table=${response.cookies.find((c) => c.name === "hireling_table")?.value}`;
+const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: object, cookie = gm) =>
+  app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+
+beforeEach(async () => {
+  db = await testDb();
+  app = await buildApp({ db });
+  await createSystemStore(db).save(definition);
+  const auth = createAdminAuth(db);
+  const admin = `hireling_admin=${(await auth.claim((await auth.issueSetupCode()) ?? "", "correct horse battery"))?.session}`;
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" }, admin);
+  gm = cookieOf(created);
+  await call("POST", "/api/table/claim", { playerName: "g", gm: true });
+  player = cookieOf(await call("POST", "/api/join", { roomCode: created.json().roomCode }, ""));
+  await call("POST", "/api/table/claim", { playerName: "p", newCharacter: { name: "Ash", pools: { "hit-points": 8 } } }, player);
+});
+
+test("the GM saves an enemy from the scene, and players see neither it nor its numbers", async () => {
+  const sessions = createSessions(db);
+  const sessionId = (await db.query<{ id: string }>("SELECT id FROM game_sessions")).rows[0]?.id as string;
+  const npc = crypto.randomUUID();
+  await sessions.system(sessionId, [{ type: "npc-added", id: npc, label: "Toll keeper", listed: true, pools: { "hit-points": { value: 0, max: 9 } } }]);
+  // The running server reads the record of play once, so it has to start after the enemy is in it.
+  app = await buildApp({ db });
+
+  expect((await call("POST", "/api/table/assets", { npc }, player)).statusCode).toBe(404);
+  expect((await call("POST", "/api/table/assets", { npc })).statusCode).toBe(201);
+  await call("POST", "/api/table/assets", { npc });
+  expect((await call("GET", "/api/table/assets?q=toll")).json()).toMatchObject([
+    { kind: "enemy", name: "Toll keeper", version: 2, pools: { "hit-points": 9 } },
+  ]);
+  expect((await call("GET", "/api/table/assets?q=toll", undefined, player)).json()).toEqual([]);
+});
+
+test("a player saves a noted name without numbers, and removes only what players saved", async () => {
+  await call("POST", "/api/table/assets", { kind: "enemy", name: "Marsh thing", note: "Came from the reeds." }, player);
+  const mine = (await call("GET", "/api/table/assets", undefined, player)).json() as { id: string }[];
+  expect(mine).toMatchObject([{ name: "Marsh thing", note: "Came from the reeds." }]);
+  expect(mine[0]).not.toHaveProperty("pools");
+
+  const theirs = (await call("POST", "/api/table/assets", { kind: "item", name: "Lantern" })).json() as { id: string };
+  expect((await call("DELETE", `/api/table/assets/${theirs.id}`, undefined, player)).statusCode).toBe(404);
+  expect((await call("DELETE", `/api/table/assets/${mine[0]?.id}`, undefined, player)).statusCode).toBe(204);
+});
+
+test("the GM finds the book's statblocks by part of a name, players do not", async () => {
+  const name = definition.entities[0]?.label as string;
+  const part = encodeURIComponent(name.slice(0, 4));
+  expect((await call("GET", `/api/table/assets?q=${part}`)).json()).toContainEqual(
+    expect.objectContaining({ name, fromBook: true }),
+  );
+  expect((await call("GET", `/api/table/assets?q=${part}`, undefined, player)).json()).toEqual([]);
+});
