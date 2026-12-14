@@ -10,6 +10,8 @@ From a release: put the `compose.yaml` and `backup.mjs` of the [release](https:/
 docker compose up -d
 ```
 
+A release does not start without a database password. Before the first start, write a line `POSTGRES_PASSWORD=` with a long random value of letters and digits into the file `.env` in that folder.
+
 From source: clone the repository and run `docker compose up -d --build`. The backup script is then `scripts/backup.mjs`.
 
 Read the one-time setup code and open http://localhost:8080/admin:
@@ -26,7 +28,7 @@ Put settings into a file named `.env` next to `compose.yaml`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `POSTGRES_PASSWORD` | `hireling-dev` | Database password. Set it before the first start: a later change does not change the database. Use letters and digits only. |
+| `POSTGRES_PASSWORD` | none in a release, `hireling-dev` from source | Database password. Set it before the first start: a later change does not change the database. Use letters and digits only. |
 | `WEB_PORT` | `8080` | Port of the interface. `127.0.0.1:8080` accepts connections from the server alone. |
 | `COOKIE_SECURE` | empty | See below. |
 | `IMPORTER_MEMORY` | `2g` | Memory limit of the importer. |

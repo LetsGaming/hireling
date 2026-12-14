@@ -8,7 +8,7 @@ services:
     environment:
       POSTGRES_DB: hireling
       POSTGRES_USER: hireling
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hireling-dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file}
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
@@ -26,12 +26,14 @@ services:
       HIRELING_IMPORTER_WORK_DIR: /work
     volumes:
       - imports:/work
+    # Reachable by the api alone: what parses uploaded files gets no way to the database or out.
+    networks: [parsing]
 
   api:
     image: ghcr.io/letsgaming/hireling-api:${HIRELING_VERSION:-latest}
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://hireling:${POSTGRES_PASSWORD:-hireling-dev}@postgres:5432/hireling
+      DATABASE_URL: postgres://hireling:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the .env file}@postgres:5432/hireling
       IMPORTER_URL: http://importer:8000
       # Set to false only to sign in over plain HTTP on a private network.
       # Empty: cookies are Secure on HTTPS requests only. true or false forces it.
@@ -41,6 +43,7 @@ services:
       DATA_DIR: /data
     volumes:
       - books:/data
+    networks: [default, parsing]
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,6 +57,11 @@ services:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - api
+
+networks:
+  default:
+  parsing:
+    internal: true
 
 volumes:
   postgres-data:

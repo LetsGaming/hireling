@@ -1,4 +1,4 @@
-import type { Db } from "../db/db.js";
+import type { Db, Tx } from "../db/db.js";
 import { digest, hashPassword, lockoutSeconds, newCode, newToken, verifyPassword } from "./secrets.js";
 
 const SESSION_HOURS = 12;
@@ -21,16 +21,17 @@ interface Attempts {
 }
 
 export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
-  async function openSession(): Promise<string> {
+  // Both are written while the admin's row is held, so that a reset cannot run between the password and them.
+  async function openSession(tx: Tx): Promise<string> {
     const token = newToken();
     const expires = new Date(now().getTime() + SESSION_HOURS * 3_600_000);
-    await db.query("INSERT INTO admin_sessions (token_hash, expires_at) VALUES ($1, $2)", [digest(token), expires]);
+    await tx.query("INSERT INTO admin_sessions (token_hash, expires_at) VALUES ($1, $2)", [digest(token), expires]);
     return token;
   }
 
-  async function rememberDevice(): Promise<string> {
+  async function rememberDevice(tx: Tx): Promise<string> {
     const token = newToken();
-    await db.query("INSERT INTO admin_devices (token_hash) VALUES ($1)", [digest(token)]);
+    await tx.query("INSERT INTO admin_devices (token_hash) VALUES ($1)", [digest(token)]);
     return token;
   }
 
@@ -54,7 +55,10 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
     /** Removes the admin, their sessions and their known browsers, and returns a new setup code. */
     async reset(): Promise<string> {
       await db.transaction(async (tx) => {
-        await tx.exec("DELETE FROM admin_sessions; DELETE FROM admin_devices; DELETE FROM admin;");
+        // The admin first: this waits for a sign-in in progress, whose session the next lines then remove.
+        await tx.query("DELETE FROM admin");
+        await tx.query("DELETE FROM admin_sessions");
+        await tx.query("DELETE FROM admin_devices");
       });
       return (await this.issueSetupCode()) as string;
     },
@@ -62,18 +66,18 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
     /** Creates the admin. Only the holder of the setup code can do this, and only once. */
     async claim(code: string, password: string): Promise<Tokens | null> {
       const passwordHash = await hashPassword(password);
-      const claimed = await db.transaction(async (tx) => {
+      return db.transaction(async (tx) => {
         const used = await tx.query("DELETE FROM setup_code WHERE code_hash = $1 RETURNING 1", [
           digest(code.trim().toUpperCase()),
         ]);
-        if (used.rows.length === 0) return false;
+        if (used.rows.length === 0) return null;
         const created = await tx.query(
           "INSERT INTO admin (password_hash) VALUES ($1) ON CONFLICT (only_row) DO NOTHING RETURNING 1",
           [passwordHash],
         );
-        return created.rows.length > 0;
+        if (created.rows.length === 0) return null;
+        return { session: await openSession(tx), device: await rememberDevice(tx) };
       });
-      return claimed ? { session: await openSession(), device: await rememberDevice() } : null;
     },
 
     /**
@@ -81,12 +85,12 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
      * out. Everyone else shares the account's count.
      */
     async login(password: string, device?: string): Promise<LoginResult> {
-      const outcome = await db.transaction(async (tx) => {
+      return db.transaction(async (tx): Promise<LoginResult> => {
         const admin = await tx.query<Attempts & { password_hash: string }>(
           "SELECT password_hash, failed_count, locked_until FROM admin FOR UPDATE",
         );
         const account = admin.rows[0];
-        if (!account) return "no-admin" as const;
+        if (!account) return { ok: false, reason: "no-admin" };
 
         const known = device
           ? (
@@ -98,7 +102,7 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
           : undefined;
         const counter = known ?? account;
         const left = (counter.locked_until?.getTime() ?? 0) - now().getTime();
-        if (left > 0) return { retryAfter: Math.ceil(left / 1000) };
+        if (left > 0) return { ok: false, reason: "locked", retryAfter: Math.ceil(left / 1000) };
 
         const right = await verifyPassword(password, account.password_hash);
         const failed = right ? 0 : counter.failed_count + 1;
@@ -112,16 +116,14 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
         } else {
           await tx.query("UPDATE admin SET failed_count = $1, locked_until = $2", [failed, until]);
         }
-        return right ? (known ? ("known" as const) : ("new" as const)) : ("wrong-password" as const);
+        if (!right) return { ok: false, reason: "wrong-password" };
+        return {
+          ok: true,
+          session: await openSession(tx),
+          device: known ? (device as string) : await rememberDevice(tx),
+        };
       });
 
-      if (typeof outcome === "object") return { ok: false, reason: "locked", ...outcome };
-      if (outcome !== "known" && outcome !== "new") return { ok: false, reason: outcome };
-      return {
-        ok: true,
-        session: await openSession(),
-        device: outcome === "known" ? (device as string) : await rememberDevice(),
-      };
     },
 
     async isSession(token: string | undefined): Promise<boolean> {

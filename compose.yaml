@@ -22,6 +22,8 @@ services:
       HIRELING_IMPORTER_WORK_DIR: /work
     volumes:
       - imports:/work
+    # Reachable by the api alone: what parses uploaded files gets no way to the database or out.
+    networks: [parsing]
 
   api:
     build:
@@ -38,6 +40,7 @@ services:
       DATA_DIR: /data
     volumes:
       - books:/data
+    networks: [default, parsing]
     depends_on:
       postgres:
         condition: service_healthy
@@ -52,6 +55,11 @@ services:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - api
+
+networks:
+  default:
+  parsing:
+    internal: true
 
 volumes:
   postgres-data:

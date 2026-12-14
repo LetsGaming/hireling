@@ -125,3 +125,13 @@ test("a reset removes the admin and their sessions and gives a new setup code", 
   expect((await db.query("SELECT 1 FROM systems")).rows).toHaveLength(1);
   expect((await post("/api/admin/setup", { code, password: "another long password" })).statusCode).toBe(204);
 });
+
+test("a sign-in that runs while the admin is reset leaves no session behind", async () => {
+  const auth = createAdminAuth(db);
+  await auth.claim(await setupCode(), password);
+
+  await Promise.all([auth.login(password), auth.reset()]);
+
+  expect((await db.query("SELECT 1 FROM admin_sessions")).rows).toEqual([]);
+  expect((await db.query("SELECT 1 FROM admin_devices")).rows).toEqual([]);
+});
