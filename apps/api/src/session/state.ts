@@ -233,7 +233,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "scene-removed":
       if (!own(state.scenes, event.scene)) break;
       Reflect.deleteProperty(state.scenes, event.scene);
-      for (const [id, npc] of Object.entries(state.npcs)) if (npc.scene === event.scene) delete state.npcs[id];
+      for (const [id, npc] of Object.entries(state.npcs)) if (npc.scene === event.scene) Reflect.deleteProperty(state.npcs, id);
       if (state.scene === event.scene) state.scene = Object.keys(state.scenes).at(-1) ?? null;
       break;
     case "scene-added":
