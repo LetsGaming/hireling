@@ -231,6 +231,23 @@ Work that can run beside it:
 | Exotic subsystems | 0.4, 6.1, 6.3 |
 | Scope creep | 0.9 |
 
+## Status on 2026-12-14
+
+Of the 112 tasks, 102 are done, 3 are done in part and 7 wait for people or hardware. A task counts as done when an automated test or a walk in a browser against a running instance shows its acceptance criterion.
+
+| Task | State | What is left |
+| --- | --- | --- |
+| 1.9 | In part | The pool names follow the profile. The first book holds no list of pools to check them against. |
+| 2.9 | In part | The journal offers undo for each of its lines. Changes that are not journal lines (facts, sheet edits, added enemies) can be undone only right after they are made. |
+| 5.16 | In part | A prepared fact reaches a player in two taps, not one. Facts are not tied to a character or a tier. |
+| 2.11 | Waiting | Join over HTTPS from mobile data on the target server. |
+| 3.9 | Waiting | Timed setup with the party's real sheets. |
+| 4.8 | Waiting | Reminder rules for the party's abilities, written by each player on their own sheet. |
+| 6.5 | Waiting | Pass on real phones in a dim room. |
+| 6.7 | Waiting | No version is tagged or published. |
+| 6.8 | Waiting | A full solo session on one device. |
+| 6.9 | Waiting | A trial by someone outside the group, with the docs alone. |
+
 ## Change log
 
 **2026-12-13.** Aligned with the updated spec after audit, research and owner decisions.

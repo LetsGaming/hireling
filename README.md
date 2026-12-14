@@ -4,7 +4,7 @@ A self-hosted companion for tabletop roleplaying sessions. It keeps track, remin
 
 The engine is system-agnostic: a game is data, not code.
 
-**Status:** early development. Nothing is ready to use yet.
+**Status:** not released yet. It runs from source. It has not been tried at a real table or on real phones.
 
 ## Install
 
