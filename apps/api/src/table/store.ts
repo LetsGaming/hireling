@@ -5,7 +5,15 @@ import type { Member } from "../session/channel.js";
 import type { Sessions } from "../session/service.js";
 import type { SessionEvent } from "../session/state.js";
 import { createSystemStore } from "../systems/store.js";
-import { type RuleHit, type RuleView, ruleView, searchRules } from "../lookup/rules.js";
+import {
+  layered,
+  type LayeredEntry,
+  type RuleHit,
+  type RuleText,
+  type RuleView,
+  ruleView,
+  searchRules,
+} from "../lookup/rules.js";
 
 export class TableError extends Error {
   constructor(readonly reason: "not-found" | "taken" | "wrong-pin" | "locked" | "not-allowed" | "invalid") {
@@ -52,6 +60,15 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     const definition = rows[0] && (await systems.load(rows[0].system_id, Number(rows[0].definition_version)));
     if (!definition) throw new TableError("not-found");
     return definition;
+  }
+
+  async function rulesOf(campaignId: string): Promise<LayeredEntry[]> {
+    const { rows } = await db.query<{ entry_id: string; off: boolean; body: RuleText | null }>(
+      "SELECT entry_id, off, body FROM rule_overrides WHERE campaign_id = $1 ORDER BY entry_id",
+      [campaignId],
+    );
+    const overrides = rows.map((row) => ({ entry: row.entry_id, off: row.off, ...(row.body ? { body: row.body } : {}) }));
+    return layered((await definitionOf(campaignId)).ruleEntries, overrides);
   }
 
   async function isGm(device: Device): Promise<boolean> {
@@ -162,14 +179,36 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     async searchRules(device: Device, query: string): Promise<RuleHit[]> {
-      return searchRules((await definitionOf(device.campaignId)).ruleEntries, query, await isGm(device));
+      return searchRules(await rulesOf(device.campaignId), query, await isGm(device));
     },
 
     async rule(device: Device, id: string): Promise<RuleView> {
-      const view = ruleView((await definitionOf(device.campaignId)).ruleEntries, id, await isGm(device));
+      const view = ruleView(await rulesOf(device.campaignId), id, await isGm(device));
       // An entry the viewer may not see is answered like one that does not exist.
       if (!view) throw new TableError("not-found");
       return view;
+    },
+
+    /**
+     * Turns an entry off, rewrites it, or adds one. The GM's to do; the admin may too, which is
+     * how a table without a GM changes its rules.
+     */
+    async overrideRule(device: Device, admin: boolean, id: string, change: { off?: boolean; body?: RuleText }) {
+      if (!admin && !(await isGm(device))) throw new TableError("not-allowed");
+      const exists = (await rulesOf(device.campaignId)).some((entry) => entry.id === id);
+      if (!exists && !change.body) throw new TableError("not-found");
+      await db.query(
+        `INSERT INTO rule_overrides (campaign_id, entry_id, off, body) VALUES ($1, $2, $3, $4::jsonb)
+         ON CONFLICT (campaign_id, entry_id) DO UPDATE
+         SET off = COALESCE($5, rule_overrides.off), body = COALESCE($4::jsonb, rule_overrides.body)`,
+        [device.campaignId, id, change.off ?? false, change.body ? JSON.stringify(change.body) : null, change.off ?? null],
+      );
+    },
+
+    /** Back to the book's version. An added entry disappears. */
+    async restoreRule(device: Device, admin: boolean, id: string): Promise<void> {
+      if (!admin && !(await isGm(device))) throw new TableError("not-allowed");
+      await db.query("DELETE FROM rule_overrides WHERE campaign_id = $1 AND entry_id = $2", [device.campaignId, id]);
     },
 
     /** A one-time code that lets someone who is not the admin start a campaign. */

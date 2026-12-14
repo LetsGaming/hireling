@@ -1,6 +1,6 @@
 import type { SystemDefinition } from "@hireling/shared";
 import { expect, test } from "vitest";
-import { ruleView, searchRules } from "../src/lookup/rules.js";
+import { layered, ruleView, searchRules } from "../src/lookup/rules.js";
 
 const entry = (id: string, over: Partial<SystemDefinition["ruleEntries"][number]> = {}) => ({
   id,
@@ -31,4 +31,25 @@ test("shows what an entry is connected to, without naming what the viewer may no
     { type: "modifies", direction: "from", id: "secret", title: "Soaked cellar" },
   );
   expect(ruleView(entries, "secret", false)).toBeNull();
+});
+
+test("a campaign turns entries off, rewrites and adds them, and what depends on them greys out", () => {
+  const chain = [
+    entry("base"),
+    entry("feat", { edges: [{ type: "prerequisite", to: "base" }] }),
+    entry("boost", { edges: [{ type: "modifies", to: "feat" }] }),
+    entry("aside", { summary: "Old words.", edges: [{ type: "reference", to: "base" }] }),
+  ];
+  const after = layered(chain, [
+    { entry: "base", off: true },
+    { entry: "aside", off: false, body: { title: "aside", summary: "House words.", audience: "player" } },
+    { entry: "new-one", off: false, body: { title: "Table rule", summary: "Ours.", audience: "player" } },
+  ]);
+  const state = Object.fromEntries(searchRules(after, "a", true).map((h) => [h.id, h]));
+  expect(ruleView(after, "feat", true)?.unavailable).toBe(true);
+  expect(ruleView(after, "boost", true)?.unavailable).toBe(true);
+  expect(state["aside"]?.unavailable).toBeUndefined();
+  expect(ruleView(after, "aside", true)).toMatchObject({ summary: "House words.", original: { summary: "Old words." } });
+  expect(ruleView(after, "new-one", false)).toMatchObject({ added: true, title: "Table rule" });
+  expect(chain[0]).not.toHaveProperty("off");
 });

@@ -3,15 +3,44 @@ import type { SystemDefinition } from "@hireling/shared";
 type RuleEntry = SystemDefinition["ruleEntries"][number];
 export type EdgeType = RuleEntry["edges"][number]["type"];
 
+export interface RuleText {
+  title: string;
+  summary: string;
+  text?: string;
+  audience: RuleEntry["audience"];
+}
+
+/** What a campaign changed about one entry. A body without a matching entry is a new one. */
+export interface Override {
+  entry: string;
+  off: boolean;
+  body?: RuleText;
+}
+
+export type LayeredEntry = RuleEntry & {
+  off?: true;
+  /** Something it needs, or changes, is off. */
+  unavailable?: true;
+  changed?: true;
+  added?: true;
+  original?: Omit<RuleText, "audience">;
+};
+
 export interface RuleHit {
   id: string;
   title: string;
   summary: string;
   page?: number;
+  off?: true;
+  unavailable?: true;
+  changed?: true;
+  added?: true;
 }
 
 export interface RuleView extends RuleHit {
   text?: string;
+  /** The book's version of a changed entry. */
+  original?: Omit<RuleText, "audience">;
   pageEnd?: number;
   /** What this entry points to, and what points to it, by edge type. */
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];
@@ -19,19 +48,57 @@ export interface RuleView extends RuleHit {
 
 const MAX_HITS = 30;
 
+/** The definition's entries as one campaign has them. The definition itself is never changed. */
+export function layered(entries: RuleEntry[], overrides: Override[]): LayeredEntry[] {
+  const byId = new Map<string, LayeredEntry>(entries.map((entry) => [entry.id, { ...entry }]));
+  for (const { entry: id, off, body } of overrides) {
+    const base = byId.get(id);
+    if (!base) {
+      if (body) byId.set(id, { id, ...body, edges: [], added: true, ...(off ? { off: true } : {}) });
+      continue;
+    }
+    if (off) base.off = true;
+    if (body && !base.added) {
+      const { title, summary, text } = base;
+      base.original = { title, summary, ...(text !== undefined ? { text } : {}) };
+      base.changed = true;
+    }
+    if (body) Object.assign(base, body);
+  }
+
+  // Repeats until nothing changes, so a chain of dependencies greys out as a whole.
+  const gone = (id: string) => byId.get(id)?.off === true || byId.get(id)?.unavailable === true;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const entry of byId.values()) {
+      if (gone(entry.id)) continue;
+      if (entry.edges.some((edge) => (edge.type === "prerequisite" || edge.type === "modifies") && gone(edge.to))) {
+        entry.unavailable = true;
+        changed = true;
+      }
+    }
+  }
+  return [...byId.values()];
+}
+
 /** What the viewer may know exists. Everything below starts from this list, so nothing else can leak. */
-const visibleTo = (entries: RuleEntry[], gm: boolean): RuleEntry[] =>
+const visibleTo = (entries: LayeredEntry[], gm: boolean): LayeredEntry[] =>
   gm ? entries : entries.filter((entry) => entry.audience === "player");
 
-const hit = ({ id, title, summary, page }: RuleEntry): RuleHit => ({
+const hit = ({ id, title, summary, page, off, unavailable, changed, added }: LayeredEntry): RuleHit => ({
   id,
   title,
   summary,
   ...(page !== undefined ? { page } : {}),
+  ...(off ? { off } : {}),
+  ...(unavailable ? { unavailable } : {}),
+  ...(changed ? { changed } : {}),
+  ...(added ? { added } : {}),
 });
 
 /** Every word must occur. Entries with all of them in the title come first, then by title. */
-export function searchRules(entries: RuleEntry[], query: string, gm: boolean): RuleHit[] {
+export function searchRules(entries: LayeredEntry[], query: string, gm: boolean): RuleHit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const holds = (text: string) => words.every((word) => text.toLowerCase().includes(word));
@@ -43,7 +110,7 @@ export function searchRules(entries: RuleEntry[], query: string, gm: boolean): R
     .map(({ entry }) => hit(entry));
 }
 
-export function ruleView(entries: RuleEntry[], id: string, gm: boolean): RuleView | null {
+export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): RuleView | null {
   const visible = new Map(visibleTo(entries, gm).map((entry) => [entry.id, entry]));
   const entry = visible.get(id);
   if (!entry) return null;
@@ -63,6 +130,7 @@ export function ruleView(entries: RuleEntry[], id: string, gm: boolean): RuleVie
     ...hit(entry),
     ...(entry.text !== undefined ? { text: entry.text } : {}),
     ...(entry.pageEnd !== undefined ? { pageEnd: entry.pageEnd } : {}),
+    ...(entry.original ? { original: entry.original } : {}),
     connected,
   };
 }

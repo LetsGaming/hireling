@@ -77,6 +77,48 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     return device ? tables.rule(device, request.params.id) : reply;
   });
 
+  app.put<{ Params: { id: string }; Body: Parameters<Tables["overrideRule"]>[3] }>(
+    "/api/table/rules/:id",
+    {
+      schema: {
+        params: { type: "object", properties: { id: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{0,79}$" } } },
+        body: {
+          type: "object",
+          minProperties: 1,
+          additionalProperties: false,
+          properties: {
+            off: { type: "boolean" },
+            body: {
+              type: "object",
+              required: ["title", "summary", "audience"],
+              additionalProperties: false,
+              properties: {
+                title: { type: "string", minLength: 1, maxLength: 120 },
+                summary: { type: "string", maxLength: 1000 },
+                text: { type: "string", maxLength: 20_000 },
+                audience: { enum: ["player", "gm"] },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      if (!device) return reply;
+      const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
+      await tables.overrideRule(device, admin, request.params.id, request.body);
+      return reply.code(204).send();
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>("/api/table/rules/:id", async (request, reply) => {
+    const device = await seated(request, reply);
+    if (!device) return reply;
+    await tables.restoreRule(device, await auth.isSession(request.cookies[ADMIN_COOKIE]), request.params.id);
+    return reply.code(204).send();
+  });
+
   app.post("/api/admin/invites", { preHandler: requireAdmin(auth) }, async () => ({
     invite: await tables.createInvite(),
   }));

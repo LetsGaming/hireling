@@ -273,3 +273,25 @@ test("a seated device searches and reads the rules of its campaign", async () =>
   expect(read.json()).toMatchObject({ title: "Saving Throw", connected: [{ direction: "from", id: "frightened" }] });
   expect((await app.inject({ url: "/api/table/rules/nothing", headers })).statusCode).toBe(404);
 });
+
+test("the GM changes a campaign's rules; a player cannot, and a GM-only addition stays hidden", async () => {
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  const put = (cookie: string, id: string, payload: object) =>
+    app.inject({ method: "PUT", url: `/api/table/rules/${id}`, payload, headers: { cookie } });
+  const house = { body: { title: "House rule", summary: "Ours.", audience: "gm" } };
+  expect((await put(player, "house-rule", house)).statusCode).toBe(403);
+  await claim(owner, { gm: true });
+  expect((await put(owner, "house-rule", house)).statusCode).toBe(204);
+  expect((await put(owner, "missing", { off: true })).statusCode).toBe(404);
+  expect((await put(owner, "saving-throw-rule", { off: true })).statusCode).toBe(204);
+
+  const find = async (cookie: string, q: string) =>
+    (await app.inject({ url: `/api/table/rules?q=${q}`, headers: { cookie } })).json();
+  expect(await find(player, "house")).toEqual([]);
+  expect(await find(owner, "house")).toMatchObject([{ added: true }]);
+  expect(await find(player, "saving")).toContainEqual(expect.objectContaining({ id: "saving-throw-rule", off: true }));
+
+  await app.inject({ method: "DELETE", url: "/api/table/rules/saving-throw-rule", headers: { cookie: owner } });
+  expect((await find(player, "saving"))[0]).not.toHaveProperty("off");
+});

@@ -187,6 +187,18 @@ CREATE TABLE sheet_imports (
 );
 `,
   },
+  {
+    id: 8,
+    sql: `
+CREATE TABLE rule_overrides (
+  campaign_id uuid NOT NULL REFERENCES campaigns ON DELETE CASCADE,
+  entry_id text NOT NULL,
+  off boolean NOT NULL DEFAULT false,
+  body jsonb,
+  PRIMARY KEY (campaign_id, entry_id)
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
