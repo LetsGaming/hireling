@@ -2,6 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
+import { settingId } from "../src/lookup/documents.js";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
@@ -14,7 +15,7 @@ import { definition } from "./session-fixtures.js";
 
 const section = (title: string, text: string, level = 1, page = 2): ReferenceSection => ({ title, text, level, page });
 
-const setting: ReferenceDocument = {
+const setting: Omit<ReferenceDocument, "id"> = {
   kind: "setting",
   name: "Coast book",
   sections: [
@@ -38,7 +39,7 @@ const chapter = {
   summary: "CHAPTER fens.",
   edges: [],
 };
-const variant: ReferenceDocument = {
+const variant: Omit<ReferenceDocument, "id"> = {
   kind: "variant",
   name: "House rules",
   sections: [
@@ -51,7 +52,7 @@ const variant: ReferenceDocument = {
   ],
 };
 
-let brings: ReferenceDocument;
+let brings: Omit<ReferenceDocument, "id">;
 let app: FastifyInstance;
 let db: Db;
 let dataDir: string;
@@ -103,7 +104,7 @@ const form = (url: string, method: "POST" | "PUT", content = "%PDF-1.7 doc", nam
   });
 };
 
-async function add(campaign: string, document: ReferenceDocument): Promise<string> {
+async function add(campaign: string, document: Omit<ReferenceDocument, "id">): Promise<string> {
   brings = document;
   const made = await form(`/api/admin/campaigns/${campaign}/documents`, "POST", undefined, document.name);
   expect(made.statusCode).toBe(201);
@@ -122,7 +123,7 @@ async function table() {
   return { id, gm, player };
 }
 
-const SECRET = /HIDDEN|SEALED|VARIANT-ON-GM|ferrywoman|ansa|her price|tollgate|crew|coast book|doc-setting/i;
+const SECRET = /HIDDEN|SEALED|VARIANT-ON-GM|ferrywoman|ansa|her price|tollgate|crew|coast book|doc-x-/i;
 const QUERIES = ["", "?q=a", "?q=hidden", "?q=ferrywoman", "?q=crew", "?q=coast", "?q=pact", "?q=frightened", "?q=barge"];
 
 test("a document is uploaded, replaced and deleted, and every answer holds counts only", async () => {
@@ -161,7 +162,8 @@ test("no player route tells anything of a setting book, and none changes a docum
     expect(found.body, query).not.toMatch(SECRET);
   }
   const unknown = await get("/api/table/rules/nothing", player);
-  for (const entry of ["doc-setting-ferrywoman-ansa", "doc-setting-her-price", "doc-setting-crew-2", "doc-setting-barge", "the-pact"]) {
+  const at = (title: string, nth?: number) => settingId(stored, title, nth);
+  for (const entry of [at("Ferrywoman Ansa"), at("Her Price"), at("crew", 2), at("Barge"), "the-pact"]) {
     const asked = await get(`/api/table/rules/${entry}`, player);
     expect([asked.statusCode, asked.body]).toEqual([unknown.statusCode, unknown.body]);
     // With the admin's cookie on the same phone the seat still decides.
@@ -177,17 +179,18 @@ test("no player route tells anything of a setting book, and none changes a docum
   expect((await form(`${base}/${stored}`, "PUT", undefined, "Mine", player)).statusCode).toBe(401);
   expect((await call("DELETE", `${base}/${stored}`, undefined, player)).statusCode).toBe(401);
 
-  expect((await call("PUT", "/api/table/rules/doc-setting-barge", { off: true }, player)).statusCode).toBe(403);
-  expect((await call("DELETE", "/api/table/rules/doc-setting-barge", undefined, player)).statusCode).toBe(403);
+  expect((await call("PUT", `/api/table/rules/${at("Barge")}`, { off: true }, player)).statusCode).toBe(403);
+  expect((await call("DELETE", `/api/table/rules/${at("Barge")}`, undefined, player)).statusCode).toBe(403);
   // An admin who plays cannot find out which names the book holds by trying to change them.
   const both = `${player}; ${admin}`;
   const words = { body: { title: "Guess", summary: "Guess.", audience: "player" } };
   for (const change of [{ off: false }, words]) {
-    const real = await call("PUT", "/api/table/rules/doc-setting-barge", change, both);
-    const made = await call("PUT", "/api/table/rules/doc-setting-no-such", change, both);
+    const real = await call("PUT", `/api/table/rules/${at("Barge")}`, change, both);
+    const made = await call("PUT", `/api/table/rules/${at("No such")}`, change, both);
     expect([real.statusCode, real.body]).toEqual([made.statusCode, made.body]);
     expect(real.statusCode).toBe(404);
   }
+  expect((await call("DELETE", `/api/table/rules/${at("Barge")}`, undefined, both)).statusCode).toBe(404);
 });
 
 test("a variant rewords by title, keeps the readers of what it rewords and adds the rest", async () => {
@@ -243,37 +246,38 @@ test("the book comes first, then variants in turn, then what the GM wrote", asyn
 
 test("the GM finds setting entries as parts of one another, and words shared by the GM name no book", async () => {
   const { id, player, gm } = await table();
-  await add(id, setting);
-  const top = (await get("/api/table/rules/doc-setting-ferrywoman-ansa", gm)).json();
+  const stored = await add(id, setting);
+  const [ferry, price] = [settingId(stored, "Ferrywoman Ansa"), settingId(stored, "Her Price")];
+  const top = (await get(`/api/table/rules/${ferry}`, gm)).json();
   expect(top).toMatchObject({
     audience: "gm",
     source: { kind: "setting", name: "Coast book", page: 2 },
-    sections: [{ id: "doc-setting-her-price", title: "Her Price" }],
+    sections: [{ id: price, title: "Her Price" }],
     book: false,
   });
   expect(top.page).toBeUndefined();
-  expect((await get("/api/table/rules/doc-setting-her-price", gm)).json().partOf.id).toBe("doc-setting-ferrywoman-ansa");
+  expect((await get(`/api/table/rules/${price}`, gm)).json().partOf.id).toBe(ferry);
 
   const words = { body: { title: "The ferry", summary: "What all know.", audience: "player" } };
-  expect((await call("PUT", "/api/table/rules/doc-setting-ferrywoman-ansa", words, gm)).statusCode).toBe(204);
-  const shared = await get("/api/table/rules/doc-setting-ferrywoman-ansa", player);
+  expect((await call("PUT", `/api/table/rules/${ferry}`, words, gm)).statusCode).toBe(204);
+  const shared = await get(`/api/table/rules/${ferry}`, player);
   expect(shared.json()).toMatchObject({ summary: "What all know.", sections: [] });
   expect(shared.json().original).toBeUndefined();
   expect(shared.json().source).toBeUndefined();
-  expect(shared.body).not.toMatch(/HIDDEN|coast book|her price/i);
+  expect(shared.body).not.toMatch(/HIDDEN|coast book|her price|ferrywoman|ansa/i);
   expect((await get("/api/table/rules?q=ferry", player)).body).not.toMatch(/HIDDEN|coast book/i);
 });
 
 test("a scene names the setting entries that one title leads to", async () => {
   const { id, gm, player } = await table();
-  await add(id, setting);
+  const book = await add(id, setting);
   await form(`/api/admin/campaigns/${id}/adventure`, "POST");
   const scene = (await get("/api/table/adventure", gm)).json().scenes[0];
-  expect(scene.npcs[0].entry).toBe("doc-setting-frightened");
+  expect(scene.npcs[0].entry).toBe(settingId(book, "Frightened"));
   // "crew" is in lower case and held twice, "a barge" is a common word here.
   expect(scene.links).toEqual([
-    { id: "doc-setting-ferrywoman-ansa", title: "Ferrywoman Ansa" },
-    { id: "doc-setting-old-tollgate", title: "Old Tollgate" },
+    { id: settingId(book, "Ferrywoman Ansa"), title: "Ferrywoman Ansa" },
+    { id: settingId(book, "Old Tollgate"), title: "Old Tollgate" },
   ]);
   expect((await get("/api/table/adventure", player)).statusCode).toBe(404);
 });

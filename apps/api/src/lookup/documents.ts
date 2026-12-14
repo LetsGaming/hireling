@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { ImporterApi } from "@hireling/shared";
 import type { LayeredEntry, RuleEntry } from "./rules.js";
 
@@ -5,13 +6,14 @@ export type ReferenceKind = ImporterApi["schemas"]["Reference"]["kind"];
 export type ReferenceSection = ImporterApi["schemas"]["ReferenceSection"];
 
 export interface ReferenceDocument {
+  id: string;
   kind: ReferenceKind;
   name: string;
   sections: ReferenceSection[];
 }
 
 /** Ids of setting entries begin so. Only the GM may change what is filed under them. */
-export const SETTING_ID = "doc-setting-";
+export const SETTING_ID = "doc-x-";
 
 const MAX_TITLE = 120;
 const MAX_SUMMARY = 200;
@@ -35,6 +37,16 @@ function joined(sections: ReferenceSection[]): ReferenceSection[] {
     else found.set(foldTitle(section.title), { ...section });
   }
   return [...found.values()];
+}
+
+/**
+ * Says nothing about the title, because a GM may share an entry under other words. The document's
+ * id is never told to a player, so a title cannot be tried out against it, and a replaced file keeps
+ * the ids of the titles it keeps.
+ */
+export function settingId(document: string, title: string, nth = 1): string {
+  const made = createHash("sha256").update(`${document}\n${foldTitle(title)}\n${nth}`).digest("hex");
+  return `${SETTING_ID}${made.slice(0, 24)}`;
 }
 
 function idFor(prefix: string, title: string, taken: Set<string>): string {
@@ -81,11 +93,14 @@ export function withDocuments(entries: RuleEntry[], documents: ReferenceDocument
       if (same.length === 0) all.push({ ...added(idFor("doc-variant-", section.title, taken), section, "player"), source });
     }
   }
-  for (const { name, sections } of documents.filter((d) => d.kind === "setting")) {
+  for (const { id: document, name, sections } of documents.filter((d) => d.kind === "setting")) {
     const above: { id: string; level: number }[] = [];
+    const seen = new Map<string, number>();
     for (const section of sections) {
       const source = { kind: "setting" as const, name, page: section.page };
-      const id = idFor(SETTING_ID, section.title, taken);
+      const nth = (seen.get(foldTitle(section.title)) ?? 0) + 1;
+      seen.set(foldTitle(section.title), nth);
+      const id = settingId(document, section.title, nth);
       while ((above.at(-1)?.level ?? -1) >= section.level) above.pop();
       const parent = above.at(-1)?.id;
       all.push({ ...added(id, section, "gm"), ...(parent ? { parent } : {}), source });

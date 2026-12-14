@@ -76,7 +76,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     );
     const overrides = rows.map((row) => ({ entry: row.entry_id, off: row.off, ...(row.body ? { body: row.body } : {}) }));
     const documents = await db.query<ReferenceDocument>(
-      "SELECT kind, name, sections FROM reference_documents WHERE campaign_id = $1 ORDER BY created_at, id",
+      "SELECT id, kind, name, sections FROM reference_documents WHERE campaign_id = $1 ORDER BY created_at, id",
       [campaignId],
     );
     return layered(withDocuments((await definitionOf(campaignId)).ruleEntries, documents.rows), overrides);
@@ -93,6 +93,13 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     if (!rows[0]?.setting_closed) return { gm, closed: false, entries };
     const marked = await everInSetting(db, device.campaignId);
     return { gm, closed: true, entries: entries.filter((entry) => !entry.setting && !marked.has(entry.id)) };
+  }
+
+  async function mayChangeRule(device: Device, admin: boolean, id: string): Promise<void> {
+    const gm = await isGm(device);
+    if (!admin && !gm) throw new TableError("not-allowed");
+    // Answered alike whether it exists or not: what a setting book holds is the GM's to know.
+    if (!gm && id.startsWith(SETTING_ID)) throw new TableError("not-found");
   }
 
   async function takeHandover(campaignId: string, code: string): Promise<boolean> {
@@ -257,10 +264,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
      * how a table without a GM changes its rules.
      */
     async overrideRule(device: Device, admin: boolean, id: string, change: { off?: boolean; body?: RuleText }) {
-      const gm = await isGm(device);
-      if (!admin && !gm) throw new TableError("not-allowed");
-      // Answered alike whether it exists or not: an admin who plays must not learn which names do.
-      if (!gm && id.startsWith(SETTING_ID)) throw new TableError("not-found");
+      await mayChangeRule(device, admin, id);
       const exists = (await rulesOf(device.campaignId)).some((entry) => entry.id === id);
       if (!exists && !change.body) throw new TableError("not-found");
       await db.query(
@@ -273,7 +277,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
 
     /** Back to the book's version. An added entry disappears. */
     async restoreRule(device: Device, admin: boolean, id: string): Promise<void> {
-      if (!admin && !(await isGm(device))) throw new TableError("not-allowed");
+      await mayChangeRule(device, admin, id);
       await db.query("DELETE FROM rule_overrides WHERE campaign_id = $1 AND entry_id = $2", [device.campaignId, id]);
     },
 
