@@ -32,6 +32,8 @@ export interface ImportSummary {
   status: Step["state"];
   createdAt: string;
   fileName: string | null;
+  /** Whether a rulebook was saved from it. */
+  saved: boolean;
 }
 
 export const MAX_BOOK_BYTES = 150 * 1024 * 1024;
@@ -46,11 +48,13 @@ export interface Campaign {
 export interface CampaignDetail {
   name: string;
   roomCode: string;
+  systemId: string;
   /** The rulebook's name. */
   system: string;
   version: number;
   latest: number;
   seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean }[];
+  characters: { id: string; name: string; claimed: boolean }[];
 }
 
 /** What may be shown of read sheets: the server keeps everything else. */

@@ -89,6 +89,12 @@ async function leave() {
   justify-content: flex-end;
   margin-left: auto;
 }
+/* In em, so that enlarged text also gives the title the whole row. */
+@media (max-width: 30em) {
+  .admin-tools {
+    flex-basis: 100%;
+  }
+}
 .admin {
   display: flex;
   flex-direction: column;

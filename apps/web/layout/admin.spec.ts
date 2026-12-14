@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reviewEntries } from "../test/admin-data.ts";
 import { mockAdminApi } from "./admin-api.ts";
 import { VIEWS } from "./admin-views.ts";
 import { open, screenChecks, SIZES } from "./checks.ts";
@@ -49,6 +50,45 @@ test("browser back asks before unsaved changes are lost", async ({ page }) => {
   await page.goBack();
   await page.getByRole("button", { name: "Discard changes and leave" }).click();
   await expect(page).toHaveURL(/review$/);
+});
+
+for (const [name, url, scenario] of [
+  ["the start page", "/", { fresh: true }],
+  ["the admin checklist", "/admin", {}],
+] as const) {
+  test(`the arrow of a large choice stands beside its text on ${name}`, async ({ page }) => {
+    await mockAdminApi(page, scenario);
+    await page.goto(url);
+    const choice = page.locator(".choice-link").first();
+    await expect(choice).toBeVisible();
+    const text = await choice.locator(".choice-link-main").boundingBox();
+    const arrow = await choice.locator("svg").boundingBox();
+    expect(arrow?.x).toBeGreaterThanOrEqual((text?.x ?? 0) + (text?.width ?? 0));
+  });
+}
+
+test("the arrow stays beside its text once the review screen is loaded", async ({ page }) => {
+  await mockAdminApi(page, { saves: true });
+  await page.goto("/admin/imports/j1/review");
+  await page.getByRole("button", { name: "Finish" }).click();
+  await page.getByRole("button", { name: "Finish without them" }).click();
+  const choice = page.locator(".choice-link.next, .choice-link").first();
+  await expect(choice).toHaveCSS("flex-direction", "row");
+});
+
+test("after the last entry is checked a phone still offers to finish", async ({ page }) => {
+  await mockAdminApi(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/admin/imports/j1/entries/**/status", (route) => route.fulfill({ status: 204 }));
+  await page.route("**/api/admin/imports/j1/entries", (route) =>
+    route.fulfill({
+      json: reviewEntries().map((entry, index) => ({ ...entry, status: index === 1 ? "pending" : "accepted" })),
+    }),
+  );
+  await page.goto("/admin/imports/j1/review?entry=1");
+  await page.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(page.locator("[data-all-checked]")).toBeFocused();
+  await expect(page.locator("[data-all-checked]").getByRole("button", { name: "Finish" })).toBeVisible();
 });
 
 test("the current entry stays marked in forced colours", async ({ page }) => {

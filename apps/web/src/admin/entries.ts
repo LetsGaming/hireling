@@ -1,4 +1,4 @@
-import { asRows, fromRows, type Row, type Shape } from "./shapes";
+import { asRows, EDGES, fromRows, type Row, type Shape } from "./shapes";
 
 export type Confidence = "high" | "check" | "low";
 export type ReviewStatus = "pending" | "accepted" | "skipped";
@@ -153,7 +153,7 @@ export interface Field {
 }
 
 /** An entry's own page numbers are the ones printed in the book; `ReviewEntry.page` counts PDF pages. */
-const LABELS: Record<string, string> = { page: "Printed page", pageEnd: "Last printed page" };
+const LABELS: Record<string, string> = { edges: "Links", page: "Printed page", pageEnd: "Last printed page" };
 
 export function fieldLabel(key: string): string {
   if (LABELS[key]) return LABELS[key];
@@ -188,7 +188,7 @@ export const toFields = (body: Record<string, unknown>): Field[] =>
   Object.entries(body)
     .filter(([key]) => key !== "id")
     .map(([key, value]) => {
-      const label = key === "edges" ? "Links" : fieldLabel(key);
+      const label = fieldLabel(key);
       const kind = kindOf(key, value);
       if (kind !== "json") return { key, label, kind, value: String(value) };
       const known = asRows(key, value);
@@ -243,13 +243,48 @@ export function fromFields(original: Record<string, unknown>, fields: Field[]): 
   return { body };
 }
 
+/** The lists whose entries a value under this key names, by id. */
+const REFERS: Record<string, readonly ListName[]> = {
+  attribute: ["attributes"],
+  attributes: ["attributes"],
+  has: ["keywords"],
+  keywords: ["keywords"],
+  pool: ["pools"],
+  pools: ["pools"],
+  ruleEntry: ["ruleEntries"],
+  target: ["attributes", "skills", "testCategories"],
+  test: ["testCategories"],
+  threshold: ["pools"],
+  to: ["ruleEntries", "testCategories", "conditions"],
+  traits: ["keywords"],
+  type: ["entityTypes"],
+};
+
+/** The readable title of an entry, or the id where no entry has it. */
+export type NameOf = (lists: readonly ListName[], id: string) => string;
+
 /** A value as readable lines, for any shape an entry can hold. */
-export function describe(value: unknown): string {
-  if (Array.isArray(value)) return value.length ? value.map(describe).join("\n") : "None";
+export function describe(value: unknown, nameOf: NameOf, key = ""): string {
+  if (Array.isArray(value)) {
+    return value.length ? value.map((item) => describe(item, nameOf, key)).join("\n") : "None";
+  }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value === null || value === undefined || value === "") return "None";
-  if (typeof value !== "object") return String(value);
+  const lists = Object.hasOwn(REFERS, key) ? REFERS[key] : undefined;
+  if (typeof value !== "object") return lists && typeof value === "string" ? nameOf(lists, value) : String(value);
+  if (key === "edges") {
+    const { type, to } = value as { type?: unknown; to?: unknown };
+    const kind = EDGES.find(([choice]) => choice === type)?.[1] ?? String(type);
+    return `${kind}: ${describe(to, nameOf, "to")}`;
+  }
+  // These maps are keyed by id, not by the name of a field.
+  const keyed = key === "attributes" || key === "pools";
   return Object.entries(value)
-    .map(([key, item]) => `${fieldLabel(key)}: ${describe(item).replaceAll("\n", ", ")}`)
+    .map(([name, item]) => {
+      const label = keyed && lists ? nameOf(lists, name) : fieldLabel(name);
+      // The id of a condition's pool or attribute names what the object around it is called.
+      const child = keyed ? "" : name === "id" && (key === "pool" || key === "attribute") ? key : name;
+      return `${label}: ${describe(item, nameOf, child).replaceAll("\n", ", ")}`;
+    })
     .join("; ");
 }

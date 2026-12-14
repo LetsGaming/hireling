@@ -8,6 +8,7 @@ import {
   type Field,
   fieldLabel,
   fromFields,
+  type NameOf,
   PROSE_KEYS,
   type ReviewEntry,
   toFields,
@@ -59,6 +60,10 @@ const shown = computed(() =>
   Object.entries(entry.body ?? {}).filter(([key]) => !HEADED.has(key) && !LINKED.has(key)),
 );
 const titleAt = (index: number) => entryTitle(entries[index] as ReviewEntry);
+const nameOf: NameOf = (lists, id) => {
+  const found = entries.find((other) => other.id === id && lists.includes(other.list));
+  return found ? entryTitle(found) : id;
+};
 const explanation = computed(() => (links.linked === null ? [] : prose(entries[links.linked] as ReviewEntry)));
 const lists = computed(() =>
   [
@@ -334,7 +339,7 @@ defineExpose({
         >
           <dt>{{ fieldLabel(key) }}</dt>
           <dd :class="{ 'rule-text': PROSE_KEYS.has(key) }">
-            {{ describe(value) }}
+            {{ describe(value, nameOf, key) }}
           </dd>
         </template>
       </dl>

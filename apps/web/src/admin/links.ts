@@ -76,16 +76,21 @@ export function linksOf(entries: ReviewEntry[], entry: ReviewEntry): Links {
   };
 }
 
-/** The sections that hold other sections and are part of none, in the order of the list. */
+const pageOf = (entry: ReviewEntry | undefined) => entry?.page ?? Number.MAX_SAFE_INTEGER;
+
+/** The sections that hold other sections and are part of none, in the order of the book. */
 export const topSections = (entries: ReviewEntry[]): number[] =>
-  entries.flatMap((entry, index) =>
-    entry.list === "ruleEntries" &&
-    entry.body &&
-    sectionAt(entries, field(entry, "parent")) < 0 &&
-    childrenOf(entries, entry.id).length
-      ? [index]
-      : [],
-  );
+  entries
+    .flatMap((entry, index) =>
+      entry.list === "ruleEntries" &&
+      entry.body &&
+      sectionAt(entries, field(entry, "parent")) < 0 &&
+      childrenOf(entries, entry.id).length
+        ? [index]
+        : [],
+    )
+    // The list itself is sorted by doubt first.
+    .sort((a, b) => pageOf(entries[a]) - pageOf(entries[b]));
 
 export function tally(entries: ReviewEntry[], indexes: number[]): Record<ReviewStatus, number> {
   const counts = { pending: 0, accepted: 0, skipped: 0 };

@@ -118,7 +118,8 @@ onUnmounted(cancel);
             :value="item.id"
           >{{ item.name }}</option>
         </select>
-        <span class="hint">The profile tells the importer how this book is laid out.</span>
+        <span class="hint">Only the books listed here are supported. The profile tells the importer how the book is
+          laid out.</span>
       </label>
       <label class="field">
         Book file

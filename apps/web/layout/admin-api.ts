@@ -23,6 +23,7 @@ const LONG = "A very long name that an importer can produce from a heading that 
 const CAMPAIGN = {
   name: LONG,
   roomCode: "ABC234",
+  systemId: "synthetic",
   system: "Synthetic system with a long name",
   version: 1,
   latest: 2,
@@ -30,6 +31,11 @@ const CAMPAIGN = {
     { kind: "gm", character: null, player: "Gwen", pin: false },
     { kind: "player", character: "wren", player: LONG, pin: true },
     { kind: "player", character: "osk", player: "Mira", pin: false },
+  ],
+  characters: [
+    { id: "wren", name: LONG, claimed: true },
+    { id: "osk", name: "Osk", claimed: true },
+    { id: "tam", name: "Tam", claimed: false },
   ],
 };
 
@@ -41,6 +47,8 @@ function entries() {
     }
     if (entry.id === "saving-throw-rule") return { ...entry, body: { ...entry.body, parent: "frightened" } };
     if (entry.id === "climb") return { ...entry, body: { ...entry.body, ruleEntry: "frightened" } };
+    // Something must be accepted before the review can be finished without the rest.
+    if (entry.id === "warden") return { ...entry, status: "accepted" as const };
     return entry;
   });
 }
@@ -67,8 +75,8 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
       if (route.request().method() === "POST") return stuck ? undefined : reply({ id: "j1" }, 202);
       if (fresh) return reply([]);
       return reply([
-        { id: "j1", profile: "synthetic", status: job, createdAt: "2026-12-12T10:00:00Z", fileName: FILE_NAME },
-        { id: "j0", profile: "synthetic", status: "failed", createdAt: "2026-12-01T10:00:00Z", fileName: null },
+        { id: "j1", profile: "synthetic", status: job, createdAt: "2026-12-12T10:00:00Z", fileName: FILE_NAME, saved: false },
+        { id: "j0", profile: "synthetic", status: "failed", createdAt: "2026-12-01T10:00:00Z", fileName: null, saved: false },
       ]);
     }
     if (path === "imports/j1/entries/entities/marsh-wight") {

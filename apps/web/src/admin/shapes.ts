@@ -28,7 +28,7 @@ export interface Shape {
 
 export type Row = Record<string, string>;
 
-const EDGES = [
+export const EDGES = [
   ["reference", "Refers to"],
   ["triggers", "Triggers"],
   ["prerequisite", "Needs"],

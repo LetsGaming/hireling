@@ -21,6 +21,9 @@ const explain = useExplain();
 const imports = ref<ImportSummary[]>([]);
 const problem = ref("");
 
+const SAVED = { word: "Saved", icon: "ok" } as const;
+const state = (item: ImportSummary) => (item.status === "done" && item.saved ? SAVED : STATES[item.status]);
+
 const name = (profile: string) => profiles.find((item) => item.id === profile)?.name ?? profile;
 const when = (date: string) => new Date(date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
@@ -75,14 +78,19 @@ onMounted(load);
         <b>{{ item.fileName ?? "unnamed book" }}</b>
         <span class="sub">{{ name(item.profile) }}, {{ when(item.createdAt) }}</span>
         <span class="tag"><AppIcon
-          :name="STATES[item.status].icon"
+          :name="state(item).icon"
           :size="18"
-        />{{ STATES[item.status].word }}</span>
+        />{{ state(item).word }}</span>
         <RouterLink
           class="btn line"
           :to="{ name: item.status === 'done' ? 'review' : 'progress', params: { id: item.id } }"
         >
-          {{ item.status === "done" ? "Review" : item.status === "failed" ? "See what failed" : "See the progress" }}
+          <template v-if="item.status === 'done'">
+            {{ item.saved ? "Review again" : "Review" }}
+          </template>
+          <template v-else>
+            {{ item.status === "failed" ? "See what failed" : "See the progress" }}
+          </template>
           <span class="sr">{{ item.fileName ?? "unnamed book" }}</span>
         </RouterLink>
         <RemoveImport

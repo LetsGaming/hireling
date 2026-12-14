@@ -25,6 +25,13 @@ const typed = ref("");
 
 const players = computed(() => campaign.value?.seats.filter((seat) => seat.kind === "player") ?? []);
 const gm = computed(() => campaign.value?.seats.find((seat) => seat.kind === "gm"));
+const free = computed(() => campaign.value?.characters.filter((character) => !character.claimed) ?? []);
+const characterName = (id: string | null) => campaign.value?.characters.find((item) => item.id === id)?.name;
+/** The player, with the character where its name is known. */
+const who = (seat: { character: string | null; player: string }) => {
+  const character = characterName(seat.character);
+  return character ? `${seat.player} (${character})` : seat.player;
+};
 const confirmed = computed(() => typed.value.trim() === campaign.value?.name.trim());
 
 async function load() {
@@ -162,6 +169,7 @@ async function remove() {
           >
             <span class="player">
               <b>{{ seat.player }}</b>
+              <span v-if="characterName(seat.character)">{{ characterName(seat.character) }}</span>
               <span class="tag"><AppIcon
                 :name="seat.pin ? 'lock' : 'dot'"
                 :size="16"
@@ -172,7 +180,7 @@ async function remove() {
                 v-if="resetting === seat.character"
                 class="part"
               >
-                <p>Reset the PIN of {{ seat.player }}? Anyone with the room code can then take the character.</p>
+                <p>Reset the PIN of {{ who(seat) }}? Anyone with the room code can then take the character.</p>
                 <div class="actions">
                   <button
                     type="button"
@@ -199,11 +207,22 @@ async function remove() {
                 :data-reset="seat.character"
                 @click="askReset(seat.character)"
               >
-                Reset PIN<span class="sr"> of {{ seat.player }}</span>
+                Reset PIN<span class="sr"> of {{ who(seat) }}</span>
               </button>
             </template>
           </li>
         </ul>
+        <template v-if="free.length">
+          <h3>Characters nobody has taken</h3>
+          <ul>
+            <li
+              v-for="character in free"
+              :key="character.id"
+            >
+              {{ character.name }}
+            </li>
+          </ul>
+        </template>
       </section>
 
       <section class="part">

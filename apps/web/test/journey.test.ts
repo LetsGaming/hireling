@@ -14,12 +14,18 @@ let mounted: VueWrapper | undefined;
 const campaign = {
   name: "The causeway",
   roomCode: "ABC234",
+  systemId: "emberdeep",
   system: "Emberdeep",
   version: 1,
   latest: 2,
   seats: [
     { kind: "player", character: "wren", player: "Ana", pin: true },
     { kind: "player", character: "osk", player: "Mira", pin: false },
+  ],
+  characters: [
+    { id: "wren", name: "Wren", claimed: true },
+    { id: "osk", name: "Osk", claimed: true },
+    { id: "tam", name: "Tam", claimed: false },
   ],
 };
 
@@ -91,7 +97,7 @@ describe("the admin checklist", () => {
     app.unmount();
     routes["GET /api/admin/campaigns"] = { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] };
     const again = await open("/admin");
-    expect(again.app.get('a[href="/admin/campaigns/c1"]').text()).toContain("2 players, no GM");
+    expect(again.app.get('.campaigns a[href="/admin/campaigns/c1"]').text()).toContain("2 players, no GM");
     expect(next(again.app).get("h2").text()).toBe("Play");
   });
 
@@ -125,7 +131,9 @@ describe("managing a campaign", () => {
     routes["POST /api/admin/campaigns/c1/update"] = { body: { version: 2 } };
     const { app } = await open("/admin/campaigns/c1");
     expect(app.get(".join-code").text()).toContain("ABC234");
-    await click(app, "Reset PIN of Ana");
+    expect(app.text()).toContain("Tam");
+    await click(app, "Reset PIN of Ana (Wren)");
+    expect(app.text()).toContain("Reset the PIN of Ana (Wren)?");
     expect(calls.some((c) => c.key.includes("pin-reset"))).toBe(false);
     await click(app, "Yes, reset it");
     expect(JSON.parse(String(calls.find((c) => c.key.includes("pin-reset"))?.body))).toEqual({ character: "wren" });

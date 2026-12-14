@@ -13,6 +13,8 @@ import { useExplain } from "../explain";
 interface Step {
   title: string;
   done: boolean;
+  /** Never the step to do next. */
+  optional?: boolean;
   text: string;
   /** Shown as buttons while this is the step to do next, and as links otherwise. */
   actions: { label: string; to: RouteLocationRaw }[];
@@ -20,13 +22,12 @@ interface Step {
 
 const explain = useExplain();
 const systems = ref<string[]>([]);
-/** Null where the server cannot list them. */
-const campaigns = ref<(CampaignDetail & { id: string })[] | null>(null);
+const campaigns = ref<(CampaignDetail & { id: string })[]>([]);
 const imports = ref<ImportSummary[] | null>(null);
 const loaded = ref(false);
 const problem = ref("");
 
-/** A server without an importer does not offer these lists at all. */
+/** A server without an importer does not offer this list at all. */
 const optional = <T,>(request: Promise<T>): Promise<T | null> =>
   request.catch((error: unknown) => {
     if (error instanceof ApiError && error.status === 404) return null;
@@ -38,7 +39,7 @@ async function load() {
   try {
     const [installed, list, books] = await Promise.all([
       tableApi.systems(),
-      optional(adminApi.campaignDetails()),
+      adminApi.campaignDetails(),
       optional(adminApi.imports()),
     ]);
     systems.value = installed.map(({ name }) => name);
@@ -54,25 +55,29 @@ onMounted(load);
 function rulebook(): Step {
   const title = "Rulebook";
   const add = { name: "import" };
+  const read = imports.value?.find((item) => item.status === "done" && !item.saved);
+  const review = read && { label: "Review", to: { name: "review", params: { id: read.id } } };
   if (systems.value.length) {
+    const waiting = read ? ` ${read.fileName ?? "Another book"} has been read and is not saved yet.` : "";
     return {
       title,
       done: true,
-      text: `${systems.value.join(", ")}, checked and saved.`,
-      actions: imports.value ? [{ label: "Add another or review again", to: add }] : [],
+      text: `${systems.value.join(", ")}, checked and saved.${waiting}`,
+      actions: imports.value
+        ? [...(review ? [review] : []), { label: "Add another or review again", to: add }]
+        : [],
     };
   }
   if (!imports.value) {
     return { title, done: false, text: "This server has no importer, so books cannot be uploaded here.", actions: [] };
   }
-  const read = imports.value.find((item) => item.status === "done");
-  if (read) {
+  if (read && review) {
     return {
       title,
       done: false,
       text: `${read.fileName ?? "A book"} has been read. It is used once you have checked it.`,
       actions: [
-        { label: "Review", to: { name: "review", params: { id: read.id } } },
+        review,
         { label: "Earlier imports and upload", to: add },
       ],
     };
@@ -89,28 +94,27 @@ function rulebook(): Step {
   return {
     title,
     done: false,
-    text: "Upload the PDF you own. It stays on this server.",
+    text: "Upload the PDF you own. Only the books listed on the upload page are supported. It stays on this server.",
     actions: [{ label: "Upload a rulebook", to: add }],
   };
 }
 
 const players = computed(
-  () => (campaigns.value ?? []).flatMap((campaign) => campaign.seats.filter((seat) => seat.kind === "player")).length,
+  () => campaigns.value.flatMap((campaign) => campaign.seats.filter((seat) => seat.kind === "player")).length,
 );
 
 const steps = computed<Step[]>(() => {
-  const any = Boolean(campaigns.value?.length);
+  const [newest] = campaigns.value;
+  const any = Boolean(newest);
   const usable = systems.value.length > 0;
   return [
     rulebook(),
     {
       title: "Campaign",
       done: any,
-      text: !campaigns.value
-        ? "This server cannot list campaigns without an importer."
-        : any
-          ? `${plural(campaigns.value.length, "campaign")}, listed below.`
-          : "None yet. Start one yourself, or give someone an invite code.",
+      text: any
+        ? `${plural(campaigns.value.length, "campaign")}, listed below.`
+        : "None yet. Start one yourself, or give someone an invite code.",
       actions: usable
         ? [
             { label: "Start a campaign", to: "/campaigns/new?from=admin" },
@@ -121,20 +125,23 @@ const steps = computed<Step[]>(() => {
     {
       title: "Characters",
       done: players.value > 0,
+      optional: true,
       text: players.value
         ? `${plural(players.value, "character")} taken by players.`
         : "Players create their own. You can import filled-in sheets.",
-      actions: any ? [{ label: "Import sheets", to: { name: "characters" } }] : [],
+      actions: any && imports.value ? [{ label: "Import sheets", to: { name: "characters" } }] : [],
     },
     {
       title: "Play",
       done: false,
       text: "Players join with the room code of the campaign.",
-      actions: any ? [{ label: "Open the start page", to: "/" }] : [],
+      actions: newest
+        ? [{ label: `Room code and QR for ${newest.name}`, to: { name: "campaign", params: { id: newest.id } } }]
+        : [],
     },
   ];
 });
-const next = computed(() => steps.value.findIndex((step) => !step.done));
+const next = computed(() => steps.value.findIndex((step) => !step.done && !step.optional));
 const summary = (campaign: CampaignDetail) => {
   const count = campaign.seats.filter((seat) => seat.kind === "player").length;
   const gm = campaign.seats.some((seat) => seat.kind === "gm");
@@ -216,7 +223,7 @@ const summary = (campaign: CampaignDetail) => {
       </ol>
       <p><b>A GM is optional.</b> One person alone can play with a sheet, the rules and a journal.</p>
       <section
-        v-if="campaigns?.length"
+        v-if="campaigns.length"
         aria-labelledby="campaigns"
         class="campaigns"
       >

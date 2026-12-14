@@ -191,14 +191,14 @@ async function create() {
           <label
             v-for="item in WAYS"
             :key="item.id"
-            class="check"
           >
             <input
               v-model="way"
               type="radio"
               name="way"
               :value="item.id"
-            >{{ item.label }}
+            >
+            <span>{{ item.label }}</span>
           </label>
         </fieldset>
         <p class="sub">
@@ -231,8 +231,9 @@ async function create() {
   gap: var(--space-3);
 }
 .ways {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6.5rem, 100%), 1fr));
+  gap: var(--space-2);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -241,9 +242,48 @@ async function create() {
 .ways legend {
   font-weight: 500;
 }
+.ways label {
+  display: flex;
+  position: relative;
+  min-width: 0;
+}
+/* The radio covers its button, so the whole button is the target. */
 .ways input {
-  flex: none;
-  width: 3rem;
-  height: 3rem;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.ways span {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  min-height: 3rem;
+  padding: var(--space-1) var(--space-2);
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.2;
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+}
+.ways input:checked + span {
+  color: var(--paper);
+  font-weight: 700;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.ways input:focus-visible + span {
+  outline: 3px solid var(--lantern-ink);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .ways input:checked + span {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
 }
 </style>

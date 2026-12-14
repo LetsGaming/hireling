@@ -59,7 +59,8 @@ async function submit() {
           autocapitalize="characters"
           spellcheck="false"
         >
-        <span class="hint">The server wrote it to its log when it started, after "One-time setup code".</span>
+        <span class="hint">The server wrote it to its log when it started, after "One-time setup code". To read the
+          log, run <code>docker compose logs api</code> on the server.</span>
       </label>
       <label class="field">
         Admin password

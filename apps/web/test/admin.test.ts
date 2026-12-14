@@ -493,6 +493,21 @@ describe("progress", () => {
   });
 });
 
+describe("checklist", () => {
+  test("goes on to Play, not to importing sheets, while no player has joined", async () => {
+    const campaign = { name: "The causeway", roomCode: "ABC234", systemId: "emberdeep", system: "Emberdeep", version: 1, latest: 1, seats: [], characters: [] };
+    const { app } = await open("/admin", {
+      ...signedIn,
+      "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+      "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+      "GET /api/admin/campaigns/c1": { body: campaign },
+    });
+    const next = app.findAll(".todo .is-next");
+    expect(next.map((step) => step.get("h2").text())).toEqual(["Play"]);
+    expect(next[0]?.get("a").attributes("href")).toBe("/admin/campaigns/c1");
+  });
+});
+
 describe("review", () => {
   const base = "/api/admin/imports/j1";
   const api = (extra: Record<string, Handler> = {}, entries = reviewEntries()): Record<string, Handler> => ({
@@ -799,6 +814,63 @@ describe("review", () => {
     expect(button(app, "Accept 0 high-confidence").element.disabled).toBe(true);
   });
 
+  const oneAccepted = () =>
+    reviewEntries().map((e) => (e.id === "warden" ? { ...e, status: "accepted" as const } : e));
+
+  test("does not finish into an empty rulebook, and says why", async () => {
+    const { app } = await review();
+    await click(app, "Finish");
+    expect(button(app, "Finish without them").element.disabled).toBe(true);
+    expect(app.text()).toContain("Nothing would be saved: no entry is accepted.");
+    mounted?.unmount();
+    const skipped = reviewEntries().map((e) => ({ ...e, status: "skipped" as const }));
+    const { app: all } = await review("?entry=1", {}, skipped);
+    expect(button(all, "Finish").element.disabled).toBe(true);
+    expect(all.get(".toolbar").text()).toContain("Nothing would be saved");
+    const inPane = detail(all).get(".all-checked");
+    expect(inPane.text()).toContain("All checked.");
+    expect(inPane.get("button").element.disabled).toBe(true);
+    expect(sent("POST", `${base}/seed`)).toHaveLength(0);
+  });
+
+  test("offers to show skipped entries only when there are some", async () => {
+    const refused = { [`POST ${base}/seed`]: { status: 422, body: { error: "No.", problems: [{ code: "gm" }] } } };
+    const accepted = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
+    const { app } = await review("", refused, accepted);
+    await click(app, "Finish");
+    expect(app.get("[role=alert]").text()).toContain("Ask the GM to finish the review.");
+    expect(app.text()).not.toContain("skipped entries");
+    mounted?.unmount();
+    const one = accepted.map((e) => (e.id === "warden" ? { ...e, status: "skipped" as const } : e));
+    const { app: other } = await review("", refused, one);
+    await click(other, "Finish");
+    expect(button(other, "Show skipped entries")).toBeTruthy();
+  });
+
+  test("lists the sections in the order of the book, not by doubt", async () => {
+    const entry = (id: string, page: number, parent?: string): ReviewEntry => ({
+      list: "ruleEntries",
+      id,
+      confidence: "check",
+      reason: null,
+      page,
+      audience: "player",
+      status: "pending",
+      edited: false,
+      body: { id, title: id, summary: "Text.", edges: [], ...(parent ? { parent } : {}) },
+    });
+    const { app } = await review("", {}, [entry("later", 9), entry("first", 2), entry("a", 10, "later"), entry("b", 3, "first")]);
+    expect(app.findAll(".section-row .entry-title").map((title) => title.text())).toEqual(["first", "later"]);
+  });
+
+  test("names linked entries and references instead of showing ids", async () => {
+    const { app } = await review("?entry=1");
+    const values = detail(app).get("dl").text();
+    expect(values).toContain("Links");
+    expect(values).toContain("Refers to: Saving Throw");
+    expect(values).not.toContain("saving-throw");
+  });
+
   test("warns about what is left out, then says in words what does not fit", async () => {
     const { app } = await review("", {
       [`POST ${base}/seed`]: {
@@ -812,9 +884,10 @@ describe("review", () => {
           ],
         },
       },
-    });
+    }, oneAccepted());
     await click(app, "Finish");
-    expect(app.text()).toContain(`${reviewEntries().length} are still open`);
+    expect(app.text()).toContain(`${reviewEntries().length - 1} are still open`);
+    expect(app.text()).toContain("sheets cannot count it");
     expect(sent("POST", `${base}/seed`)).toHaveLength(0);
     await click(app, "Finish without them");
     const alert = app.get("[role=alert]");
@@ -824,8 +897,8 @@ describe("review", () => {
       "Saving Throw (test category) refers to an entry that is not accepted. Edit or skip it.",
       "A GM-only entry does not fit with the accepted entries.",
     ]);
-    expect(alert.findAll("button")).toHaveLength(5);
-    expect(alert.text()).toContain("Accept the skipped entries again, or ask the GM to finish the review.");
+    expect(alert.findAll("button")).toHaveLength(4);
+    expect(alert.text()).toContain("Ask the GM to finish the review.");
     await click(app, "Show Might");
     expect(detail(app).get("h2").text()).toBe("Might");
   });
@@ -854,7 +927,16 @@ describe("review", () => {
 
   test("offers a running campaign the new version", async () => {
     const entries = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
-    const detail = { name: "The causeway", roomCode: "ABC234", system: "Emberdeep", version: 1, latest: 2, seats: [] };
+    const detail = {
+      name: "The causeway",
+      roomCode: "ABC234",
+      systemId: "emberdeep",
+      system: "Emberdeep",
+      version: 1,
+      latest: 2,
+      seats: [],
+      characters: [],
+    };
     const { app } = await review(
       "",
       {

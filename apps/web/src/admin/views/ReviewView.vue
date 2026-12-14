@@ -119,6 +119,24 @@ const leftOut = computed(() => {
     return count ? [{ name, text: plural(count, one.toLowerCase(), many.toLowerCase()) }] : [];
   });
 });
+/** Why finishing would save an empty rulebook, where only what is accepted now is counted. */
+const empty = computed(() => {
+  if (counts.value.accepted) return "";
+  if (!entries.value?.length) return "Nothing would be saved: nothing was read from this book.";
+  return "Nothing would be saved: no entry is accepted.";
+});
+/** Nothing is accepted and nothing is left that finishing could accept. */
+const nothing = computed(() => (counts.value.pending ? "" : empty.value));
+/** What the table loses without the open entries of a kind. */
+const consequences = computed(() => {
+  const open = new Set(leftOut.value.map((item) => item.name));
+  return [
+    open.has("pools") ? "Without a pool, sheets cannot count it." : "",
+    open.has("testCategories")
+      ? "Without a test type, players cannot declare that test. With none, there is no Declare button."
+      : "",
+  ].filter(Boolean);
+});
 const previous = computed(() => listed.value.findLast((i) => selected.value !== null && i < selected.value));
 const following = computed(() => listed.value.find((i) => selected.value !== null && i > selected.value));
 
@@ -244,8 +262,10 @@ async function setStatus(status: ReviewStatus) {
     entry.status = status;
   });
   if (!saved || selected.value !== index) return;
-  if (next !== undefined) await select(next);
-  else await focusOn("h2", pane.value);
+  if (next !== undefined) return select(next);
+  await focusOn("h2", pane.value);
+  // Shown, and so focusable, only where the toolbar with its Finish is hidden.
+  if (!counts.value.pending) await focusOn("[data-all-checked]", pane.value);
 }
 
 async function save(body: Record<string, unknown>): Promise<boolean> {
@@ -311,7 +331,7 @@ async function saveBook() {
   saved.value = {
     name,
     behind: campaigns
-      .filter((campaign) => campaign.system === name && campaign.version < campaign.latest)
+      .filter((campaign) => campaign.systemId === systemId && campaign.version < campaign.latest)
       .map((campaign) => ({ id: campaign.id, name: campaign.name, taken: false })),
   };
 }
@@ -465,7 +485,7 @@ onMounted(load);
         </template>
       </p>
       <h2>What next</h2>
-      <div class="next">
+      <div class="what-next">
         <button
           v-for="campaign in saved.behind.filter((c) => !c.taken)"
           :key="campaign.id"
@@ -508,6 +528,12 @@ onMounted(load);
         :class="{ 'has-selection': selected !== null }"
         aria-label="Review progress"
       >
+        <p
+          v-if="counts.pending"
+          class="instruction"
+        >
+          Check the doubtful ones, then accept the rest.
+        </p>
         <p class="tally">
           <span class="tag tone-plain"><AppIcon
             name="clock"
@@ -528,7 +554,8 @@ onMounted(load);
         >
           <button
             type="button"
-            class="btn line"
+            class="btn"
+            :class="sure.length ? 'primary' : 'line'"
             :disabled="busy || !sure.length"
             data-ask="bulk"
             @click="ask('bulk')"
@@ -537,13 +564,20 @@ onMounted(load);
           </button>
           <button
             type="button"
-            class="btn primary"
-            :disabled="busy"
+            class="btn"
+            :class="sure.length ? 'line' : 'primary'"
+            :disabled="busy || !!nothing"
             data-ask="finish"
             @click="finish"
           >
             Finish
           </button>
+          <p
+            v-if="nothing"
+            class="sub"
+          >
+            {{ nothing }}
+          </p>
         </div>
         <div
           v-else
@@ -571,6 +605,15 @@ onMounted(load);
                 {{ plural(gmPending, "GM-only entry", "GM-only entries") }}, accepted without opening
               </li>
             </ul>
+            <p
+              v-for="line in consequences"
+              :key="line"
+            >
+              {{ line }}
+            </p>
+            <p v-if="empty">
+              {{ empty }} Finishing without the open entries is off.
+            </p>
           </template>
           <div class="actions">
             <template v-if="asking === 'finish'">
@@ -585,7 +628,7 @@ onMounted(load);
               <button
                 type="button"
                 class="btn line"
-                :disabled="busy"
+                :disabled="busy || !!empty"
                 @click="finishWithout"
               >
                 Finish without them
@@ -635,7 +678,11 @@ onMounted(load);
           </li>
         </ul>
         <p v-if="refusal.hasGm">
-          Accept the skipped entries again, or ask the GM to finish the review.
+          {{
+            counts.skipped
+              ? "Accept the skipped entries again, or ask the GM to finish the review."
+              : "Ask the GM to finish the review."
+          }}
         </p>
         <button
           v-if="retryLabel"
@@ -648,7 +695,7 @@ onMounted(load);
         </button>
         <div class="actions">
           <button
-            v-if="refusal.hasGm"
+            v-if="refusal.hasGm && counts.skipped"
             type="button"
             class="btn line"
             @click="showSkipped"
@@ -851,6 +898,28 @@ onMounted(load);
               Next entry
             </button>
           </nav>
+          <div
+            v-if="current && !counts.pending"
+            class="all-checked"
+            tabindex="-1"
+            data-all-checked
+          >
+            <p><AppIcon name="ok" /> All checked.</p>
+            <button
+              type="button"
+              class="btn primary"
+              :disabled="busy || !!nothing"
+              @click="finish"
+            >
+              Finish
+            </button>
+            <p
+              v-if="nothing"
+              class="sub"
+            >
+              {{ nothing }}
+            </p>
+          </div>
           <EntryDetail
             v-if="current"
             :key="`${current.list}/${current.id}`"
@@ -910,6 +979,14 @@ onMounted(load);
   flex-direction: column;
   gap: var(--space-3);
 }
+.instruction {
+  flex-basis: 100%;
+}
+.all-checked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
 .errors {
   list-style: disc;
   padding-left: var(--space-4);
@@ -937,7 +1014,7 @@ onMounted(load);
 .entry-list li {
   border-bottom: 1px solid var(--rule);
 }
-.next,
+.what-next,
 .confirm .left-out {
   display: flex;
   flex-direction: column;
@@ -1020,7 +1097,8 @@ onMounted(load);
     max-height: calc(100dvh - 2 * var(--space-4));
     overflow: auto;
   }
-  .detail-back {
+  .detail-back,
+  .all-checked {
     display: none;
   }
 }
