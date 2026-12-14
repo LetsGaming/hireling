@@ -347,3 +347,14 @@ test("a cookie is marked secure only when the request came over HTTPS", async ()
   expect(secure.cookies[0]?.secure).toBe(true);
   await proxied.close();
 });
+
+test("an entry tells the GM who may read it, and says whether there is a book", async () => {
+  const { owner, roomCode } = await campaign();
+  const read = async (cookie: string) =>
+    (await app.inject({ url: "/api/table/rules/frightened", headers: { cookie } })).json();
+  const player = await join(roomCode);
+  expect(await read(player)).toMatchObject({ book: false });
+  expect(await read(player)).not.toHaveProperty("audience");
+  await claim(owner, { gm: true });
+  expect(await read(owner)).toMatchObject({ audience: "player" });
+});

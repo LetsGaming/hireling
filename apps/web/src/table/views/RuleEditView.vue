@@ -31,6 +31,7 @@ async function load() {
     entry.value = found;
     title.value = found.title;
     text.value = found.text || found.summary;
+    if (found.audience) audience.value = found.audience;
   } catch (error) {
     problem.value = words(error);
   }

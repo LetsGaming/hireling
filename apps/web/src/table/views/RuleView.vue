@@ -44,7 +44,12 @@ watch([entry, seatKey], ([now, key]) => {
   if (now && key) noteLookedUp(key, now.id, now.title);
 });
 
-const body = computed(() => (entry.value ? paragraphs(entry.value.text || entry.value.summary) : []));
+// Without words of its own, a section's summary only names the sections listed below it.
+const body = computed(() => {
+  const found = entry.value;
+  if (!found) return [];
+  return paragraphs(found.text || (found.sections.length ? "" : found.summary));
+});
 const original = computed(() => {
   const before = entry.value?.original;
   return before ? { title: before.title, text: paragraphs(before.text || before.summary) } : null;
@@ -181,7 +186,7 @@ async function toggle() {
         <RuleRows :items="connected" />
       </section>
       <a
-        v-if="entry.page !== undefined"
+        v-if="entry.page !== undefined && entry.book !== false"
         class="btn line"
         :href="bookLink(entry.page)"
         target="_blank"

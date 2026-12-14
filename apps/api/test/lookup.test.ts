@@ -75,3 +75,8 @@ test("with nothing asked, lists what the book begins with", () => {
   const book = [entry("b"), entry("a"), entry("inside", { parent: "a" }), entry("gm-part", { audience: "gm" })];
   expect(searchRules(book, "", false).map((h) => h.id)).toEqual(["b", "a"]);
 });
+
+test("the section named exactly as asked comes first, then names that begin with it", () => {
+  const book = [entry("b", { title: "Armour and Guard" }), entry("c", { title: "Guard Duty" }), entry("a", { title: "Guard" })];
+  expect(searchRules(book, "guard", false).map((h) => h.title)).toEqual(["Guard", "Guard Duty", "Armour and Guard"]);
+});

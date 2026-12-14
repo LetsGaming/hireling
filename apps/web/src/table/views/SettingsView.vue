@@ -156,14 +156,12 @@ async function setPin() {
       </p>
     </form>
 
-    <template #action>
-      <RouterLink
-        class="btn line"
-        to="/leave"
-      >
-        Leave
-      </RouterLink>
-    </template>
+    <RouterLink
+      class="btn line gap"
+      to="/leave"
+    >
+      Leave
+    </RouterLink>
   </TableScreen>
 </template>
 

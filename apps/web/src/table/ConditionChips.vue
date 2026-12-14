@@ -90,7 +90,7 @@ function remove(held: ConditionInstance) {
 <template>
   <div
     class="chips"
-    :class="{ strip }"
+    :class="{ strip, none: !conditions.length }"
   >
     <div
       ref="area"
@@ -207,6 +207,13 @@ function remove(held: ConditionInstance) {
   overflow: hidden;
 }
 .chips.strip > .chip {
+  flex: none;
+}
+/* The row keeps its height while empty, so that nothing moves later: what is in it starts at the top left. */
+.chips.strip {
+  align-items: flex-start;
+}
+.chips.strip.none .fit {
   flex: none;
 }
 /* The same width shown or not, so that fitting gives one answer. */

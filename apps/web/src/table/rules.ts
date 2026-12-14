@@ -26,6 +26,10 @@ type EdgeType = "reference" | "triggers" | "prerequisite" | "modifies";
 export interface RuleView extends RuleHit {
   text?: string;
   original?: RuleText;
+  /** Sent to the GM only. */
+  audience?: Audience;
+  /** Whether there is a book to open this entry's page in. */
+  book?: boolean;
   partOf?: { id: string; title: string };
   sections: { id: string; title: string }[];
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];

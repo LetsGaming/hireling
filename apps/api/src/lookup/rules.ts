@@ -43,6 +43,8 @@ export interface RuleView extends RuleHit {
   /** The book's version of a changed entry. */
   original?: Omit<RuleText, "audience">;
   pageEnd?: number;
+  /** Told to the GM, who may change it. */
+  audience?: RuleText["audience"];
   partOf?: { id: string; title: string };
   sections: { id: string; title: string }[];
   /** What this entry points to, and what points to it, by edge type. */
@@ -104,8 +106,16 @@ const hit = ({ id, title, summary, page, off, unavailable, changed, added }: Lay
   ...(added ? { added } : {}),
 });
 
+/** Lower comes first: the exact name, a name that begins so, a name that holds the words, the rest. */
+function rankOf(title: string, words: string[]): number {
+  const asked = words.join(" ");
+  if (title === asked) return 0;
+  if (title.startsWith(asked)) return 1;
+  return words.every((word) => title.includes(word)) ? 2 : 3;
+}
+
 /**
- * Every word must occur. Entries with all of them in the title come first, then by title. With no
+ * Every word must occur. Entries named for them come first, then by title. With no
  * words, the sections nothing else contains, in the book's order, so it can be browsed.
  */
 export function searchRules(entries: LayeredEntry[], query: string, gm: boolean): RuleHit[] {
@@ -119,8 +129,8 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
   const holds = (text: string) => words.every((word) => text.toLowerCase().includes(word));
   return visibleTo(entries, gm)
     .filter((entry) => holds(`${entry.title} ${entry.summary} ${entry.text ?? ""}`))
-    .map((entry) => ({ entry, inTitle: holds(entry.title) }))
-    .sort((a, b) => Number(b.inTitle) - Number(a.inTitle) || a.entry.title.localeCompare(b.entry.title))
+    .map((entry) => ({ entry, rank: rankOf(entry.title.toLowerCase(), words) }))
+    .sort((a, b) => a.rank - b.rank || a.entry.title.localeCompare(b.entry.title))
     .slice(0, MAX_HITS)
     .map(({ entry }) => hit(entry));
 }
@@ -150,6 +160,7 @@ export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): Rule
   const above = entry.parent === undefined ? undefined : visible.get(entry.parent);
   return {
     ...hit(entry),
+    ...(gm ? { audience: entry.audience } : {}),
     ...(above ? { partOf: { id: above.id, title: above.title } } : {}),
     sections: [...visible.values()].filter((e) => e.parent === id).map((e) => ({ id: e.id, title: e.title })),
     ...(entry.text !== undefined ? { text: entry.text } : {}),

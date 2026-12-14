@@ -197,11 +197,18 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return searchRules(await rulesOf(device.campaignId), query, await isGm(device));
     },
 
-    async rule(device: Device, id: string): Promise<RuleView> {
+    async rule(device: Device, id: string): Promise<RuleView & { book: boolean }> {
       const view = ruleView(await rulesOf(device.campaignId), id, await isGm(device));
       // An entry the viewer may not see is answered like one that does not exist.
       if (!view) throw new TableError("not-found");
-      return view;
+      const book = await db.query(
+        `SELECT 1 FROM campaigns c
+         JOIN seeds s ON s.system_id = c.system_id AND s.version = c.definition_version
+         JOIN import_jobs j ON j.id = s.job_id AND j.player_path IS NOT NULL
+         WHERE c.id = $1`,
+        [device.campaignId],
+      );
+      return { ...view, book: book.rows.length > 0 };
     },
 
     /**
