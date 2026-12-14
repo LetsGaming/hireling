@@ -203,6 +203,7 @@ export function resolve(
           label: command.label,
           ref: command.ref ?? `free-${newId()}`,
           self: !gm,
+          ...(command.note !== undefined ? { note: command.note } : {}),
         },
       ];
     }
@@ -266,6 +267,30 @@ export function resolve(
         });
       return [{ type: "session-started", values }];
     }
+
+    case "own.add": {
+      editable(command.character);
+      const { character, kind, label, value } = command;
+      return [{ type: "own-added", character, id: `own-${newId()}`, kind, label, value }];
+    }
+
+    case "own.set": {
+      const entries = editable(command.character).data.own ?? [];
+      if (!entries.some((entry) => entry.id === command.id)) fail("not-found");
+      return [{ type: "own-set", character: command.character, id: command.id, value: command.value }];
+    }
+
+    case "pool.add":
+      editable(command.character);
+      return [
+        {
+          type: "pool-added",
+          character: command.character,
+          pool: `own-${newId()}`,
+          label: command.label,
+          max: command.max,
+        },
+      ];
 
     case "character.name":
       editable(command.character);

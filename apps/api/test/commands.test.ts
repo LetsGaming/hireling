@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Command } from "@hireling/shared";
+import type { SessionView, Command } from "@hireling/shared";
 import { CommandError } from "../src/session/commands.js";
 import type { Viewer } from "../src/session/project.js";
 import { apply } from "../src/session/state.js";
@@ -195,4 +195,31 @@ test("a pool a character does not use can be taken off their sheet", () => {
   run(state, wren, { type: "pool.remove", character: "wren", pool: "spell-slots" });
   expect(view(state, wren).characters[0]?.pools).not.toHaveProperty("spell-slots");
   expect(refusal(osk, { type: "pool.remove", character: "wren", pool: "hit-points" }, state)).toBe("not-allowed");
+});
+
+test("a sheet holds what the book does not name: own scores, own pools, notes on talents and gear", () => {
+  const state = newGame();
+  const mine = () => view(state, wren).characters[0] as SessionView["characters"][number];
+  run(state, wren, { type: "own.add", character: "wren", kind: "skill", label: "Knot lore", value: 2 });
+  const id = mine().own?.[0]?.id as string;
+  run(state, wren, { type: "own.set", character: "wren", id, value: 3 });
+  expect(mine().own).toEqual([{ id, kind: "skill", label: "Knot lore", value: 3 }]);
+  run(state, wren, { type: "own.set", character: "wren", id, value: null });
+  expect(mine().own).toEqual([]);
+
+  run(state, wren, { type: "pool.add", character: "wren", label: "Luck", max: 2 });
+  const [pool, held] = Object.entries(mine().pools).find(([, p]) => p.label === "Luck") as [string, object];
+  expect(held).toEqual({ value: 2, max: 2, label: "Luck" });
+  run(state, wren, { type: "pool.change", target: { kind: "character", id: "wren" }, pool, delta: -1 });
+  expect(mine().pools[pool]?.value).toBe(1);
+
+  run(state, wren, { type: "entry.add", character: "wren", kind: "item", label: "Rope", note: "x2" });
+  run(state, wren, { type: "entry.add", character: "wren", kind: "ability", label: "Night Eyes", note: "Sees in the dark." });
+  expect(mine().items?.at(-1)).toMatchObject({ label: "Rope", note: "x2" });
+  expect(mine().abilities?.at(-1)).toMatchObject({ label: "Night Eyes", text: "Sees in the dark." });
+
+  run(state, wren, { type: "skill.set", character: "wren", skill: "climb", value: 2 });
+  run(state, wren, { type: "skill.set", character: "wren", skill: "climb", value: null });
+  expect(mine().skills).not.toHaveProperty("climb");
+  expect(refusal(osk, { type: "own.add", character: "wren", kind: "attribute", label: "x", value: 1 }, state)).toBe("not-allowed");
 });

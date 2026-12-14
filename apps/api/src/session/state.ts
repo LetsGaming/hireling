@@ -91,7 +91,7 @@ export type SessionEvent =
   /** `characters` limits the rule to them; without it, it is the table's. */
   | { type: "triggers-set"; ability: string; triggers: Trigger[]; characters?: string[] }
   | { type: "reminder-setting-set"; character: string; ability: string; setting: "always" | "quiet" | "off" }
-  | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string; self: boolean }
+  | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string; self: boolean; note?: string }
   | { type: "entry-removed"; character: string; kind: "item" | "ability"; index: number; label: string }
   | { type: "pool-max-set"; character: string; pool: string; max: number }
   | { type: "attribute-set"; character: string; attribute: string; value: number }
@@ -108,7 +108,10 @@ export type SessionEvent =
   | { type: "session-resumed" }
   | { type: "session-ended" }
   | { type: "session-started"; values: { character?: string; pool: string; value: number }[] }
-  | { type: "skill-set"; character: string; skill: string; value: number };
+  | { type: "skill-set"; character: string; skill: string; value: number | null }
+  | { type: "own-added"; character: string; id: string; kind: "attribute" | "skill"; label: string; value: number }
+  | { type: "own-set"; character: string; id: string; value: number | null }
+  | { type: "pool-added"; character: string; pool: string; label: string; max: number };
 
 export const emptyState = (): SessionState => ({
   session: { number: 1, status: "open" },
@@ -291,9 +294,10 @@ export function apply(state: SessionState, event: SessionEvent): void {
       break;
     case "entry-added": {
       const data = own(state.characters, event.character)?.data;
-      if (event.kind === "item") data?.items.push({ id: event.ref, label: event.label });
+      const { note } = event;
+      if (event.kind === "item") data?.items.push({ id: event.ref, label: event.label, ...(note ? { note } : {}) });
       else {
-        data?.abilities.push({ id: event.ref, label: event.label });
+        data?.abilities.push({ id: event.ref, label: event.label, ...(note ? { text: note } : {}) });
         if (event.self) state.selfAdded[settingKey(event.character, event.ref)] = true;
       }
       break;
@@ -359,9 +363,31 @@ export function apply(state: SessionState, event: SessionEvent): void {
       }
       break;
     }
+    case "own-added": {
+      const { character, id, kind, label, value } = event;
+      const data = own(state.characters, character)?.data;
+      if (data) (data.own ??= []).push({ id, kind, label, value });
+      break;
+    }
+    case "own-set": {
+      const data = own(state.characters, event.character)?.data;
+      const at = data?.own?.findIndex((entry) => entry.id === event.id) ?? -1;
+      const entry = data?.own?.[at];
+      if (!entry) break;
+      if (event.value === null) data.own?.splice(at, 1);
+      else entry.value = event.value;
+      break;
+    }
+    case "pool-added": {
+      const pools = own(state.characters, event.character)?.data.pools;
+      if (pools) define(pools, event.pool, { value: event.max, max: event.max, label: event.label });
+      break;
+    }
     case "skill-set": {
       const data = own(state.characters, event.character)?.data;
-      if (data) define((data.skills ??= {}), event.skill, event.value);
+      if (!data) break;
+      if (event.value === null) Reflect.deleteProperty(data.skills ?? {}, event.skill);
+      else define((data.skills ??= {}), event.skill, event.value);
       break;
     }
     case "attribute-set": {

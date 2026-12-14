@@ -76,7 +76,15 @@ export const Command = Type.Union([
   ),
   /** Gear and talents of a character. A `ref` links to the definition; without it the label is free text. */
   Type.Object(
-    { type: Type.Literal("entry.add"), character: Id, kind: Type.Union([Type.Literal("item"), Type.Literal("ability")]), label: Short, ref: Type.Optional(Id) },
+    {
+      type: Type.Literal("entry.add"),
+      character: Id,
+      kind: Type.Union([Type.Literal("item"), Type.Literal("ability")]),
+      label: Short,
+      ref: Type.Optional(Id),
+      /** What a talent does, or how many of a thing. */
+      note: Type.Optional(Text),
+    },
     closed,
   ),
   Type.Object(
@@ -140,7 +148,32 @@ export const Command = Type.Union([
     },
     closed,
   ),
-  Type.Object({ type: Type.Literal("skill.set"), character: Id, skill: Id, value: Type.Integer({ minimum: 0, maximum: 999 }) }, closed),
+  /** `null` takes the skill off the sheet. */
+  Type.Object(
+    {
+      type: Type.Literal("skill.set"),
+      character: Id,
+      skill: Id,
+      value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]),
+    },
+    closed,
+  ),
+  /** A score the book does not name. */
+  Type.Object(
+    {
+      type: Type.Literal("own.add"),
+      character: Id,
+      kind: Type.Union([Type.Literal("attribute"), Type.Literal("skill")]),
+      label: Short,
+      value: Type.Integer({ minimum: 0, maximum: 999 }),
+    },
+    closed,
+  ),
+  Type.Object(
+    { type: Type.Literal("own.set"), character: Id, id: Id, value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]) },
+    closed,
+  ),
+  Type.Object({ type: Type.Literal("pool.add"), character: Id, label: Short, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
   /** Marks in the record of play: the GM's to set, and anyone's at a table without one. */
   Type.Object({ type: Type.Literal("session.pause") }, closed),
   Type.Object({ type: Type.Literal("session.resume") }, closed),
@@ -158,6 +191,8 @@ export type Target = Static<typeof Target>;
 export interface PoolValue {
   value: number;
   max: number;
+  /** The name of a pool the definition does not have. */
+  label?: string;
   /** There is no real maximum; `max` only bounds what can be typed. */
   unbounded?: true;
 }
@@ -178,7 +213,9 @@ export interface CharacterData {
   /** Skill id to its total. */
   skills?: Record<string, number>;
   abilities: { id: string; label: string; text?: string }[];
-  items: { id?: string; label: string }[];
+  items: { id?: string; label: string; note?: string }[];
+  /** Scores the book does not name. */
+  own?: { id: string; kind: "attribute" | "skill"; label: string; value: number }[];
   /** Owner-only text such as secrets and objectives. */
   background: { heading: string; text: string }[];
   pools: Record<string, PoolValue>;
@@ -196,6 +233,7 @@ export interface CharacterView {
   attributes?: Record<string, number>;
   skills?: Record<string, number>;
   abilities?: CharacterData["abilities"];
+  own?: CharacterData["own"];
   items?: CharacterData["items"];
   background?: CharacterData["background"];
   pools: Record<string, PoolValue>;
