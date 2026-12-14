@@ -1,13 +1,23 @@
 <script setup lang="ts">
-import { useRouter } from "vue-router";
+import { type RouteLocationRaw, RouterLink, useRouter } from "vue-router";
+import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
 import { adminApi } from "./api";
 
-const { title, subtitle = undefined, wide = false, signOut = false, beforeSignOut = undefined } = defineProps<{
+const {
+  title,
+  subtitle = undefined,
+  wide = false,
+  signOut = false,
+  beforeSignOut = undefined,
+  back = { to: "/admin", label: "Back to the checklist" },
+} = defineProps<{
   title: string;
+  /** Null where the link to the start page is the way back. */
+  back?: { to: RouteLocationRaw; label: string } | null;
   /** Answers false to keep the reader on the page. */
   beforeSignOut?: () => boolean | Promise<boolean>;
-  subtitle?: string;
+  subtitle?: string | undefined;
   wide?: boolean;
   signOut?: boolean;
 }>();
@@ -29,16 +39,36 @@ async function leave() {
     :wide="wide"
   >
     <template
-      v-if="signOut"
-      #status
+      v-if="back"
+      #back
     >
-      <button
-        type="button"
-        class="link"
-        @click="leave"
+      <RouterLink
+        class="iconlink"
+        :to="back.to"
       >
-        Sign out
-      </button>
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">{{ back.label }}</span>
+      </RouterLink>
+    </template>
+    <template #status>
+      <span class="admin-tools">
+        <RouterLink
+          class="link"
+          to="/"
+        >
+          Start page
+        </RouterLink>
+        <button
+          v-if="signOut"
+          type="button"
+          class="link"
+          @click="leave"
+        >
+          Sign out
+        </button>
+      </span>
     </template>
     <div class="admin">
       <slot />
@@ -52,6 +82,12 @@ async function leave() {
   .screen:has(.admin) {
     background: none;
   }
+}
+.admin-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 .admin {
   display: flex;

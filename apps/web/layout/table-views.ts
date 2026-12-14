@@ -17,6 +17,18 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   start: { url: "/" },
   join: { url: "/join?code=ABC234", scenario: unjoined },
   "start a campaign": { url: "/campaigns/new", scenario: unjoined },
+  "start on a new server": { url: "/", scenario: { seat: "unjoined", fresh: true } },
+  "start after joining without a seat": { url: "/", scenario: choosing },
+  "campaign ready": {
+    url: "/campaigns/new",
+    scenario: unjoined,
+    act: async (page) => {
+      await page.getByLabel("Invite code").fill("K7M2Q9XDAB");
+      await page.getByLabel("Campaign name").fill("The causeway");
+      await click(page, "Start the campaign");
+      await expect(page.getByRole("button", { name: "Create a character" })).toBeVisible();
+    },
+  },
   "choose a character": {
     url: "/claim",
     scenario: choosing,

@@ -31,7 +31,7 @@ let gone = false;
 const running = computed(() => job.value?.status === "queued" || job.value?.status === "running");
 const total = computed(() => Object.values(job.value?.counts ?? {}).reduce((sum, n) => sum + n, 0));
 const announcement = computed(() => {
-  if (job.value?.status === "done") return "The draft is ready.";
+  if (job.value?.status === "done") return "The book is read.";
   const step = job.value?.steps.find((item) => item.state === "running");
   return step ? `Running: ${step.label}` : "";
 });
@@ -72,6 +72,7 @@ onUnmounted(() => {
 <template>
   <AdminScreen
     title="Reading the book"
+    :back="{ to: { name: 'import' }, label: 'Back to upload' }"
     sign-out
   >
     <p
@@ -124,12 +125,13 @@ onUnmounted(() => {
       v-if="job?.status === 'done'"
       class="form"
     >
-      <p>The draft is ready: {{ plural(total, "entry", "entries") }}, {{ job.counts?.accepted ?? 0 }} accepted.</p>
+      <p>The book is read: {{ plural(total, "entry", "entries") }}, {{ job.counts?.accepted ?? 0 }} accepted.</p>
+      <p>Next you check what was read. Nothing is used before you finish.</p>
       <RouterLink
         class="btn primary"
         :to="{ name: 'review', params: { id } }"
       >
-        Review the draft
+        Review
       </RouterLink>
     </div>
     <RemoveImport
@@ -140,17 +142,6 @@ onUnmounted(() => {
       :file-name="job.fileName"
       @removed="removed"
     />
-    <div class="actions">
-      <RouterLink
-        class="link"
-        :to="{ name: 'import' }"
-      >
-        <AppIcon
-          name="back"
-          :size="18"
-        />Back to upload
-      </RouterLink>
-    </div>
   </AdminScreen>
 </template>
 

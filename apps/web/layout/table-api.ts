@@ -3,6 +3,8 @@ import type { Page } from "@playwright/test";
 import { definition, gmView, lobby, playerView } from "../test/table-data.ts";
 
 export interface TableScenario {
+  /** A server without a rulebook. */
+  fresh?: boolean;
   seat?: "player" | "gm" | "none" | "unjoined";
   /** The connection drops after the first view and does not come back. */
   offline?: boolean;
@@ -97,7 +99,7 @@ const HITS = [
 ];
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0 }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { owner: true, mine: "seat-gm" }
@@ -124,7 +126,8 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/admin/state") return route.fulfill({ json: { hasAdmin: true, signedIn: false } });
-    if (path === "/api/systems") return route.fulfill({ json: [{ id: "demo", name: "Demo system" }] });
+    if (path === "/api/systems") return route.fulfill({ json: fresh ? [] : [{ id: "demo", name: "Demo system" }] });
+    if (path === "/api/campaigns") return route.fulfill({ status: 201, json: { id: "c1", roomCode: "ABC234" } });
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/definition") return route.fulfill({ json: definition });

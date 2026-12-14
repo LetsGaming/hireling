@@ -12,7 +12,7 @@ import RemoveImport from "./RemoveImport.vue";
 const STATES: Record<ImportSummary["status"], { word: string; icon: IconName }> = {
   queued: { word: "Not finished", icon: "clock" },
   running: { word: "Not finished", icon: "clock" },
-  done: { word: "Draft ready", icon: "ok" },
+  done: { word: "Ready to review", icon: "ok" },
   failed: { word: "Failed", icon: "no" },
 };
 
@@ -72,17 +72,19 @@ onMounted(load);
         v-for="item in imports"
         :key="item.id"
       >
-        <RouterLink
-          class="link"
-          :to="{ name: 'progress', params: { id: item.id } }"
-        >
-          {{ item.fileName ?? "unnamed book" }}
-        </RouterLink>
+        <b>{{ item.fileName ?? "unnamed book" }}</b>
         <span class="sub">{{ name(item.profile) }}, {{ when(item.createdAt) }}</span>
         <span class="tag"><AppIcon
           :name="STATES[item.status].icon"
           :size="18"
         />{{ STATES[item.status].word }}</span>
+        <RouterLink
+          class="btn line"
+          :to="{ name: item.status === 'done' ? 'review' : 'progress', params: { id: item.id } }"
+        >
+          {{ item.status === "done" ? "Review" : item.status === "failed" ? "See what failed" : "See the progress" }}
+          <span class="sr">{{ item.fileName ?? "unnamed book" }}</span>
+        </RouterLink>
         <RemoveImport
           :id="item.id"
           :running="item.status === 'queued' || item.status === 'running'"
@@ -103,10 +105,5 @@ onMounted(load);
   gap: var(--space-1);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--rule);
-}
-.imports .link {
-  justify-content: flex-start;
-  padding: 0;
-  text-align: left;
 }
 </style>

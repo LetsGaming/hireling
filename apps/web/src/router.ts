@@ -1,8 +1,11 @@
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
+import AdminHomeView from "./admin/views/AdminHomeView.vue";
+import CampaignView from "./admin/views/CampaignView.vue";
 import CharactersView from "./admin/views/CharactersView.vue";
 import ImportView from "./admin/views/ImportView.vue";
+import InviteView from "./admin/views/InviteView.vue";
 import ProgressView from "./admin/views/ProgressView.vue";
 import ReviewView from "./admin/views/ReviewView.vue";
 import SetupView from "./admin/views/SetupView.vue";
@@ -49,14 +52,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/settings", component: SettingsView, meta: { title: "Settings" } },
       { path: "/leave", component: LeaveView, meta: { title: "Leave" } },
       { path: "/leave/free", component: GiveUpView, meta: { title: "Leave" } },
-      { path: "/admin", redirect: { name: "import" } },
+      { path: "/admin", name: "admin", component: AdminHomeView, meta: { gate: "admin", title: "Admin" } },
+      { path: "/admin/invite", name: "invite", component: InviteView, meta: { gate: "admin", title: "Invite code" } },
+      { path: "/admin/campaigns/:id", name: "campaign", component: CampaignView, props: true, meta: { gate: "admin", title: "Manage a campaign" } },
       { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup", title: "Set up this instance" } },
       { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in", title: "Admin sign-in" } },
       { path: "/admin/unreachable", name: "unreachable", component: UnreachableView, meta: { title: "Server not reachable" } },
-      { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin", title: "Upload a rulebook" } },
+      { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin", title: "Add a rulebook" } },
       { path: "/admin/characters", name: "characters", component: CharactersView, meta: { gate: "admin", title: "Import character sheets" } },
       { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin", title: "Reading the book" } },
-      { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the draft" } },
+      { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the book" } },
       { path: "/:rest(.*)*", redirect: "/" },
     ],
   });
@@ -76,7 +81,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       if (gate === "sign-in") return true;
       return { name: "sign-in", query: gate === "admin" ? { next: to.fullPath } : {} };
     }
-    return gate === "admin" ? true : (safeNext(to.query["next"]) ?? { name: "import" });
+    return gate === "admin" ? true : (safeNext(to.query["next"]) ?? { name: "admin" });
   });
 
   router.afterEach((to) => {

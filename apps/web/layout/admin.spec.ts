@@ -39,7 +39,7 @@ test("nothing GM-only is requested before the reviewer opens it", async ({ page 
 test("browser back asks before unsaved changes are lost", async ({ page }) => {
   await mockAdminApi(page);
   await page.goto("/admin/imports/j1/review");
-  await page.getByRole("button", { name: /A very long name/ }).click();
+  await page.locator(".entry-row").filter({ hasText: "A very long name" }).click();
   await page.getByRole("button", { name: "Edit" }).click();
   await page.locator("textarea[name=summary]").fill("Half written.");
   await page.goBack();

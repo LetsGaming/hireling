@@ -1,14 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onMounted, ref } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import { adminApi } from "../../admin/api";
+import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import JoinCode from "../JoinCode.vue";
+import JoinSteps from "../JoinSteps.vue";
 import { reasonOf, tableApi, words } from "../api";
 import { resetSession } from "../session";
 
+const WAYS = [
+  { id: "alone", label: "Alone" },
+  { id: "group", label: "Group, no GM" },
+  { id: "gm", label: "Group with GM" },
+] as const;
+
 const router = useRouter();
+const fromAdmin = useRoute().query["from"] === "admin";
+/** Only decides what is offered first; a campaign can gain or lose a GM at any time. */
+const way = ref<(typeof WAYS)[number]["id"]>("alone");
 const systems = ref<{ id: string; name: string }[] | null>(null);
 const signedIn = ref(false);
 const name = ref("");
@@ -31,6 +42,12 @@ async function load() {
   }
 }
 onMounted(load);
+
+const seats = computed(() => {
+  const character = { label: "Create a character", to: "/claim?step=new" };
+  const gm = { label: "I am the GM, open the table", to: "/claim?as=gm" };
+  return way.value === "gm" ? [gm, character] : [character, gm];
+});
 
 async function create() {
   problem.value = !name.value.trim()
@@ -61,21 +78,46 @@ async function create() {
     subtitle="This phone becomes the one that can take the GM seat."
     :anchor-bottom="false"
   >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        :to="fromAdmin ? '/admin' : '/'"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">{{ fromAdmin ? "Back to the checklist" : "Back to the start page" }}</span>
+      </RouterLink>
+    </template>
     <div class="create">
       <div
         v-if="roomCode"
         class="created"
       >
         <h2>The campaign is ready</h2>
-        <p>Players join with this code. It is also on the GM screen.</p>
-        <JoinCode :code="roomCode" />
+        <h3>Next: your character</h3>
+        <p>Build one step by step. A GM is optional.</p>
         <button
+          v-for="(seat, at) in seats"
+          :key="seat.to"
           type="button"
-          class="btn primary"
-          @click="router.push('/claim')"
+          class="btn"
+          :class="at ? 'line' : 'primary'"
+          @click="router.push(seat.to)"
         >
-          Choose your seat
+          {{ seat.label }}
         </button>
+        <h3>Later: bring others in</h3>
+        <p>They join with this room code. It is also on the Party and GM screens.</p>
+        <JoinCode :code="roomCode" />
+        <JoinSteps />
+        <RouterLink
+          v-if="fromAdmin"
+          class="link"
+          to="/admin"
+        >
+          Back to the checklist
+        </RouterLink>
       </div>
       <ProblemNote v-else-if="!systems && problem">
         <p>{{ problem }}</p>
@@ -91,26 +133,51 @@ async function create() {
         v-else-if="!systems"
         role="status"
       >
-        Reading the systems.
+        Reading the rulebooks.
       </p>
-      <p v-else-if="!systems.length">
-        No rule system is installed yet. The admin imports a rulebook first.
-      </p>
+      <div
+        v-else-if="!systems.length"
+        class="created"
+      >
+        <p>No rulebook is saved yet. Whoever runs this server adds one first.</p>
+        <RouterLink
+          class="btn line"
+          to="/admin"
+        >
+          Admin
+        </RouterLink>
+      </div>
       <form
         v-else
         class="form"
         novalidate
         @submit.prevent="create"
       >
+        <label
+          v-if="!signedIn"
+          class="field"
+        >
+          Invite code
+          <input
+            v-model="invite"
+            name="invite"
+            maxlength="40"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+          >
+          <span class="hint">From whoever runs this server. Each works once.</span>
+        </label>
         <label class="field">
           Campaign name
           <input
             v-model="name"
+            name="campaign"
             maxlength="60"
           >
         </label>
         <label class="field">
-          Rule system
+          Rulebook
           <select v-model="system">
             <option
               v-for="item in systems"
@@ -119,20 +186,25 @@ async function create() {
             >{{ item.name }}</option>
           </select>
         </label>
-        <label
-          v-if="!signedIn"
-          class="field"
-        >
-          Invite code
-          <input
-            v-model="invite"
-            maxlength="40"
-            autocomplete="off"
-            autocapitalize="characters"
-            spellcheck="false"
+        <fieldset class="ways">
+          <legend>How will you play?</legend>
+          <label
+            v-for="item in WAYS"
+            :key="item.id"
+            class="check"
           >
-          <span class="hint">The admin of this instance gives them out. Each works once.</span>
-        </label>
+            <input
+              v-model="way"
+              type="radio"
+              name="way"
+              :value="item.id"
+            >{{ item.label }}
+          </label>
+        </fieldset>
+        <p class="sub">
+          A GM is optional. Alone or without one you get the sheet, the rules and the journal. A GM adds scenes,
+          enemies and hidden notes, and can join later.
+        </p>
         <ProblemNote v-if="problem">
           <p>{{ problem }}</p>
         </ProblemNote>
@@ -157,5 +229,21 @@ async function create() {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+.ways {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ways legend {
+  font-weight: 500;
+}
+.ways input {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
 }
 </style>

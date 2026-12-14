@@ -20,7 +20,7 @@ const route = useRoute();
 const router = useRouter();
 const lobby = ref<Lobby | null>(null);
 const definition = ref<PublicDefinition | null>(null);
-const picked = ref("");
+const picked = ref(route.query["as"] === GM ? GM : "");
 const player = ref(device.playerName);
 const problem = ref("");
 const busy = ref(false);

@@ -27,7 +27,7 @@ async function submit() {
   busy.value = true;
   try {
     await adminApi.setup(code.value.trim(), password.value);
-    await router.push({ name: "import" });
+    await router.push({ name: "admin" });
   } catch (error) {
     const status = error instanceof ApiError ? error.status : 0;
     refused.value = status === 403;
@@ -41,6 +41,7 @@ async function submit() {
 <template>
   <AdminScreen
     title="Set up this instance"
+    :back="null"
     subtitle="Create the one admin password."
   >
     <form

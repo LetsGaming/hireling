@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
@@ -9,7 +9,6 @@ import { useExplain } from "../explain";
 import { focusOn } from "../focus";
 import { size } from "../format";
 import EarlierImports from "../EarlierImports.vue";
-import InviteMaker from "../InviteMaker.vue";
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
@@ -77,7 +76,7 @@ onUnmounted(cancel);
 
 <template>
   <AdminScreen
-    title="Upload a rulebook"
+    title="Add a rulebook"
     subtitle="The book stays on this instance."
     sign-out
   >
@@ -176,14 +175,6 @@ onUnmounted(cancel);
       v-if="!sending"
       :profiles="profiles ?? []"
     />
-    <RouterLink
-      v-if="!sending"
-      class="btn line"
-      to="/admin/characters"
-    >
-      Import character sheets
-    </RouterLink>
-    <InviteMaker v-if="!sending" />
   </AdminScreen>
 </template>
 

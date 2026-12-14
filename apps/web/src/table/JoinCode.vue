@@ -3,12 +3,12 @@ import { generate } from "lean-qr";
 import { computed } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import CopyButton from "../components/CopyButton.vue";
+import { loopback } from "./reach";
 
 const { code } = defineProps<{ code: string }>();
 const QUIET = 4;
 
-// A loopback name points at the machine itself, so a phone following such a code would find nothing.
-const unreachable = /^(localhost|.*\.localhost|127\..*|\[::1\]|0\.0\.0\.0)$/.test(location.hostname);
+const unreachable = loopback();
 const address = computed(() => `${location.origin}/join?code=${code}`);
 const modules = computed(() => {
   const qr = generate(address.value);

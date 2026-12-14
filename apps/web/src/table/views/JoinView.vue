@@ -91,6 +91,15 @@ async function join() {
       >
         Join
       </button>
+      <p class="sub">
+        Have an invite code instead? It starts a new campaign.
+      </p>
+      <RouterLink
+        class="link"
+        to="/campaigns/new"
+      >
+        Start a campaign
+      </RouterLink>
     </form>
   </AppScreen>
 </template>

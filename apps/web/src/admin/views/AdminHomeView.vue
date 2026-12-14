@@ -1,0 +1,290 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { RouterLink, type RouteLocationRaw } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import ChoiceLink from "../../components/ChoiceLink.vue";
+import { tableApi } from "../../table/api";
+import AdminScreen from "../AdminScreen.vue";
+import ProblemNote from "../ProblemNote.vue";
+import { adminApi, ApiError, type CampaignDetail, type ImportSummary } from "../api";
+import { plural } from "../entries";
+import { useExplain } from "../explain";
+
+interface Step {
+  title: string;
+  done: boolean;
+  text: string;
+  /** Shown as buttons while this is the step to do next, and as links otherwise. */
+  actions: { label: string; to: RouteLocationRaw }[];
+}
+
+const explain = useExplain();
+const systems = ref<string[]>([]);
+/** Null where the server cannot list them. */
+const campaigns = ref<(CampaignDetail & { id: string })[] | null>(null);
+const imports = ref<ImportSummary[] | null>(null);
+const loaded = ref(false);
+const problem = ref("");
+
+/** A server without an importer does not offer these lists at all. */
+const optional = <T,>(request: Promise<T>): Promise<T | null> =>
+  request.catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
+
+async function load() {
+  problem.value = "";
+  try {
+    const [installed, list, books] = await Promise.all([
+      tableApi.systems(),
+      optional(adminApi.campaignDetails()),
+      optional(adminApi.imports()),
+    ]);
+    systems.value = installed.map(({ name }) => name);
+    campaigns.value = list;
+    imports.value = books;
+    loaded.value = true;
+  } catch (error) {
+    problem.value = explain(error);
+  }
+}
+onMounted(load);
+
+function rulebook(): Step {
+  const title = "Rulebook";
+  const add = { name: "import" };
+  if (systems.value.length) {
+    return {
+      title,
+      done: true,
+      text: `${systems.value.join(", ")}, checked and saved.`,
+      actions: imports.value ? [{ label: "Add another or review again", to: add }] : [],
+    };
+  }
+  if (!imports.value) {
+    return { title, done: false, text: "This server has no importer, so books cannot be uploaded here.", actions: [] };
+  }
+  const read = imports.value.find((item) => item.status === "done");
+  if (read) {
+    return {
+      title,
+      done: false,
+      text: `${read.fileName ?? "A book"} has been read. It is used once you have checked it.`,
+      actions: [
+        { label: "Review", to: { name: "review", params: { id: read.id } } },
+        { label: "Earlier imports and upload", to: add },
+      ],
+    };
+  }
+  const reading = imports.value.find((item) => item.status === "queued" || item.status === "running");
+  if (reading) {
+    return {
+      title,
+      done: false,
+      text: "A book is being read.",
+      actions: [{ label: "See the progress", to: { name: "progress", params: { id: reading.id } } }],
+    };
+  }
+  return {
+    title,
+    done: false,
+    text: "Upload the PDF you own. It stays on this server.",
+    actions: [{ label: "Upload a rulebook", to: add }],
+  };
+}
+
+const players = computed(
+  () => (campaigns.value ?? []).flatMap((campaign) => campaign.seats.filter((seat) => seat.kind === "player")).length,
+);
+
+const steps = computed<Step[]>(() => {
+  const any = Boolean(campaigns.value?.length);
+  const usable = systems.value.length > 0;
+  return [
+    rulebook(),
+    {
+      title: "Campaign",
+      done: any,
+      text: !campaigns.value
+        ? "This server cannot list campaigns without an importer."
+        : any
+          ? `${plural(campaigns.value.length, "campaign")}, listed below.`
+          : "None yet. Start one yourself, or give someone an invite code.",
+      actions: usable
+        ? [
+            { label: "Start a campaign", to: "/campaigns/new?from=admin" },
+            { label: "Make an invite code", to: { name: "invite" } },
+          ]
+        : [],
+    },
+    {
+      title: "Characters",
+      done: players.value > 0,
+      text: players.value
+        ? `${plural(players.value, "character")} taken by players.`
+        : "Players create their own. You can import filled-in sheets.",
+      actions: any ? [{ label: "Import sheets", to: { name: "characters" } }] : [],
+    },
+    {
+      title: "Play",
+      done: false,
+      text: "Players join with the room code of the campaign.",
+      actions: any ? [{ label: "Open the start page", to: "/" }] : [],
+    },
+  ];
+});
+const next = computed(() => steps.value.findIndex((step) => !step.done));
+const summary = (campaign: CampaignDetail) => {
+  const count = campaign.seats.filter((seat) => seat.kind === "player").length;
+  const gm = campaign.seats.some((seat) => seat.kind === "gm");
+  return `${plural(count, "player")}, ${gm ? "with a GM" : "no GM"}`;
+};
+</script>
+
+<template>
+  <AdminScreen
+    title="Admin"
+    subtitle="This server, not a campaign"
+    :back="null"
+    sign-out
+  >
+    <ProblemNote v-if="problem">
+      <p>{{ problem }}</p>
+      <button
+        type="button"
+        class="btn line"
+        @click="load"
+      >
+        Try again
+      </button>
+    </ProblemNote>
+    <p
+      v-else-if="!loaded"
+      role="status"
+    >
+      Looking at where things stand.
+    </p>
+    <template v-if="loaded">
+      <ol class="todo">
+        <li
+          v-for="(step, index) in steps"
+          :key="step.title"
+          :class="{ 'is-done': step.done, 'is-next': index === next }"
+        >
+          <span
+            class="mark"
+            aria-hidden="true"
+          ><AppIcon
+            v-if="step.done"
+            name="ok"
+            :size="18"
+          /><template v-else>{{ index + 1 }}</template></span>
+          <div class="todo-body">
+            <h2>{{ step.title }}</h2>
+            <p>
+              <b v-if="step.done">Done.</b>
+              <b v-else-if="index === next">Do this next.</b>
+              {{ step.text }}
+            </p>
+            <template v-if="index === next">
+              <RouterLink
+                v-for="(action, at) in step.actions"
+                :key="action.label"
+                class="btn"
+                :class="at ? 'line' : 'primary'"
+                :to="action.to"
+              >
+                {{ action.label }}
+              </RouterLink>
+            </template>
+            <div
+              v-else-if="step.actions.length"
+              class="actions"
+            >
+              <RouterLink
+                v-for="action in step.actions"
+                :key="action.label"
+                class="link"
+                :to="action.to"
+              >
+                {{ action.label }}
+              </RouterLink>
+            </div>
+          </div>
+        </li>
+      </ol>
+      <p><b>A GM is optional.</b> One person alone can play with a sheet, the rules and a journal.</p>
+      <section
+        v-if="campaigns?.length"
+        aria-labelledby="campaigns"
+        class="campaigns"
+      >
+        <h2 id="campaigns">
+          Campaigns
+        </h2>
+        <ul>
+          <li
+            v-for="campaign in campaigns"
+            :key="campaign.id"
+          >
+            <ChoiceLink
+              :to="{ name: 'campaign', params: { id: campaign.id } }"
+              :label="campaign.name"
+              :hint="summary(campaign)"
+            />
+          </li>
+        </ul>
+      </section>
+    </template>
+  </AdminScreen>
+</template>
+
+<style>
+.todo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.todo > li {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.todo .mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font-weight: 700;
+  border: 2px solid var(--rule-strong);
+  border-radius: 50%;
+}
+.todo .is-done .mark {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.todo .is-next .mark {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.todo-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.todo-body .link {
+  padding: 0;
+}
+.campaigns,
+.campaigns ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+</style>

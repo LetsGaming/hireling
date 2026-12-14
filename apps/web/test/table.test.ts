@@ -655,7 +655,7 @@ describe("starting a campaign", () => {
     await flushPromises();
     expect(app.get(".join-code").text()).toContain("ABC234");
     expect(app.find(".join-code svg").exists()).toBe(true);
-    await button(app, "Choose your seat").trigger("click");
+    await button(app, "Create a character").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/claim");
   });

@@ -14,13 +14,20 @@ import {
 } from "./entries";
 import EntryMeta from "./EntryMeta.vue";
 import { focusOn } from "./focus";
+import { type Links, prose } from "./links";
 import ProblemNote from "./ProblemNote.vue";
 import RowsEditor from "./RowsEditor.vue";
 
 /** Already shown in the heading and the line under it. */
 const HEADED = new Set(["id", "title", "label", "audience"]);
+/** Shown as links to the sections they name. */
+const LINKED = new Set(["parent", "ruleEntry"]);
 
-const { jobId, entry, busy, problem, gmPending, playerEdition, save } = defineProps<{
+const { jobId, entry, busy, problem, gmPending, playerEdition, save, entries, links, openHere } = defineProps<{
+  entries: ReviewEntry[];
+  links: Links;
+  /** How many entries of this section and below it are still pending. */
+  openHere: number;
   jobId: string;
   playerEdition: boolean;
   /** With its body only if the reviewer may see it. */
@@ -31,7 +38,16 @@ const { jobId, entry, busy, problem, gmPending, playerEdition, save } = definePr
   gmPending: number;
   save: (body: Record<string, unknown>) => Promise<boolean>;
 }>();
-const emit = defineEmits<{ open: []; acceptUnopened: []; leave: []; accept: []; skip: []; back: [] }>();
+const emit = defineEmits<{
+  open: [];
+  acceptUnopened: [];
+  leave: [];
+  accept: [];
+  skip: [];
+  back: [];
+  go: [index: number];
+  acceptSection: [];
+}>();
 
 const root = ref<HTMLElement>();
 const fields = ref<Field[] | null>(null);
@@ -39,7 +55,17 @@ const fields = ref<Field[] | null>(null);
 const before = ref("");
 const invalid = ref<{ at: string; problem: string } | null>(null);
 const asking = ref(false);
-const shown = computed(() => Object.entries(entry.body ?? {}).filter(([key]) => !HEADED.has(key)));
+const shown = computed(() =>
+  Object.entries(entry.body ?? {}).filter(([key]) => !HEADED.has(key) && !LINKED.has(key)),
+);
+const titleAt = (index: number) => entryTitle(entries[index] as ReviewEntry);
+const explanation = computed(() => (links.linked === null ? [] : prose(entries[links.linked] as ReviewEntry)));
+const lists = computed(() =>
+  [
+    { heading: "Sub-sections", indexes: links.sections },
+    { heading: "Listed in this section", indexes: links.listed },
+  ].filter((list) => list.indexes.length),
+);
 
 const FIRST_CONTROL = "form :is(input, select, textarea, [data-add])";
 
@@ -94,6 +120,19 @@ defineExpose({
         {{ entryTitle(entry) }}
       </h2>
       <EntryMeta :entry="entry" />
+      <p
+        v-if="links.parent !== null"
+        class="crumb"
+      >
+        Part of
+        <button
+          type="button"
+          class="link"
+          @click="emit('go', links.parent)"
+        >
+          {{ titleAt(links.parent) }}
+        </button>
+      </p>
     </header>
 
     <ProblemNote v-if="problem">
@@ -299,6 +338,62 @@ defineExpose({
           </dd>
         </template>
       </dl>
+      <template v-if="!fields">
+        <section
+          v-if="links.linked !== null"
+          class="related"
+        >
+          <h3>Its text in the book</h3>
+          <p class="crumb">
+            From
+            <button
+              type="button"
+              class="link"
+              @click="emit('go', links.linked)"
+            >
+              {{ titleAt(links.linked) }}
+            </button>
+          </p>
+          <p
+            v-for="(text, at) in explanation"
+            :key="at"
+            class="rule-text"
+          >
+            {{ text }}
+          </p>
+        </section>
+        <section
+          v-for="list in lists"
+          :key="list.heading"
+          class="related"
+        >
+          <h3>{{ list.heading }}</h3>
+          <ul>
+            <li
+              v-for="index in list.indexes"
+              :key="index"
+            >
+              <button
+                type="button"
+                class="related-row"
+                @click="emit('go', index)"
+              >
+                <b>{{ titleAt(index) }}</b>
+                <EntryMeta :entry="entries[index] as ReviewEntry" />
+              </button>
+            </li>
+          </ul>
+        </section>
+        <button
+          v-if="lists.length && openHere"
+          type="button"
+          class="btn line"
+          :disabled="busy"
+          @click="emit('acceptSection')"
+        >
+          Accept the {{ openHere }} open in this section
+        </button>
+      </template>
     </template>
   </article>
 </template>
@@ -333,6 +428,35 @@ defineExpose({
 }
 .values {
   margin: 0;
+}
+.crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+.related {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.related .rule-text {
+  max-width: 70ch;
+  white-space: pre-line;
+}
+.related-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 3.75rem;
+  padding: var(--space-2) 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
 }
 .values dt {
   color: var(--soot);

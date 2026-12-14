@@ -1,62 +1,85 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import type { Lobby } from "@hireling/shared";
+import { computed, onMounted, ref } from "vue";
 import AppScreen from "../../components/AppScreen.vue";
+import ChoiceLink from "../../components/ChoiceLink.vue";
 import { tableApi } from "../api";
 
-const seat = ref<"sheet" | "gm" | null>(null);
-/** This phone belongs to a campaign but has not chosen who it is yet. */
-const unseated = ref(false);
+const lobby = ref<Lobby | null>(null);
+/** No network, but this phone holds a copy of a sheet. */
+const cached = ref(false);
+/** A server without a single rulebook has nothing to join or start yet. */
+const empty = ref(false);
 
 onMounted(async () => {
-  const lobby = await tableApi.lobby().catch(() => null);
-  if (lobby) {
-    seat.value = lobby.mine ? (lobby.characters.some((c) => c.mine) ? "sheet" : "gm") : null;
-    unseated.value = !lobby.mine;
-  } else if (localStorage.getItem("hireling.cache")) {
-    // No network: the copy on this phone can still be read.
-    seat.value = "sheet";
-  }
+  const [found, systems] = await Promise.all([
+    tableApi.lobby().catch(() => null),
+    tableApi.systems().catch(() => null),
+  ]);
+  lobby.value = found;
+  cached.value = !found && systems === null && Boolean(localStorage.getItem("hireling.cache"));
+  empty.value = !found && systems?.length === 0;
+});
+
+const resume = computed(() => {
+  const table = lobby.value;
+  if (cached.value) return { to: "/play", label: "Open your sheet", hint: "The copy kept on this phone" };
+  if (!table) return null;
+  const campaign = table.campaign.name;
+  if (!table.mine) return { to: "/claim", label: "Continue: choose your seat", hint: campaign };
+  const character = table.characters.find((item) => item.mine);
+  return character
+    ? { to: "/play", label: "Continue", hint: `${character.name} in ${campaign}` }
+    : { to: "/gm", label: "Continue", hint: `Run ${campaign}` };
 });
 </script>
 
 <template>
-  <AppScreen title="Hireling">
+  <AppScreen
+    title="Hireling"
+    :subtitle="empty ? 'Nothing is set up yet' : 'Your table companion'"
+  >
     <div class="start">
-      <p>Hireling keeps track, reminds and looks things up at your table. The dice stay in your hands.</p>
-      <RouterLink
-        v-if="seat"
-        class="btn primary"
-        :to="seat === 'gm' ? '/gm' : '/play'"
-      >
-        {{ seat === "gm" ? "Back to the table" : "Open your sheet" }}
-      </RouterLink>
-      <RouterLink
-        v-if="unseated"
-        class="btn primary"
-        to="/claim"
-      >
-        Continue: choose your seat
-      </RouterLink>
-      <RouterLink
-        class="btn"
-        :class="seat || unseated ? 'line' : 'primary'"
-        to="/join"
-      >
-        Join a table
-      </RouterLink>
-      <RouterLink
-        class="btn line"
-        to="/campaigns/new"
-      >
-        Start a campaign
-      </RouterLink>
-      <RouterLink
-        class="link"
-        to="/admin"
-      >
-        Instance admin
-      </RouterLink>
+      <template v-if="empty">
+        <p>No rulebook and no campaign yet. The person who runs this server does the setup once.</p>
+        <ChoiceLink
+          to="/admin"
+          label="Set up this server"
+          hint="Admin: upload a rulebook, then start playing"
+          next
+        />
+        <ChoiceLink
+          to="/join"
+          label="Join a table"
+          hint="Works once a campaign exists"
+        />
+      </template>
+      <template v-else>
+        <p>Hireling keeps track, reminds and looks things up at your table. The dice stay in your hands.</p>
+        <ChoiceLink
+          v-if="resume"
+          v-bind="resume"
+          next
+        />
+        <ChoiceLink
+          to="/join"
+          label="Join a table"
+          hint="Someone gave you a room code or QR"
+        />
+        <ChoiceLink
+          to="/campaigns/new"
+          label="Start a campaign"
+          hint="New game, alone or with others. Needs an invite code"
+        />
+        <ChoiceLink
+          to="/admin"
+          label="Admin"
+          hint="Whoever runs this server: rulebook and invite codes"
+        />
+        <p class="sub">
+          First time on a new server? Choose Admin. It lists what to do in order.
+        </p>
+      </template>
     </div>
   </AppScreen>
 </template>

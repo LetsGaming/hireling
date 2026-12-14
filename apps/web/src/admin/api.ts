@@ -43,6 +43,16 @@ export interface Campaign {
   roomCode: string;
 }
 
+export interface CampaignDetail {
+  name: string;
+  roomCode: string;
+  /** The rulebook's name. */
+  system: string;
+  version: number;
+  latest: number;
+  seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean }[];
+}
+
 /** What may be shown of read sheets: the server keeps everything else. */
 export interface SheetImport {
   id: string;
@@ -134,6 +144,7 @@ function send<T>(path: string, form: FormData, signal: AbortSignal, progress: (s
 }
 
 const job = (id: string) => `/api/admin/imports/${encodeURIComponent(id)}`;
+const campaign = (id: string) => `/api/admin/campaigns/${encodeURIComponent(id)}`;
 const entry = (id: string, { list, id: entryId }: Pick<ReviewEntry, "list" | "id">) =>
   `${job(id)}/entries/${list}/${encodeURIComponent(entryId)}`;
 
@@ -151,12 +162,20 @@ export const adminApi = {
     return send<{ id: string }>("/api/admin/imports", form, signal, progress);
   },
   campaigns: () => request<Campaign[]>("GET", "/api/admin/campaigns"),
+  campaign: (id: string) => request<CampaignDetail>("GET", campaign(id)),
+  updateCampaign: (id: string) => request("POST", `${campaign(id)}/update`),
+  resetPin: (id: string, character: string) => request("POST", `${campaign(id)}/pin-reset`, { json: { character } }),
+  removeCampaign: (id: string) => request("DELETE", campaign(id)),
+  async campaignDetails(): Promise<(CampaignDetail & { id: string })[]> {
+    const list = await adminApi.campaigns();
+    return Promise.all(list.map(async ({ id }) => ({ ...(await adminApi.campaign(id)), id })));
+  },
   sheetProfiles: () => request<Profile[]>("GET", "/api/admin/sheet-profiles"),
-  readSheets(campaign: string, profile: string, file: File, signal: AbortSignal) {
+  readSheets(campaignId: string, profile: string, file: File, signal: AbortSignal) {
     const form = new FormData();
     form.append("profile", profile);
     form.append("file", file);
-    const path = `/api/admin/campaigns/${encodeURIComponent(campaign)}/characters/import`;
+    const path = `/api/admin/campaigns/${encodeURIComponent(campaignId)}/characters/import`;
     return send<SheetImport>(path, form, signal, () => undefined);
   },
   commitSheets: (id: string, choices: SheetChoice[], skip: number[]) =>

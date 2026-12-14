@@ -106,12 +106,6 @@ async function commit() {
     subtitle="Only names are shown here. What is on a sheet stays with its player."
     sign-out
   >
-    <RouterLink
-      class="link"
-      to="/admin/import"
-    >
-      Back to rulebooks
-    </RouterLink>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
       <button
@@ -137,9 +131,18 @@ async function commit() {
     >
       Reading the campaigns.
     </p>
-    <p v-else-if="campaigns && !campaigns.length">
-      There is no campaign yet. Start one, then import its sheets.
-    </p>
+    <div
+      v-else-if="campaigns && !campaigns.length"
+      class="form"
+    >
+      <p>There is no campaign yet. Start one, then import its sheets.</p>
+      <RouterLink
+        class="btn primary"
+        to="/campaigns/new?from=admin"
+      >
+        Start a campaign
+      </RouterLink>
+    </div>
     <p v-else-if="campaigns && !profiles.length">
       The importer has no sheet layout. Add one to the importer, then reload this page.
     </p>

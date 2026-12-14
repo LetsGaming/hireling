@@ -82,6 +82,10 @@ export function distinctTitle(entries: ReviewEntry[], index: number): string {
 /** The problems in plain words, and the indexes of the entries they name. */
 export function explainProblems(problems: SeedProblem[], entries: ReviewEntry[]) {
   const named = new Set<number>();
+  /** Entries that accepted ones need and that can be accepted to satisfy them. */
+  const needed = new Set<number>();
+  /** Something the reviewer may not be told about is in the way. */
+  let hidden = false;
   const readable = (lists: ListName[], id: string) =>
     entries.findIndex((entry) => lists.includes(entry.list) && entry.id === id && entry.body);
   const name = (index: number, fallback: string) => {
@@ -90,7 +94,10 @@ export function explainProblems(problems: SeedProblem[], entries: ReviewEntry[])
     return distinctTitle(entries, index);
   };
   const lines = problems.map((problem) => {
-    if (problem.code === "gm") return "A GM-only entry does not fit with the accepted entries.";
+    if (problem.code === "gm") {
+      hidden = true;
+      return "A GM-only entry does not fit with the accepted entries.";
+    }
     if (problem.code === "system") return "The draft's own description is not filled in correctly.";
     const subject = name(readable([problem.list], problem.id), "An entry");
     switch (problem.code) {
@@ -105,20 +112,30 @@ export function explainProblems(problems: SeedProblem[], entries: ReviewEntry[])
       case "cost-without-action":
         return `${subject} has a cost on a trigger that only informs. Edit its triggers.`;
       case "missing-outcome": {
-        const test = name(readable(["testCategories"], problem.targetId), problem.targetId);
+        const test = name(readable(["testCategories"], problem.targetId), "a test");
         return `${subject} reacts to "${problem.outcome}" of ${test}, which has no such result. Edit one of them.`;
       }
       case "unknown-reference": {
         const { targetId, targetLists = [] } = problem;
-        if (targetId === undefined) return `${subject} refers to an entry that is not accepted. Edit or skip it.`;
+        if (targetId === undefined) {
+          hidden = true;
+          return `${subject} refers to an entry that is not accepted. Edit or skip it.`;
+        }
         const target = readable(targetLists, targetId);
-        if (target < 0) return `${subject} refers to "${targetId}", which is not in the draft. Edit or skip it.`;
-        const needed = name(target, targetId);
-        return `${subject} needs ${needed}, which is not accepted. Accept ${needed}, or edit ${subject}.`;
+        if (target < 0) return `${subject} refers to something that was not read from the book. Edit or skip it.`;
+        if (entries[target]?.status !== "accepted") needed.add(target);
+        const wanted = name(target, targetId);
+        return `${subject} needs ${wanted}, which is not accepted. Accept ${wanted}, or edit ${subject}.`;
       }
     }
   });
-  return { lines, named: [...named].sort((a, b) => a - b), hasGm: problems.some((p) => p.code === "gm") };
+  return {
+    lines,
+    named: [...named].sort((a, b) => a - b),
+    needed: [...needed].sort((a, b) => a - b),
+    hidden,
+    hasGm: problems.some((p) => p.code === "gm"),
+  };
 }
 
 export type FieldKind = "text" | "long" | "number" | "boolean" | "rows" | "json" | "audience";

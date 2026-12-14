@@ -10,23 +10,44 @@ export interface Scenario {
   stuck?: boolean;
   /** The server does not answer. */
   down?: boolean;
+  /** Saving the book works. */
+  saves?: boolean;
+  /** Nothing is uploaded or started yet. */
+  fresh?: boolean;
 }
 
 const FILE_NAME = "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf";
 
 const LONG = "A very long name that an importer can produce from a heading that runs over two lines";
 
+const CAMPAIGN = {
+  name: LONG,
+  roomCode: "ABC234",
+  system: "Synthetic system with a long name",
+  version: 1,
+  latest: 2,
+  seats: [
+    { kind: "gm", character: null, player: "Gwen", pin: false },
+    { kind: "player", character: "wren", player: LONG, pin: true },
+    { kind: "player", character: "osk", player: "Mira", pin: false },
+  ],
+};
+
+/** With one section inside another and a skill listed under it. */
 function entries() {
-  return reviewEntries().map((entry) =>
-    entry.id === "frightened" && entry.list === "ruleEntries"
-      ? { ...entry, body: { ...entry.body, title: LONG, sourceAnchorIdentifier: "x".repeat(80) } }
-      : entry,
-  );
+  return reviewEntries().map((entry) => {
+    if (entry.id === "frightened" && entry.list === "ruleEntries") {
+      return { ...entry, body: { ...entry.body, title: LONG, sourceAnchorIdentifier: "x".repeat(80) } };
+    }
+    if (entry.id === "saving-throw-rule") return { ...entry, body: { ...entry.body, parent: "frightened" } };
+    if (entry.id === "climb") return { ...entry, body: { ...entry.body, ruleEntry: "frightened" } };
+    return entry;
+  });
 }
 
 /** Answers the API as the server would, so the real app can be laid out without one. */
 export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
-  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false } = scenario;
+  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false } = scenario;
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/admin/", "");
@@ -36,11 +57,15 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
       return route.fulfill({ status: 429, json: { error: "Sign-in failed." }, headers: { "retry-after": "900" } });
     }
     if (path === "setup") return reply({ error: "The setup code is wrong or already used." }, 403);
-    if (path === "campaigns") return reply([{ id: "c1", name: LONG, roomCode: "ABC234" }]);
+    if (path === "/api/systems") return reply(fresh ? [] : [{ id: "synthetic", name: CAMPAIGN.system }]);
+    if (path === "campaigns") return reply(fresh ? [] : [{ id: "c1", name: LONG, roomCode: "ABC234" }]);
+    if (path === "campaigns/c1") return reply(CAMPAIGN);
+    if (path === "invites") return reply({ invite: "K7M2Q9XDAB" });
     if (path === "sheet-profiles") return reply([{ id: "synthetic", name: "Synthetic sheet" }]);
     if (path === "campaigns/c1/characters/import") return reply(sheetImport);
     if (path === "imports") {
       if (route.request().method() === "POST") return stuck ? undefined : reply({ id: "j1" }, 202);
+      if (fresh) return reply([]);
       return reply([
         { id: "j1", profile: "synthetic", status: job, createdAt: "2026-12-12T10:00:00Z", fileName: FILE_NAME },
         { id: "j0", profile: "synthetic", status: "failed", createdAt: "2026-12-01T10:00:00Z", fileName: null },
@@ -68,6 +93,7 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     }
     if (path === "imports/j1/entries") return reply(entries());
     if (path === "imports/j1/seed") {
+      if (saves) return reply({ systemId: "synthetic", version: 2 });
       return reply(
         {
           error: "The accepted entries do not fit together.",

@@ -18,7 +18,7 @@ async function retry() {
   result.value = "Checking.";
   try {
     await adminApi.state();
-    await router.replace(safeNext(route.query["next"]) ?? { name: "import" });
+    await router.replace(safeNext(route.query["next"]) ?? { name: "admin" });
   } catch {
     // Said below, with the time.
   }
@@ -31,7 +31,10 @@ async function retry() {
 </script>
 
 <template>
-  <AdminScreen title="Instance admin">
+  <AdminScreen
+    title="Instance admin"
+    :back="null"
+  >
     <ProblemNote>
       <p>The server does not answer. Check that the instance is running.</p>
       <button

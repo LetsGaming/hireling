@@ -60,7 +60,7 @@ async function submit() {
   busy.value = true;
   try {
     await adminApi.signIn(password.value);
-    await router.push(safeNext(route.query["next"]) ?? { name: "import" });
+    await router.push(safeNext(route.query["next"]) ?? { name: "admin" });
   } catch (error) {
     locked.value = error instanceof ApiError && error.status === 429;
     problem.value = words(error);
@@ -73,7 +73,10 @@ async function submit() {
 </script>
 
 <template>
-  <AdminScreen title="Admin sign-in">
+  <AdminScreen
+    title="Admin sign-in"
+    :back="null"
+  >
     <form
       class="form"
       novalidate

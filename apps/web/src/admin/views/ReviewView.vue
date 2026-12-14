@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, onUnmounted, provide, reactive, ref, use
 import { onBeforeRouteLeave, onBeforeRouteUpdate, RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
+import ChoiceLink from "../../components/ChoiceLink.vue";
+import { tableApi } from "../../table/api";
 import { TARGETS } from "../shapes";
 import { adminApi, ApiError } from "../api";
 import {
@@ -21,6 +23,8 @@ import EntryDetail from "../EntryDetail.vue";
 import EntryMeta from "../EntryMeta.vue";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
+import { linksOf, search, tally, topSections, within } from "../links";
+import SectionStatus from "../SectionStatus.vue";
 import ProblemNote from "../ProblemNote.vue";
 
 /** A whole book has too many entries to draw at once on a phone. */
@@ -33,6 +37,8 @@ const explain = useExplain();
 
 const entries = ref<ReviewEntry[] | null>(null);
 const playerEdition = ref(false);
+const fileName = ref<string | null>(null);
+const words = ref("");
 /** The one GM-only entry the reviewer opened. It is dropped as soon as another entry is chosen. */
 const revealed = ref<ReviewEntry | null>(null);
 const filters = reactive<Filters>({ list: "", confidence: "", status: "" });
@@ -41,9 +47,10 @@ const busy = ref(false);
 const problem = ref("");
 const entryProblem = ref("");
 const notice = ref("");
-const asking = ref<"bulk" | "seed" | null>(null);
+const asking = ref<"bulk" | "finish" | null>(null);
 const refusal = ref<({ message: string } & ReturnType<typeof explainProblems>) | null>(null);
-const seeded = ref<{ systemId: string; version: number } | null>(null);
+/** Set once the accepted entries are saved as the rulebook. */
+const saved = ref<{ name: string; behind: { id: string; name: string; taken: boolean }[] } | null>(null);
 const pane = ref<HTMLElement>();
 const detail = useTemplateRef("detail");
 /** Answers the navigation that waits while the reviewer decides about unsaved changes. */
@@ -62,8 +69,30 @@ const current = computed(() => {
     ? { ...entry, body: revealed.value.body, reason: revealed.value.reason, page: revealed.value.page }
     : entry;
 });
+const searching = computed(() => words.value.trim() !== "");
+const hits = computed(() => new Map(search(entries.value ?? [], words.value).map((hit) => [hit.index, hit.snippet])));
 const listed = computed(() =>
-  (entries.value ?? []).flatMap((entry, index) => (matches(entry, filters) ? [index] : [])),
+  (entries.value ?? []).flatMap((entry, index) =>
+    matches(entry, filters) && (!searching.value || hits.value.has(index)) ? [index] : [],
+  ),
+);
+const sections = computed(() =>
+  topSections(entries.value ?? []).map((index) => ({
+    index,
+    title: distinctTitle(entries.value ?? [], index),
+    counts: tally(entries.value ?? [], within(entries.value ?? [], index)),
+  })),
+);
+const gmEntries = computed(() =>
+  (entries.value ?? []).flatMap((entry, index) => (entry.audience === "gm" ? [index] : [])),
+);
+const links = computed(() =>
+  current.value ? linksOf(entries.value ?? [], current.value) : { parent: null, linked: null, sections: [], listed: [] },
+);
+const openBelow = computed(() =>
+  selected.value === null || current.value?.list !== "ruleEntries"
+    ? []
+    : within(entries.value ?? [], selected.value).filter((index) => entries.value?.[index]?.status === "pending"),
 );
 const page = computed(() => listed.value.slice(0, limit.value));
 const rows = computed(() =>
@@ -85,15 +114,15 @@ const gmPending = computed(() => gmAmong((entries.value ?? []).filter((e) => e.s
 /** What finishing now would leave out, by kind. GM entries are only counted as a whole. */
 const leftOut = computed(() => {
   const open = (entries.value ?? []).filter((e) => e.status === "pending" && e.audience !== "gm");
-  return Object.entries(LISTS).flatMap(([name, words]) => {
+  return Object.entries(LISTS).flatMap(([name, [one, many]]) => {
     const count = open.filter((e) => e.list === name).length;
-    return count ? [{ name, text: plural(count, words[0].toLowerCase(), words[1].toLowerCase()) }] : [];
+    return count ? [{ name, text: plural(count, one.toLowerCase(), many.toLowerCase()) }] : [];
   });
 });
 const previous = computed(() => listed.value.findLast((i) => selected.value !== null && i < selected.value));
 const following = computed(() => listed.value.find((i) => selected.value !== null && i > selected.value));
 
-watch(filters, () => (limit.value = CHUNK));
+watch([filters, words], () => (limit.value = CHUNK));
 watch(selected, () => {
   revealed.value = null;
   entryProblem.value = "";
@@ -106,6 +135,7 @@ async function load() {
     if (job.status !== "done") await router.replace({ name: "progress", params: { id } });
     else {
       playerEdition.value = job.playerEdition;
+      fileName.value = job.fileName;
       entries.value = await adminApi.entries(id);
     }
   } catch (error) {
@@ -113,11 +143,12 @@ async function load() {
   }
 }
 
-async function select(index: number | null) {
+/** `step` adds a history step, so that Back returns from a section to where it was opened. */
+async function select(index: number | null, step = false) {
   const from = selected.value;
   const query = index === null ? {} : { entry: String(index) };
   // Opening from the list adds a history step, so the phone's back button returns to the list.
-  const failure = await router[from === null ? "push" : "replace"]({ query });
+  const failure = await router[from === null || step ? "push" : "replace"]({ query });
   if (failure) return;
   if (index !== null) await focusOn("h2", pane.value);
   else await focusOn(`[data-entry="${from}"]`);
@@ -211,7 +242,6 @@ async function setStatus(status: ReviewStatus) {
   const saved = await act(async () => {
     await adminApi.setStatus(id, entry, status);
     entry.status = status;
-    seeded.value = null;
   });
   if (!saved || selected.value !== index) return;
   if (next !== undefined) await select(next);
@@ -235,11 +265,11 @@ async function save(body: Record<string, unknown>): Promise<boolean> {
       reason: gm ? null : reason,
     });
     if (gm) revealed.value = { ...entry, body, page: at, reason };
-    seeded.value = null;
   });
 }
 
 async function finishing(work: () => Promise<void>) {
+  if (!(await mayLeave())) return;
   busy.value = true;
   asking.value = null;
   problem.value = "";
@@ -257,7 +287,7 @@ async function finishing(work: () => Promise<void>) {
   await focusOn(refusal.value ? ".refusal" : problem.value ? ".page-problem" : ".notice");
 }
 
-async function ask(value: "bulk" | "seed" | null) {
+async function ask(value: "bulk" | "finish" | null) {
   const was = asking.value;
   asking.value = value;
   await focusOn(value ? ".toolbar [data-safe]" : `[data-ask="${was}"]`);
@@ -270,11 +300,67 @@ const acceptSure = () =>
     notice.value = `${plural(accepted, "entry", "entries")} accepted.`;
   });
 
-const seedWithRest = () =>
+async function saveBook() {
+  const { systemId } = await adminApi.seed(id);
+  // The book is saved by now; what comes next is only offered where it can be read.
+  const [systems, campaigns] = await Promise.all([
+    tableApi.systems().catch(() => []),
+    adminApi.campaignDetails().catch(() => []),
+  ]);
+  const name = systems.find((system) => system.id === systemId)?.name ?? "The rulebook";
+  saved.value = {
+    name,
+    behind: campaigns
+      .filter((campaign) => campaign.system === name && campaign.version < campaign.latest)
+      .map((campaign) => ({ id: campaign.id, name: campaign.name, taken: false })),
+  };
+}
+
+async function acceptOpen() {
+  if (leftOut.value.length) await adminApi.acceptRest(id);
+  // Takes the GM's entries in without reading any of them.
+  if (gmPending.value) await adminApi.acceptGmUnseen(id);
+  await reload();
+}
+
+const finishWithout = () => finishing(saveBook);
+const finishWithAll = () =>
   finishing(async () => {
-    await adminApi.acceptRest(id);
-    await reload();
-    seeded.value = await adminApi.seed(id);
+    await acceptOpen();
+    await saveBook();
+  });
+const finish = () => (counts.value.pending ? ask("finish") : finishWithout());
+
+const retryLabel = computed(() => {
+  const count = refusal.value?.needed.length ?? 0;
+  if (count) return `Accept the ${plural(count, "needed entry", "needed entries")} and try again`;
+  return refusal.value?.hidden && counts.value.pending ? "Accept what is still open and try again" : "";
+});
+
+function retry() {
+  const { needed = [], hidden = false } = refusal.value ?? {};
+  return finishing(async () => {
+    if (needed.length) {
+      for (const index of needed) {
+        const entry = entries.value?.[index];
+        if (entry) await adminApi.setStatus(id, entry, "accepted");
+      }
+      if (hidden && gmPending.value) await adminApi.acceptGmUnseen(id);
+      await reload();
+    } else await acceptOpen();
+    await saveBook();
+  });
+}
+
+const acceptSection = () =>
+  act(async () => {
+    for (const index of openBelow.value) {
+      const entry = entries.value?.[index];
+      if (!entry) continue;
+      await adminApi.setStatus(id, entry, "accepted");
+      entry.status = "accepted";
+    }
+    await focusOn("h2", pane.value);
   });
 
 async function acceptUnopened() {
@@ -282,17 +368,28 @@ async function acceptUnopened() {
     const { accepted } = await adminApi.acceptGmUnseen(id);
     await reload();
     notice.value = `${plural(accepted, "GM-only entry", "GM-only entries")} accepted unopened.`;
-    seeded.value = null;
   });
   if (notice.value) await select(null);
 }
 
-const seed = () =>
-  finishing(async () => {
-    seeded.value = await adminApi.seed(id);
-  });
+async function take(campaign: { id: string; taken: boolean }) {
+  busy.value = true;
+  problem.value = "";
+  try {
+    await adminApi.updateCampaign(campaign.id);
+    campaign.taken = true;
+  } catch (error) {
+    problem.value = explain(error);
+  } finally {
+    busy.value = false;
+  }
+  await focusOn(problem.value ? ".page-problem" : ".notice");
+}
 
-const finish = () => (counts.value.pending ? ask("seed") : seed());
+async function reopen() {
+  saved.value = null;
+  await select(null);
+}
 
 const namedEntries = computed(() =>
   (refusal.value?.named ?? []).map((index) => ({ index, name: distinctTitle(entries.value ?? [], index) })),
@@ -326,7 +423,8 @@ onMounted(load);
 
 <template>
   <AdminScreen
-    title="Review the draft"
+    :title="saved ? 'Rulebook saved' : 'Review the book'"
+    :subtitle="fileName ?? undefined"
     wide
     sign-out
     :before-sign-out="mayLeave"
@@ -348,7 +446,63 @@ onMounted(load);
     <p v-if="!entries && !problem">
       Reading the draft.
     </p>
-    <template v-if="entries">
+    <template v-if="entries && saved">
+      <p>
+        {{ saved.name }} is saved with {{ plural(counts.accepted, "entry", "entries") }}.
+        <template v-if="counts.pending + counts.skipped">
+          {{ counts.pending + counts.skipped }} were left out.
+        </template>
+        New campaigns use it. A campaign that already runs takes it only when you say so.
+      </p>
+      <p
+        class="notice"
+        role="status"
+        tabindex="-1"
+      >
+        <template v-if="saved.behind.some((campaign) => campaign.taken)">
+          <AppIcon name="ok" /> Now on the new version:
+          {{ saved.behind.filter((c) => c.taken).map((c) => c.name).join(", ") }}.
+        </template>
+      </p>
+      <h2>What next</h2>
+      <div class="next">
+        <button
+          v-for="campaign in saved.behind.filter((c) => !c.taken)"
+          :key="campaign.id"
+          type="button"
+          class="btn primary"
+          :disabled="busy"
+          @click="take(campaign)"
+        >
+          Take the new version in {{ campaign.name }}
+        </button>
+        <ChoiceLink
+          to="/campaigns/new?from=admin"
+          label="Start a campaign"
+          hint="Play yourself, alone or with others"
+          :next="!saved.behind.length"
+        />
+        <ChoiceLink
+          :to="{ name: 'invite' }"
+          label="Give someone an invite code"
+          hint="They start their own campaign"
+        />
+        <RouterLink
+          class="btn line"
+          :to="{ name: 'admin' }"
+        >
+          Back to the checklist
+        </RouterLink>
+        <button
+          type="button"
+          class="link"
+          @click="reopen"
+        >
+          Open the review again
+        </button>
+      </div>
+    </template>
+    <template v-else-if="entries">
       <section
         class="toolbar"
         :class="{ 'has-selection': selected !== null }"
@@ -383,12 +537,12 @@ onMounted(load);
           </button>
           <button
             type="button"
-            class="btn line"
+            class="btn primary"
             :disabled="busy"
-            data-ask="seed"
+            data-ask="finish"
             @click="finish"
           >
-            Finish and seed
+            Finish
           </button>
         </div>
         <div
@@ -401,41 +555,50 @@ onMounted(load);
               {{ gmAmong(sure) }} of them are GM only and stay unopened.
             </template>
           </p>
-          <p v-else>
-            {{ plural(counts.pending, "pending entry", "pending entries") }} will be left out.
-            <template v-if="gmPending">
-              {{ gmPending }} of them are GM only.
-            </template>
-          </p>
-          <ul
-            v-if="asking === 'seed' && leftOut.length"
-            class="left-out"
-          >
-            <li
-              v-for="item in leftOut"
-              :key="item.name"
-            >
-              {{ item.text }}
-            </li>
-          </ul>
+          <template v-else>
+            <p>
+              {{ plural(counts.accepted, "entry", "entries") }} will be used at the table.
+              {{ counts.pending }} {{ counts.pending === 1 ? "is" : "are" }} still open:
+            </p>
+            <ul class="left-out">
+              <li
+                v-for="item in leftOut"
+                :key="item.name"
+              >
+                {{ item.text }}
+              </li>
+              <li v-if="gmPending">
+                {{ plural(gmPending, "GM-only entry", "GM-only entries") }}, accepted without opening
+              </li>
+            </ul>
+          </template>
           <div class="actions">
+            <template v-if="asking === 'finish'">
+              <button
+                type="button"
+                class="btn primary"
+                :disabled="busy"
+                @click="finishWithAll"
+              >
+                Accept these {{ counts.pending }} and finish
+              </button>
+              <button
+                type="button"
+                class="btn line"
+                :disabled="busy"
+                @click="finishWithout"
+              >
+                Finish without them
+              </button>
+            </template>
             <button
-              v-if="asking === 'seed' && leftOut.length"
+              v-else
               type="button"
               class="btn primary"
               :disabled="busy"
-              @click="seedWithRest"
+              @click="acceptSure"
             >
-              Accept these and seed
-            </button>
-            <button
-              type="button"
-              class="btn"
-              :class="asking === 'seed' && leftOut.length ? 'line' : 'primary'"
-              :disabled="busy"
-              @click="asking === 'bulk' ? acceptSure() : seed()"
-            >
-              {{ asking === "bulk" ? `Yes, accept ${sure.length}` : "Yes, seed now" }}
+              Yes, accept {{ sure.length }}
             </button>
             <button
               type="button"
@@ -454,16 +617,7 @@ onMounted(load);
         role="status"
         tabindex="-1"
       >
-        <template v-if="seeded">
-          <AppIcon name="ok" /> Saved {{ seeded.systemId }}, version {{ seeded.version }}.
-          <RouterLink
-            class="link"
-            :to="{ name: 'import' }"
-          >
-            Import another book
-          </RouterLink>
-        </template>
-        <template v-else-if="notice">
+        <template v-if="notice">
           <AppIcon name="ok" /> {{ notice }}
         </template>
       </p>
@@ -483,6 +637,15 @@ onMounted(load);
         <p v-if="refusal.hasGm">
           Accept the skipped entries again, or ask the GM to finish the review.
         </p>
+        <button
+          v-if="retryLabel"
+          type="button"
+          class="btn primary"
+          :disabled="busy"
+          @click="retry"
+        >
+          {{ retryLabel }}
+        </button>
         <div class="actions">
           <button
             v-if="refusal.hasGm"
@@ -512,16 +675,56 @@ onMounted(load);
           class="review-list"
           aria-label="Entries"
         >
+          <label class="field">
+            Search what was read
+            <input
+              v-model="words"
+              type="search"
+              name="search"
+              autocomplete="off"
+            >
+          </label>
+          <template v-if="!searching && sections.length">
+            <h2>Sections of the book</h2>
+            <ul class="entry-list">
+              <li
+                v-for="section in sections"
+                :key="section.index"
+              >
+                <button
+                  type="button"
+                  class="section-row"
+                  :data-section="section.index"
+                  :aria-current="section.index === selected ? 'true' : undefined"
+                  @click="select(section.index)"
+                >
+                  <span class="entry-title">{{ section.title }}</span>
+                  <SectionStatus :counts="section.counts" />
+                </button>
+              </li>
+              <li v-if="gmEntries.length">
+                <button
+                  type="button"
+                  class="section-row"
+                  @click="select(gmEntries[0] ?? null)"
+                >
+                  <span class="entry-title">For the GM</span>
+                  <SectionStatus :counts="tally(entries, gmEntries)" />
+                </button>
+              </li>
+            </ul>
+            <h2>All entries</h2>
+          </template>
           <div class="filters">
             <label class="field">
               Kind of entry
               <select v-model="filters.list">
                 <option value="">All kinds</option>
                 <option
-                  v-for="[name, words] in kinds"
+                  v-for="[name, names] in kinds"
                   :key="name"
                   :value="name"
-                >{{ words[1] }}</option>
+                >{{ names[1] }}</option>
               </select>
             </label>
             <label class="field">
@@ -544,7 +747,7 @@ onMounted(load);
             </label>
           </div>
           <p class="sub">
-            {{ plural(listed.length, "entry", "entries") }}, doubtful first
+            {{ plural(listed.length, "entry", "entries") }}{{ searching ? " found" : ", doubtful first" }}
           </p>
           <ul class="entry-list">
             <li
@@ -560,6 +763,10 @@ onMounted(load);
               >
                 <span class="entry-title">{{ entryTitle(entry) }}</span>
                 <EntryMeta :entry="entry" />
+                <span
+                  v-if="searching && hits.get(index)"
+                  class="snippet"
+                >{{ hits.get(index) }}</span>
               </button>
             </li>
           </ul>
@@ -579,9 +786,14 @@ onMounted(load);
             v-if="!listed.length"
             class="actions"
           >
-            <p>{{ entries.length ? "No entry matches these filters." : "The draft has no entries." }}</p>
+            <p v-if="searching">
+              Nothing that was read matches. GM-only entries are not searched.
+            </p>
+            <p v-else>
+              {{ entries.length ? "No entry matches these filters." : "Nothing was read from this book." }}
+            </p>
             <button
-              v-if="entries.length"
+              v-if="entries.length && !searching"
               type="button"
               class="btn line"
               @click="clearFilters"
@@ -650,12 +862,17 @@ onMounted(load);
             :problem="entryProblem"
             :gm-pending="gmPending"
             :save="save"
+            :entries="entries"
+            :links="links"
+            :open-here="openBelow.length"
             @open="open"
             @accept-unopened="acceptUnopened"
             @leave="leaveForGm"
             @accept="setStatus('accepted')"
             @skip="setStatus('skipped')"
             @back="select(null)"
+            @go="(index) => select(index, true)"
+            @accept-section="acceptSection"
           />
           <p
             v-else
@@ -666,17 +883,6 @@ onMounted(load);
         </div>
       </div>
     </template>
-    <div class="actions">
-      <RouterLink
-        class="link"
-        :to="{ name: 'progress', params: { id } }"
-      >
-        <AppIcon
-          name="back"
-          :size="18"
-        />Back to the import
-      </RouterLink>
-    </div>
   </AdminScreen>
 </template>
 
@@ -731,7 +937,17 @@ onMounted(load);
 .entry-list li {
   border-bottom: 1px solid var(--rule);
 }
-.entry-row {
+.next,
+.confirm .left-out {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.snippet {
+  font-weight: 400;
+}
+.entry-row,
+.section-row {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -744,10 +960,12 @@ onMounted(load);
   border: 2px solid transparent;
   border-radius: var(--radius-control);
 }
-.entry-row:hover {
+.entry-row:hover,
+.section-row:hover {
   border-color: var(--rule-strong);
 }
-.entry-row[aria-current="true"] {
+.entry-row[aria-current="true"],
+.section-row[aria-current="true"] {
   background: var(--paper-raised);
   border-color: var(--ink);
 }
@@ -807,10 +1025,12 @@ onMounted(load);
   }
 }
 @media (forced-colors: active) {
-  .entry-row {
+  .entry-row,
+  .section-row {
     border-color: Canvas;
   }
-  .entry-row[aria-current="true"] {
+  .entry-row[aria-current="true"],
+  .section-row[aria-current="true"] {
     border-color: Highlight;
   }
 }

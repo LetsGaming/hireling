@@ -69,7 +69,7 @@ async function remove() {
         <template v-if="finished">
           All review work on this draft is lost.
         </template>
-        Seeded systems stay.
+        Saved rulebooks stay.
       </p>
       <label
         v-if="finished"

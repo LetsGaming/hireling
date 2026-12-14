@@ -12,6 +12,33 @@ const click = (page: Page, name: string | RegExp) => page.getByRole("button", { 
 const REVIEW = "/admin/imports/j1/review";
 
 export const VIEWS: Record<string, View> = {
+  "admin checklist on a new server": { url: "/admin", scenario: { fresh: true } },
+  "admin checklist": { url: "/admin" },
+  "invite code": {
+    url: "/admin/invite",
+    act: async (page) => {
+      await click(page, "Create invite code");
+      await expect(page.locator("[data-invite]")).toBeVisible();
+    },
+  },
+  "managing a campaign": { url: "/admin/campaigns/c1" },
+  "resetting a PIN": { url: "/admin/campaigns/c1", act: (page) => click(page, /Reset PIN/) },
+  "deleting a campaign": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete this campaign") },
+  "searching the review": {
+    url: REVIEW,
+    act: (page) => page.locator("input[type=search]").fill("saving"),
+  },
+  "a section of the book": { url: REVIEW, act: (page) => page.locator(".section-row").first().click() },
+  "finishing with entries open": { url: REVIEW, act: (page) => click(page, "Finish") },
+  "rulebook saved": {
+    url: REVIEW,
+    scenario: { saves: true },
+    act: async (page) => {
+      await click(page, "Finish");
+      await click(page, "Finish without them");
+      await expect(page.getByRole("heading", { name: "Rulebook saved" })).toBeVisible();
+    },
+  },
   "setup with a refused code": {
     url: "/admin/setup",
     scenario: { hasAdmin: false, signedIn: false },
@@ -76,8 +103,8 @@ export const VIEWS: Record<string, View> = {
   "review with seed errors": {
     url: REVIEW,
     act: async (page) => {
-      await click(page, "Finish and seed");
-      await click(page, "Yes, seed now");
+      await click(page, "Finish");
+      await click(page, "Finish without them");
       await expect(page.getByRole("alert")).toBeVisible();
     },
   },

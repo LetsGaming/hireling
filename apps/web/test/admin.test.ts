@@ -201,7 +201,7 @@ describe("setup", () => {
     expect(app.get("[role=alert]").text()).toContain("wrong or already used");
   });
 
-  test("creates the admin and goes on to the upload", async () => {
+  test("creates the admin and goes on to the checklist", async () => {
     let admin = false;
     const { app, router } = await open("/admin/setup", {
       "GET /api/admin/state": () => ({ body: { hasAdmin: admin, signedIn: admin } }),
@@ -213,7 +213,7 @@ describe("setup", () => {
     });
     await fill(app, " abc ", "long enough one", "long enough one");
     expect(json(sent("POST", "/api/admin/setup")[0])).toEqual({ code: "abc", password: "long enough one" });
-    expect(router.currentRoute.value.name).toBe("import");
+    expect(router.currentRoute.value.name).toBe("admin");
   });
 });
 
@@ -256,7 +256,7 @@ describe("sign-in", () => {
   test("goes back to the page that asked, and only to an admin page", async () => {
     for (const [next, name] of [
       ["/admin/imports/j1", "progress"],
-      ["//elsewhere.example", "import"],
+      ["//elsewhere.example", "admin"],
     ]) {
       let session = false;
       const { app, router } = await open(`/admin/sign-in?next=${next}`, {
@@ -390,13 +390,14 @@ describe("earlier imports", () => {
     expect(items(app)).toHaveLength(2);
     expect(items(app)[0]?.text()).toContain("Synthetic rules book");
     expect(items(app)[0]?.text()).toContain("Not finished");
-    expect(items(app)[1]?.text()).toContain("Draft ready");
-    expect(items(app)[1]?.get("a").attributes("href")).toBe("/admin/imports/j1");
+    expect(items(app)[1]?.text()).toContain("Ready to review");
+    expect(items(app)[1]?.get("a").text()).toContain("Review");
+    expect(items(app)[1]?.get("a").attributes("href")).toBe("/admin/imports/j1/review");
   });
 
   test("removes a finished draft only once its file name is typed", async () => {
     const { app } = await open("/admin/import", routes({ "DELETE /api/admin/imports/j1": {} }));
-    expect(items(app)[1]?.get("a").text()).toBe("rules.pdf");
+    expect(items(app)[1]?.get("b").text()).toBe("rules.pdf");
     await click(app, "Remove import");
     await click(app, "Keep it");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(0);
@@ -404,7 +405,7 @@ describe("earlier imports", () => {
     await flushPromises();
     expect(items(app)[1]?.text()).toContain('Remove "rules.pdf"?');
     expect(items(app)[1]?.text()).toContain("review work");
-    expect(items(app)[1]?.text()).toContain("Seeded systems stay");
+    expect(items(app)[1]?.text()).toContain("Saved rulebooks stay");
     expect(button(app, "Yes, remove it").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules");
     expect(button(app, "Yes, remove it").element.disabled).toBe(true);
@@ -452,11 +453,11 @@ describe("progress", () => {
     expect(rows[0]).toContain("Done");
     expect(rows[1]).toContain("Running");
     expect(rows[2]).toContain("Waiting");
-    expect(app.text()).not.toContain("Review the draft");
+    expect(app.text()).not.toContain("Next you check");
     finished = true;
     await vi.advanceTimersByTimeAsync(2000);
     await flushPromises();
-    expect(app.text()).toContain("Review the draft");
+    expect(app.text()).toContain("Next you check");
     const count = calls.length;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(calls).toHaveLength(count);
@@ -480,7 +481,7 @@ describe("progress", () => {
     expect(app.text()).toContain("The importer answered 503");
     up = true;
     await click(app, "Check again");
-    expect(app.text()).toContain("Review the draft");
+    expect(app.text()).toContain("Next you check");
   });
 
   test("says when there is no such import", async () => {
@@ -639,7 +640,7 @@ describe("review", () => {
   test("moves to the safe answer of a question and back", async () => {
     const { app } = await review("?entry=0");
     const focused = () => document.activeElement?.textContent?.trim();
-    for (const name of [/high-confidence/, "Finish and seed", "Accept unopened"]) {
+    for (const name of [/high-confidence/, "Finish", "Accept unopened"]) {
       await click(app, name);
       expect(focused()).toBe("Keep reviewing");
       await click(app, "Keep reviewing");
@@ -812,10 +813,10 @@ describe("review", () => {
         },
       },
     });
-    await click(app, "Finish and seed");
-    expect(app.text()).toContain(`${reviewEntries().length} pending entries will be left out`);
+    await click(app, "Finish");
+    expect(app.text()).toContain(`${reviewEntries().length} are still open`);
     expect(sent("POST", `${base}/seed`)).toHaveLength(0);
-    await click(app, "Yes, seed now");
+    await click(app, "Finish without them");
     const alert = app.get("[role=alert]");
     expect(document.activeElement).toBe(alert.element);
     expect(alert.findAll("li").map((li) => li.text())).toEqual([
@@ -823,33 +824,158 @@ describe("review", () => {
       "Saving Throw (test category) refers to an entry that is not accepted. Edit or skip it.",
       "A GM-only entry does not fit with the accepted entries.",
     ]);
-    expect(alert.findAll("button")).toHaveLength(4);
+    expect(alert.findAll("button")).toHaveLength(5);
     expect(alert.text()).toContain("Accept the skipped entries again, or ask the GM to finish the review.");
     await click(app, "Show Might");
     expect(detail(app).get("h2").text()).toBe("Might");
   });
 
-  test("says what was seeded", async () => {
-    const entries = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
-    const { app } = await review("", { [`POST ${base}/seed`]: { body: { systemId: "emberdeep", version: 3 } } }, entries);
-    await click(app, "Finish and seed");
-    expect(app.text()).toContain("version 3");
+  const book = (campaigns: unknown[] = []): Record<string, Handler> => ({
+    "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+    "GET /api/admin/campaigns": { body: campaigns },
   });
 
-  test("says which kinds finishing would leave out, and can take them", async () => {
-    let taken = false;
-    const { app } = await review("", {
-      [`POST ${base}/accept-rest`]: () => {
-        taken = true;
-        return { body: { accepted: 2 } };
+  test("says in plain words what was saved, and offers the next step", async () => {
+    const entries = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
+    const { app } = await review(
+      "",
+      { ...book(), [`POST ${base}/seed`]: { body: { systemId: "emberdeep", version: 3 } } },
+      entries,
+    );
+    await click(app, "Finish");
+    expect(app.get("h1").text()).toBe("Rulebook saved");
+    expect(app.text()).toContain(`Emberdeep is saved with ${entries.length} entries`);
+    expect(app.text()).not.toContain("emberdeep");
+    expect(app.text().toLowerCase()).not.toContain("seed");
+    expect(app.find('a[href="/campaigns/new?from=admin"]').exists()).toBe(true);
+    await click(app, "Open the review again");
+    expect(rows(app)).toHaveLength(entries.length);
+  });
+
+  test("offers a running campaign the new version", async () => {
+    const entries = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
+    const detail = { name: "The causeway", roomCode: "ABC234", system: "Emberdeep", version: 1, latest: 2, seats: [] };
+    const { app } = await review(
+      "",
+      {
+        ...book([{ id: "c1", name: "The causeway", roomCode: "ABC234" }]),
+        "GET /api/admin/campaigns/c1": { body: detail },
+        "POST /api/admin/campaigns/c1/update": { body: { version: 2 } },
+        [`POST ${base}/seed`]: { body: { systemId: "emberdeep", version: 2 } },
       },
+      entries,
+    );
+    await click(app, "Finish");
+    await click(app, "Take the new version in The causeway");
+    expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
+    expect(app.text()).toContain("Now on the new version: The causeway.");
+  });
+
+  test("accepts what is open, GM entries unopened, and finishes", async () => {
+    const { app } = await review("", {
+      ...book(),
+      [`POST ${base}/accept-rest`]: { body: { accepted: 2 } },
+      [`POST ${base}/accept-gm-unseen`]: { body: { accepted: 1 } },
       [`POST ${base}/seed`]: { body: { systemId: "emberdeep", version: 1 } },
     });
-    await click(app, "Finish and seed");
+    await click(app, "Finish");
     expect(app.findAll(".left-out li").length).toBeGreaterThan(0);
-    await click(app, "Accept these and seed");
-    expect(taken).toBe(true);
-    expect(app.text()).toContain("version 1");
+    expect(app.get(".left-out").text()).toContain("1 GM-only entry, accepted without opening");
+    await click(app, `Accept these ${reviewEntries().length} and finish`);
+    expect(sent("POST", `${base}/accept-rest`)).toHaveLength(1);
+    expect(sent("POST", `${base}/accept-gm-unseen`)).toHaveLength(1);
+    expect(app.get("h1").text()).toBe("Rulebook saved");
+    expect(calls.some((c) => c.search.includes("revealGm"))).toBe(false);
+  });
+
+  test("accepts the entries that accepted ones need, and tries again", async () => {
+    let tries = 0;
+    const entries = reviewEntries().map((e) => (e.id === "climb" ? { ...e, status: "accepted" as const } : e));
+    const { app } = await review(
+      "",
+      {
+        ...book(),
+        [`POST ${base}/entries/attributes/might/status`]: {},
+        [`POST ${base}/seed`]: () =>
+          tries++
+            ? { body: { systemId: "emberdeep", version: 1 } }
+            : {
+                status: 422,
+                body: {
+                  error: "The accepted entries do not fit together.",
+                  problems: [
+                    { code: "unknown-reference", list: "skills", id: "climb", targetLists: ["attributes"], targetId: "might" },
+                  ],
+                },
+              },
+      },
+      entries,
+    );
+    await click(app, "Finish");
+    await click(app, "Finish without them");
+    await click(app, "Accept the 1 needed entry and try again");
+    expect(json(sent("POST", `${base}/entries/attributes/might/status`)[0])).toEqual({ status: "accepted" });
+    expect(sent("POST", `${base}/seed`)).toHaveLength(2);
+    expect(app.get("h1").text()).toBe("Rulebook saved");
+  });
+
+  const chapters = (): ReviewEntry[] => {
+    const entry = (list: ReviewEntry["list"], id: string, body: Record<string, unknown>): ReviewEntry => ({
+      list,
+      id,
+      confidence: "check",
+      reason: null,
+      page: 3,
+      audience: "player",
+      status: "pending",
+      edited: false,
+      body: { id, ...body },
+    });
+    return [
+      entry("ruleEntries", "travel", { title: "Travel", summary: "Roads and fords.", edges: [] }),
+      entry("ruleEntries", "fords", { title: "Fords", summary: "A lantern marks the shallows.", parent: "travel", edges: [] }),
+      entry("skills", "wading", { label: "Wading", ruleEntry: "fords" }),
+      { ...entry("entities", "secret", {}), audience: "gm", body: null },
+    ];
+  };
+
+  test("searches titles and text, never a GM-only entry", async () => {
+    const { app } = await review("", {}, chapters());
+    const field = app.get("input[type=search]");
+    await field.setValue("lantern");
+    expect(rows(app)).toHaveLength(1);
+    expect(rows(app)[0]).toContain("Fords");
+    expect(rows(app)[0]).toContain("marks the shallows");
+    expect(app.findAll(".section-row")).toHaveLength(0);
+    await field.setValue("secret");
+    expect(rows(app)).toHaveLength(0);
+    expect(app.text()).toContain("GM-only entries are not searched");
+  });
+
+  test("shows sections with what they hold, and what they are part of", async () => {
+    const { app, router } = await review("", { [`POST ${base}/entries/ruleEntries/travel/status`]: {}, [`POST ${base}/entries/ruleEntries/fords/status`]: {}, [`POST ${base}/entries/skills/wading/status`]: {} }, chapters());
+    const sections = app.findAll(".section-row");
+    expect(sections.map((row) => row.text())).toEqual(["Travel3 to check", "For the GM1 to check"]);
+    await sections[0]?.trigger("click");
+    await flushPromises();
+    expect(detail(app).text()).toContain("Sub-sections");
+    await detail(app).get(".related-row").trigger("click");
+    await flushPromises();
+    expect(detail(app).get("h2").text()).toBe("Fords");
+    expect(detail(app).get(".crumb").text()).toContain("Part of");
+    expect(detail(app).text()).toContain("Listed in this section");
+    await detail(app).get(".related-row").trigger("click");
+    await flushPromises();
+    expect(detail(app).get("h2").text()).toBe("Wading");
+    expect(detail(app).text()).toContain("A lantern marks the shallows.");
+    expect(detail(app).find("dl").text()).not.toContain("fords");
+    router.back();
+    await flushPromises();
+    expect(detail(app).get("h2").text()).toBe("Fords");
+    await click(app, "Travel");
+    await click(app, "Accept the 3 open in this section");
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(3);
+    expect(app.findAll(".section-row")[0]?.text()).toBe("TravelAll accepted");
   });
 
   test("shows a long list in parts", async () => {
