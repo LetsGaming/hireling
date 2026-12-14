@@ -199,6 +199,10 @@ CREATE TABLE rule_overrides (
 );
 `,
   },
+  {
+    id: 9,
+    sql: `ALTER TABLE draft_entries ADD COLUMN position integer;`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

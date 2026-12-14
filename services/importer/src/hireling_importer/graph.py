@@ -113,12 +113,13 @@ def summaries(entries: list[Entry], profile: Profile) -> dict[str, str]:
     labels = tuple(label for f in profile.formats for label in f.labels)
     rows = _quick_reference(entries, profile)
     result: dict[str, str] = {}
-    borrowed: dict[str, str] = {}
-    # Children come after their parent, so going backwards a heading can borrow from its first child.
-    for entry in reversed(entries):
-        text = _first_paragraph(entry, labels) or borrowed.get(entry.id, "")
-        if entry.parent and text:
-            borrowed[entry.parent] = text
+    sections: dict[str, list[str]] = {}
+    for entry in entries:
+        if entry.parent:
+            sections.setdefault(entry.parent, []).append(entry.title)
+    for entry in entries:
+        # A heading with nothing of its own says what is below it, not what one of those says.
+        text = _first_paragraph(entry, labels) or ", ".join(sections.get(entry.id, []))
         title = entry.title.casefold() + " "
         short = next((row[len(title) :] for row in rows if row.casefold().startswith(title)), None)
         if short and entry.audience == "player":

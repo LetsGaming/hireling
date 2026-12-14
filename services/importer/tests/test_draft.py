@@ -6,8 +6,9 @@ import yaml
 from conftest import BOOK
 
 from hireling_importer.draft import build_draft
+from hireling_importer.graph import summaries
 from hireling_importer.profile import Anchor, load_profile
-from hireling_importer.segment import segment
+from hireling_importer.segment import Entry, segment
 from hireling_importer.validate import validate_definition
 from hireling_importer.vocabulary import vocabulary
 
@@ -40,7 +41,9 @@ def test_vocabulary(definition) -> None:
         ("wit", "WIT"),
         ("nerve", "NRV"),
     ]
-    assert definition["skills"] == [{"id": "climb", "label": "Climb", "attribute": "might"}]
+    assert [(s["id"], s["label"], s["attribute"]) for s in definition["skills"]] == [
+        ("climb", "Climb", "might")
+    ]
     assert [pool["id"] for pool in definition["pools"]] == ["vigour", "daze"]
     assert definition["pools"][0]["maxFrom"] == "sheet"
     assert [c["id"] for c in definition["conditions"]] == ["daze", "spent"]
@@ -162,3 +165,32 @@ def test_card_fields_match_the_labels_the_sheet_profile_reads() -> None:
             for label in yaml.safe_load(layout.read_text(encoding="utf-8"))["cover"]["fields"]["labels"]
         }
         assert read <= declared, book
+
+
+def test_a_section_keeps_the_section_it_belongs_to(definition) -> None:
+    rules = by_id(definition, "ruleEntries")
+    nested = [entry for entry in rules.values() if "parent" in entry]
+    assert nested
+    assert all(rules[entry["parent"]]["audience"] == entry["audience"] for entry in nested)
+    assert all(entry["parent"] != entry["id"] for entry in nested)
+
+
+def test_list_entries_point_to_the_section_that_explains_them(definition) -> None:
+    rules = by_id(definition, "ruleEntries")
+    for name in ("attributes", "skills", "conditions", "testCategories"):
+        assert all(record["ruleEntry"] in rules for record in definition[name]), name
+    assert rules[by_id(definition, "keywords")["warden"]["ruleEntry"]]["title"].upper() == "WARDEN"
+
+
+def test_a_heading_without_text_of_its_own_lists_its_sections(profile) -> None:
+    def entry(id: str, title: str, parent: str | None = None, paragraphs: list[str] | None = None) -> Entry:
+        return Entry(
+            id, title, 1, "player", 2, 2, 2 if parent else 1, parent=parent, paragraphs=paragraphs or []
+        )
+
+    entries = [
+        entry("a", "Traits"),
+        entry("b", "Guard", "a", ["How hard you are to hit."]),
+        entry("c", "Vigour", "a", ["How much you can take."]),
+    ]
+    assert summaries(entries, profile)["a"] == "Guard, Vigour"

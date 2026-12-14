@@ -97,16 +97,15 @@ def vocabulary(entries: list[Entry], profile: Profile) -> list[Found]:
                 reasons.append("pool settings come from the profile")
                 if "maxFrom" in record:
                     reasons.append("check where the maximum comes from")
-            elif anchor.list == "conditions":
-                if entry:
-                    record["ruleEntry"] = entry.id
-            else:
+            elif anchor.list == "testCategories":
                 rule = profile.test_rules.get(label, TestRule())
                 record["outcomes"] = list(rule.outcomes)
                 if rule.picks_skill:
                     record["picksSkill"] = True
                 if rule.attribute:
                     record["attribute"] = rule.attribute
+            if entry:
+                record["ruleEntry"] = entry.id
             record = {"id": ids[anchor.list].take(label), **record}
             if anchor.list == "attributes" and "short" in record:
                 shorts[record["short"].casefold()] = record["id"]

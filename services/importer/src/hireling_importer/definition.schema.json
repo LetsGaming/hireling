@@ -59,6 +59,10 @@
           "short": {
             "type": "string",
             "minLength": 1
+          },
+          "ruleEntry": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
           }
         },
         "additionalProperties": false
@@ -83,6 +87,10 @@
             "minLength": 1
           },
           "attribute": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "ruleEntry": {
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
           }
@@ -199,6 +207,10 @@
               "additionalProperties": false
             }
           },
+          "ruleEntry": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
           "reset": {
             "anyOf": [
               {
@@ -289,6 +301,10 @@
           "picksSkill": {
             "type": "boolean"
           },
+          "ruleEntry": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
           "outcomes": {
             "type": "array",
             "items": {
@@ -324,6 +340,10 @@
           "label": {
             "type": "string",
             "minLength": 1
+          },
+          "ruleEntry": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
           }
         },
         "additionalProperties": false
@@ -716,6 +736,10 @@
                 "type": "string"
               }
             }
+          },
+          "ruleEntry": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
           }
         },
         "additionalProperties": false
@@ -904,6 +928,10 @@
                 "const": "gm"
               }
             ]
+          },
+          "parent": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
           },
           "summary": {
             "type": "string"

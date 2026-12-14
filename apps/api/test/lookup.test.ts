@@ -64,3 +64,10 @@ test("opening a GM entry to players does not hand them the book's GM wording", (
   expect(JSON.stringify(seen)).not.toContain("GM ");
   expect(ruleView(open, "cellar", true)?.original).toEqual({ title: "cellar", summary: "GM words.", text: "GM text." });
 });
+
+test("a section names the one it is part of and the sections in it", () => {
+  const book = [entry("traits"), entry("guard", { parent: "traits" }), entry("hidden", { parent: "traits", audience: "gm" })];
+  expect(ruleView(book, "traits", false)?.sections).toEqual([{ id: "guard", title: "guard" }]);
+  expect(ruleView(book, "guard", false)?.partOf).toEqual({ id: "traits", title: "traits" });
+  expect(ruleView(book, "traits", true)?.sections).toHaveLength(2);
+});

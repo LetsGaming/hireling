@@ -19,8 +19,11 @@ export const PoolRole = Type.Union([
 ]);
 export const Outcome = Type.Union([Type.Literal("passed"), Type.Literal("failed")]);
 
-const Attribute = Type.Object({ id: Id, label: Label, short: Type.Optional(Label) }, closed);
-const Skill = Type.Object({ id: Id, label: Label, attribute: Id }, closed);
+const Attribute = Type.Object(
+  { id: Id, label: Label, short: Type.Optional(Label), ruleEntry: Type.Optional(Id) },
+  closed,
+);
+const Skill = Type.Object({ id: Id, label: Label, attribute: Id, ruleEntry: Type.Optional(Id) }, closed);
 
 const Threshold = Type.Object(
   {
@@ -47,6 +50,7 @@ const Pool = Type.Object(
     /** The maximum is read from each character instead of the definition. */
     maxFrom: Type.Optional(Type.Literal("sheet")),
     thresholds: Type.Optional(Type.Array(Threshold)),
+    ruleEntry: Type.Optional(Id),
     reset: Type.Union([Type.Literal("none"), Type.Literal("session-start"), Type.Literal("rest")]),
   },
   closed,
@@ -73,12 +77,13 @@ const TestCategory = Type.Object(
     attribute: Type.Optional(Id),
     /** The player picks a skill after picking this category. */
     picksSkill: Type.Optional(Type.Boolean()),
+    ruleEntry: Type.Optional(Id),
     outcomes: Type.Array(Outcome),
   },
   closed,
 );
 
-const Keyword = Type.Object({ id: Id, label: Label }, closed);
+const Keyword = Type.Object({ id: Id, label: Label, ruleEntry: Type.Optional(Id) }, closed);
 
 const Subject = Type.Union([Type.Literal("owner"), Type.Literal("actor")]);
 const Bounds = {
@@ -145,6 +150,7 @@ const Item = Type.Object(
     kind: Type.Optional(Label),
     traits: Type.Array(Id),
     stats: Type.Optional(Type.Record(Type.String(), Type.String())),
+    ruleEntry: Type.Optional(Id),
   },
   closed,
 );
@@ -201,6 +207,8 @@ const RuleEntry = Type.Object(
     id: Id,
     title: Label,
     audience: Audience,
+    /** The section this one is part of. */
+    parent: Type.Optional(Id),
     summary: Type.String(),
     text: Type.Optional(Type.String()),
     page: Type.Optional(Type.Integer({ minimum: 1 })),

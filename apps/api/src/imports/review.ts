@@ -96,14 +96,16 @@ export function createReviewStore(db: Db) {
         const edits = new Map(kept.rows.map((row) => [`${row.list}/${row.id}`, row.body]));
 
         for (const list of LISTS) {
-          for (const item of (definition[list] ?? []) as Item[]) {
+          // The order of a draft is the order of the book.
+          for (const [position, item] of ((definition[list] ?? []) as Item[]).entries()) {
             const key = `${list}/${item.id}`;
             const report = reports.get(key);
             const edit = edits.get(key);
             const body = edit ?? item;
             await tx.query(
-              `INSERT INTO draft_entries (job_id, list, id, confidence, reason, page, audience, status, edited, body)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+              `INSERT INTO draft_entries
+                 (job_id, list, id, confidence, reason, page, audience, status, edited, body, position)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
               [
                 jobId,
                 list,
@@ -115,6 +117,7 @@ export function createReviewStore(db: Db) {
                 edit ? "accepted" : "pending",
                 Boolean(edit),
                 JSON.stringify(body),
+                position,
               ],
             );
           }
@@ -134,7 +137,7 @@ export function createReviewStore(db: Db) {
          ORDER BY CASE confidence WHEN 'low' THEN 0 WHEN 'check' THEN 1 ELSE 2 END,
            audience = 'gm',
            CASE WHEN audience = 'gm' THEN md5(list || '/' || id) END,
-           list, page, id`,
+           list, position, page, id`,
         [
           jobId,
           filter.list ?? null,
@@ -209,7 +212,7 @@ export function createReviewStore(db: Db) {
     async seed(jobId: string): Promise<{ systemId: string; version: number }> {
       const system = await systemOf(jobId);
       const { rows } = await db.query<{ list: ListName; body: Item }>(
-        "SELECT list, body FROM draft_entries WHERE job_id = $1 AND status = 'accepted' ORDER BY list, page, id",
+        "SELECT list, body FROM draft_entries WHERE job_id = $1 AND status = 'accepted' ORDER BY list, position, page, id",
         [jobId],
       );
       const lists = Object.fromEntries(LISTS.map((list) => [list, [] as Item[]])) as Record<ListName, Item[]>;
@@ -256,6 +259,12 @@ function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
   const targets = new Set([...rules, ...definition.testCategories, ...definition.conditions].map((t) =>
     typeof t === "string" ? t : t.id,
   ));
+  const optionalParent = (entry: SystemDefinition["ruleEntries"][number]) => {
+    if (entry.parent === undefined || rules.has(entry.parent)) return entry;
+    const rest = { ...entry };
+    delete rest.parent;
+    return rest;
+  };
   const optionalRule = <T extends { ruleEntry?: string }>(item: T): T => {
     if (item.ruleEntry === undefined || rules.has(item.ruleEntry)) return item;
     const rest = { ...item };
@@ -264,11 +273,16 @@ function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
   };
   return {
     ...definition,
+    attributes: definition.attributes.map(optionalRule),
+    skills: definition.skills.map(optionalRule),
+    testCategories: definition.testCategories.map(optionalRule),
+    keywords: definition.keywords.map(optionalRule),
+    items: definition.items.map(optionalRule),
     conditions: definition.conditions.map(optionalRule),
     pools: definition.pools.map((pool) =>
-      pool.thresholds ? { ...pool, thresholds: pool.thresholds.map(optionalRule) } : pool,
+      optionalRule(pool.thresholds ? { ...pool, thresholds: pool.thresholds.map(optionalRule) } : pool),
     ),
-    ruleEntries: definition.ruleEntries.map((entry) => ({
+    ruleEntries: definition.ruleEntries.map(optionalParent).map((entry) => ({
       ...entry,
       edges: entry.edges.filter((edge) => targets.has(edge.to)),
     })),

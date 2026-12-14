@@ -66,8 +66,21 @@ def _rule_nodes(entries: list[Entry], glossary: list[Term], gm_only: set[str]) -
     return nodes
 
 
+def _explain(records: list[Found], nodes: list[Node]) -> None:
+    """Points keywords and items at the section of their name, where the book has one."""
+    by_title: dict[str, str] = {}
+    for node in nodes:
+        if node.audience == "player":
+            by_title.setdefault(slug(node.title), node.id)
+    for item in records:
+        if item.list_name in ("keywords", "items") and (target := by_title.get(slug(item.record["label"]))):
+            item.record["ruleEntry"] = target
+
+
 def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> Iterator[Found]:
     summary = summaries(entries, profile)
+    parents = {e.id: e.parent for e in entries if e.parent}
+    sectioned = set(parents.values())
 
     def printed(page: int) -> int | None:
         return page - profile.page_offset if page > profile.page_offset else None
@@ -79,6 +92,8 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
             "audience": node.audience,
             "summary": summary.get(node.id, node.text),
         }
+        if parent := parents.get(node.id):
+            record["parent"] = parent
         if node.text:
             record["text"] = node.text
         if node.pages:
@@ -89,7 +104,7 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
         confidence, reason = doubts(
             None if node.bookmarked or not node.pages else "the heading was found by its font only"
         )
-        if not node.text:
+        if not node.text and node.id not in sectioned:
             confidence, reason = Confidence.low, "a heading without text"
         yield Found("ruleEntries", record, node.pages[0] if node.pages else None, confidence, reason)
 
@@ -195,6 +210,7 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     names = [f.record["label"] for f in found if f.list_name in ("conditions", "pools", "testCategories")]
     link(nodes, Mentions(glossary, names, nodes), profile)
     found += _rule_entries(entries, nodes, profile)
+    _explain(found, nodes)
 
     found += [Found("cardFields", dict(field)) for field in profile.card_fields]
 

@@ -136,12 +136,17 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   const named = ({ id, label }: { id: string; label: string }) => ({ id, label });
+  const withoutRuleLink = <T extends { ruleEntry?: string }>(item: T): Omit<T, "ruleEntry"> => {
+    const rest = { ...item };
+    delete rest.ruleEntry;
+    return rest;
+  };
 
   /** Names every field, so a new part of a definition stays on the server until someone lists it. */
   function publicDefinition(definition: SystemDefinition, gm: boolean) {
     return {
       system: { id: definition.system.id, name: definition.system.name },
-      attributes: definition.attributes,
+      attributes: definition.attributes.map(withoutRuleLink),
       skills: definition.skills.map(named),
       abilities: definition.abilities.map(named),
       items: definition.items.map(named),
@@ -149,7 +154,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       pools: definition.pools
         .filter((pool) => gm || pool.scope !== "gm")
         .map(({ thresholds, ...pool }) => ({
-          ...pool,
+          ...withoutRuleLink(pool),
           ...(thresholds ? { thresholds: thresholds.map(({ above, label }) => ({ above, label })) } : {}),
         })),
       conditions: definition.conditions.map(({ id, label, modifiers }) => ({

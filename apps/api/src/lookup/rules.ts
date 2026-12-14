@@ -43,6 +43,8 @@ export interface RuleView extends RuleHit {
   /** The book's version of a changed entry. */
   original?: Omit<RuleText, "audience">;
   pageEnd?: number;
+  partOf?: { id: string; title: string };
+  sections: { id: string; title: string }[];
   /** What this entry points to, and what points to it, by edge type. */
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];
 }
@@ -136,8 +138,11 @@ export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): Rule
     }
   }
 
+  const above = entry.parent === undefined ? undefined : visible.get(entry.parent);
   return {
     ...hit(entry),
+    ...(above ? { partOf: { id: above.id, title: above.title } } : {}),
+    sections: [...visible.values()].filter((e) => e.parent === id).map((e) => ({ id: e.id, title: e.title })),
     ...(entry.text !== undefined ? { text: entry.text } : {}),
     ...(entry.pageEnd !== undefined ? { pageEnd: entry.pageEnd } : {}),
     ...(entry.original && (gm || entry.original.audience === "player")
