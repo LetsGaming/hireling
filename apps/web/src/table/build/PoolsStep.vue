@@ -1,0 +1,89 @@
+<script setup lang="ts">
+import type { CharacterView, Command, PublicDefinition } from "@hireling/shared";
+import { computed } from "vue";
+import { useSession } from "../session";
+import ReadRule from "./ReadRule.vue";
+import SavedField from "./SavedField.vue";
+import { mirror } from "./mirror";
+
+/** Which pools a character has, and how far each one goes. */
+const { character } = defineProps<{ character: CharacterView }>();
+const store = useSession();
+
+type Pool = PublicDefinition["pools"][number];
+const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
+const held = mirror(() => character.pools);
+
+function setMax(pool: Pool, max: number): boolean {
+  if (!store.online) return false;
+  const before = held.value[pool.id];
+  const commands: Command[] = [{ type: "pool.max", character: character.id, pool: pool.id, max }];
+  let value = Math.min(before?.value ?? 0, max);
+  const startsFull = (pool.start ?? (pool.role === "harm" ? "empty" : "full")) === "full";
+  // The server adds a pool at nothing and keeps the value of one that grows.
+  if (startsFull && (!before || before.value === before.max) && max > value) {
+    const target = { kind: "character", id: character.id } as const;
+    commands.push({ type: "pool.change", target, pool: pool.id, delta: max - value });
+    value = max;
+  }
+  store.sendAll(commands, { done: `${pool.label} maximum now ${max}`, short: pool.label });
+  held.value = { ...held.value, [pool.id]: { value, max } };
+  return true;
+}
+
+function remove(pool: Pool) {
+  const label = { done: `${pool.label} taken off the sheet`, short: pool.label };
+  if (!store.send({ type: "pool.remove", character: character.id, pool: pool.id }, label)) return;
+  held.value = Object.fromEntries(Object.entries(held.value).filter(([id]) => id !== pool.id));
+}
+</script>
+
+<template>
+  <p class="sub">
+    Set a maximum for each pool this character uses. Remove the ones it does not use.
+  </p>
+  <ul>
+    <li
+      v-for="pool in pools"
+      :key="pool.id"
+      class="pool-setting"
+      :data-pool="pool.id"
+    >
+      <SavedField
+        :label="`${pool.label}, maximum`"
+        kind="number"
+        :min="1"
+        :value="String(held[pool.id]?.max ?? '')"
+        :hint="held[pool.id] ? undefined : 'Not on this sheet. Enter a maximum to add it.'"
+        :save="(value) => setMax(pool, Number(value))"
+      />
+      <ReadRule
+        :entry="pool.ruleEntry"
+        :label="pool.label"
+      />
+      <button
+        v-if="held[pool.id]"
+        type="button"
+        class="link"
+        :disabled="!store.online"
+        @click="remove(pool)"
+      >
+        Remove<span class="sr">{{ ` ${pool.label}` }}</span>
+      </button>
+    </li>
+  </ul>
+</template>
+
+<style>
+.pool-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.pool-setting .field {
+  flex: 1 1 9rem;
+}
+</style>

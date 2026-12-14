@@ -131,7 +131,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "sheet with what is written on it": {
     url: "/play",
     act: async (page) => {
-      await page.getByText("Abilities, items and background").click();
+      await page.getByText("Character details").click();
     },
   },
   "GM party": { url: "/party", scenario: gm, act: synced },
@@ -170,9 +170,21 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await click(page, /^Skill Test/);
     },
   },
-  "change the sheet": { url: "/edit", act: synced },
+  "card step": { url: "/edit?step=card", act: synced },
+  "attributes step": { url: "/edit?step=attributes", act: synced },
+  "skills step": { url: "/edit?step=skills", act: synced },
+  "abilities step": { url: "/edit?step=abilities", act: synced },
+  "items step": { url: "/edit?step=items", act: synced },
+  "pools step": { url: "/edit?step=pools", act: synced },
+  "card step offline": {
+    url: "/edit?step=card",
+    scenario: { offline: true },
+    act: async (page) => {
+      await expect(page.getByText("Changing the sheet needs a connection.")).toBeVisible();
+    },
+  },
   "change the sheet, writing a rule": {
-    url: "/edit",
+    url: "/edit?step=abilities",
     act: async (page) => {
       await click(page, /^Add a rule/);
       await page.locator("select[name=scope]").selectOption("ally-aura");
@@ -182,6 +194,11 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     },
   },
   "GM changing a sheet": { url: "/edit?character=wren", scenario: gm, act: synced },
+  "choose a character, introduction open": {
+    url: "/claim",
+    scenario: choosing,
+    act: (page) => click(page, /^Show more/),
+  },
   "GM declaring a test": {
     url: "/gm",
     scenario: gm,

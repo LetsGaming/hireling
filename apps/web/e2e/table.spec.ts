@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
 const SECRET = "The bell under the toll house is hollow.";
+const PRIVATE = "Owes the ferrywoman a lantern.";
 
 /** The WCAG contrast of an element's text on its own background. */
 async function contrast(page: Page, selector: string): Promise<number> {
@@ -27,18 +28,30 @@ async function phone(browser: Browser) {
   return { context, page, received };
 }
 
-async function joinAs(page: Page, roomCode: string, player: string, character: string) {
+/** A new character has a name and nothing else; the steps follow. */
+async function createAs(page: Page, roomCode: string, player: string, character: string) {
   await page.goto(`/join?code=${roomCode}`);
   await page.getByLabel("Your name").fill(player);
   await page.getByRole("button", { name: "Join" }).click();
   await page.getByRole("radio", { name: "New blank character" }).check();
   await page.getByRole("button", { name: "Create a character" }).click();
   await page.getByLabel("Character name").fill(character);
+  await page.getByRole("button", { name: "Create character" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Card" })).toBeVisible();
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+}
+
+const next = (page: Page, step: string) => page.getByRole("button", { name: `Next: ${step}` }).click();
+
+/** From the pools step to the sheet. */
+async function finishWithPools(page: Page, character: string) {
   await page.getByLabel("Hit Points, maximum").fill("8");
   await page.getByLabel("Spell Slots, maximum").fill("2");
-  await page.getByRole("button", { name: "Create and play" }).click();
+  await page.getByRole("button", { name: "Finish" }).click();
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(character) })).toBeVisible();
-  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  // A pool that starts full is full, one that counts harm starts empty.
+  await expect(page.locator(".pool").filter({ hasText: "Spell Slots" })).toContainText("2/2");
+  await expect(page.locator(".pool").filter({ hasText: "Hit Points" })).toContainText("0/8");
 }
 
 test("a GM and two players share a table", async ({ browser }) => {
@@ -57,8 +70,30 @@ test("a GM and two players share a table", async ({ browser }) => {
   const code = /Room code ([A-Z0-9]+)/.exec((await gm.page.getByText(/GM seat\. Room code/).textContent()) ?? "")?.[1];
   expect(code).toBeTruthy();
 
-  await joinAs(wren.page, code as string, "Ana", "Wren");
-  await joinAs(osk.page, code as string, "Mira", "Osk");
+  await createAs(wren.page, code as string, "Ana", "Wren");
+  await wren.page.getByLabel("Calling").fill("Lamp Warden");
+  await wren.page.getByLabel("New heading").fill("Secrets");
+  await wren.page.getByLabel("New text").fill(PRIVATE);
+  await next(wren.page, "Attributes");
+  await next(wren.page, "Skills");
+  await wren.page.getByRole("spinbutton", { name: "Climb" }).fill("2");
+  await next(wren.page, "Abilities");
+  await wren.page.getByLabel("New ability").fill("Night Eyes");
+  await next(wren.page, "Items");
+  await wren.page.getByLabel("New item").fill("Coil of rope");
+  await wren.page.getByRole("button", { name: "Add item" }).click();
+  await next(wren.page, "Pools");
+  await finishWithPools(wren.page, "Wren");
+  await wren.page.getByText("Character details").click();
+  for (const written of ["Lamp Warden", "Climb", "Night Eyes", "Coil of rope", PRIVATE]) {
+    await expect(wren.page.locator(".details")).toContainText(written);
+  }
+
+  // Every step can be skipped.
+  await createAs(osk.page, code as string, "Mira", "Osk");
+  for (const step of ["Attributes", "Skills", "Abilities", "Items", "Pools"]) await next(osk.page, step);
+  await finishWithPools(osk.page, "Osk");
+  expect(osk.received.join()).not.toContain(PRIVATE);
 
   const onGm = (name: string) => gm.page.locator(".gm-character").filter({ has: gm.page.getByRole("heading", { name }) });
   await expect(onGm("Wren").getByText("Ana, on a phone")).toBeVisible();
@@ -106,7 +141,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   await osk.page.getByRole("link", { name: "Sheet" }).click();
 
   // An ability written down at the table, with a reminder, is told to its owner on a declaration.
-  await wren.page.getByRole("link", { name: "Change the sheet and reminders" }).click();
+  await wren.page.getByRole("link", { name: "Change the sheet" }).click();
+  await wren.page.getByRole("button", { name: "Step 4: Abilities" }).click();
   await wren.page.getByLabel("New ability").fill("Lamp Vigil");
   await wren.page.getByRole("button", { name: "Add ability" }).click();
   await wren.page.getByRole("button", { name: "Add a rule to Lamp Vigil" }).click();

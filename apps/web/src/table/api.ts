@@ -18,6 +18,11 @@ export const tableApi = {
   lobby: () => request<Lobby>("GET", "/api/table"),
   definition: () => request<PublicDefinition>("GET", "/api/table/definition"),
   claim: (json: Claim) => request("POST", "/api/table/claim", { json }),
+  portrait: (character: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request("POST", `/api/table/characters/${encodeURIComponent(character)}/portrait`, { form });
+  },
   setPin: (pin: string, current?: string) =>
     request("POST", "/api/table/pin", { json: { pin, ...(current ? { current } : {}) } }),
   leave: () => request("POST", "/api/table/leave", { json: {} }),

@@ -75,6 +75,7 @@ export class ApiError extends Error {
 
 interface Options {
   json?: unknown;
+  form?: FormData;
   signal?: AbortSignal;
 }
 
@@ -93,12 +94,13 @@ function failure(status: number, text: string, retryAfter: string | null): ApiEr
   return new ApiError(status, message, body.problems ?? [], wait > 0 ? wait : null);
 }
 
-export async function request<T = void>(method: string, path: string, { json, signal }: Options = {}): Promise<T> {
+export async function request<T = void>(method: string, path: string, { json, form, signal }: Options = {}): Promise<T> {
   const init: RequestInit = { method };
   if (json !== undefined) {
     init.headers = { "content-type": "application/json" };
     init.body = JSON.stringify(json);
   }
+  if (form) init.body = form;
   if (signal) init.signal = signal;
 
   let response: Response;

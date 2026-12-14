@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PublicDefinition } from "@hireling/shared";
-import { computed, useId } from "vue";
+import { computed, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import type { IconName } from "../components/icons";
 import { ownPicture } from "./sheet";
@@ -45,6 +45,11 @@ const rows = computed(() =>
   }),
 );
 const picture = computed(() => ownPicture(portrait));
+
+/** A longer introduction starts cut to a few lines, so that the list stays short. */
+const LONG = 90;
+const long = computed(() => (intro?.length ?? 0) > LONG || (intro?.split("\n").length ?? 0) > 3);
+const open = ref(false);
 </script>
 
 <template>
@@ -81,7 +86,8 @@ const picture = computed(() => ownPicture(portrait));
         ><span>{{ row.label }}</span><span>{{ row.text }}</span></span>
         <span
           v-if="intro"
-          class="sub"
+          class="sub intro"
+          :class="{ clamped: long && !open }"
         >{{ intro }}</span>
       </span>
       <span class="tag tone-plain"><AppIcon
@@ -97,6 +103,16 @@ const picture = computed(() => ownPicture(portrait));
       />Picked</span>
     </span>
   </component>
+  <!-- Beside the card: inside its label a button would pick the character. -->
+  <button
+    v-if="long"
+    type="button"
+    class="link"
+    :aria-expanded="open"
+    @click="open = !open"
+  >
+    {{ open ? "Show less" : "Show more" }}<span class="sr">{{ ` of ${name}` }}</span>
+  </button>
 </template>
 
 <style>
@@ -156,6 +172,16 @@ label.card {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.intro {
+  white-space: pre-line;
+}
+.intro.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
 }
 .fact {
   display: flex;

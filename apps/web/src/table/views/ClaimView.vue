@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Lobby, PublicDefinition } from "@hireling/shared";
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import AppIcon from "../../components/AppIcon.vue";
@@ -24,16 +24,11 @@ const problem = ref("");
 const busy = ref(false);
 const pin = ref("");
 const name = ref("");
-const maxima = reactive<Record<string, number | string>>({});
 
 /** "list", "new", "pin" or "takeover", from the address so that Back works. */
 const step = computed(() => (typeof route.query["step"] === "string" ? route.query["step"] : "list"));
 const subject = computed(() => String(route.query["c"] ?? ""));
 const character = computed(() => lobby.value?.characters.find((c) => c.id === subject.value));
-
-const sheetPools = computed(() =>
-  (definition.value?.pools ?? []).filter((pool) => pool.scope === "entity" && pool.max === undefined),
-);
 
 async function load() {
   try {
@@ -48,6 +43,11 @@ watch(step, () => {
   problem.value = "";
   pin.value = "";
 });
+watch(picked, () => (pin.value = ""));
+
+const SHORT_PIN = "A PIN has 6 characters or more.";
+/** Nobody holds it and no PIN locks it, so whoever takes it may set one. */
+const unclaimed = (item: Lobby["characters"][number]) => !item.mine && !item.heldBy && !item.pin;
 
 const chosen = computed(() => {
   if (picked.value === NEW) return "Create a character";
@@ -69,12 +69,15 @@ async function claim(what: Omit<Claim, "playerName">) {
     await tableApi.claim({ playerName: player.value.trim(), ...what });
     device.playerName = player.value.trim();
     resetSession();
-    await router.push(what.gm ? "/gm" : "/play");
+    await router.push(what.gm ? "/gm" : what.newCharacter ? "/edit?step=card" : "/play");
   } catch (error) {
     // Someone was faster: ask before taking it from them.
     if (reasonOf(error) === "taken" && !what.takeOver) {
       await router.push({ query: { step: "takeover", c: what.gm ? GM : (what.character ?? "") } });
       await load();
+    } else if (reasonOf(error) === "invalid" && what.pin && what.character) {
+      // The list cannot tell a character nobody has played from one that was left without a PIN.
+      problem.value = "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.";
     } else problem.value = words(error);
   } finally {
     busy.value = false;
@@ -88,22 +91,16 @@ async function choose() {
   if (!found) return (problem.value = "Pick a character first.");
   if (found.mine) return router.push("/play");
   if (found.heldBy) return router.push({ query: { step: "takeover", c: found.id } });
-  return claim({ character: found.id });
+  if (pin.value && pin.value.length < 6) return (problem.value = SHORT_PIN);
+  return claim({ character: found.id, ...(pin.value ? { pin: pin.value } : {}) });
 }
 
 function create() {
   if (!name.value.trim()) return (problem.value = "Give the character a name.");
-  const pools: Record<string, number> = {};
-  for (const pool of sheetPools.value) {
-    const max = Number(maxima[pool.id]);
-    if (!Number.isInteger(max) || max < 1 || max > 999) {
-      return (problem.value = `Enter a maximum for ${pool.label}, from 1 to 999.`);
-    }
-    pools[pool.id] = max;
-  }
-  if (pin.value && pin.value.length < 6) return (problem.value = "A PIN has 6 characters or more.");
+  if (pin.value && pin.value.length < 6) return (problem.value = SHORT_PIN);
   return claim({
-    newCharacter: { name: name.value.trim(), pools },
+    // Maximums are set on the sheet's own steps, which follow.
+    newCharacter: { name: name.value.trim(), pools: {} },
     ...(pin.value ? { pin: pin.value } : {}),
   });
 }
@@ -203,6 +200,20 @@ const subtitle = computed(() => {
                 :checked="picked === item.id"
                 @pick="picked = item.id"
               />
+              <label
+                v-if="picked === item.id && unclaimed(item)"
+                class="field claim-pin"
+              >
+                PIN, if you want one
+                <input
+                  v-model="pin"
+                  type="password"
+                  inputmode="numeric"
+                  maxlength="20"
+                  autocomplete="new-password"
+                >
+                <span class="hint">6 digits or more. It keeps others from reading the private parts.</span>
+              </label>
               <RouterLink
                 v-if="item.pin && !item.mine"
                 class="link"
@@ -267,20 +278,6 @@ const subtitle = computed(() => {
             maxlength="60"
           >
         </label>
-        <label
-          v-for="pool in sheetPools"
-          :key="pool.id"
-          class="field"
-        >
-          {{ pool.label }}, maximum
-          <input
-            v-model="maxima[pool.id]"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max="999"
-          >
-        </label>
         <label class="field">
           PIN, if you want one
           <input
@@ -297,7 +294,7 @@ const subtitle = computed(() => {
           class="btn primary"
           :disabled="busy"
         >
-          Create and play
+          Create character
         </button>
       </form>
 
@@ -398,6 +395,9 @@ const subtitle = computed(() => {
 }
 .cards li > .link {
   width: 100%;
+}
+.claim-pin {
+  padding: var(--space-2) 0;
 }
 .choice-card {
   align-items: center;

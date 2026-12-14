@@ -46,9 +46,20 @@ const keywords = computed(() =>
     }),
 );
 const portrait = computed(() => ownPicture(character.portrait));
+const facts = computed(() =>
+  (store.definition?.cardFields ?? []).flatMap((field) => {
+    const value = field.kind === "text" || field.kind === "list" ? character.fields[field.id] : undefined;
+    const text = value === undefined ? "" : [value].flat().join(", ");
+    return text ? [{ id: field.id, label: field.label, text }] : [];
+  }),
+);
+const introLabel = computed(
+  () => store.definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction",
+);
 const any = computed(
   () =>
-    Boolean(portrait.value) ||
+    Boolean(portrait.value || character.intro) ||
+    facts.value.length > 0 ||
     skills.value.length > 0 ||
     keywords.value.length > 0 ||
     attributes.value.length > 0 ||
@@ -68,6 +79,26 @@ const any = computed(
       :src="portrait"
       :alt="`Portrait of ${character.name}`"
     >
+    <dl
+      v-if="facts.length"
+      class="attributes"
+    >
+      <div
+        v-for="fact in facts"
+        :key="fact.id"
+      >
+        <dt>{{ fact.label }}</dt>
+        <dd>{{ fact.text }}</dd>
+      </div>
+    </dl>
+    <template v-if="character.intro">
+      <component :is="`h${level}`">
+        {{ introLabel }}
+      </component>
+      <p class="written">
+        {{ character.intro }}
+      </p>
+    </template>
     <dl
       v-if="attributes.length"
       class="attributes"
@@ -203,7 +234,9 @@ const any = computed(
         :key="index"
       >
         <b>{{ part.heading }}</b>
-        <p>{{ part.text }}</p>
+        <p class="written">
+          {{ part.text }}
+        </p>
       </div>
     </template>
   </details>
@@ -223,6 +256,9 @@ const any = computed(
 .details :is(h3, h4) {
   margin: var(--space-3) 0 var(--space-1);
   font-size: 1.1875rem;
+}
+.written {
+  white-space: pre-line;
 }
 .rule-link {
   display: inline-flex;

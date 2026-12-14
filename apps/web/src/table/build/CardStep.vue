@@ -1,0 +1,178 @@
+<script setup lang="ts">
+import type { CharacterView, Command } from "@hireling/shared";
+import { computed, onBeforeUnmount, reactive } from "vue";
+import { useSession } from "../session";
+import ListField from "./ListField.vue";
+import PortraitField from "./PortraitField.vue";
+import SavedField from "./SavedField.vue";
+import { mirror } from "./mirror";
+
+/** Name, card, portrait, introduction and background of one character. */
+const { character } = defineProps<{ character: CharacterView }>();
+const store = useSession();
+
+const MAX_TEXT = 4000;
+const MAX_SECTIONS = 20;
+const HEADING = "Background";
+
+const cardFields = computed(() => store.definition?.cardFields ?? []);
+const written = computed(() => cardFields.value.filter((f) => f.kind === "text" || f.kind === "list"));
+const pictureLabel = computed(() => cardFields.value.find((f) => f.kind === "image")?.label ?? "Portrait");
+const introLabel = computed(() => cardFields.value.find((f) => f.kind === "intro")?.label ?? "Introduction");
+const suggestions = computed(() => (store.definition?.keywords ?? []).map((k) => k.label));
+
+const send = (command: Command, label: string): boolean =>
+  store.send(command, { done: `${label} saved`, short: label });
+
+const rename = (name: string) => send({ type: "character.name", character: character.id, name }, "Name");
+const setField = (field: string, label: string, value: string | string[]) =>
+  send({ type: "character.field", character: character.id, field, value }, label);
+const setIntro = (text: string) => send({ type: "character.intro", character: character.id, text }, introLabel.value);
+
+/** Absent when this viewer may not see it; a list sent from here would then wipe it. */
+const sections = mirror(() => character.background ?? []);
+const fresh = reactive({ heading: "", text: "" });
+
+function write(next: { heading: string; text: string }[]): boolean {
+  if (!send({ type: "character.background", character: character.id, sections: next }, HEADING)) return false;
+  sections.value = next;
+  return true;
+}
+const change = (index: number, part: "heading" | "text", value: string) =>
+  write(sections.value.map((section, i) => (i === index ? { ...section, [part]: value } : section)));
+
+function add() {
+  const heading = fresh.heading.trim();
+  const text = fresh.text.trim();
+  if (!heading && !text) return;
+  if (write([...sections.value, { heading: heading || HEADING, text }])) fresh.heading = fresh.text = "";
+}
+onBeforeUnmount(add);
+</script>
+
+<template>
+  <div class="form">
+    <SavedField
+      label="Name"
+      :value="character.name"
+      :maxlength="60"
+      required
+      :save="rename"
+    />
+    <template
+      v-for="field in written"
+      :key="field.id"
+    >
+      <ListField
+        v-if="field.kind === 'list'"
+        :label="field.label"
+        :values="[character.fields[field.id] ?? []].flat()"
+        :suggestions="suggestions"
+        :save="(value) => setField(field.id, field.label, value)"
+      />
+      <SavedField
+        v-else
+        :label="field.label"
+        :value="[character.fields[field.id] ?? []].flat().join(', ')"
+        :save="(value) => setField(field.id, field.label, value)"
+      />
+    </template>
+    <PortraitField
+      :character="character"
+      :label="pictureLabel"
+    />
+    <SavedField
+      :label="introLabel"
+      kind="area"
+      :value="character.intro ?? ''"
+      :maxlength="MAX_TEXT"
+      hint="Others at the table can see this, unless you hide it in Settings."
+      :save="setIntro"
+    />
+    <section
+      v-if="character.background"
+      class="form"
+      aria-labelledby="background"
+    >
+      <div>
+        <h2 id="background">
+          {{ HEADING }}
+        </h2>
+        <p class="sub">
+          Only the owner and a GM read this, unless it is shared.
+        </p>
+      </div>
+      <fieldset
+        v-for="(section, index) in sections"
+        :key="index"
+        class="background-section"
+      >
+        <legend class="sr">
+          {{ `Section ${index + 1}` }}
+        </legend>
+        <SavedField
+          label="Heading"
+          :value="section.heading"
+          required
+          :save="(value) => change(index, 'heading', value)"
+        />
+        <SavedField
+          label="Text"
+          kind="area"
+          :value="section.text"
+          :maxlength="MAX_TEXT"
+          :save="(value) => change(index, 'text', value)"
+        />
+        <button
+          type="button"
+          class="link"
+          @click="write(sections.filter((_, i) => i !== index))"
+        >
+          Remove<span class="sr">{{ ` section ${section.heading}` }}</span>
+        </button>
+      </fieldset>
+      <form
+        v-if="sections.length < MAX_SECTIONS"
+        class="form"
+        data-add="background"
+        @submit.prevent="add"
+      >
+        <label class="field">
+          New heading
+          <input
+            v-model="fresh.heading"
+            maxlength="120"
+          >
+        </label>
+        <label class="field">
+          New text
+          <textarea
+            v-model="fresh.text"
+            rows="4"
+            :maxlength="MAX_TEXT"
+          />
+        </label>
+        <button
+          type="submit"
+          class="btn line"
+          :disabled="!(fresh.heading.trim() || fresh.text.trim())"
+        >
+          Add section
+        </button>
+      </form>
+    </section>
+  </div>
+</template>
+
+<style>
+.background-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+</style>

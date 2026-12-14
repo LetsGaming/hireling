@@ -595,22 +595,52 @@ describe("joining", () => {
     });
   });
 
-  test("creates a blank character with the maximums the system leaves to the sheet", async () => {
+  test("creates a character from a name alone and goes on to its first step", async () => {
     replies["GET /api/table"] = { body: free };
     replies["POST /api/table/claim"] = {};
-    const { app } = await open("/claim?step=new");
+    const { app, router } = await open("/claim?step=new");
     const inputs = app.findAll("input");
     await inputs[0]?.setValue("Ana");
     await inputs[1]?.setValue("Pim");
-    await inputs[2]?.setValue(8);
-    await inputs[3]?.setValue(6);
-    await inputs[4]?.setValue(2);
     await app.get("form").trigger("submit");
     await flushPromises();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       playerName: "Ana",
-      newCharacter: { name: "Pim", pools: { vigour: 8, daze: 6, spark: 2 } },
+      newCharacter: { name: "Pim", pools: {} },
     });
+    expect(router.currentRoute.value.fullPath).toBe("/edit?step=card");
+  });
+
+  test("offers a PIN for a character nobody holds and sends it with the claim", async () => {
+    replies["GET /api/table"] = { body: free };
+    replies["POST /api/table/claim"] = {};
+    const { app } = await open("/claim");
+    await app.get("input[name=player]").setValue("Ana");
+    expect(app.find(".claim-pin").exists()).toBe(false);
+    await app.get("input[type=radio]").setValue(true);
+    expect(app.get(".claim-pin").text()).toContain("reading the private parts");
+    await app.get(".claim-pin input").setValue("123");
+    await button(app, "Play Wren Aldous").trigger("click");
+    expect(app.text()).toContain("A PIN has 6 characters or more.");
+    await app.get(".claim-pin input").setValue("123456");
+    await button(app, "Play Wren Aldous").trigger("click");
+    await flushPromises();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      playerName: "Ana",
+      character: "wren",
+      pin: "123456",
+    });
+  });
+
+  test("starts a long introduction cut short", async () => {
+    const intro = "Keeps the lamps of the causeway lit. ".repeat(5);
+    replies["GET /api/table"] = {
+      body: { ...free, characters: [{ id: "wren", name: "Wren", fields: {}, intro, heldBy: null, pin: false }] },
+    };
+    const { app } = await open("/claim");
+    expect(app.get(".intro").classes()).toContain("clamped");
+    await button(app, "Show more of Wren").trigger("click");
+    expect(app.get(".intro").classes()).not.toContain("clamped");
   });
 });
 
@@ -677,6 +707,27 @@ const sheet = (): SessionView => {
   view.abilityRules = [{ character: "wren", ability: "vow", setting: "always", triggers: [] }];
   return view;
 };
+
+describe("what was written on the sheet", () => {
+  test("is shown with the card details, skills and background", async () => {
+    const view = sheet();
+    const wren = view.characters[0] as SessionView["characters"][number];
+    Object.assign(wren, {
+      fields: { calling: "Lamp Warden", keywords: ["Warden", "Lamplit"] },
+      intro: "Rows at night.",
+      skills: { rowing: 2 },
+      background: [{ heading: "Secrets", text: "Owes a token." }],
+      portrait: "/api/table/portraits/p1",
+    });
+    const { app } = await open("/play");
+    await arrive(view);
+    const details = app.get(".details").text();
+    for (const part of ["Calling", "Lamp Warden", "Warden, Lamplit", "Rows at night.", "Rowing", "Owes a token."]) {
+      expect(details).toContain(part);
+    }
+    expect(app.get(".details img").attributes("src")).toBe("/api/table/portraits/p1");
+  });
+});
 
 describe("reminders", () => {
   test("asks about the range over the dock without blocking the sheet", async () => {
@@ -834,13 +885,75 @@ describe("declaring a test", () => {
 });
 
 describe("changing the sheet", () => {
-  test("adds and removes entries and sets a maximum and a value", async () => {
+  const ack = async (at: number) => {
+    socket().receive({ type: "ack", id: commands()[at]?.id, positions: [at + 1] });
+    await flushPromises();
+  };
+  const sent = async (count: number) => {
+    for (let at = 0; at < count; at++) await ack(at);
+    return commands().map((m) => m.command);
+  };
+
+  test("saves each part of the card as it is left", async () => {
     const { app } = await open("/edit");
+    await arrive(sheet());
+    expect(app.get("h1").text()).toBe("Card");
+    const field = (label: string) => {
+      const found = app.findAll("label.field").find((l) => l.text().startsWith(label));
+      if (!found) throw new Error(`no field ${label}`);
+      return found.get("input, textarea");
+    };
+    await field("Name").setValue("Wren of the Stair");
+    await field("Calling").setValue("Ferry Warden");
+    await field("Keywords").setValue("Warden, Lamplit");
+    await app.get('[data-list="Keywords"]').trigger("submit");
+    await field("Introduction").setValue("Rows at night.");
+    await app.get("[data-add=background] input").setValue("Secrets");
+    await app.get("[data-add=background] textarea").setValue("Owes the keeper a token.");
+    await app.get("[data-add=background]").trigger("submit");
+    expect(await sent(5)).toEqual([
+      { type: "character.name", character: "wren", name: "Wren of the Stair" },
+      { type: "character.field", character: "wren", field: "calling", value: "Ferry Warden" },
+      { type: "character.field", character: "wren", field: "keywords", value: ["Warden", "Lamplit"] },
+      { type: "character.intro", character: "wren", text: "Rows at night." },
+      {
+        type: "character.background",
+        character: "wren",
+        sections: [{ heading: "Secrets", text: "Owes the keeper a token." }],
+      },
+    ]);
+  });
+
+  test("goes through the steps and saves what was still being typed", async () => {
+    const { app, router } = await open("/edit?step=abilities");
+    await arrive(sheet());
+    await app.get("[data-add=ability] input").setValue("Night Eyes");
+    await button(app, "Next: Items").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query["step"]).toBe("items");
+    expect(commands()[0]?.command).toEqual({
+      type: "entry.add",
+      character: "wren",
+      kind: "ability",
+      label: "Night Eyes",
+    });
+    await button(app, "Back").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query["step"]).toBe("abilities");
+    await router.push("/edit?step=pools");
+    await flushPromises();
+    await button(app, "Finish").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/play");
+  });
+
+  test("adds and removes entries and sets a maximum, a value and a skill", async () => {
+    const { app, router } = await open("/edit?step=items");
     await arrive(sheet());
     await app.get("[data-add=item] input").setValue("Rope");
     await app.get("[data-add=item]").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "entry.add", character: "wren", kind: "item", label: "Rope" });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    await ack(0);
     await button(app, "Remove Brass lamp").trigger("click");
     expect(commands()[1]?.command).toEqual({
       type: "entry.remove",
@@ -849,32 +962,54 @@ describe("changing the sheet", () => {
       index: 0,
       label: "Brass lamp",
     });
-    socket().receive({ type: "ack", id: commands()[1]?.id, positions: [2] });
-    const [vigour] = app.findAll("#maximums ~ form");
-    await vigour?.get("input").setValue(9);
-    await vigour?.trigger("submit");
+    await ack(1);
+    await router.push("/edit?step=pools");
+    await flushPromises();
+    await app.get("[data-pool=vigour] input").setValue(9);
     expect(commands()[2]?.command).toEqual({ type: "pool.max", character: "wren", pool: "vigour", max: 9 });
-    socket().receive({ type: "ack", id: commands()[2]?.id, positions: [3] });
-    const nerve = app.get("#values ~ form");
-    await nerve.get("input").setValue(4);
-    await nerve.trigger("submit");
+    await ack(2);
+    await router.push("/edit?step=attributes");
+    await flushPromises();
+    await app.get("[data-value=nerve] input").setValue(4);
     expect(commands()[3]?.command).toEqual({ type: "attribute.set", character: "wren", attribute: "nerve", value: 4 });
+    await ack(3);
+    await router.push("/edit?step=skills");
+    await flushPromises();
+    await app.get("[data-value=rowing] input").setValue(2);
+    expect(commands()[4]?.command).toEqual({ type: "skill.set", character: "wren", skill: "rowing", value: 2 });
+  });
+
+  test("fills a pool that starts full when it is added, and takes a pool off", async () => {
+    const view = sheet();
+    delete (view.characters[0] as SessionView["characters"][number]).pools["spark"];
+    const { app } = await open("/edit?step=pools");
+    await arrive(view);
+    expect(app.get("[data-pool=spark]").text()).toContain("Not on this sheet.");
+    await app.get("[data-pool=spark] input").setValue(3);
+    await ack(0);
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "pool.max", character: "wren", pool: "spark", max: 3 },
+      { type: "pool.change", target: { kind: "character", id: "wren" }, pool: "spark", delta: 3 },
+    ]);
+    await ack(1);
+    await button(app, "Remove Daze").trigger("click");
+    expect(commands()[2]?.command).toEqual({ type: "pool.remove", character: "wren", pool: "daze" });
   });
 
   test("adds a defined ability and item by their ids", async () => {
-    const { app } = await open("/edit");
+    const { app, router } = await open("/edit?step=abilities");
     await arrive(sheet());
-    await app.get("select[name=known-ability]").setValue("ferry-sense");
-    await app.get("[data-add=ability]").trigger("submit");
+    await button(app, "Add Ferry Sense").trigger("click");
     expect(commands()[0]?.command).toMatchObject({ type: "entry.add", label: "Ferry Sense", ref: "ferry-sense" });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
-    await app.get("select[name=known-item]").setValue("boat-hook");
-    await app.get("[data-add=item]").trigger("submit");
+    await ack(0);
+    await router.push("/edit?step=items");
+    await flushPromises();
+    await button(app, "Add Boat hook").trigger("click");
     expect(commands()[1]?.command).toMatchObject({ kind: "item", label: "Boat hook", ref: "boat-hook" });
   });
 
   test("writes a keyword condition, also about whoever is testing", async () => {
-    const { app } = await open("/edit");
+    const { app } = await open("/edit?step=abilities");
     await arrive(sheet());
     await button(app, /^Add a rule/).trigger("click");
     await app.get("select[name=scope]").setValue("party");
@@ -888,7 +1023,7 @@ describe("changing the sheet", () => {
   });
 
   test("writes a rule and sets how loud it is", async () => {
-    const { app } = await open("/edit");
+    const { app } = await open("/edit?step=abilities");
     await arrive(sheet());
     await app.get(".setting-pick").setValue("quiet");
     expect(commands()[0]?.command).toEqual({
@@ -918,7 +1053,7 @@ describe("changing the sheet", () => {
   });
 
   test("offers a player no threshold or other-character condition for a rule that reaches others", async () => {
-    const { app } = await open("/edit");
+    const { app } = await open("/edit?step=abilities");
     await arrive(sheet());
     await button(app, /^Add a rule/).trigger("click");
     const when = () => app.get("select[name=when]").findAll("option").map((o) => o.text());
@@ -939,7 +1074,7 @@ describe("changing the sheet", () => {
       type: "informational",
       text: "The GM wrote this.",
     });
-    const { app } = await open("/edit");
+    const { app } = await open("/edit?step=abilities");
     await arrive(view);
     expect(app.text()).toContain("Only the GM can change these rules.");
     expect(app.findAll("button").filter((b) => /^(Add a rule|Edit|Remove rule)/.test(b.text()))).toEqual([]);
@@ -947,7 +1082,7 @@ describe("changing the sheet", () => {
 
   test("lets the GM change any character, and needs a connection", async () => {
     replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
-    const { app } = await open("/edit?character=osk");
+    const { app } = await open("/edit?character=osk&step=abilities");
     await arrive(gmView());
     expect(app.text()).toContain("Osk Ferrow");
     await app.get("[data-add=ability] input").setValue("Ferry Sense");

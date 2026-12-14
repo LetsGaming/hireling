@@ -94,6 +94,18 @@ const party = computed(() =>
           </button>
         </div>
       </section>
+      <p
+        v-if="!own.length && store.definition?.pools.some((pool) => pool.scope === 'entity')"
+        class="table-notice"
+      >
+        No pools on this sheet yet.
+        <RouterLink
+          class="link"
+          to="/edit?step=pools"
+        >
+          Set the pools
+        </RouterLink>
+      </p>
       <div>
         <PoolBlock
           :rows="own"
@@ -107,14 +119,14 @@ const party = computed(() =>
       </div>
       <SheetDetails
         :character="character"
-        label="Abilities, items and background"
+        label="Character details"
       />
       <p>
         <RouterLink
           class="link"
           to="/edit"
         >
-          Change the sheet and reminders
+          Change the sheet
         </RouterLink>
       </p>
     </template>

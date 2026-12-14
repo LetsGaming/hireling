@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import type { CharacterView } from "@hireling/shared";
-import { computed, reactive } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { computed } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
-import AbilityRules from "../AbilityRules.vue";
-import NumberSetting from "../NumberSetting.vue";
+import CardStep from "../build/CardStep.vue";
+import EntriesStep from "../build/EntriesStep.vue";
+import PoolsStep from "../build/PoolsStep.vue";
+import ValuesStep from "../build/ValuesStep.vue";
 import TableScreen from "../TableScreen.vue";
+import { focusNextScreen } from "../focus";
 import { useSession } from "../session";
+import { skillsOf } from "../sheet";
 
 const store = useSession();
 const route = useRoute();
+const router = useRouter();
 
 const gm = computed(() => store.view?.me.kind === "gm");
 /** A player changes their own sheet, whatever the address says. */
@@ -17,65 +21,46 @@ const character = computed(() =>
   store.view?.characters.find((c) => (gm.value ? c.id === route.query["character"] : c.mine)),
 );
 
-const LISTS = [
-  { kind: "ability", key: "abilities", heading: "Abilities", add: "New ability", pick: "Ability from the rules" },
-  { kind: "item", key: "items", heading: "Items", add: "New item", pick: "Item from the rules" },
-] as const;
-const typed = reactive({ ability: "", item: "" });
-/** The defined entry picked for each list; empty to write one's own. */
-const picked = reactive({ ability: "", item: "" });
-/** An ability is held once, so one already on the sheet is not offered again. */
-const defined = (of: CharacterView, kind: "ability" | "item") => {
-  if (kind === "item") return store.definition?.items ?? [];
-  const held = new Set(of.abilities?.map((a) => a.id));
-  return (store.definition?.abilities ?? []).filter((a) => !held.has(a.id));
-};
+/** A step the system has nothing for is left out. */
+const steps = computed(() => {
+  const definition = store.definition;
+  return [
+    { id: "card", label: "Card", used: true },
+    { id: "attributes", label: "Attributes", used: Boolean(definition?.attributes.length) },
+    { id: "skills", label: "Skills", used: skillsOf(definition).length > 0 },
+    { id: "abilities", label: "Abilities", used: true },
+    { id: "items", label: "Items", used: true },
+    { id: "pools", label: "Pools", used: Boolean(definition?.pools.some((p) => p.scope === "entity")) },
+  ].filter((step) => step.used);
+});
+const at = computed(() => Math.max(0, steps.value.findIndex((step) => step.id === route.query["step"])));
+const step = computed(() => steps.value[at.value] ?? { id: "card", label: "Card" });
+const next = computed(() => steps.value[at.value + 1]);
+const sheet = computed(() => (gm.value ? "/gm" : "/play"));
 
-const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
-const rules = (ability: string) =>
-  store.view?.abilityRules.find((r) => r.character === character.value?.id && r.ability === ability);
-
-function add(of: CharacterView, kind: "ability" | "item") {
-  const known = defined(of, kind).find((e) => e.id === picked[kind]);
-  const label = known?.label ?? typed[kind].trim();
-  if (!label) return;
-  const sent = store.send(
-    { type: "entry.add", character: of.id, kind, label, ...(known ? { ref: known.id } : {}) },
-    { done: `${label} added`, short: label },
-  );
-  if (!sent) return;
-  if (known) picked[kind] = "";
-  else typed[kind] = "";
+/** Without a step it leads to the sheet. */
+function go(id: string | undefined) {
+  focusNextScreen(router);
+  void router.push(id ? { query: { ...route.query, step: id } } : sheet.value);
 }
 
-function remove(of: CharacterView, kind: "ability" | "item", index: number, label: string) {
-  store.send(
-    { type: "entry.remove", character: of.id, kind, index, label },
-    { done: `${label} removed`, short: `Removing ${label}` },
-  );
-}
-
-function setMax(of: CharacterView, pool: { id: string; label: string }, max: number) {
-  const done = `${pool.label} maximum now ${max}`;
-  store.send({ type: "pool.max", character: of.id, pool: pool.id, max }, { done, short: pool.label });
-}
-
-function setAttribute(of: CharacterView, attribute: { id: string; label: string }, value: number) {
-  const done = `${attribute.label} now ${value}`;
-  store.send({ type: "attribute.set", character: of.id, attribute: attribute.id, value }, { done, short: attribute.label });
-}
+const subtitle = computed(() =>
+  character.value
+    ? `${character.value.name}. Step ${at.value + 1} of ${steps.value.length}. Saved as you go.`
+    : undefined,
+);
 </script>
 
 <template>
   <TableScreen
-    title="Change the sheet"
-    :subtitle="character?.name"
+    :title="character ? step.label : 'Change the sheet'"
+    :subtitle="subtitle"
     :anchor-bottom="false"
   >
     <template #back>
       <RouterLink
         class="iconlink"
-        :to="gm ? '/gm' : '/play'"
+        :to="sheet"
       >
         <AppIcon
           name="back"
@@ -91,127 +76,141 @@ function setAttribute(of: CharacterView, attribute: { id: string; label: string 
       There is no character to change here.
     </p>
     <template v-else>
+      <nav
+        class="build-steps"
+        aria-label="Steps"
+      >
+        <button
+          v-for="(item, index) in steps"
+          :key="item.id"
+          type="button"
+          :aria-current="index === at ? 'step' : undefined"
+          :aria-label="`Step ${index + 1}: ${item.label}`"
+          @click="go(item.id)"
+        >
+          {{ index + 1 }}
+        </button>
+      </nav>
       <p
         v-if="!store.online"
         class="table-notice sub"
       >
         Changing the sheet needs a connection.
       </p>
-      <section
-        v-for="list in LISTS"
-        :key="list.kind"
-        class="section"
-        :aria-labelledby="list.key"
+      <fieldset
+        :key="`${character.id} ${step.id}`"
+        class="step-fields"
+        :disabled="!store.online"
       >
-        <h2 :id="list.key">
-          {{ list.heading }}
-        </h2>
-        <ul>
-          <li
-            v-for="(entry, index) in character[list.key]"
-            :key="`${index} ${entry.label}`"
-            class="sheet-entry"
-          >
-            <div class="sheet-entry-head">
-              <b>{{ entry.label }}</b>
-              <button
-                type="button"
-                class="link"
-                :disabled="!store.online"
-                @click="remove(character, list.kind, index, entry.label)"
-              >
-                Remove<span class="sr">{{ ` ${entry.label}` }}</span>
-              </button>
-            </div>
-            <AbilityRules
-              v-if="list.kind === 'ability' && entry.id && rules(entry.id)"
-              :rule="rules(entry.id)!"
-              :label="entry.label"
-            />
-          </li>
-        </ul>
-        <form
-          class="number-setting"
-          :data-add="list.kind"
-          @submit.prevent="add(character, list.kind)"
+        <legend class="sr">
+          {{ step.label }}
+        </legend>
+        <CardStep
+          v-if="step.id === 'card'"
+          :character="character"
+        />
+        <ValuesStep
+          v-else-if="step.id === 'attributes'"
+          :character="character"
+          kind="attribute"
+        />
+        <ValuesStep
+          v-else-if="step.id === 'skills'"
+          :character="character"
+          kind="skill"
+        />
+        <EntriesStep
+          v-else-if="step.id === 'abilities'"
+          :character="character"
+          kind="ability"
+        />
+        <EntriesStep
+          v-else-if="step.id === 'items'"
+          :character="character"
+          kind="item"
+        />
+        <PoolsStep
+          v-else
+          :character="character"
+        />
+      </fieldset>
+    </template>
+
+    <template
+      v-if="character"
+      #action
+    >
+      <div class="step-buttons">
+        <button
+          type="button"
+          class="btn line"
+          @click="go(steps[at - 1]?.id)"
         >
-          <label
-            v-if="defined(character, list.kind).length"
-            class="field"
-          >
-            {{ list.pick }}
-            <select
-              v-model="picked[list.kind]"
-              :name="`known-${list.kind}`"
-            >
-              <option value="">Write your own</option>
-              <option
-                v-for="known in defined(character, list.kind)"
-                :key="known.id"
-                :value="known.id"
-              >{{ known.label }}</option>
-            </select>
-          </label>
-          <label
-            v-if="!picked[list.kind]"
-            class="field"
-          >
-            {{ list.add }}
-            <input
-              v-model="typed[list.kind]"
-              maxlength="120"
-            >
-          </label>
-          <button
-            type="submit"
-            class="btn line"
-            :disabled="!store.online || !(picked[list.kind] || typed[list.kind].trim())"
-          >
-            Add<span class="sr">{{ ` ${list.kind}` }}</span>
-          </button>
-        </form>
-      </section>
-      <section
-        v-if="pools.length"
-        class="section"
-        aria-labelledby="maximums"
-      >
-        <h2 id="maximums">
-          Pool maximums
-        </h2>
-        <NumberSetting
-          v-for="pool in pools"
-          :key="`${character.id} ${pool.id}`"
-          :label="pool.label"
-          :name="`${pool.label} maximum`"
-          :value="character.pools[pool.id]?.max"
-          :min="1"
-          @set="(max) => setMax(character!, pool, max)"
-        />
-      </section>
-      <section
-        v-if="store.definition?.attributes.length"
-        class="section"
-        aria-labelledby="values"
-      >
-        <h2 id="values">
-          Attributes
-        </h2>
-        <NumberSetting
-          v-for="attribute in store.definition.attributes"
-          :key="`${character.id} ${attribute.id}`"
-          :label="attribute.label"
-          :name="attribute.label"
-          :value="character.attributes?.[attribute.id]"
-          :min="0"
-          @set="(value) => setAttribute(character!, attribute, value)"
-        />
-      </section>
+          Back
+        </button>
+        <button
+          type="button"
+          class="btn primary"
+          @click="go(next?.id)"
+        >
+          {{ next ? `Next: ${next.label}` : "Finish" }}
+        </button>
+      </div>
     </template>
   </TableScreen>
 </template>
 
 <style>
+.build-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  /* Six targets of full size fit a narrow phone only into part of the page margin. */
+  margin-inline: calc(-1 * var(--space-2));
+  padding-top: var(--space-3);
+}
+.build-steps button {
+  flex: 1 1 0;
+  min-width: var(--touch-min);
+  min-height: 3rem;
+  padding: 0;
+  background: none;
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  font-weight: 700;
+}
+.build-steps button[aria-current="step"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.step-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) 0 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.step-buttons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.add-row .field {
+  flex: 1 1 8rem;
+}
 .sheet-entry {
   display: flex;
   flex-direction: column;
