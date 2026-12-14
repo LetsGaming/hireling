@@ -53,3 +53,14 @@ test("a campaign turns entries off, rewrites and adds them, and what depends on 
   expect(ruleView(after, "new-one", false)).toMatchObject({ added: true, title: "Table rule" });
   expect(chain[0]).not.toHaveProperty("off");
 });
+
+test("opening a GM entry to players does not hand them the book's GM wording", () => {
+  const hidden = [entry("cellar", { audience: "gm", summary: "GM words.", text: "GM text." })];
+  const open = layered(hidden, [
+    { entry: "cellar", off: false, body: { title: "cellar", summary: "For you.", audience: "player" } },
+  ]);
+  const seen = ruleView(open, "cellar", false);
+  expect(seen).toMatchObject({ summary: "For you." });
+  expect(JSON.stringify(seen)).not.toContain("GM ");
+  expect(ruleView(open, "cellar", true)?.original).toEqual({ title: "cellar", summary: "GM words.", text: "GM text." });
+});

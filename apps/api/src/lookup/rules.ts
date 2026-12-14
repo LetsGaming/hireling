@@ -23,7 +23,8 @@ export type LayeredEntry = RuleEntry & {
   unavailable?: true;
   changed?: true;
   added?: true;
-  original?: Omit<RuleText, "audience">;
+  /** The book's version, with who was allowed to read it. */
+  original?: RuleText;
 };
 
 export interface RuleHit {
@@ -58,12 +59,15 @@ export function layered(entries: RuleEntry[], overrides: Override[]): LayeredEnt
       continue;
     }
     if (off) base.off = true;
-    if (body && !base.added) {
-      const { title, summary, text } = base;
-      base.original = { title, summary, ...(text !== undefined ? { text } : {}) };
+    if (!body) continue;
+    if (!base.added) {
+      const { title, summary, text, audience } = base;
+      base.original = { title, summary, audience, ...(text !== undefined ? { text } : {}) };
       base.changed = true;
     }
-    if (body) Object.assign(base, body);
+    // A rewrite replaces the wording as a whole: a text left over could be one its new audience may not read.
+    delete base.text;
+    Object.assign(base, body);
   }
 
   // Repeats until nothing changes, so a chain of dependencies greys out as a whole.
@@ -110,6 +114,12 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
     .map(({ entry }) => hit(entry));
 }
 
+const withoutAudience = ({ title, summary, text }: RuleText) => ({
+  title,
+  summary,
+  ...(text !== undefined ? { text } : {}),
+});
+
 export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): RuleView | null {
   const visible = new Map(visibleTo(entries, gm).map((entry) => [entry.id, entry]));
   const entry = visible.get(id);
@@ -130,7 +140,9 @@ export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): Rule
     ...hit(entry),
     ...(entry.text !== undefined ? { text: entry.text } : {}),
     ...(entry.pageEnd !== undefined ? { pageEnd: entry.pageEnd } : {}),
-    ...(entry.original ? { original: entry.original } : {}),
+    ...(entry.original && (gm || entry.original.audience === "player")
+      ? { original: withoutAudience(entry.original) }
+      : {}),
     connected,
   };
 }
