@@ -15,7 +15,7 @@ import { definition } from "./session-fixtures.js";
 
 const section = (title: string, text: string, level = 1, page = 2): ReferenceSection => ({ title, text, level, page });
 
-const setting: Omit<ReferenceDocument, "id"> = {
+const setting: Omit<ReferenceDocument, "secret"> = {
   kind: "setting",
   name: "Coast book",
   sections: [
@@ -39,7 +39,7 @@ const chapter = {
   summary: "CHAPTER fens.",
   edges: [],
 };
-const variant: Omit<ReferenceDocument, "id"> = {
+const variant: Omit<ReferenceDocument, "secret"> = {
   kind: "variant",
   name: "House rules",
   sections: [
@@ -52,7 +52,7 @@ const variant: Omit<ReferenceDocument, "id"> = {
   ],
 };
 
-let brings: Omit<ReferenceDocument, "id">;
+let brings: Omit<ReferenceDocument, "secret">;
 let app: FastifyInstance;
 let db: Db;
 let dataDir: string;
@@ -104,7 +104,12 @@ const form = (url: string, method: "POST" | "PUT", content = "%PDF-1.7 doc", nam
   });
 };
 
-async function add(campaign: string, document: Omit<ReferenceDocument, "id">): Promise<string> {
+/** The server's own key for a document's entry ids, which no request can ask for. */
+const secretOf = async (document: string) =>
+  (await db.query<{ secret: string }>("SELECT secret FROM reference_documents WHERE id = $1", [document])).rows[0]
+    ?.secret as string;
+
+async function add(campaign: string, document: Omit<ReferenceDocument, "secret">): Promise<string> {
   brings = document;
   const made = await form(`/api/admin/campaigns/${campaign}/documents`, "POST", undefined, document.name);
   expect(made.statusCode).toBe(201);
@@ -155,6 +160,7 @@ test("a document is uploaded, replaced and deleted, and every answer holds count
 test("no player route tells anything of a setting book, and none changes a document", async () => {
   const { id, player } = await table();
   const stored = await add(id, setting);
+  const secret = await secretOf(stored);
   await add(id, variant);
   for (const query of QUERIES) {
     const found = await get(`/api/table/rules${query}`, player);
@@ -162,7 +168,7 @@ test("no player route tells anything of a setting book, and none changes a docum
     expect(found.body, query).not.toMatch(SECRET);
   }
   const unknown = await get("/api/table/rules/nothing", player);
-  const at = (title: string, nth?: number) => settingId(stored, title, nth);
+  const at = (title: string, nth?: number) => settingId(secret, title, nth);
   for (const entry of [at("Ferrywoman Ansa"), at("Her Price"), at("crew", 2), at("Barge"), "the-pact"]) {
     const asked = await get(`/api/table/rules/${entry}`, player);
     expect([asked.statusCode, asked.body]).toEqual([unknown.statusCode, unknown.body]);
@@ -247,7 +253,8 @@ test("the book comes first, then variants in turn, then what the GM wrote", asyn
 test("the GM finds setting entries as parts of one another, and words shared by the GM name no book", async () => {
   const { id, player, gm } = await table();
   const stored = await add(id, setting);
-  const [ferry, price] = [settingId(stored, "Ferrywoman Ansa"), settingId(stored, "Her Price")];
+  const secret = await secretOf(stored);
+  const [ferry, price] = [settingId(secret, "Ferrywoman Ansa"), settingId(secret, "Her Price")];
   const top = (await get(`/api/table/rules/${ferry}`, gm)).json();
   expect(top).toMatchObject({
     audience: "gm",
@@ -270,7 +277,7 @@ test("the GM finds setting entries as parts of one another, and words shared by 
 
 test("a scene names the setting entries that one title leads to", async () => {
   const { id, gm, player } = await table();
-  const book = await add(id, setting);
+  const book = await secretOf(await add(id, setting));
   await form(`/api/admin/campaigns/${id}/adventure`, "POST");
   const scene = (await get("/api/table/adventure", gm)).json().scenes[0];
   expect(scene.npcs[0].entry).toBe(settingId(book, "Frightened"));

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type { ImporterApi } from "@hireling/shared";
 import type { LayeredEntry, RuleEntry } from "./rules.js";
 
@@ -6,7 +6,8 @@ export type ReferenceKind = ImporterApi["schemas"]["Reference"]["kind"];
 export type ReferenceSection = ImporterApi["schemas"]["ReferenceSection"];
 
 export interface ReferenceDocument {
-  id: string;
+  /** Keys the ids of a setting document's entries. No response carries it. */
+  secret: string;
   kind: ReferenceKind;
   name: string;
   sections: ReferenceSection[];
@@ -40,12 +41,11 @@ function joined(sections: ReferenceSection[]): ReferenceSection[] {
 }
 
 /**
- * Says nothing about the title, because a GM may share an entry under other words. The document's
- * id is never told to a player, so a title cannot be tried out against it, and a replaced file keeps
- * the ids of the titles it keeps.
+ * Says nothing about the title, because a GM may share an entry under other words, and without the
+ * secret a guessed title cannot be tried against it. A replaced file keeps the ids of the titles it keeps.
  */
-export function settingId(document: string, title: string, nth = 1): string {
-  const made = createHash("sha256").update(`${document}\n${foldTitle(title)}\n${nth}`).digest("hex");
+export function settingId(secret: string, title: string, nth = 1): string {
+  const made = createHmac("sha256", secret).update(`${foldTitle(title)}\n${nth}`).digest("hex");
   return `${SETTING_ID}${made.slice(0, 24)}`;
 }
 
@@ -93,14 +93,14 @@ export function withDocuments(entries: RuleEntry[], documents: ReferenceDocument
       if (same.length === 0) all.push({ ...added(idFor("doc-variant-", section.title, taken), section, "player"), source });
     }
   }
-  for (const { id: document, name, sections } of documents.filter((d) => d.kind === "setting")) {
+  for (const { secret, name, sections } of documents.filter((d) => d.kind === "setting")) {
     const above: { id: string; level: number }[] = [];
     const seen = new Map<string, number>();
     for (const section of sections) {
       const source = { kind: "setting" as const, name, page: section.page };
       const nth = (seen.get(foldTitle(section.title)) ?? 0) + 1;
       seen.set(foldTitle(section.title), nth);
-      const id = settingId(document, section.title, nth);
+      const id = settingId(secret, section.title, nth);
       while ((above.at(-1)?.level ?? -1) >= section.level) above.pop();
       const parent = above.at(-1)?.id;
       all.push({ ...added(id, section, "gm"), ...(parent ? { parent } : {}), source });

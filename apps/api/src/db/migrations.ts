@@ -260,6 +260,12 @@ CREATE TABLE reference_documents (
 CREATE INDEX reference_documents_campaign ON reference_documents (campaign_id);
 `,
   },
+  {
+    id: 16,
+    sql: `
+ALTER TABLE reference_documents ADD COLUMN secret uuid NOT NULL DEFAULT gen_random_uuid();
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
