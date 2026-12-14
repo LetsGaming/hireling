@@ -1,6 +1,7 @@
 import { unlink } from "node:fs/promises";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
+import { knowsSetting } from "../lookup/setting.js";
 import type { Sessions } from "../session/service.js";
 
 export interface ManageOptions {
@@ -23,8 +24,10 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
       system: string;
       version: number;
       latest: number;
+      settingClosed: boolean;
     }>(
       `SELECT c.name, c.room_code AS "roomCode", c.system_id AS "systemId", s.name AS system, c.definition_version AS version,
+         c.setting_closed AS "settingClosed",
          (SELECT MAX(version) FROM definitions d WHERE d.system_id = c.system_id) AS latest
        FROM campaigns c JOIN systems s ON s.id = c.system_id WHERE c.id = $1`,
       [id],
@@ -55,7 +58,20 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
       // Names and whether someone has them: nothing else of a character is the admin's business here.
       const view = rows[0] && (await sessions.view(rows[0].id, { seat: "", kind: "gm" }));
       const characters = (view?.characters ?? []).map((c) => ({ id: c.id, name: c.name, claimed: c.seat !== null }));
-      return { ...campaign, seats: seats.rows, characters };
+      const { settingClosed, ...rest } = campaign;
+      const without = await db.query(
+        `SELECT 1 FROM seeds s JOIN import_jobs j ON j.id = s.job_id
+         WHERE s.system_id = $1 AND s.version = $2 AND j.player_path_no_setting IS NOT NULL`,
+        [campaign.systemId, campaign.version],
+      );
+      const setting = {
+        open: !settingClosed,
+        /** Whether it can be closed. */
+        known: await knowsSetting(db, campaign.systemId, campaign.version),
+        /** Whether players have a book to open while it is closed. */
+        book: without.rows.length > 0,
+      };
+      return { ...rest, setting, seats: seats.rows, characters };
     },
   );
 
@@ -66,9 +82,39 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
     async (request, reply) => {
       const campaign = await find(request.params.id);
       if (!campaign) return reply.code(404).send({ error: "Not found." });
+      // Moving to a version that does not know the chapter would open it to players without a word.
+      if (campaign.settingClosed && !(await knowsSetting(db, campaign.systemId, campaign.latest))) {
+        return reply.code(409).send({
+          error:
+            "The newer version does not say which part is the setting chapter, so it would be open to players. " +
+            "Let players read it first, or import the rulebook again.",
+        });
+      }
       await db.query("UPDATE campaigns SET definition_version = $2 WHERE id = $1", [request.params.id, campaign.latest]);
       await sessions.reload(request.params.id);
       return { version: campaign.latest };
+    },
+  );
+
+  /** Whether players may read the setting chapter of this campaign's book. The GM always may. */
+  app.put<{ Params: { id: string }; Body: { open: boolean } }>(
+    "/api/admin/campaigns/:id/setting",
+    {
+      preHandler: guard,
+      schema: {
+        ...byId,
+        body: { type: "object", additionalProperties: false, required: ["open"], properties: { open: { type: "boolean" } } },
+      },
+    },
+    async (request, reply) => {
+      const campaign = await find(request.params.id);
+      if (!campaign) return reply.code(404).send({ error: "Not found." });
+      const { open } = request.body;
+      if (!open && !(await knowsSetting(db, campaign.systemId, campaign.version))) {
+        return reply.code(409).send({ error: "Import the rulebook again first: this one does not say which part it is." });
+      }
+      await db.query("UPDATE campaigns SET setting_closed = $2 WHERE id = $1", [request.params.id, !open]);
+      return reply.code(204).send();
     },
   );
 

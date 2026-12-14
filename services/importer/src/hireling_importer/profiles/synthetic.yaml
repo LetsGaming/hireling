@@ -21,6 +21,7 @@ chapters:
   - { number: 3, title: Talents, pages: [4, 4], audience: player }
   - { number: 4, title: Bestiary, pages: [5, 5], audience: gm }
   - { number: 8, title: Characters, pages: [8, 8], audience: player }
+  - { number: 9, title: Lands, pages: [9, 9], audience: player, setting: true }
 formats:
   - kind: talent
     title: '^(?P<name>.+) \((?P<cost>\d+) XP\)$'

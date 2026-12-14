@@ -275,10 +275,18 @@ def rules_book():
     lines(page, RIGHT, 180, ["ARCHETYPE ABILITY: Night Watch", "You never sleep on the causeway."], size=8)
     lines(page, RIGHT, 212, ["WARGEAR: Cudgel"], size=8)
 
+    # Page 9: the setting chapter, which a campaign may close to players.
+    page = new_page(doc, number=9)
+    y = heading(page, LEFT, 60, "The Saltmarsh", 19)
+    y = lines(page, LEFT, y, prose("Seven beacons once ringed the saltmarsh. A Breather there is rare.")) + 30
+    y = heading(page, LEFT, y, "Tollgate", 19)
+    lines(page, LEFT, y, prose("The toll town stands on black piles above the tide."))
+
     doc.set_toc([
         [1, "Rules", 1], [2, "DAZE", 1], [2, "STEADY BREATH", 1], [2, "BREATHER", 1],
         [2, "Dread Tests", 2], [2, "SPENT", 2], [1, "Wargear", 3], [1, "Talents", 4],
         [1, "Bestiary", 5], [1, "List of Keywords", 6], [1, "Index", 7], [1, "Characters", 8],
+        [1, "Lands", 9], [2, "The Saltmarsh", 9], [2, "Tollgate", 9],
     ])
     return doc
 

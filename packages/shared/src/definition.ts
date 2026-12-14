@@ -209,6 +209,8 @@ const RuleEntry = Type.Object(
     id: Id,
     title: Label,
     audience: Audience,
+    /** Part of the setting chapter, which a campaign may close to players. */
+    setting: Type.Optional(Type.Literal(true)),
     /** The section this one is part of. */
     parent: Type.Optional(Id),
     summary: Type.String(),

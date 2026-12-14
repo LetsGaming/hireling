@@ -19,8 +19,8 @@ import { type Links, prose } from "./links";
 import ProblemNote from "./ProblemNote.vue";
 import RowsEditor from "./RowsEditor.vue";
 
-/** Already shown in the heading and the line under it. */
-const HEADED = new Set(["id", "title", "label", "audience"]);
+/** Already shown in the heading and the line under it, or the importer's own mark. */
+const HEADED = new Set(["id", "title", "label", "audience", "setting"]);
 /** Shown as links to the sections they name. */
 const LINKED = new Set(["parent", "ruleEntry"]);
 

@@ -136,3 +136,36 @@ def test_a_profile_may_not_list_a_gm_page_for_players() -> None:
     data["player_pages"] = [[5, 5]]
     with pytest.raises(ValidationError, match="overlaps GM chapter"):
         Profile.model_validate(data)
+
+
+# Words that appear only in the setting chapter of the synthetic book.
+SETTING = ("Seven beacons", "black piles", "Saltmarsh", "Tollgate")
+
+
+def test_the_edition_without_the_setting_holds_nothing_from_it(tmp_path: Path) -> None:
+    profile = load_profile("synthetic")
+    assert build(BOOK, profile, tmp_path / "with.pdf")
+    assert build(BOOK, profile, tmp_path / "without.pdf", setting=False)
+
+    with_it, without_it = everything(tmp_path / "with.pdf"), everything(tmp_path / "without.pdf")
+    for words in SETTING:
+        assert words in with_it
+        assert words not in without_it
+    assert SECRET not in without_it
+    assert player_pages(profile) - player_pages(profile, setting=False) == {9}
+    with pymupdf.open(tmp_path / "without.pdf") as edition:
+        assert edition.page_count == 9
+        assert "not open to players" in edition[8].get_text()
+        assert "GM only" in edition[4].get_text()
+
+
+def test_a_listed_page_of_the_setting_chapter_stays_hidden() -> None:
+    profile = load_profile("synthetic").model_copy(update={"player_pages": [(9, 9)]})
+    assert 9 not in player_pages(profile, setting=False)
+
+
+def test_the_setting_chapter_cannot_be_for_the_gm() -> None:
+    data = load_profile("synthetic").model_dump(by_alias=True)
+    data["chapters"][3]["setting"] = True
+    with pytest.raises(ValidationError, match="player audience"):
+        Profile.model_validate(data)

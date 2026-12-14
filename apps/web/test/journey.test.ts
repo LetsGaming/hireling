@@ -18,6 +18,7 @@ const campaign = {
   system: "Emberdeep",
   version: 1,
   latest: 2,
+  setting: { open: true, known: false, book: false },
   seats: [
     { kind: "player", character: "wren", player: "Ana", pin: true },
     { kind: "player", character: "osk", player: "Mira", pin: false },

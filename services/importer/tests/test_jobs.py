@@ -36,9 +36,12 @@ def test_import_runs_and_is_deleted(client, tmp_path) -> None:
     assert job["status"] == "done"
     assert {step["state"] for step in job["steps"]} == {"done"}
     assert client.get(f"/jobs/{job_id}/draft").json()["definition"]["system"]["id"] == "synthetic"
-    assert sorted(path.name for path in tmp_path.rglob("*.pdf")) == ["players.pdf", "source.pdf"]
+    kept = ["players-without-setting.pdf", "players.pdf", "source.pdf"]
+    assert sorted(path.name for path in tmp_path.rglob("*.pdf")) == kept
     edition = client.get(f"/jobs/{job_id}/player-edition")
     assert edition.status_code == 200 and edition.content.startswith(b"%PDF-")
+    without = client.get(f"/jobs/{job_id}/player-edition-without-setting")
+    assert without.status_code == 200 and without.content != edition.content
 
     assert client.delete(f"/jobs/{job_id}").status_code == 204
     assert client.get(f"/jobs/{job_id}").status_code == 404

@@ -495,7 +495,7 @@ describe("progress", () => {
 
 describe("checklist", () => {
   test("goes on to Play, not to importing sheets, while no player has joined", async () => {
-    const campaign = { name: "The causeway", roomCode: "ABC234", systemId: "emberdeep", system: "Emberdeep", version: 1, latest: 1, seats: [], characters: [] };
+    const campaign = { name: "The causeway", roomCode: "ABC234", systemId: "emberdeep", system: "Emberdeep", version: 1, latest: 1, setting: { open: true, known: false, book: false }, seats: [], characters: [] };
     const { app } = await open("/admin", {
       ...signedIn,
       "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
@@ -934,6 +934,7 @@ describe("review", () => {
       system: "Emberdeep",
       version: 1,
       latest: 2,
+      setting: { open: true, known: false, book: false },
       seats: [],
       characters: [],
     };
@@ -1095,6 +1096,7 @@ describe("a character of a campaign", () => {
     system: "Emberdeep",
     version: 1,
     latest: 1,
+    setting: { open: true, known: false, book: false },
     seats: [],
     characters,
   });
@@ -1132,6 +1134,7 @@ describe("the adventure of a campaign", () => {
     system: "Synthetic",
     version: 1,
     latest: 1,
+    setting: { open: true, known: false, book: false },
     seats: [],
     characters: [],
   };
@@ -1162,5 +1165,46 @@ describe("the adventure of a campaign", () => {
     await app.get(".adventure form").trigger("submit");
     await flushPromises();
     expect(app.get(".adventure [role=alert]").text()).toContain("Choose a PDF file first.");
+  });
+});
+
+describe("the setting chapter of a campaign", () => {
+  const detail = (setting: { open: boolean; known: boolean; book: boolean }) => ({
+    name: "The causeway",
+    roomCode: "ABC234",
+    systemId: "synthetic",
+    system: "Synthetic",
+    version: 1,
+    latest: 1,
+    setting,
+    seats: [],
+    characters: [],
+  });
+
+  test("is closed to players and opened again", async () => {
+    let open_ = true;
+    const { app } = await open("/admin/campaigns/c1", {
+      ...signedIn,
+      "GET /api/admin/campaigns/c1": () => ({ body: detail({ open: open_, known: true, book: false }) }),
+      "PUT /api/admin/campaigns/c1/setting": () => {
+        open_ = !open_;
+        return { status: 204 };
+      },
+    });
+    await click(app, "Close the setting chapter to players");
+    expect(app.text()).toContain("The setting chapter is closed to players.");
+    expect(app.text()).toContain("Players have no book to open");
+    await click(app, "Let players read the setting chapter");
+    expect(app.text()).toContain("Players can read the setting chapter.");
+    expect(sent("PUT", "/api/admin/campaigns/c1/setting")).toHaveLength(2);
+  });
+
+  test("needs the rulebook imported again where the book does not mark it", async () => {
+    const { app } = await open("/admin/campaigns/c1", {
+      ...signedIn,
+      "GET /api/admin/campaigns/c1": { body: detail({ open: true, known: false, book: false }) },
+    });
+    expect(app.text()).toContain("import the rulebook again");
+    expect(app.text()).not.toContain("Close the setting chapter");
   });
 });

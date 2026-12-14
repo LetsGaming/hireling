@@ -28,6 +28,7 @@ const CAMPAIGN = {
   systemId: "synthetic",
   system: "Synthetic system with a long name",
   version: 1,
+  setting: { open: false, known: true, book: false },
   latest: 2,
   seats: [
     { kind: "gm", character: null, player: "Gwen", pin: false },

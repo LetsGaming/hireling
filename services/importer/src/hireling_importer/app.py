@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 
 from .adventures.api import router as adventures_router
 from .contract import Draft, Job, Profile
-from .jobs import MAX_UPLOAD, Jobs, UploadError, work_dir
+from .jobs import EDITION_WITHOUT_SETTING, MAX_UPLOAD, Jobs, UploadError, work_dir
 from .profile import shipped_profiles
 from .sheets.api import router as sheets_router
 
@@ -102,6 +102,18 @@ def read_draft(request: Request, job_id: str) -> Draft:
 )
 def read_player_edition(request: Request, job_id: str) -> Response:
     if path := request.app.state.jobs.edition(job_id):
+        return FileResponse(path, media_type="application/pdf")
+    raise HTTPException(status_code=404, detail="No player edition.")
+
+
+# A path of its own: an importer that does not know it must answer "none", never the whole edition.
+@app.get(
+    "/jobs/{job_id}/player-edition-without-setting",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}, **_NOT_FOUND},
+)
+def read_player_edition_without_setting(request: Request, job_id: str) -> Response:
+    if path := request.app.state.jobs.edition(job_id, EDITION_WITHOUT_SETTING):
         return FileResponse(path, media_type="application/pdf")
     raise HTTPException(status_code=404, detail="No player edition.")
 

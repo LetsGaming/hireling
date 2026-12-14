@@ -36,24 +36,30 @@ def _entry_text(entry: Entry) -> str:
     return "\n".join([*entry.paragraphs, *map(_table_text, entry.tables), *entry.sidebars])
 
 
-def _gm_only(glossary: list[Term], nodes: list[Node], profile: Profile) -> set[str]:
-    """Terms that appear in Gamemaster chapters and in no player chapter."""
+def _restricted(glossary: list[Term], nodes: list[Node], profile: Profile) -> tuple[set[str], set[str]]:
+    """Terms of the Gamemaster chapters alone, and terms that no player chapter but the setting one holds."""
     mentions = Mentions(glossary)
     seen: dict[str, set[str]] = {}
     for node in nodes:
         for mention in mentions.find(f"{node.title}\n{node.text}"):
-            seen.setdefault(mention[1].casefold(), set()).add(node.audience)
+            seen.setdefault(mention[1].casefold(), set()).add("setting" if node.setting else node.audience)
     for term in glossary:
         for page in term.pages:
             for chapter in profile.chapters:
                 if chapter.pages[0] <= page <= chapter.pages[1]:
-                    seen.setdefault(term.term.casefold(), set()).add(chapter.audience)
-    return {name for name, audiences in seen.items() if audiences == {"gm"}}
+                    where = "setting" if chapter.setting else chapter.audience
+                    seen.setdefault(term.term.casefold(), set()).add(where)
+    gm = {name for name, where in seen.items() if where == {"gm"}}
+    setting = {name for name, where in seen.items() if "setting" in where and "player" not in where}
+    return gm, setting
 
 
-def _rule_nodes(entries: list[Entry], glossary: list[Term], gm_only: set[str]) -> list[Node]:
+def _rule_nodes(
+    entries: list[Entry], glossary: list[Term], gm_only: set[str], setting_only: set[str]
+) -> list[Node]:
     nodes = [
-        Node(e.id, e.title, e.audience, _entry_text(e), (e.page, e.page_end), e.bookmarked) for e in entries
+        Node(e.id, e.title, e.audience, _entry_text(e), (e.page, e.page_end), e.bookmarked, setting=e.setting)
+        for e in entries
     ]
     titles = {slug(node.title) for node in nodes}
     ids = Ids()
@@ -62,14 +68,16 @@ def _rule_nodes(entries: list[Entry], glossary: list[Term], gm_only: set[str]) -
         if term.definition and slug(term.term) not in titles:
             prefix = "keyword" if term.keyword else "term"
             audience = "gm" if term.term.casefold() in gm_only else "player"
-            nodes.append(Node(ids.take(f"{prefix} {term.term}"), term.term, audience, term.definition))
+            node = Node(ids.take(f"{prefix} {term.term}"), term.term, audience, term.definition)
+            node.setting = audience == "player" and term.term.casefold() in setting_only
+            nodes.append(node)
     return nodes
 
 
 def _explain(records: list[Found], nodes: list[Node]) -> None:
     """Points keywords, items and abilities at the section of their name, where the book has one."""
     by_title: dict[str, str] = {}
-    for node in nodes:
+    for node in sorted(nodes, key=lambda n: n.setting):
         if node.audience == "player":
             by_title.setdefault(slug(node.title), node.id)
     for item in records:
@@ -96,6 +104,8 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
         }
         if parent := parents.get(node.id):
             record["parent"] = parent
+        if node.setting:
+            record["setting"] = True
         if node.text:
             record["text"] = node.text
         if node.pages:
@@ -186,8 +196,8 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     entries = segment(document, profile)
     progress("glossary")
     glossary = build_glossary(document, profile)
-    gm_only = _gm_only(glossary, _rule_nodes(entries, [], set()), profile)
-    nodes = _rule_nodes(entries, glossary, gm_only)
+    gm_only, setting_only = _restricted(glossary, _rule_nodes(entries, [], set(), set()), profile)
+    nodes = _rule_nodes(entries, glossary, gm_only, setting_only)
 
     progress("templates")
     found = vocabulary(entries, profile)

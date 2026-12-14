@@ -1066,6 +1066,44 @@
         "summary": "Read Player Edition"
       }
     },
+    "/jobs/{job_id}/player-edition-without-setting": {
+      "get": {
+        "operationId": "read_player_edition_without_setting_jobs__job_id__player_edition_without_setting_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such job."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Player Edition Without Setting"
+      }
+    },
     "/profiles": {
       "get": {
         "operationId": "profiles_profiles_get",

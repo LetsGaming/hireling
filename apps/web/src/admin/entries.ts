@@ -186,7 +186,8 @@ function exampleFor(key: string, value: unknown): string {
 
 export const toFields = (body: Record<string, unknown>): Field[] =>
   Object.entries(body)
-    .filter(([key]) => key !== "id")
+    // Where an entry stands in the book is not the reviewer's to change.
+    .filter(([key]) => key !== "id" && key !== "setting")
     .map(([key, value]) => {
       const label = fieldLabel(key);
       const kind = kindOf(key, value);

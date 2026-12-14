@@ -21,6 +21,8 @@ export interface Importer {
   remove(id: string): Promise<void>;
   /** Saves the copy without GM-only pages. False when the book has no page for players. */
   playerEdition(id: string, target: string): Promise<boolean>;
+  /** The same copy without the setting chapter too. False when there is none. */
+  playerEditionWithoutSetting(id: string, target: string): Promise<boolean>;
 }
 
 export class ImporterError extends Error {
@@ -34,6 +36,14 @@ export function httpImporter(baseUrl: string): Importer {
     const response = await fetch(new URL(path, baseUrl), init);
     if (!response.ok) throw new ImporterError(response.status);
     return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+
+  async function download(path: string, target: string): Promise<boolean> {
+    const response = await fetch(new URL(path, baseUrl));
+    if (response.status === 404) return false;
+    if (!response.ok || !response.body) throw new ImporterError(response.status);
+    await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(target));
+    return true;
   }
 
   return {
@@ -63,12 +73,8 @@ export function httpImporter(baseUrl: string): Importer {
     job: (id) => call(`/jobs/${encodeURIComponent(id)}`),
     draft: (id) => call(`/jobs/${encodeURIComponent(id)}/draft`),
     remove: (id) => call(`/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
-    async playerEdition(id, target) {
-      const response = await fetch(new URL(`/jobs/${encodeURIComponent(id)}/player-edition`, baseUrl));
-      if (response.status === 404) return false;
-      if (!response.ok || !response.body) throw new ImporterError(response.status);
-      await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(target));
-      return true;
-    },
+    playerEdition: (id, target) => download(`/jobs/${encodeURIComponent(id)}/player-edition`, target),
+    playerEditionWithoutSetting: (id, target) =>
+      download(`/jobs/${encodeURIComponent(id)}/player-edition-without-setting`, target),
   };
 }

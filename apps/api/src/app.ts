@@ -47,7 +47,7 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
   await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies }));
   registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
-  registerPlayerBook(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
+  registerPlayerBook(app, db, (token) => tables.device(token), TABLE_COOKIE);
   if (imports) {
     const member = (request: FastifyRequest) => tables.member(request.cookies[TABLE_COOKIE]);
     await app.register((scope) => registerPortraitUpload(scope, { db, sessions, dataDir: imports.dataDir, member }));

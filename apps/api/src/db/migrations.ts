@@ -239,6 +239,13 @@ CREATE TABLE adventures (
 );
 `,
   },
+  {
+    id: 14,
+    sql: `
+ALTER TABLE campaigns ADD COLUMN setting_closed boolean NOT NULL DEFAULT false;
+ALTER TABLE import_jobs ADD COLUMN player_path_no_setting text;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

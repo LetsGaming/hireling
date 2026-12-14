@@ -7,12 +7,14 @@ import pymupdf
 from .profile import Profile
 
 _NOTICE = "GM only. This page is not in the player edition."
+_SETTING_NOTICE = "This page is not open to players in this campaign."
 
 
-def player_pages(profile: Profile) -> set[int]:
+def player_pages(profile: Profile, setting: bool = True) -> set[int]:
     """1-based PDF pages a player may see: player chapters and the listed pages outside them.
 
-    This is an allow list. A page the profile says nothing about stays hidden.
+    This is an allow list. A page the profile says nothing about stays hidden. Without `setting`,
+    the setting chapter's pages are hidden too.
     """
 
     def pages(ranges) -> set[int]:
@@ -20,18 +22,20 @@ def player_pages(profile: Profile) -> set[int]:
 
     listed = [chapter.pages for chapter in profile.chapters if chapter.audience == "player"]
     gm = [chapter.pages for chapter in profile.chapters if chapter.audience == "gm"]
-    # A GM chapter wins over any other listing of the same page.
-    return pages([*listed, *profile.player_pages]) - pages(gm)
+    closed = [] if setting else [chapter.pages for chapter in profile.chapters if chapter.setting]
+    # A hidden chapter wins over any other listing of the same page.
+    return pages([*listed, *profile.player_pages]) - pages([*gm, *closed])
 
 
-def build(source: Path, profile: Profile, target: Path) -> bool:
+def build(source: Path, profile: Profile, target: Path, setting: bool = True) -> bool:
     """Writes the edition. Returns False, writing nothing, when no page is left for players.
 
     Hidden pages become blank ones, so printed and PDF page numbers stay as in the full file.
     The edition is assembled from the allowed pages rather than cut down from the original, so
     objects, bookmarks, links and metadata that belonged to hidden pages cannot stay behind.
     """
-    allowed = player_pages(profile)
+    allowed = player_pages(profile, setting)
+    closed = player_pages(profile) - allowed
     with pymupdf.open(source) as book:
         shown = allowed & set(range(1, book.page_count + 1))
         if not shown:
@@ -48,7 +52,8 @@ def build(source: Path, profile: Profile, target: Path) -> bool:
                 else:
                     rect = book[index].rect
                     page = edition.new_page(width=rect.width, height=rect.height)
-                    page.insert_text((36, 48), _NOTICE, fontsize=11)
+                    notice = _SETTING_NOTICE if index + 1 in closed else _NOTICE
+                    page.insert_text((36, 48), notice, fontsize=11)
             edition.set_toc(_allowed_outline(book.get_toc(), shown))
             edition.set_metadata({})
             if labels := book.get_page_labels():

@@ -21,6 +21,7 @@ class Node:
     bookmarked: bool = False
     edges: dict[str, str] = field(default_factory=dict)
     """Target id to edge type."""
+    setting: bool = False
 
 
 class Mentions:
@@ -57,7 +58,13 @@ class Mentions:
         pages = set(term.pages)
         return max(
             found,
-            key=lambda n: (n.pages is not None and n.pages[0] in pages, n.bookmarked, bool(n.text)),
+            # A campaign may close the setting chapter, so a link from outside it leads elsewhere if it can.
+            key=lambda n: (
+                source.setting or not n.setting,
+                n.pages is not None and n.pages[0] in pages,
+                n.bookmarked,
+                bool(n.text),
+            ),
         )
 
 
@@ -78,14 +85,14 @@ def link(nodes: list[Node], mentions: Mentions, profile: Profile) -> None:
                     node.edges[target.id] = kind
 
 
-def _quick_reference(entries: Iterable[Entry], profile: Profile) -> list[str]:
+def _quick_reference(entries: Iterable[Entry], profile: Profile, setting: bool) -> list[str]:
     """The rows of the book's quick reference, each a name followed by a short explanation."""
     if profile.quick_reference is None:
         return []
     return [
         row[column]
         for entry in entries
-        if entry.audience == "player"
+        if entry.audience == "player" and entry.setting == setting
         for table in entry.tables
         for column in table.columns
         if column.casefold() == profile.quick_reference.casefold()
@@ -111,7 +118,9 @@ def _first_paragraph(entry: Entry, labels: tuple[str, ...]) -> str:
 
 def summaries(entries: list[Entry], profile: Profile) -> dict[str, str]:
     labels = tuple(label for f in profile.formats for label in f.labels)
-    rows = _quick_reference(entries, profile)
+    # A row of the setting chapter never adds to an entry outside it, which stays readable without it.
+    outside = _quick_reference(entries, profile, setting=False)
+    inside = _quick_reference(entries, profile, setting=True)
     result: dict[str, str] = {}
     sections: dict[str, list[str]] = {}
     for entry in entries:
@@ -121,6 +130,7 @@ def summaries(entries: list[Entry], profile: Profile) -> dict[str, str]:
         # A heading with nothing of its own says what is below it, not what one of those says.
         text = _first_paragraph(entry, labels) or ", ".join(sections.get(entry.id, []))
         title = entry.title.casefold() + " "
+        rows = [*inside, *outside] if entry.setting else outside
         short = next((row[len(title) :] for row in rows if row.casefold().startswith(title)), None)
         if short and entry.audience == "player":
             text = f"{text}\n{short}".strip()

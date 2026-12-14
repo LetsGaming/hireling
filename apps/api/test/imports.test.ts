@@ -46,6 +46,7 @@ const makeImporter = (): Importer => ({
   job: async () => job("done"),
   draft: async () => draft,
   remove: async (id) => void removed.push(id),
+  playerEditionWithoutSetting: async () => false,
   playerEdition: async (_id, target) => {
     await writeFile(target, "%PDF-1.7 players");
     return true;

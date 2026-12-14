@@ -53,6 +53,8 @@ export interface CampaignDetail {
   system: string;
   version: number;
   latest: number;
+  /** The book's setting chapter: whether players may read it, can be kept from it, and keep a book without it. */
+  setting: { open: boolean; known: boolean; book: boolean };
   seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean }[];
   characters: { id: string; name: string; claimed: boolean }[];
 }
@@ -175,6 +177,7 @@ export const adminApi = {
   },
   campaigns: () => request<Campaign[]>("GET", "/api/admin/campaigns"),
   campaign: (id: string) => request<CampaignDetail>("GET", campaign(id)),
+  openSetting: (id: string, open: boolean) => request("PUT", `${campaign(id)}/setting`, { json: { open } }),
   updateCampaign: (id: string) => request("POST", `${campaign(id)}/update`),
   gmCode: (id: string) => request<{ code: string }>("POST", `${campaign(id)}/gm-code`, { json: {} }),
   resetPin: (id: string, character: string) => request("POST", `${campaign(id)}/pin-reset`, { json: { character } }),

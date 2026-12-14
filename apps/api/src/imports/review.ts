@@ -101,7 +101,7 @@ export function createReviewStore(db: Db) {
             const key = `${list}/${item.id}`;
             const report = reports.get(key);
             const edit = edits.get(key);
-            const body = edit ?? item;
+            const body = edit ? keepingSetting(edit, item) : item;
             await tx.query(
               `INSERT INTO draft_entries
                  (job_id, list, id, confidence, reason, page, audience, status, edited, body, position)
@@ -154,14 +154,18 @@ export function createReviewStore(db: Db) {
 
     async edit(jobId: string, list: ListName, id: string, body: Record<string, unknown>): Promise<void> {
       const system = await systemOf(jobId);
-      const stored = { ...body, id };
       await db.transaction(async (tx) => {
-        const updated = await tx.query(
+        const found = await tx.query<{ body: Item }>(
+          "SELECT body FROM draft_entries WHERE job_id = $1 AND list = $2 AND id = $3 FOR UPDATE",
+          [jobId, list, id],
+        );
+        if (!found.rows[0]) throw new UnknownEntryError(`${list}/${id}`);
+        const stored = keepingSetting({ ...body, id }, found.rows[0].body);
+        await tx.query(
           `UPDATE draft_entries SET body = $4, edited = true, status = 'accepted', audience = $5
-           WHERE job_id = $1 AND list = $2 AND id = $3 RETURNING 1`,
+           WHERE job_id = $1 AND list = $2 AND id = $3`,
           [jobId, list, id, JSON.stringify(stored), body["audience"] === "gm" ? "gm" : "player"],
         );
-        if (updated.rows.length === 0) throw new UnknownEntryError(`${list}/${id}`);
         await tx.query(
           `INSERT INTO entry_edits (system_id, list, id, body) VALUES ($1, $2, $3, $4)
            ON CONFLICT (system_id, list, id) DO UPDATE SET body = excluded.body`,
@@ -247,6 +251,13 @@ export function createReviewStore(db: Db) {
       return saved;
     },
   };
+}
+
+/** Where an entry stands in the book is the importer's to say: no edit adds or drops the mark. */
+function keepingSetting(edited: Item, imported: Item): Item {
+  const body = { ...edited };
+  delete body["setting"];
+  return imported["setting"] === true ? { ...body, setting: true } : body;
 }
 
 function seedProblems(issues: Issue[], lists: Record<ListName, Item[]>, hidden: Set<string>): SeedProblem[] {

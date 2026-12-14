@@ -194,3 +194,12 @@ def test_a_heading_without_text_of_its_own_lists_its_sections(profile) -> None:
         entry("c", "Vigour", "a", ["How much you can take."]),
     ]
     assert summaries(entries, profile)["a"] == "Guard, Vigour"
+
+
+def test_entries_of_the_setting_chapter_say_so(book, profile) -> None:
+    draft = build_draft(BOOK, profile)
+    entries = draft.definition["ruleEntries"]
+    marked = [entry for entry in entries if entry.get("setting")]
+    assert {entry["title"] for entry in marked} == {"THE SALTMARSH", "TOLLGATE"}
+    assert all(entry["audience"] == "player" and entry["page"] == 9 for entry in marked)
+    assert not any(entry.get("setting") for entry in entries if entry.get("page") != 9)

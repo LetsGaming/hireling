@@ -28,6 +28,7 @@ class Entry:
     level: int
     kind: Literal["chapter", "section", "sidebar"] = "section"
     parent: str | None = None
+    setting: bool = False
     bookmarked: bool = False
     paragraphs: list[str] = field(default_factory=list)
     tables: list[Table] = field(default_factory=list)
@@ -194,6 +195,7 @@ class _Segmenter:
             page_end=page,
             level=level,
             parent=parent.id if parent else None,
+            setting=self.chapter.setting,
         )
         self.entries.append(entry)
         return entry
@@ -210,6 +212,7 @@ class _Segmenter:
                 page_end=self.number,
                 level=1,
                 kind="chapter",
+                setting=self.chapter.setting,
             )
             self.entries.append(self.current)
         return self.current

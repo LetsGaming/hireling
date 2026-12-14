@@ -14,6 +14,7 @@ import {
   ruleView,
   searchRules,
 } from "../lookup/rules.js";
+import { playerBook } from "../lookup/setting.js";
 import type { JournalEntry } from "../session/journal.js";
 
 export class TableError extends Error {
@@ -74,6 +75,17 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     );
     const overrides = rows.map((row) => ({ entry: row.entry_id, off: row.off, ...(row.body ? { body: row.body } : {}) }));
     return layered((await definitionOf(campaignId)).ruleEntries, overrides);
+  }
+
+  /** The entries the device's holder may know of. The GM's own audience rule is applied on top. */
+  async function readableRules(device: Device): Promise<{ gm: boolean; entries: LayeredEntry[] }> {
+    const gm = await isGm(device);
+    const entries = await rulesOf(device.campaignId);
+    if (gm) return { gm, entries };
+    const { rows } = await db.query<{ setting_closed: boolean }>("SELECT setting_closed FROM campaigns WHERE id = $1", [
+      device.campaignId,
+    ]);
+    return { gm, entries: rows[0]?.setting_closed ? entries.filter((entry) => !entry.setting) : entries };
   }
 
   async function takeHandover(campaignId: string, code: string): Promise<boolean> {
@@ -205,29 +217,24 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     async definition(device: Device): Promise<PublicDefinition> {
-      const gm = await isGm(device);
-      const rules = await rulesOf(device.campaignId);
-      const readable = new Set(rules.filter((entry) => gm || entry.audience === "player").map((entry) => entry.id));
+      const { gm, entries } = await readableRules(device);
+      const readable = new Set(entries.filter((entry) => gm || entry.audience === "player").map((entry) => entry.id));
       return publicDefinition(await definitionOf(device.campaignId), gm, readable);
     },
 
     async searchRules(device: Device, query: string): Promise<RuleHit[]> {
-      return searchRules(await rulesOf(device.campaignId), query, await isGm(device));
+      const { gm, entries } = await readableRules(device);
+      return searchRules(entries, query, gm);
     },
 
     async rule(device: Device, id: string): Promise<RuleView & { book: boolean }> {
-      const view = ruleView(await rulesOf(device.campaignId), id, await isGm(device));
+      const { gm, entries } = await readableRules(device);
+      const view = ruleView(entries, id, gm);
       // An entry the viewer may not see is answered like one that does not exist.
       if (!view) throw new TableError("not-found");
-      const book = await db.query(
-        `SELECT 1 FROM campaigns c
-         JOIN seeds s ON s.system_id = c.system_id AND s.version = c.definition_version
-         JOIN import_jobs j ON j.id = s.job_id AND j.player_path IS NOT NULL
-         WHERE c.id = $1`,
-        [device.campaignId],
-      );
+      const book = await playerBook(db, device.campaignId, device.seatId);
       // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
-      return { ...view, book: view.audience !== "gm" && book.rows.length > 0 };
+      return { ...view, book: view.audience !== "gm" && book !== null };
     },
 
     /**

@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
+import { playerBook } from "../lookup/setting.js";
 import { type Importer, ImporterError } from "./client.js";
 import { createReviewStore, isListName, type ListName, SeedRefusedError, UnknownEntryError } from "./review.js";
 
@@ -37,30 +38,21 @@ const ENUM = (...values: string[]) => ({ type: "string", enum: values }) as cons
 export function registerPlayerBook(
   app: FastifyInstance,
   db: Db,
-  campaignOf: (token: string | undefined) => Promise<string | null>,
+  deviceOf: (token: string | undefined) => Promise<{ campaignId: string; seatId: string | null } | null>,
   cookie: string,
 ): void {
   app.get<{ Querystring: { page?: number } }>(
     "/api/table/book",
     { schema: { querystring: { type: "object", properties: { page: { type: "integer", minimum: 1 } } } } },
     async (request, reply) => {
-    const campaignId = await campaignOf(request.cookies[cookie]);
-    if (!campaignId) return reply.code(401).send({ error: "Join with a room code first." });
-    const { rows } = await db.query<{ file: string; offset: number | null }>(
-      `SELECT j.player_path AS file,
-         (SELECT d.page - (d.body->>'page')::integer FROM draft_entries d
-          WHERE d.job_id = j.id AND d.list = 'ruleEntries' AND d.page IS NOT NULL AND d.body ? 'page' LIMIT 1) AS offset
-       FROM campaigns c
-       JOIN seeds s ON s.system_id = c.system_id AND s.version = c.definition_version
-       JOIN import_jobs j ON j.id = s.job_id AND j.player_path IS NOT NULL
-       WHERE c.id = $1`,
-      [campaignId],
-    );
-    if (!rows[0]) return reply.code(404).send({ error: "This campaign has no book to open." });
+    const device = await deviceOf(request.cookies[cookie]);
+    if (!device) return reply.code(401).send({ error: "Join with a room code first." });
+    const book = await playerBook(db, device.campaignId, device.seatId);
+    if (!book) return reply.code(404).send({ error: "This campaign has no book to open." });
     // Rules give the printed page; a PDF viewer counts from the file's first page.
     const { page } = request.query;
-    if (page !== undefined) return reply.redirect(`/api/table/book#page=${page + Number(rows[0].offset ?? 0)}`);
-    return reply.type("application/pdf").header("cache-control", "private, no-store").send(createReadStream(rows[0].file));
+    if (page !== undefined) return reply.redirect(`/api/table/book#page=${page + book.offset}`);
+    return reply.type("application/pdf").header("cache-control", "private, no-store").send(createReadStream(book.file));
   });
 }
 
@@ -137,8 +129,13 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   /** Cancels or removes an import and the files it brought. Seeded definitions stay. */
   app.delete<{ Params: { id: string } }>("/api/admin/imports/:id", async (request, reply) => {
-    const { rows } = await db.query<{ importer_job_id: string; path: string; player_path: string | null }>(
-      "DELETE FROM import_jobs WHERE id::text = $1 RETURNING importer_job_id, path, player_path",
+    const { rows } = await db.query<{
+      importer_job_id: string;
+      path: string;
+      player_path: string | null;
+      player_path_no_setting: string | null;
+    }>(
+      "DELETE FROM import_jobs WHERE id::text = $1 RETURNING importer_job_id, path, player_path, player_path_no_setting",
       [request.params.id],
     );
     const row = rows[0];
@@ -147,7 +144,9 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     await importer.remove(row.importer_job_id).catch((error: unknown) => {
       if (!(error instanceof ImporterError)) throw error;
     });
-    for (const file of [row.path, row.player_path]) if (file) await rm(file, { force: true });
+    for (const file of [row.path, row.player_path, row.player_path_no_setting]) {
+      if (file) await rm(file, { force: true });
+    }
     return reply.code(204).send();
   });
 
@@ -181,7 +180,13 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
         const edition = join(dataDir, `${row.id}.players.pdf`);
         const made = await importer.playerEdition(row.importer_job_id, edition);
         row.player_path = made ? edition : null;
-        await db.query("UPDATE import_jobs SET player_path = $2 WHERE id = $1", [row.id, row.player_path]);
+        const without = join(dataDir, `${row.id}.players-without-setting.pdf`);
+        const closable = await importer.playerEditionWithoutSetting(row.importer_job_id, without);
+        await db.query("UPDATE import_jobs SET player_path = $2, player_path_no_setting = $3 WHERE id = $1", [
+          row.id,
+          row.player_path,
+          closable ? without : null,
+        ]);
         await review.load(row.id, await importer.draft(row.importer_job_id));
       }
       await db.query("UPDATE import_jobs SET status = $2, error = $3, steps = $4 WHERE id = $1", [

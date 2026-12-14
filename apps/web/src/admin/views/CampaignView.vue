@@ -75,6 +75,13 @@ const update = () =>
     notice.value = "The campaign now uses the newest version of the rulebook.";
   });
 
+const openSetting = (open: boolean) =>
+  act(async () => {
+    await adminApi.openSetting(id, open);
+    campaign.value = await adminApi.campaign(id);
+    notice.value = open ? "Players can read the setting chapter." : "The setting chapter is closed to players.";
+  });
+
 const reset = (character: string, player: string) =>
   act(async () => {
     await adminApi.resetPin(id, character);
@@ -177,6 +184,37 @@ async function remove() {
         </template>
         <p v-else>
           Uses the newest saved version of {{ campaign.system }}.
+        </p>
+        <template v-if="!campaign.setting.open">
+          <p>
+            The setting chapter is closed to players: they cannot search, open or follow links to it. The GM still reads
+            it.
+          </p>
+          <p v-if="!campaign.setting.book">
+            Players have no book to open while it is closed, because there is no copy without those pages.
+          </p>
+          <button
+            type="button"
+            class="btn line"
+            :disabled="busy"
+            @click="openSetting(true)"
+          >
+            Let players read the setting chapter
+          </button>
+        </template>
+        <template v-else-if="campaign.setting.known">
+          <p>Players can read the setting chapter.</p>
+          <button
+            type="button"
+            class="btn line"
+            :disabled="busy"
+            @click="openSetting(false)"
+          >
+            Close the setting chapter to players
+          </button>
+        </template>
+        <p v-else>
+          To close the setting chapter to players, import the rulebook again.
         </p>
       </section>
 

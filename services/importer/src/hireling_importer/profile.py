@@ -64,6 +64,13 @@ class Chapter(Section):
     title: str
     pages: PageRange
     audience: Literal["player", "gm"]
+    setting: bool = Field(False, description="The setting chapter, which a campaign may close to players.")
+
+    @model_validator(mode="after")
+    def _the_setting_is_for_players(self) -> "Chapter":
+        if self.setting and self.audience != "player":
+            raise ValueError(f"chapter {self.number}: a setting chapter must have the player audience")
+        return self
 
 
 class Format(Section):

@@ -23,6 +23,8 @@ from .profile import load_profile
 MAX_UPLOAD = 150 * 1024 * 1024
 _CHUNK = 1024 * 1024
 _PDF_MAGIC = b"%PDF-"
+EDITION = "players.pdf"
+EDITION_WITHOUT_SETTING = "players-without-setting.pdf"
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _UNFINISHED = (JobStatus.queued, JobStatus.running)
 
@@ -78,7 +80,10 @@ def _parse(directory: Path, profile_name: str) -> None:
     """Runs in a child process: reads the book and writes the draft and the player edition."""
     profile = load_profile(profile_name)
     draft = build_draft(directory / "source.pdf", profile, partial(_progress, directory))
-    player_edition.build(directory / "source.pdf", profile, directory / "players.pdf")
+    player_edition.build(directory / "source.pdf", profile, directory / EDITION)
+    if any(chapter.setting for chapter in profile.chapters):
+        target = directory / EDITION_WITHOUT_SETTING
+        player_edition.build(directory / "source.pdf", profile, target, setting=False)
     _write(directory / "draft.json", draft.model_dump_json())
 
 
@@ -113,9 +118,9 @@ class Jobs:
             return None
         return Draft.model_validate_json((self.root / job_id / "draft.json").read_text(encoding="utf-8"))
 
-    def edition(self, job_id: str) -> Path | None:
+    def edition(self, job_id: str, name: str = EDITION) -> Path | None:
         job = self.get(job_id)
-        path = self.root / job_id / "players.pdf"
+        path = self.root / job_id / name
         return path if job and job.status == JobStatus.done and path.is_file() else None
 
     def create(self, upload: BinaryIO, profile: str) -> Job:
