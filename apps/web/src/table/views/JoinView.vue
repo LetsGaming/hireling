@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import { tableApi, words } from "../api";
@@ -44,6 +45,18 @@ async function join() {
     title="Join a table"
     subtitle="The room code is on your GM's screen."
   >
+    <template #back>
+      <RouterLink
+        class="iconlink"
+        to="/"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        /><span class="sr">Back to the start page</span>
+      </RouterLink>
+    </template>
+
     <div
       v-if="seated"
       class="seated"

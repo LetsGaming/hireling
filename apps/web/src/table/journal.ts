@@ -16,8 +16,8 @@ export interface Line {
   note?: Note;
 }
 
-const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long" });
-const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 export const dayOf = (at: string): string => day.format(new Date(at));
 export const timeOf = (at: string): string => clock.format(new Date(at));
 /** The time alone for today, else with its day. */

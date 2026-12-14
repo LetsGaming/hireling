@@ -172,18 +172,15 @@ const subtitle = computed(() => {
     :subtitle="subtitle"
     :anchor-bottom="step === 'pin' || step === 'takeover'"
   >
-    <template
-      v-if="step !== 'list'"
-      #back
-    >
+    <template #back>
       <RouterLink
         class="iconlink"
-        to="/claim"
+        :to="step === 'list' ? '/' : '/claim'"
       >
         <AppIcon
           name="back"
           :size="24"
-        /><span class="sr">Back to the characters</span>
+        /><span class="sr">{{ step === "list" ? "Back to the start page" : "Back to the characters" }}</span>
       </RouterLink>
     </template>
 
