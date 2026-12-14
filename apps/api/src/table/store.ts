@@ -5,6 +5,7 @@ import type { Member } from "../session/channel.js";
 import type { Sessions } from "../session/service.js";
 import type { SessionEvent } from "../session/state.js";
 import { createSystemStore } from "../systems/store.js";
+import { type RuleHit, type RuleView, ruleView, searchRules } from "../lookup/rules.js";
 
 export class TableError extends Error {
   constructor(readonly reason: "not-found" | "taken" | "wrong-pin" | "locked" | "not-allowed" | "invalid") {
@@ -51,6 +52,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     const definition = rows[0] && (await systems.load(rows[0].system_id, Number(rows[0].definition_version)));
     if (!definition) throw new TableError("not-found");
     return definition;
+  }
+
+  async function isGm(device: Device): Promise<boolean> {
+    const seat = await db.query("SELECT 1 FROM seats WHERE id = $1 AND kind = 'gm'", [device.seatId]);
+    return seat.rows.length > 0;
   }
 
   async function newDevice(campaignId: string): Promise<string> {
@@ -152,8 +158,18 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     async definition(device: Device): Promise<PublicDefinition> {
-      const seat = await db.query("SELECT 1 FROM seats WHERE id = $1 AND kind = 'gm'", [device.seatId]);
-      return publicDefinition(await definitionOf(device.campaignId), seat.rows.length > 0);
+      return publicDefinition(await definitionOf(device.campaignId), await isGm(device));
+    },
+
+    async searchRules(device: Device, query: string): Promise<RuleHit[]> {
+      return searchRules((await definitionOf(device.campaignId)).ruleEntries, query, await isGm(device));
+    },
+
+    async rule(device: Device, id: string): Promise<RuleView> {
+      const view = ruleView((await definitionOf(device.campaignId)).ruleEntries, id, await isGm(device));
+      // An entry the viewer may not see is answered like one that does not exist.
+      if (!view) throw new TableError("not-found");
+      return view;
     },
 
     /** A one-time code that lets someone who is not the admin start a campaign. */

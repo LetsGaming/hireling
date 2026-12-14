@@ -54,6 +54,29 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     return device ? tables.definition(device) : reply;
   });
 
+  app.get<{ Querystring: { q: string } }>(
+    "/api/table/rules",
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          required: ["q"],
+          properties: { q: { type: "string", maxLength: 100 } },
+          additionalProperties: false,
+        },
+      },
+    },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      return device ? tables.searchRules(device, request.query.q) : reply;
+    },
+  );
+
+  app.get<{ Params: { id: string } }>("/api/table/rules/:id", async (request, reply) => {
+    const device = await seated(request, reply);
+    return device ? tables.rule(device, request.params.id) : reply;
+  });
+
   app.post("/api/admin/invites", { preHandler: requireAdmin(auth) }, async () => ({
     invite: await tables.createInvite(),
   }));

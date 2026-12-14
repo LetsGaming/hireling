@@ -262,3 +262,14 @@ test("anyone may read which systems are installed, and the lobby names the table
   expect(await lobby(owner)).toMatchObject({ campaign: { name: "Demo", roomCode }, owner: true });
   expect(await lobby(await join(roomCode))).toMatchObject({ owner: false });
 });
+
+test("a seated device searches and reads the rules of its campaign", async () => {
+  expect((await app.inject("/api/table/rules?q=saving")).statusCode).toBe(401);
+  const { roomCode } = await campaign();
+  const headers = { cookie: await join(roomCode) };
+  const found = (await app.inject({ url: "/api/table/rules?q=saving", headers })).json();
+  expect(found.map((hit: { id: string }) => hit.id)).toContain("saving-throw-rule");
+  const read = await app.inject({ url: "/api/table/rules/saving-throw-rule", headers });
+  expect(read.json()).toMatchObject({ title: "Saving Throw", connected: [{ direction: "from", id: "frightened" }] });
+  expect((await app.inject({ url: "/api/table/rules/nothing", headers })).statusCode).toBe(404);
+});
