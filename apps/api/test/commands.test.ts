@@ -177,11 +177,11 @@ test("the GM pauses and ends a session, and the next one resets what the table c
   run(state, gm, { type: "session.resume" });
   run(state, wren, { type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: -2 });
   run(state, gm, { type: "session.end" });
-  expect(session()).toEqual({ number: 1, status: "ended" });
+  expect(session()).toMatchObject({ number: 1, status: "ended" });
 
   expect(view(state, gm).resets).toEqual(["resolve-dice"]);
   run(state, gm, { type: "session.start", reset: ["resolve-dice"] });
-  expect(session()).toEqual({ number: 2, status: "open" });
+  expect(session()).toMatchObject({ number: 2, status: "open" });
   expect(view(state, wren).sharedPools["resolve-dice"]?.value).toBe(0);
 
   expect(refusal(wren, { type: "session.pause" }, state)).toBe("not-allowed");
@@ -247,4 +247,19 @@ test("a new session leaves a shared pool empty unless the definition starts it f
   run(state, gm, { type: "session.end" });
   run(state, gm, { type: "session.start", reset: ["resolve-dice"] });
   expect(view(state, wren).sharedPools["resolve-dice"]?.value).toBe(0);
+});
+
+test("a session keeps a line for next time and when it paused and ended; a scene keeps its notes", () => {
+  const state = newGame();
+  run(state, gm, { type: "session.pause" });
+  expect(view(state, wren).session.since).toEqual(expect.any(String));
+  run(state, gm, { type: "session.resume" });
+  expect(view(state, wren).session).not.toHaveProperty("since");
+  run(state, gm, { type: "session.end", note: "The ferry leaves at dawn." });
+  run(state, gm, { type: "session.start", reset: [] });
+  expect(view(state, wren).session).toMatchObject({ number: 2, note: "The ferry leaves at dawn.", lastPlayed: expect.any(String) });
+
+  run(state, gm, { type: "scene.add", name: "Dock", notes: "SCENE-SECRET" });
+  expect(view(state, gm).scenes[0]?.notes).toBe("SCENE-SECRET");
+  expect(JSON.stringify(view(state, wren))).not.toContain("SCENE-SECRET");
 });

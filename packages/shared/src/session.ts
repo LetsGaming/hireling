@@ -50,7 +50,7 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("npc.list"), npc: Id, listed: Type.Boolean() }, closed),
   /** A room or encounter. A new one becomes the current one. */
-  Type.Object({ type: Type.Literal("scene.add"), name: Short }, closed),
+  Type.Object({ type: Type.Literal("scene.add"), name: Short, notes: Type.Optional(Text) }, closed),
   Type.Object({ type: Type.Literal("scene.open"), scene: Id }, closed),
   Type.Object({ type: Type.Literal("npc.rename"), npc: Id, label: Short }, closed),
   Type.Object({ type: Type.Literal("npc.remove"), npc: Id }, closed),
@@ -177,7 +177,8 @@ export const Command = Type.Union([
   /** Marks in the record of play: the GM's to set, and anyone's at a table without one. */
   Type.Object({ type: Type.Literal("session.pause") }, closed),
   Type.Object({ type: Type.Literal("session.resume") }, closed),
-  Type.Object({ type: Type.Literal("session.end") }, closed),
+  /** `note` is a line for the next time, shown to everyone. */
+  Type.Object({ type: Type.Literal("session.end"), note: Type.Optional(Text) }, closed),
   /** Starts the next one. `reset` names the pools a person confirmed, out of the view's `resets`. */
   Type.Object({ type: Type.Literal("session.start"), reset: Type.Array(Id, { maxItems: 40, uniqueItems: true }) }, closed),
   Type.Object({ type: Type.Literal("pool.remove"), character: Id, pool: Id }, closed),
@@ -292,7 +293,16 @@ export interface TestView {
 }
 
 export interface SessionView {
-  session: { number: number; status: "open" | "paused" | "ended" };
+  session: {
+    number: number;
+    status: "open" | "paused" | "ended";
+    /** When it was paused or ended. */
+    since?: string;
+    /** The line left at the end of the session before, or of this one once ended. */
+    note?: string;
+    /** When the session before ended. */
+    lastPlayed?: string;
+  };
   /** Pools that go back to their start value when the next session begins, if confirmed. */
   resets: string[];
   /** Open reminders for this viewer's own abilities, oldest first. They stay until answered. */
@@ -306,7 +316,7 @@ export interface SessionView {
   characters: CharacterView[];
   npcs: NpcView[];
   /** The GM's list; without a GM, everyone's. With a GM, players never learn a scene's name. */
-  scenes: { id: string; name: string; current: boolean }[];
+  scenes: { id: string; name: string; current: boolean; notes?: string }[];
   sharedPools: Record<string, PoolValue>;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];

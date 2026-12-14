@@ -128,7 +128,10 @@ export function resolve(
     case "scene.open": {
       // With a GM, scenes are theirs; without one, any member keeps them.
       if (!gm && hasGm) fail("not-allowed");
-      if (command.type === "scene.add") return [{ type: "scene-added", id: newId(), name: command.name }];
+      if (command.type === "scene.add") {
+        const { name, notes } = command;
+        return [{ type: "scene-added", id: newId(), name, ...(notes !== undefined ? { notes } : {}) }];
+      }
       if (!own(state.scenes, command.scene)) fail("not-found");
       return [{ type: "scene-opened", scene: command.scene }];
     }
@@ -255,7 +258,11 @@ export function resolve(
       const allowed = { "session.pause": status === "open", "session.resume": status === "paused", "session.end": status !== "ended" };
       if (!allowed[command.type]) fail("invalid");
       const done = { "session.pause": "session-paused", "session.resume": "session-resumed", "session.end": "session-ended" } as const;
-      return [{ type: done[command.type] }];
+      if (command.type === "session.resume") return [{ type: done[command.type] }];
+      // The time is part of the record, so that a replay says the same.
+      const at = new Date().toISOString();
+      const note = command.type === "session.end" ? command.note : undefined;
+      return [{ type: done[command.type], at, ...(note !== undefined ? { note } : {}) }];
     }
 
     case "session.start": {

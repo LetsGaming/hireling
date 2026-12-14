@@ -22,7 +22,13 @@ export interface DeclaredTest {
 }
 
 export interface SessionState {
-  session: { number: number; status: "open" | "paused" | "ended" };
+  session: {
+    number: number;
+    status: "open" | "paused" | "ended";
+    since?: string;
+    note?: string;
+    lastPlayed?: string;
+  };
   tests: Record<string, DeclaredTest>;
   /** Open reminders by id. */
   reminders: Record<string, Reminder>;
@@ -36,7 +42,7 @@ export interface SessionState {
   triggers: Record<string, Trigger[]>;
   characters: Record<string, CharacterState>;
   npcs: Record<string, NpcState>;
-  scenes: Record<string, { name: string }>;
+  scenes: Record<string, { name: string; notes?: string }>;
   /** The scene the table is in, or null before the first one. */
   scene: string | null;
   sharedPools: Record<string, PoolValue>;
@@ -74,7 +80,7 @@ export type SessionEvent =
   | { type: "condition-removed"; target: Target; instance: string }
   | { type: "npc-added"; id: string; label: string; listed: boolean; pools: Record<string, PoolValue> }
   | { type: "npc-listed"; npc: string; listed: boolean }
-  | { type: "scene-added"; id: string; name: string }
+  | { type: "scene-added"; id: string; name: string; notes?: string }
   | { type: "scene-opened"; scene: string }
   | { type: "npc-down"; npc: string; down: boolean }
   | { type: "damage-logged"; by: string; against: string; amount: number; npc?: string; pool: string }
@@ -104,9 +110,9 @@ export type SessionEvent =
   | { type: "npc-pool-set"; npc: string; pool: string; max: number }
   | { type: "scene-renamed"; scene: string; name: string }
   | { type: "scene-removed"; scene: string }
-  | { type: "session-paused" }
+  | { type: "session-paused"; at?: string }
   | { type: "session-resumed" }
-  | { type: "session-ended" }
+  | { type: "session-ended"; at?: string; note?: string }
   | { type: "session-started"; values: { character?: string; pool: string; value: number }[] }
   | { type: "skill-set"; character: string; skill: string; value: number | null }
   | { type: "own-added"; character: string; id: string; kind: "attribute" | "skill"; label: string; value: number }
@@ -252,7 +258,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       if (state.scene === event.scene) state.scene = Object.keys(state.scenes).at(-1) ?? null;
       break;
     case "scene-added":
-      state.scenes[event.id] = { name: event.name };
+      state.scenes[event.id] = { name: event.name, ...(event.notes ? { notes: event.notes } : {}) };
       // Whoever was at the table before the first scene existed is in it.
       if (state.scene === null) for (const npc of Object.values(state.npcs)) npc.scene = event.id;
       state.scene = event.id;
@@ -342,15 +348,26 @@ export function apply(state: SessionState, event: SessionEvent): void {
     }
     case "session-paused":
       state.session.status = "paused";
+      if (event.at) state.session.since = event.at;
       break;
     case "session-resumed":
       state.session.status = "open";
+      delete state.session.since;
       break;
     case "session-ended":
       state.session.status = "ended";
+      if (event.at) state.session.since = event.at;
+      if (event.note) state.session.note = event.note;
+      else delete state.session.note;
       break;
     case "session-started": {
-      state.session = { number: state.session.number + 1, status: "open" };
+      const { number, note, since } = state.session;
+      state.session = {
+        number: number + 1,
+        status: "open",
+        ...(note ? { note } : {}),
+        ...(since ? { lastPlayed: since } : {}),
+      };
       for (const { character, pool, value } of event.values) {
         const pools = character === undefined ? state.sharedPools : own(state.characters, character)?.data.pools;
         const held = pools ? own(pools, pool) : undefined;
