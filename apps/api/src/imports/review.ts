@@ -239,7 +239,11 @@ export function createReviewStore(db: Db) {
       }
       const saved = await systems.save(definition);
       // Which book a version came from, so a table can open its pages.
-      await db.query("UPDATE import_jobs SET seeded_version = $2 WHERE id = $1", [jobId, saved.version]);
+      await db.query("INSERT INTO seeds (system_id, version, job_id) VALUES ($1, $2, $3)", [
+        saved.systemId,
+        saved.version,
+        jobId,
+      ]);
       return saved;
     },
   };

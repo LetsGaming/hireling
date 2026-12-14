@@ -207,6 +207,19 @@ CREATE TABLE rule_overrides (
     id: 10,
     sql: `ALTER TABLE import_jobs ADD COLUMN seeded_version integer;`,
   },
+  {
+    id: 11,
+    sql: `
+ALTER TABLE import_jobs DROP COLUMN seeded_version;
+-- Every version an import was saved as: saving again must not take an earlier version's book away.
+CREATE TABLE seeds (
+  system_id text NOT NULL,
+  version integer NOT NULL,
+  job_id uuid NOT NULL REFERENCES import_jobs ON DELETE CASCADE,
+  PRIMARY KEY (system_id, version)
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

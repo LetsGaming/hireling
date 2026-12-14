@@ -51,10 +51,9 @@ export function registerPlayerBook(
          (SELECT d.page - (d.body->>'page')::integer FROM draft_entries d
           WHERE d.job_id = j.id AND d.list = 'ruleEntries' AND d.page IS NOT NULL AND d.body ? 'page' LIMIT 1) AS offset
        FROM campaigns c
-       JOIN import_jobs j ON j.system->>'id' = c.system_id AND j.player_path IS NOT NULL
-       WHERE c.id = $1
-       ORDER BY (j.seeded_version = c.definition_version) DESC NULLS LAST, j.created_at DESC
-       LIMIT 1`,
+       JOIN seeds s ON s.system_id = c.system_id AND s.version = c.definition_version
+       JOIN import_jobs j ON j.id = s.job_id AND j.player_path IS NOT NULL
+       WHERE c.id = $1`,
       [campaignId],
     );
     if (!rows[0]) return reply.code(404).send({ error: "This campaign has no book to open." });

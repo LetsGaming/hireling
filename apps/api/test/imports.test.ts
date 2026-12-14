@@ -276,4 +276,8 @@ test("a seated phone reads the player edition of its campaign's book, never the 
   const at = await app.inject({ url: "/api/table/book?page=3", headers: { cookie } });
   expect(at.statusCode).toBe(302);
   expect(at.headers["location"]).toMatch(/^\/api\/table\/book#page=\d+$/);
+
+  // A version that did not come from an import has no book, whatever else was uploaded for its system.
+  await db.query("DELETE FROM seeds");
+  expect((await app.inject({ url: "/api/table/book", headers: { cookie } })).statusCode).toBe(404);
 });
