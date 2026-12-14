@@ -207,6 +207,40 @@ export function resolve(
         { type: "attribute-set", character: command.character, attribute: command.attribute, value: command.value },
       ];
 
+    case "session.pause":
+    case "session.resume":
+    case "session.end": {
+      if (!gm && hasGm) fail("not-allowed");
+      const { status } = state.session;
+      const allowed = { "session.pause": status === "open", "session.resume": status === "paused", "session.end": status !== "ended" };
+      if (!allowed[command.type]) fail("invalid");
+      const done = { "session.pause": "session-paused", "session.resume": "session-resumed", "session.end": "session-ended" } as const;
+      return [{ type: done[command.type] }];
+    }
+
+    case "session.start": {
+      if (!gm && hasGm) fail("not-allowed");
+      if (state.session.status !== "ended") fail("invalid");
+      const offered = resettable(definition);
+      if (command.reset.some((id) => !offered.includes(id))) fail("not-found");
+      const values = definition.pools
+        .filter((pool) => command.reset.includes(pool.id))
+        .flatMap((pool) => {
+          const start = pool.start ?? (pool.role === "harm" ? "empty" : "full");
+          const at = (max: number) => (start === "empty" ? 0 : max);
+          if (pool.scope !== "entity") {
+            const held = own(state.sharedPools, pool.id);
+            // A pool without a real maximum has nothing to be full of.
+            return held ? [{ pool: pool.id, value: held.unbounded ? 0 : at(held.max) }] : [];
+          }
+          return Object.entries(state.characters).flatMap(([character, { data }]) => {
+            const held = own(data.pools, pool.id);
+            return held ? [{ character, pool: pool.id, value: at(held.max) }] : [];
+          });
+        });
+      return [{ type: "session-started", values }];
+    }
+
     case "character.name":
       editable(command.character);
       return [{ type: "character-renamed", character: command.character, name: command.name }];
@@ -332,3 +366,7 @@ export function resolve(
     }
   }
 }
+
+/** The pools the definition sends back to their start when a session begins. */
+export const resettable = (definition: SystemDefinition): string[] =>
+  definition.pools.filter((pool) => pool.reset === "session-start").map((pool) => pool.id);

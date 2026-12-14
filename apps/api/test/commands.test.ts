@@ -167,3 +167,25 @@ test("a player writes every part of their own sheet, and no one else's", () => {
   expect(refusal(wren, { type: "character.field", character: "wren", field: "__proto__", value: "x" }, state)).toBe("not-found");
   expect(refusal(wren, { type: "skill.set", character: "wren", skill: "nope", value: 1 }, state)).toBe("not-found");
 });
+
+test("the GM pauses and ends a session, and the next one resets what the table confirms", () => {
+  const state = newGame();
+  const session = () => view(state, wren).session;
+  expect(session()).toEqual({ number: 1, status: "open" });
+  run(state, gm, { type: "session.pause" });
+  expect(session().status).toBe("paused");
+  run(state, gm, { type: "session.resume" });
+  run(state, wren, { type: "pool.change", target: { kind: "shared" }, pool: "resolve-dice", delta: -2 });
+  run(state, gm, { type: "session.end" });
+  expect(session()).toEqual({ number: 1, status: "ended" });
+
+  expect(view(state, gm).resets).toEqual(["resolve-dice"]);
+  run(state, gm, { type: "session.start", reset: ["resolve-dice"] });
+  expect(session()).toEqual({ number: 2, status: "open" });
+  expect(view(state, wren).sharedPools["resolve-dice"]?.value).toBe(5);
+
+  expect(refusal(wren, { type: "session.pause" }, state)).toBe("not-allowed");
+  expect(refusal(gm, { type: "session.start", reset: [] }, state)).toBe("invalid");
+  run(state, wren, { type: "session.pause" }, false);
+  expect(session().status).toBe("paused");
+});

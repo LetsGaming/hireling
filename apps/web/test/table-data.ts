@@ -46,6 +46,8 @@ const pools = (vigour: number) => ({
 
 export function playerView({ vigour = 2, seat = "seat-wren" } = {}): SessionView {
   return {
+    session: { number: 1, status: "open" },
+    resets: [],
     me: { seat, kind: "player" },
     hasGm: true,
     characters: [

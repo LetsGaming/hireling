@@ -22,6 +22,7 @@ export interface DeclaredTest {
 }
 
 export interface SessionState {
+  session: { number: number; status: "open" | "paused" | "ended" };
   tests: Record<string, DeclaredTest>;
   /** Open reminders by id. */
   reminders: Record<string, Reminder>;
@@ -96,9 +97,14 @@ export type SessionEvent =
   | { type: "field-set"; character: string; field: string; value: string | string[] }
   | { type: "intro-set"; character: string; text: string }
   | { type: "background-set"; character: string; sections: { heading: string; text: string }[] }
+  | { type: "session-paused" }
+  | { type: "session-resumed" }
+  | { type: "session-ended" }
+  | { type: "session-started"; values: { character?: string; pool: string; value: number }[] }
   | { type: "skill-set"; character: string; skill: string; value: number };
 
 export const emptyState = (): SessionState => ({
+  session: { number: 1, status: "open" },
   characters: {},
   tests: {},
   reminders: {},
@@ -292,6 +298,24 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "background-set": {
       const data = own(state.characters, event.character)?.data;
       if (data) data.background = structuredClone(event.sections);
+      break;
+    }
+    case "session-paused":
+      state.session.status = "paused";
+      break;
+    case "session-resumed":
+      state.session.status = "open";
+      break;
+    case "session-ended":
+      state.session.status = "ended";
+      break;
+    case "session-started": {
+      state.session = { number: state.session.number + 1, status: "open" };
+      for (const { character, pool, value } of event.values) {
+        const pools = character === undefined ? state.sharedPools : own(state.characters, character)?.data.pools;
+        const held = pools ? own(pools, pool) : undefined;
+        if (held) held.value = clamp(value, held.max);
+      }
       break;
     }
     case "skill-set": {

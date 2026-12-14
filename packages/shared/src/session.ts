@@ -134,6 +134,12 @@ export const Command = Type.Union([
     closed,
   ),
   Type.Object({ type: Type.Literal("skill.set"), character: Id, skill: Id, value: Type.Integer({ minimum: 0, maximum: 999 }) }, closed),
+  /** Marks in the record of play: the GM's to set, and anyone's at a table without one. */
+  Type.Object({ type: Type.Literal("session.pause") }, closed),
+  Type.Object({ type: Type.Literal("session.resume") }, closed),
+  Type.Object({ type: Type.Literal("session.end") }, closed),
+  /** Starts the next one. `reset` names the pools a person confirmed, out of the view's `resets`. */
+  Type.Object({ type: Type.Literal("session.start"), reset: Type.Array(Id, { maxItems: 40, uniqueItems: true }) }, closed),
   Type.Object({ type: Type.Literal("undo"), position: Type.Integer({ minimum: 1 }) }, closed),
 ]);
 
@@ -240,6 +246,9 @@ export interface TestView {
 }
 
 export interface SessionView {
+  session: { number: number; status: "open" | "paused" | "ended" };
+  /** Pools that go back to their start value when the next session begins, if confirmed. */
+  resets: string[];
   /** Open reminders for this viewer's own abilities, oldest first. They stay until answered. */
   reminders: ReminderView[];
   /** The latest declarations this viewer made or is part of; the GM gets all of them. */

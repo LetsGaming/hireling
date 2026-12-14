@@ -1,4 +1,5 @@
 import type { CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView } from "@hireling/shared";
+import { resettable } from "./commands.js";
 import { triggersOf } from "./reminders.js";
 import { type CharacterState, type NpcState, own, type SessionState, settingKey } from "./state.js";
 
@@ -25,6 +26,9 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
   return {
     me: { seat: viewer.seat, kind: viewer.kind },
     hasGm,
+    session: { ...state.session },
+    // Pools only the GM knows are not named to players.
+    resets: resettable(definition).filter((pool) => gm || !definition.pools.some((p) => p.id === pool && p.scope === "gm")),
     characters: Object.entries(state.characters).map(([id, character]) => characterView(id, character, viewer)),
     reminders: Object.values(state.reminders)
       .filter((reminder) => state.characters[reminder.owner]?.seat === viewer.seat)
