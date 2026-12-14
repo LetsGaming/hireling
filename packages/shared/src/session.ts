@@ -241,16 +241,16 @@ export interface PublicDefinition {
   pools: (Omit<SystemDefinition["pools"][number], "thresholds"> & {
     thresholds?: { above: number; label: string }[];
   })[];
-  conditions: { id: string; label: string; modifiers?: { target: string; value: number }[] }[];
+  conditions: { id: string; label: string; ruleEntry?: string; modifiers?: { target: string; value: number }[] }[];
   testCategories: Pick<
     SystemDefinition["testCategories"][number],
-    "id" | "label" | "attribute" | "picksSkill" | "outcomes"
+    "id" | "label" | "attribute" | "picksSkill" | "outcomes" | "ruleEntry"
   >[];
-  /** Names only: enough to pick one, never its text or rules. */
-  skills: { id: string; label: string }[];
-  abilities: { id: string; label: string }[];
-  items: { id: string; label: string }[];
-  keywords: { id: string; label: string }[];
+  /** Names, and the section that explains them: enough to pick or look one up, never its text or rules. */
+  skills: { id: string; label: string; ruleEntry?: string }[];
+  abilities: { id: string; label: string; ruleEntry?: string }[];
+  items: { id: string; label: string; ruleEntry?: string }[];
+  keywords: { id: string; label: string; ruleEntry?: string }[];
   cardFields: SystemDefinition["cardFields"];
 }
 

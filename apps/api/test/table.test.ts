@@ -245,7 +245,8 @@ test("the definition a table screen gets holds no rules or entities, and GM pool
   const seen = await read(player);
   expect(Object.keys(seen).sort()).toEqual(["abilities", "attributes", "cardFields", "conditions", "items", "keywords", "pools", "skills", "system", "testCategories"]);
   expect(JSON.stringify(seen)).not.toContain("Marsh Wight");
-  expect(JSON.stringify(seen)).not.toContain("ruleEntry");
+  // Links to rule sections are ids; the sections themselves are only served to those who may read them.
+  for (const entry of definition.ruleEntries) expect(JSON.stringify(seen)).not.toContain(entry.summary);
   expect(JSON.stringify(seen)).not.toContain("Gloom");
   await claim(owner, { gm: true });
   expect(JSON.stringify(await read(owner))).toContain("Gloom");

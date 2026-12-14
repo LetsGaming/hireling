@@ -135,18 +135,17 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return owner.rows.length > 0;
   }
 
-  const named = ({ id, label }: { id: string; label: string }) => ({ id, label });
-  const withoutRuleLink = <T extends { ruleEntry?: string }>(item: T): Omit<T, "ruleEntry"> => {
-    const rest = { ...item };
-    delete rest.ruleEntry;
-    return rest;
-  };
+  const named = ({ id, label, ruleEntry }: { id: string; label: string; ruleEntry?: string }) => ({
+    id,
+    label,
+    ...(ruleEntry !== undefined ? { ruleEntry } : {}),
+  });
 
   /** Names every field, so a new part of a definition stays on the server until someone lists it. */
   function publicDefinition(definition: SystemDefinition, gm: boolean) {
     return {
       system: { id: definition.system.id, name: definition.system.name },
-      attributes: definition.attributes.map(withoutRuleLink),
+      attributes: definition.attributes,
       skills: definition.skills.map(named),
       abilities: definition.abilities.map(named),
       items: definition.items.map(named),
@@ -154,15 +153,15 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       pools: definition.pools
         .filter((pool) => gm || pool.scope !== "gm")
         .map(({ thresholds, ...pool }) => ({
-          ...withoutRuleLink(pool),
+          ...pool,
           ...(thresholds ? { thresholds: thresholds.map(({ above, label }) => ({ above, label })) } : {}),
         })),
-      conditions: definition.conditions.map(({ id, label, modifiers }) => ({
-        id,
-        label,
+      conditions: definition.conditions.map(({ id, label, modifiers, ruleEntry }) => ({
+        ...named({ id, label, ...(ruleEntry !== undefined ? { ruleEntry } : {}) }),
         ...(modifiers ? { modifiers } : {}),
       })),
-      testCategories: definition.testCategories.map(({ id, label, attribute, picksSkill, outcomes }) => ({
+      testCategories: definition.testCategories.map(({ id, label, attribute, picksSkill, outcomes, ruleEntry }) => ({
+        ...(ruleEntry !== undefined ? { ruleEntry } : {}),
         id,
         label,
         ...(attribute !== undefined ? { attribute } : {}),
