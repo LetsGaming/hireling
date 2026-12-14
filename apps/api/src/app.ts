@@ -15,6 +15,7 @@ import { registerImportRoutes, registerPlayerBook } from "./imports/routes.js";
 import { registerCampaignRoutes } from "./table/manage.js";
 import { registerPortraitUpload } from "./characters/portrait.js";
 import { registerAssetRoutes } from "./table/assets.js";
+import { registerAdventureRoutes } from "./table/adventure.js";
 
 export interface AppOptions {
   db: Db;
@@ -50,6 +51,15 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
   if (imports) {
     const member = (request: FastifyRequest) => tables.member(request.cookies[TABLE_COOKIE]);
     await app.register((scope) => registerPortraitUpload(scope, { db, sessions, dataDir: imports.dataDir, member }));
+    await app.register((scope) =>
+      registerAdventureRoutes(scope, {
+        db,
+        ...imports,
+        guard: requireAdmin(auth),
+        member,
+        definitionOf: (id) => tables.definitionFor(id),
+      }),
+    );
     await app.register((scope) =>
       registerCharacterRoutes(scope, { db, sessions, ...imports, guard: requireAdmin(auth) }),
     );

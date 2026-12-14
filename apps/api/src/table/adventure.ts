@@ -1,0 +1,120 @@
+import { createWriteStream } from "node:fs";
+import { mkdir, open, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
+import multipart from "@fastify/multipart";
+import type { ImporterApi, SystemDefinition } from "@hireling/shared";
+import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from "fastify";
+import type { Db } from "../db/db.js";
+import { type Importer, ImporterError } from "../imports/client.js";
+import type { Viewer } from "../session/project.js";
+
+type Adventure = ImporterApi["schemas"]["Adventure"];
+
+export interface AdventureOptions {
+  db: Db;
+  importer: Importer;
+  dataDir: string;
+  guard: preHandlerHookHandler;
+  member: (request: FastifyRequest) => Promise<{ campaignId: string; viewer: Viewer } | null>;
+  definitionOf: (campaignId: string) => Promise<SystemDefinition>;
+}
+
+const MAX_BYTES = 150 * 1024 * 1024;
+const byId = { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } };
+
+/** What is told to whoever uploads: numbers only. The admin may well be one of the players. */
+const counts = ({ scenes }: Adventure) => ({
+  scenes: scenes.length,
+  threats: scenes.reduce((sum, scene) => sum + scene.npcs.length, 0),
+  tests: scenes.reduce((sum, scene) => sum + scene.tests.length, 0),
+  facts: scenes.reduce((sum, scene) => sum + scene.facts.length, 0),
+});
+
+export async function registerAdventureRoutes(app: FastifyInstance, options: AdventureOptions): Promise<void> {
+  const { db, importer, dataDir, guard, member, definitionOf } = options;
+  await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 4 } });
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ImporterError) {
+      return reply.code(422).send({ error: "The adventure could not be read with this profile." });
+    }
+    throw error;
+  });
+
+  const stored = async (campaignId: string): Promise<Adventure | null> => {
+    const { rows } = await db.query<{ body: Adventure }>("SELECT body FROM adventures WHERE campaign_id = $1", [campaignId]);
+    return rows[0]?.body ?? null;
+  };
+
+  app.get("/api/admin/adventure-profiles", { preHandler: guard }, () => importer.adventureProfiles());
+
+  app.get<{ Params: { id: string } }>(
+    "/api/admin/campaigns/:id/adventure",
+    { preHandler: guard, schema: byId },
+    async (request, reply) => {
+      const adventure = await stored(request.params.id);
+      return adventure ? counts(adventure) : reply.code(404).send({ error: "Not found." });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/api/admin/campaigns/:id/adventure",
+    { preHandler: guard, schema: byId },
+    async (request, reply) => {
+      const known = await db.query("SELECT 1 FROM campaigns WHERE id = $1", [request.params.id]);
+      if (known.rows.length === 0) return reply.code(404).send({ error: "Not found." });
+      const upload = await request.file();
+      const profile = upload?.fields["profile"];
+      if (!upload || !profile || Array.isArray(profile) || profile.type !== "field") {
+        return reply.code(400).send({ error: "Send the profile, then the file." });
+      }
+      await mkdir(dataDir, { recursive: true });
+      const path = join(dataDir, `${crypto.randomUUID()}.pdf`);
+      try {
+        await pipeline(upload.file, createWriteStream(path));
+        if (upload.file.truncated) return reply.code(413).send({ error: "The file is too large." });
+        const head = Buffer.alloc(5);
+        const file = await open(path);
+        await file.read(head, 0, 5, 0).finally(() => file.close());
+        if (head.toString() !== "%PDF-") return reply.code(415).send({ error: "The file is not a PDF." });
+        const adventure = await importer.adventure(path, String(profile.value));
+        await db.query(
+          `INSERT INTO adventures (campaign_id, body) VALUES ($1, $2::jsonb)
+           ON CONFLICT (campaign_id) DO UPDATE SET body = excluded.body`,
+          [request.params.id, JSON.stringify(adventure)],
+        );
+        return counts(adventure);
+      } finally {
+        await rm(path, { force: true });
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/admin/campaigns/:id/adventure",
+    { preHandler: guard, schema: byId },
+    async (request, reply) => {
+      const gone = await db.query("DELETE FROM adventures WHERE campaign_id = $1 RETURNING 1", [request.params.id]);
+      return reply.code(gone.rows.length ? 204 : 404).send();
+    },
+  );
+
+  /** The whole adventure, for the GM's screens. Anyone else is told there is none. */
+  app.get("/api/table/adventure", async (request, reply) => {
+    const who = await member(request);
+    const adventure = who?.viewer.kind === "gm" ? await stored(who.campaignId) : null;
+    if (!who || !adventure) return reply.code(404).send({ error: "Not found." });
+    const entities = (await definitionOf(who.campaignId)).entities;
+    const poolsOf = (name: string) => {
+      const found = entities.find((e) => e.label.toLowerCase() === name.toLowerCase());
+      const pools = Object.entries(found?.pools ?? {}).flatMap(([id, pool]) => (pool.max ? [[id, pool.max]] : []));
+      return pools.length > 0 ? { pools: Object.fromEntries(pools) } : {};
+    };
+    return {
+      scenes: adventure.scenes.map((scene) => ({
+        ...scene,
+        npcs: scene.npcs.map((npc) => ({ ...npc, ...poolsOf(npc.name) })),
+      })),
+    };
+  });
+}

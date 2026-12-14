@@ -230,6 +230,15 @@ CREATE TABLE gm_handovers (
 );
 `,
   },
+  {
+    id: 13,
+    sql: `
+CREATE TABLE adventures (
+  campaign_id uuid PRIMARY KEY REFERENCES campaigns ON DELETE CASCADE,
+  body jsonb NOT NULL
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
