@@ -40,11 +40,17 @@ export function registerPlayerBook(
   campaignOf: (token: string | undefined) => Promise<string | null>,
   cookie: string,
 ): void {
-  app.get("/api/table/book", async (request, reply) => {
+  app.get<{ Querystring: { page?: number } }>(
+    "/api/table/book",
+    { schema: { querystring: { type: "object", properties: { page: { type: "integer", minimum: 1 } } } } },
+    async (request, reply) => {
     const campaignId = await campaignOf(request.cookies[cookie]);
     if (!campaignId) return reply.code(401).send({ error: "Join with a room code first." });
-    const { rows } = await db.query<{ file: string }>(
-      `SELECT j.player_path AS file FROM campaigns c
+    const { rows } = await db.query<{ file: string; offset: number | null }>(
+      `SELECT j.player_path AS file,
+         (SELECT d.page - (d.body->>'page')::integer FROM draft_entries d
+          WHERE d.job_id = j.id AND d.list = 'ruleEntries' AND d.page IS NOT NULL AND d.body ? 'page' LIMIT 1) AS offset
+       FROM campaigns c
        JOIN import_jobs j ON j.system->>'id' = c.system_id AND j.player_path IS NOT NULL
        WHERE c.id = $1
        ORDER BY (j.seeded_version = c.definition_version) DESC NULLS LAST, j.created_at DESC
@@ -52,6 +58,9 @@ export function registerPlayerBook(
       [campaignId],
     );
     if (!rows[0]) return reply.code(404).send({ error: "This campaign has no book to open." });
+    // Rules give the printed page; a PDF viewer counts from the file's first page.
+    const { page } = request.query;
+    if (page !== undefined) return reply.redirect(`/api/table/book#page=${page + Number(rows[0].offset ?? 0)}`);
     return reply.type("application/pdf").header("cache-control", "private, no-store").send(createReadStream(rows[0].file));
   });
 }

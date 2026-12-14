@@ -273,4 +273,7 @@ test("a seated phone reads the player edition of its campaign's book, never the 
   const book = await app.inject({ url: "/api/table/book", headers: { cookie } });
   expect(book.statusCode).toBe(200);
   expect(book.body).toBe("%PDF-1.7 players");
+  const at = await app.inject({ url: "/api/table/book?page=3", headers: { cookie } });
+  expect(at.statusCode).toBe(302);
+  expect(at.headers["location"]).toMatch(/^\/api\/table\/book#page=\d+$/);
 });
