@@ -217,7 +217,8 @@ async function remove() {
           </button>
         </template>
         <p v-else>
-          To close the setting chapter to players, import the rulebook again.
+          This rulebook does not mark a setting chapter, so there is nothing to close. If your book has one, import the
+          rulebook again.
         </p>
       </section>
 

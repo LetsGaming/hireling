@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceList from "../../components/ChoiceList.vue";
+import GmSeal from "../../components/GmSeal.vue";
 import { sceneName, setUp, testIds, tooLong } from "../adventure";
 import RuleRows from "../RuleRows.vue";
 import AdventureStatus from "../AdventureStatus.vue";
@@ -105,6 +106,9 @@ async function openScene() {
     </template>
 
     <template v-if="scene">
+      <p class="scene-seal">
+        <GmSeal />
+      </p>
       <p
         v-if="!store.online"
         class="table-notice sub"
@@ -255,6 +259,9 @@ async function openScene() {
 </template>
 
 <style>
+.scene-seal {
+  padding-top: var(--space-3);
+}
 .scene-parts > li {
   display: flex;
   flex-direction: column;

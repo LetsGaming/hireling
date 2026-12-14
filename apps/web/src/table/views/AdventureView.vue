@@ -60,6 +60,7 @@ function go(id: string, event: MouseEvent) {
       v-else
       :state="adventure === null ? 'none' : 'waiting'"
       :problem="problem"
+      missing="This campaign has no adventure."
       @retry="load"
     />
   </TableScreen>

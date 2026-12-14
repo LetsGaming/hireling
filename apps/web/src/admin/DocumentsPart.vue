@@ -8,9 +8,9 @@ import { focusOn } from "./focus";
 import { size } from "./format";
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
-const KINDS: Record<ReferenceKind, { noun: string; readers: string }> = {
-  setting: { noun: "Setting book", readers: "only the GM reads it" },
-  variant: { noun: "Rule variant", readers: "players read it" },
+const KINDS: Record<ReferenceKind, { noun: string; readers: string; gone: string }> = {
+  setting: { noun: "Setting book", readers: "only the GM reads it", gone: "The GM can no longer open its entries." },
+  variant: { noun: "Rule variant", readers: "players read it", gone: "Its changes to the rules stop applying." },
 };
 
 const { campaign } = defineProps<{ campaign: string }>();
@@ -169,7 +169,7 @@ onUnmounted(cancel);
           v-if="asking?.what === 'delete' && asking.document?.id === item.id"
           class="actions"
         >
-          <p>Delete {{ item.name }}?</p>
+          <p>Delete {{ item.name }}? {{ KINDS[item.kind].gone }} To have it back, upload the file again.</p>
           <button
             type="button"
             class="btn destructive"
@@ -329,6 +329,9 @@ onUnmounted(cancel);
   list-style: none;
 }
 .document-list li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
@@ -336,6 +339,9 @@ onUnmounted(cancel);
 .document-list li > p {
   display: flex;
   flex-direction: column;
+}
+.document-list .actions > p {
+  flex-basis: 100%;
 }
 .documents-form {
   width: 100%;

@@ -129,6 +129,12 @@ function add() {
         autocomplete="off"
       >
     </label>
+    <p
+      class="sr"
+      role="status"
+    >
+      {{ choices.length ? `${choices.length} ${choices.length === 1 ? "enemy" : "enemies"} offered below the name.` : "" }}
+    </p>
     <div
       v-if="choices.length"
       class="wide-field"

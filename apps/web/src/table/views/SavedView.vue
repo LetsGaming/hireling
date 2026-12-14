@@ -47,6 +47,7 @@ const name = ref("");
 const kind = ref<Asset["kind"]>("enemy");
 const note = ref("");
 const done = ref("");
+const removed = ref("");
 const busy = ref(false);
 const failed = ref("");
 const field = useTemplateRef<HTMLInputElement>("field");
@@ -68,6 +69,7 @@ async function save() {
   busy.value = true;
   failed.value = "";
   done.value = "";
+  removed.value = "";
   const text = note.value.trim();
   try {
     await tableApi.saveAsset({ kind: kind.value, name: value, ...(text ? { note: text } : {}) });
@@ -84,6 +86,8 @@ async function save() {
 
 const removing = ref("");
 const list = useTemplateRef<HTMLElement>("list");
+const gone = useTemplateRef<HTMLElement>("gone");
+const trouble = useTemplateRef<HTMLElement>("trouble");
 
 /** The buttons swap places, so the focus is put on the harmless one. */
 async function ask(id: string) {
@@ -92,13 +96,20 @@ async function ask(id: string) {
   list.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
 }
 
+async function keep(id: string) {
+  removing.value = "";
+  await nextTick();
+  list.value?.querySelector<HTMLElement>(`[data-remove="${id}"]`)?.focus();
+}
+
 async function remove(asset: Asset) {
   if (!asset.id) return;
   busy.value = true;
   done.value = "";
+  removed.value = "";
   try {
     await tableApi.removeAsset(asset.id);
-    done.value = `${asset.name} removed.`;
+    removed.value = `${asset.name} removed.`;
     removing.value = "";
     await load();
   } catch (error) {
@@ -106,6 +117,9 @@ async function remove(asset: Asset) {
   } finally {
     busy.value = false;
   }
+  // The pressed button is gone or far below the message, so the focus brings the message into view.
+  await nextTick();
+  (problem.value ? trouble.value : gone.value)?.focus();
 }
 </script>
 
@@ -134,19 +148,23 @@ async function remove(asset: Asset) {
       Saved names need a connection.
     </p>
     <p
+      ref="gone"
       role="status"
+      tabindex="-1"
       class="saved-done"
     >
-      <template v-if="done">
+      <template v-if="removed">
         <AppIcon
           name="ok"
           :size="16"
-        />{{ done }}
+        />{{ removed }}
       </template>
     </p>
     <p
       v-if="problem"
+      ref="trouble"
       role="alert"
+      tabindex="-1"
     >
       {{ problem }}
     </p>
@@ -193,6 +211,7 @@ async function remove(asset: Asset) {
             type="button"
             class="btn destructive"
             :disabled="!store.online"
+            :data-remove="asset.id"
             @click="ask(asset.id!)"
           >
             Remove<span class="sr">{{ ` ${asset.name}` }}</span>
@@ -217,7 +236,7 @@ async function remove(asset: Asset) {
             type="button"
             class="btn line"
             data-keep
-            @click="removing = ''"
+            @click="keep(asset.id!)"
           >
             Keep it
           </button>
@@ -277,6 +296,17 @@ async function remove(asset: Asset) {
       <p role="alert">
         {{ failed }}
       </p>
+      <p
+        role="status"
+        class="saved-done"
+      >
+        <template v-if="done">
+          <AppIcon
+            name="ok"
+            :size="16"
+          />{{ done }}
+        </template>
+      </p>
       <button
         type="submit"
         class="btn primary"
@@ -289,6 +319,11 @@ async function remove(asset: Asset) {
 </template>
 
 <style>
+.saved-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 .saved-done:empty,
 .saved-new [role="alert"]:empty {
   position: absolute;

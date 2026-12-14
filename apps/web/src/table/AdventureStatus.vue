@@ -2,7 +2,11 @@
 import { useSession } from "./session";
 
 /** What stands in place of the adventure while there is nothing to show. */
-defineProps<{ state: "waiting" | "none"; problem: string }>();
+const { missing = "This campaign has no such adventure scene." } = defineProps<{
+  state: "waiting" | "none";
+  problem: string;
+  missing?: string;
+}>();
 defineEmits<{ retry: [] }>();
 const store = useSession();
 </script>
@@ -12,7 +16,7 @@ const store = useSession();
     v-if="state === 'none'"
     class="table-notice sub"
   >
-    This campaign has no such adventure scene.
+    {{ missing }}
   </p>
   <p
     v-else-if="!store.online"

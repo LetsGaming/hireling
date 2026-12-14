@@ -21,6 +21,7 @@ function added() {
   <TableScreen
     title="Add enemies"
     :subtitle="scene ? `Scene: ${scene}` : undefined"
+    :anchor-bottom="false"
   >
     <template #back>
       <RouterLink

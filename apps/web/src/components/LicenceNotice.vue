@@ -15,7 +15,7 @@ defineProps<{ text: string | undefined }>();
 <style>
 .attribution {
   color: var(--soot);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
