@@ -168,6 +168,7 @@ export const adminApi = {
   campaigns: () => request<Campaign[]>("GET", "/api/admin/campaigns"),
   campaign: (id: string) => request<CampaignDetail>("GET", campaign(id)),
   updateCampaign: (id: string) => request("POST", `${campaign(id)}/update`),
+  gmCode: (id: string) => request<{ code: string }>("POST", `${campaign(id)}/gm-code`, { json: {} }),
   resetPin: (id: string, character: string) => request("POST", `${campaign(id)}/pin-reset`, { json: { character } }),
   removeCampaign: (id: string) => request("DELETE", campaign(id)),
   removeCharacter: (id: string, character: string) =>

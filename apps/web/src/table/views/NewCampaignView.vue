@@ -43,6 +43,15 @@ async function load() {
 }
 onMounted(load);
 
+/** This phone can hold one seat: a new campaign takes the old one's place. */
+const held = ref(false);
+onMounted(async () => {
+  held.value = await tableApi.lobby().then(
+    () => true,
+    () => false,
+  );
+});
+
 const seats = computed(() => {
   const character = { label: "Create a character", to: "/claim?step=new" };
   const gm = { label: "I am the GM, open the table", to: "/claim?as=gm" };
@@ -153,6 +162,13 @@ async function create() {
         novalidate
         @submit.prevent="create"
       >
+        <p
+          v-if="held"
+          class="held"
+        >
+          This phone is already at a table. Starting a new campaign gives that seat up, and with it
+          the right to take its GM seat.
+        </p>
         <label
           v-if="!signedIn"
           class="field"

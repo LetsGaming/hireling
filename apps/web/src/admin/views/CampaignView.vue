@@ -18,6 +18,8 @@ const missing = ref(false);
 const problem = ref("");
 const notice = ref("");
 const busy = ref(false);
+/** A code for another phone to take the GM seat, once asked for. */
+const gmCode = ref("");
 /** The character whose PIN is about to be reset. */
 const resetting = ref<string | null>(null);
 const deleting = ref(false);
@@ -59,6 +61,11 @@ async function act(work: () => Promise<void>) {
   }
   await focusOn(problem.value ? ".problem" : ".notice");
 }
+
+const makeGmCode = () =>
+  act(async () => {
+    gmCode.value = (await adminApi.gmCode(id)).code;
+  });
 
 const update = () =>
   act(async () => {
@@ -180,6 +187,18 @@ async function remove() {
         <p v-else>
           No GM. A GM is optional.
         </p>
+        <p v-if="gmCode">
+          On the new phone: join with the room code, pick "Take the GM seat with a code" and type
+          <b class="gm-code">{{ gmCode }}</b>. It works once, for 30 minutes.
+        </p>
+        <button
+          type="button"
+          class="btn line"
+          :disabled="busy"
+          @click="makeGmCode"
+        >
+          {{ gm ? "Move the GM seat to another phone" : "Code to take the GM seat" }}
+        </button>
         <p v-if="!players.length">
           No player has picked a character yet.
         </p>
@@ -367,6 +386,11 @@ async function remove() {
 </template>
 
 <style>
+.gm-code {
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
 .part {
   display: flex;
   flex-direction: column;
