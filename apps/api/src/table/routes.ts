@@ -73,7 +73,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
 
   app.get<{ Params: { id: string } }>("/api/table/rules/:id", async (request, reply) => {
     const device = await seated(request, reply);
-    return device ? tables.rule(device, request.params.id) : reply;
+    return device ? tables.rule(device, request.params.id, await auth.isSession(request.cookies[ADMIN_COOKIE])) : reply;
   });
 
   app.put<{ Params: { id: string }; Body: Parameters<Tables["overrideRule"]>[3] }>(

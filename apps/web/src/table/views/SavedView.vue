@@ -26,10 +26,10 @@ let asked = 0;
 async function load() {
   const turn = ++asked;
   try {
-    const answer = await tableApi.assets(query.value.trim());
+    const answer = await tableApi.assets(query.value.trim(), true);
     if (turn !== asked) return;
     full.value = answer.length >= MAX_ASSETS;
-    found.value = answer.filter((asset) => !asset.fromBook);
+    found.value = answer;
     problem.value = "";
   } catch (error) {
     if (turn === asked) problem.value = words(error);
@@ -83,6 +83,9 @@ async function save() {
     busy.value = false;
   }
 }
+
+/** A player removes only what they saved; names saved before authors were kept stay open to all. */
+const mayRemove = (asset: Asset) => gm.value || asset.mine === true || asset.by === undefined;
 
 const removing = ref("");
 const list = useTemplateRef<HTMLElement>("list");
@@ -204,10 +207,14 @@ async function remove(asset: Asset) {
           <span class="saved-name">
             <b>{{ asset.name }}</b>
             <span class="sub">{{ [asset.kind === "enemy" ? "Enemy" : "Item", maximaOf(asset, store.definition)].filter(Boolean).join(". ") }}</span>
+            <span
+              v-if="asset.by"
+              class="sub"
+            >Saved by {{ asset.mine ? "you" : asset.by }}</span>
             <span v-if="asset.note">{{ asset.note }}</span>
           </span>
           <button
-            v-if="removing !== asset.id"
+            v-if="removing !== asset.id && mayRemove(asset)"
             type="button"
             class="btn destructive"
             :disabled="!store.online"
@@ -223,7 +230,10 @@ async function remove(asset: Asset) {
           role="group"
           :aria-label="`Remove ${asset.name}?`"
         >
-          <p>Remove {{ asset.name }} from the saved names? It cannot be brought back. What is already on the table stays.</p>
+          <p>
+            Remove {{ asset.name }}{{ asset.by && !asset.mine ? `, saved by ${asset.by},` : "" }} from the saved names for
+            everyone? It cannot be brought back. What is already on the table stays.
+          </p>
           <button
             type="button"
             class="btn destructive"

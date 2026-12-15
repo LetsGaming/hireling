@@ -39,6 +39,10 @@ export interface Asset {
   /** Pool maxima, sent to the GM only. */
   pools?: Record<string, number>;
   note?: string;
+  /** The player who saved it. */
+  by?: string;
+  /** The viewer saved it. */
+  mine?: true;
   fromBook?: true;
 }
 
@@ -65,7 +69,11 @@ export const tableApi = {
   leave: () => request("POST", "/api/table/leave", { json: {} }),
   journal: () => request<JournalEntry[]>("GET", "/api/table/journal"),
   handover: () => request<{ code: string }>("POST", "/api/table/gm/handover", { json: {} }),
-  assets: (q = "") => request<Asset[]>("GET", `/api/table/assets${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  /** `saved` leaves out the statblocks of the rulebook. */
+  assets: (q = "", saved = false) => {
+    const query = new URLSearchParams({ ...(q ? { q } : {}), ...(saved ? { saved: "true" } : {}) }).toString();
+    return request<Asset[]>("GET", `/api/table/assets${query ? `?${query}` : ""}`);
+  },
   saveAsset: (json: { npc: string; name?: string } | { kind: Asset["kind"]; name: string; note?: string }) =>
     request<{ id: string }>("POST", "/api/table/assets", { json }),
   removeAsset: (id: string) => request("DELETE", `/api/table/assets/${encodeURIComponent(id)}`),

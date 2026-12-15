@@ -276,6 +276,12 @@ CREATE TABLE book_profiles (
 );
 `,
   },
+  {
+    id: 18,
+    sql: `
+ALTER TABLE assets ADD COLUMN seat_id uuid;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
