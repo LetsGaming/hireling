@@ -66,7 +66,7 @@ const resume = computed(() => {
         />
       </template>
       <template v-else>
-        <p>Hireling keeps track, reminds and looks things up at your table. The dice stay in your hands.</p>
+        <p>Hireling tracks your character, reminds you of your abilities and looks up rules. It never rolls dice.</p>
         <ChoiceLink
           v-if="resume"
           v-bind="resume"

@@ -10,6 +10,6 @@ export function useExplain() {
       void router.replace({ name: "sign-in", query: { next: route.fullPath } });
       return "";
     }
-    return error instanceof Error ? error.message : "Something went wrong.";
+    return error instanceof Error ? error.message : "Something failed that this page did not expect. Try again. If it repeats, read the server log.";
   };
 }

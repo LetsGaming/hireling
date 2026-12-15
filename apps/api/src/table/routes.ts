@@ -31,7 +31,7 @@ export interface TableRouteOptions {
 export function registerTableRoutes(app: FastifyInstance, { tables, auth, secureCookies }: TableRouteOptions): void {
   app.addHook("preValidation", async (request, reply) => {
     if (!unstorable(request.body) && !unstorable(request.query)) return undefined;
-    return reply.code(400).send({ error: "The text holds characters that cannot be stored." });
+    return reply.code(400).send({ error: "The text has a character the server cannot store, such as a control code. Remove it and try again." });
   });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof TableError) return reply.code(STATUS[error.reason]).send({ error: error.reason });
