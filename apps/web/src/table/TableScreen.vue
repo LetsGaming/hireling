@@ -78,7 +78,8 @@ const items = computed<NavItem[]>(() => [
 ]);
 
 /** A second tap on a button that has just taken the person here lands on the navigation under it. */
-const arrivedAt = Date.now();
+// Only when this screen was reached from another one of the app: opened by its address nothing came before.
+const arrivedAt = history.state?.back ? Date.now() : 0;
 const SETTLE_MS = 400;
 
 function go(id: string, event: MouseEvent) {

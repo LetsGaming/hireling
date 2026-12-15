@@ -111,6 +111,7 @@ test("Choose with nobody ticked does not send a note to the party", async ({ bro
   await wren.page.goto("/journal");
   await synced(wren.page);
   const composer = wren.page.locator("form.compose");
+  await composer.getByLabel("Add a note").focus();
   await composer.getByRole("radio", { name: "Party" }).check();
   await composer.getByRole("radio", { name: "Choose" }).check();
   await composer.getByLabel("Add a note").fill("For nobody yet");
@@ -234,7 +235,6 @@ test("joining the same campaign again keeps unsent changes", async ({ browser })
 });
 
 test("a journal entry can be seen at 320px with 200% text", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { wren } = await table(browser);
   await wren.page.setViewportSize({ width: 320, height: 640 });
   await wren.page.goto("/journal");
@@ -244,6 +244,7 @@ test("a journal entry can be seen at 320px with 200% text", async ({ browser }) 
   const entry = wren.page.locator(".entries li p").first();
   await expect(entry).toBeVisible();
   await wren.page.addStyleTag({ content: "html { font-size: 200% !important }" });
+  await expect(entry).toBeVisible();
   await entry.scrollIntoViewIfNeeded();
   const uncovered = await entry.evaluate((element) => {
     const box = element.getBoundingClientRect();

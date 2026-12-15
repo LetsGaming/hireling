@@ -106,9 +106,10 @@ const subtitle = computed(() =>
           :key="item.id"
           type="button"
           :aria-current="index === at ? 'step' : undefined"
+          :aria-label="`Step ${index + 1}: ${item.label}`"
           @click="go(item.id)"
         >
-          <span class="sr">Step </span>{{ index + 1 }}<span class="sr">:</span> {{ item.label }}
+          {{ index + 1 }} {{ item.label }}
         </button>
       </nav>
       <p

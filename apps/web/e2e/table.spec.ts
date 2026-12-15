@@ -150,6 +150,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByRole("button", { name: /^Toll keeper/ }).click();
   await expect(gm.page.getByLabel("Hit Points, maximum")).toHaveValue("9");
   await gm.page.getByRole("link", { name: "Back" }).click();
+  // A tap in the first moments on a screen is taken for a double tap on the button that led here.
+  await osk.page.waitForTimeout(500);
   await osk.page.getByRole("link", { name: "Sheet" }).click();
 
   // An ability written down at the table, with a reminder, is told to its owner on a declaration.
@@ -213,6 +215,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   await expect(osk.page.locator(".rule-entry")).toContainText("While frightened your Nerve counts one lower.");
   await osk.page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(osk.page.getByLabel("Search rules")).toHaveValue("nerve counts");
+  // A tap in the first moments on a screen is taken for a double tap on the button that led here.
+  await osk.page.waitForTimeout(500);
   await osk.page.getByRole("link", { name: "Sheet" }).click();
   await gm.page.getByRole("button", { name: "Add a condition to Osk" }).click();
   await gm.page.getByRole("button", { name: /^Frightened/ }).click();
@@ -239,6 +243,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByRole("button", { name: /^Pause/ }).click();
   await expect(gm.page.getByRole("heading", { level: 1, name: "Paused" })).toBeVisible();
   await expect(osk.page.locator(".session-banner")).toContainText("Session 1 is paused");
+  // A tap in the first moments on a screen is taken for a double tap on the button that led here.
+  await osk.page.waitForTimeout(500);
   await osk.page.getByRole("link", { name: "Sheet" }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Paused" })).toBeVisible();
   await expect(osk.page.getByRole("button", { name: /^Resume session/ })).toHaveCount(0);
@@ -251,6 +257,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByRole("button", { name: "Start session 2" }).click();
   await expect(osk.page.locator(".pool").filter({ hasText: "Resolve Dice" })).toContainText("0/5");
 
+  await osk.page.waitForTimeout(500);
   await osk.page.getByRole("link", { name: "Journal" }).click();
   await expect(osk.page.locator(".entries")).toContainText("Session 2 started");
   await osk.page.getByRole("link", { name: /^Session 1/ }).click();
