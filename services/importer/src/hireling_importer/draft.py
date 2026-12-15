@@ -86,12 +86,15 @@ def _explain(records: list[Found], nodes: list[Node]) -> None:
 
 def _cuts(text: str) -> tuple[str | None, str | None]:
     """Signs that a text is a piece of another: it starts or stops inside a sentence."""
+    text = text.strip()
     if not text:
         return None, None
-    last = text.rstrip().rsplit("\n", 1)[-1]
+    last = text.rsplit("\n", 1)[-1]
+    # A list item or a table row, or a figure or a name, may end without a full stop.
+    open_end = "|" in last or last.lstrip().startswith(("•", "-", "*")) or last[-1].isdigit()
     return (
-        "starts in the middle of a sentence" if text.lstrip()[0].islower() else None,
-        None if "|" in last or last[-1] in '.!?:)”"’' else "stops without ending its sentence",
+        "starts in the middle of a sentence" if text[0].islower() else None,
+        None if open_end or last[-1] in '.!?:;)]”"’…' else "stops without ending its sentence",
     )
 
 

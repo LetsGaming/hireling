@@ -36,7 +36,10 @@ def run_isolated[T](function: Callable[..., T], *args: object, stop: threading.E
             try:
                 return future.result(0.2)
             except TimeoutError:
-                if future.done() or time.monotonic() > deadline or (stop and stop.is_set()):
+                # Finished since the poll began: its result, or its own error, is what counts.
+                if future.done():
+                    return future.result()
+                if time.monotonic() > deadline or (stop and stop.is_set()):
                     raise
     except TimeoutError:
         # A pattern in a profile can match for ever, and shutting down would wait for it.

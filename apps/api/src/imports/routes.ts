@@ -266,8 +266,22 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
   };
 
   /** Takes over what the importer says about an import that was not finished when last asked. */
+  const refreshing = new Set<string>();
   async function refresh(row: JobRow): Promise<void> {
+    // Two askers at once would each store the draft, and the second would wipe the first's decisions.
+    if (refreshing.has(row.id)) return;
     if (row.status === "queued" || row.status === "running") {
+      refreshing.add(row.id);
+      try {
+        await refreshOnce(row);
+      } finally {
+        refreshing.delete(row.id);
+      }
+    }
+  }
+
+  async function refreshOnce(row: JobRow): Promise<void> {
+    {
       // A restored backup can name a job the importer never had.
       const job = await importer.job(row.importer_job_id).catch((error: unknown) => {
         if (!(error instanceof ImporterError) || error.status !== 404) throw error;

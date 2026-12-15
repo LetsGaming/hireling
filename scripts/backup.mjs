@@ -164,6 +164,10 @@ function restore(temp) {
       const known = inApi(
         'node -e \'import("./dist/db/migrations.js").then((m) => console.log(Math.max(...m.MIGRATIONS.map((x) => x.id))))\'',
       );
+      if (!Number.isFinite(Number(written)) || !Number.isFinite(Number(known)) || written === "" || known === "") {
+        inPostgres('dropdb -U "$POSTGRES_USER" restoring');
+        throw new Failure("The version of the archive or of this release could not be read. Nothing was changed.");
+      }
       if (Number(written) > Number(known)) {
         inPostgres('dropdb -U "$POSTGRES_USER" restoring');
         throw new Failure("The archive was made by a newer release than this one. Upgrade first. Nothing was changed.");

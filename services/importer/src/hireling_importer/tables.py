@@ -51,10 +51,17 @@ def _build(
     # Cells left of the first heading would otherwise have no column to go to.
     names[0] = names[0] or "#"
     headed = [name for name in names if name]
-    # Columns of one name are no header: the first row is data, and keying by name would drop cells.
     if len(set(headed)) < len(headed):
-        lines = (" | ".join(value for cell in cells if (value := _clean(cell))) for cells in grid)
-        return Table(page, bbox, title, (), (), tuple(line for line in lines if line))
+        if any(char.isdigit() for name in headed for char in name):
+            # Values where the header should be: the first row is data, and keying by name would drop cells.
+            lines = (" | ".join(value for cell in cells if (value := _clean(cell))) for cells in grid)
+            return Table(page, bbox, title, (), (), tuple(line for line in lines if line))
+        # A real header with a name used twice, as in a table set two up: the second one is numbered.
+        seen: dict[str, int] = {}
+        for at, name in enumerate(names):
+            seen[name] = seen.get(name, 0) + 1
+            if name and seen[name] > 1:
+                names[at] = f"{name} {seen[name]}"
     rows, notes = [], []
     for cells in grid[depth:]:
         values = [_clean(cell) for cell in cells]

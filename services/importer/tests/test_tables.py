@@ -56,3 +56,11 @@ def test_a_grid_whose_first_row_repeats_values_keeps_every_cell() -> None:
     table = _build(1, (0, 0, 1, 1), None, grid, [])
 
     assert table_text(table) == "Str 16 | +3 | Dex 10 | +3\nInt 3 | -4 | Wis 3 | -5"
+
+
+def test_a_header_with_a_name_used_twice_keeps_its_rows() -> None:
+    grid = [["Roll", "Result", "Roll", "Result"], ["1", "Fall", "2", "Rise"]]
+    table = _build(1, (0, 0, 1, 1), None, grid, [])
+
+    assert table.columns == ("Roll", "Result", "Roll 2", "Result 2")
+    assert table.rows == ({"Roll": "1", "Result": "Fall", "Roll 2": "2", "Result 2": "Rise"},)

@@ -261,10 +261,18 @@ export function createReviewStore(db: Db) {
         [system.id],
       );
       const current = latest.rows[0];
-      const saved =
-        current && isDeepStrictEqual(current.body, result.definition)
-          ? { systemId: system.id, version: Number(current.version) }
-          : await systems.save(definition);
+      // Only for a book finished again: another book's version would lose its seed when this one is removed.
+      const again =
+        current &&
+        isDeepStrictEqual(current.body, result.definition) &&
+        (
+          await db.query("SELECT 1 FROM seeds WHERE system_id = $1 AND version = $2 AND job_id = $3", [
+            system.id,
+            current.version,
+            jobId,
+          ])
+        ).rows.length > 0;
+      const saved = again && current ? { systemId: system.id, version: Number(current.version) } : await systems.save(definition);
       // Which book a version came from, so a table can open its pages.
       await db.query("INSERT INTO seeds (system_id, version, job_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [
         saved.systemId,

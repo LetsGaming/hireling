@@ -174,8 +174,12 @@ export function createSessions(db: Db) {
   }
 
   const named = async (sessionId: string, positions: number[]): Promise<string[]> => {
-    const ids = new Map((await store.read(sessionId)).map((event) => [event.position, event.id]));
-    return positions.map((position) => ids.get(position) ?? "");
+    const { rows } = await db.query<{ position: number | string; id: string }>(
+      "SELECT position, id FROM events WHERE session_id = $1 AND position = ANY($2::bigint[])",
+      [sessionId, positions],
+    );
+    const ids = new Map(rows.map((row) => [Number(row.position), row.id]));
+    return positions.flatMap((position) => ids.get(position) ?? []);
   };
 
   const notify = (session: Live): void => session.listeners.forEach((listener) => listener());

@@ -116,7 +116,8 @@ def _gutters(items: Sequence[Item], min_width: float) -> list[tuple[float, float
         before = sum(1 for b in lines if edge <= b[0] and b[2] <= high)
         after = sum(1 for b in lines if b[0] >= low)
         narrow = min(low - edge, right - high) < _MIN_COLUMN_WIDTH
-        crossed = any(b[0] < low and b[2] > high for b in lines)
+        # More than a heading across the page: text that runs on through the gap.
+        crossed = sum(1 for b in lines if b[0] < low and b[2] > high) >= 2
         if not (narrow and crossed) and before >= _MIN_LINES_PER_COLUMN and after >= _MIN_LINES_PER_COLUMN:
             gutters.append((low, high))
             edge = high

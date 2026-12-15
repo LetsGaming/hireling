@@ -77,7 +77,6 @@ _REASONS: tuple[tuple[type[BaseException], str], ...] = (
     (FileDataError, "The file is damaged."),
     (WrongBook, "It is another book: its chapter titles are not where they should be."),
     (MissingRule, "A pool found in the book has no rule in pool_rules."),
-    (IndexError, "The profile names pages the book does not have."),
     (MemoryError, "Reading it took more memory than allowed."),
     (TimeoutError, "Reading it took too long: a pattern in the profile may never finish."),
 )
@@ -218,6 +217,7 @@ class Jobs:
             log.error("import %s failed: %s", job_id, type(failure).__name__)
             reason = next((text for kind, text in _REASONS if isinstance(failure, kind)), "")
             error = f"The book could not be read with this profile. {reason}".strip()
+        self._stops.pop(job_id, None)
         # The child recorded how far it got.
         job = self.get(job_id) or job
         if self.get(job_id):
