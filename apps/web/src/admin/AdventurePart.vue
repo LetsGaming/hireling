@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAskWhileSending } from "./sending";
 import { onMounted, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
@@ -26,12 +27,13 @@ const percent = ref(0);
 async function load() {
   problem.value = "";
   try {
-    profiles.value = await adminApi.adventureProfiles();
-    profile.value = profiles.value[0]?.id ?? "";
+    // What is stored is shown and can be deleted even while the importer, which has the profiles, is down.
     counts.value = await adminApi.adventure(campaign).catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     });
+    profiles.value = await adminApi.adventureProfiles();
+    profile.value = profiles.value[0]?.id ?? "";
   } catch (error) {
     problem.value = explain(error);
   }
@@ -99,6 +101,7 @@ function cancel() {
   sending.value = null;
 }
 
+useAskWhileSending(() => sending.value !== null);
 onMounted(load);
 onUnmounted(cancel);
 </script>

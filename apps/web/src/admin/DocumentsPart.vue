@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAskWhileSending } from "./sending";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
@@ -38,8 +39,9 @@ const offered = computed(() => {
 async function load() {
   problem.value = "";
   try {
-    profiles.value = await adminApi.referenceProfiles();
+    // What is stored is listed and can be deleted even while the importer, which has the profiles, is down.
     documents.value = await adminApi.documents(campaign);
+    profiles.value = await adminApi.referenceProfiles();
   } catch (error) {
     problem.value = explain(error);
   }
@@ -119,6 +121,7 @@ function cancel() {
   sending.value = null;
 }
 
+useAskWhileSending(() => sending.value !== null);
 onMounted(load);
 onUnmounted(cancel);
 </script>

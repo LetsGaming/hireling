@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAskWhileSending } from "../sending";
 import { onMounted, onUnmounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
@@ -39,6 +40,7 @@ async function load() {
       error instanceof ApiError && error.status === 404 ? "This instance has no importer." : explain(error);
   }
 }
+useAskWhileSending(() => busy.value);
 onMounted(load);
 onUnmounted(() => controller.abort());
 

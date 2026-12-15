@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { adminApi, ApiError, MAX_PROFILE_BYTES, type Profile } from "./api";
 import { useExplain } from "./explain";
@@ -37,6 +37,8 @@ async function fail(error: unknown) {
   await focusOn(".book-profiles .problem");
 }
 
+const input = useTemplateRef<HTMLInputElement>("input");
+
 async function add() {
   if (busy.value) return;
   clear();
@@ -52,6 +54,9 @@ async function add() {
     await fail(error);
   } finally {
     busy.value = false;
+    // A file corrected on disk cannot be sent from the old choice: it has to be chosen again.
+    file.value = null;
+    if (input.value) input.value.value = "";
   }
 }
 
@@ -139,6 +144,7 @@ async function remove(profile: Profile) {
       <label class="field">
         Profile file
         <input
+          ref="input"
           type="file"
           name="profile-file"
           accept=".yaml,.yml"

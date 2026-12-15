@@ -171,7 +171,6 @@ test("a new GM code stays in view", async ({ page }) => {
 });
 
 test("stored documents stay visible while the importer is down", async ({ page }) => {
-  test.fail();
   const down = (route: Route) => route.fulfill({ status: 500, json: { statusCode: 500 } });
   await stub(page, {
     ...campaignRoutes,

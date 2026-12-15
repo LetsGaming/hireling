@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAskWhileSending } from "../sending";
 import { onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
@@ -51,6 +52,8 @@ async function submit() {
     const { id } = await adminApi.upload(profile.value, book, controller.signal, (share) => {
       percent.value = Math.floor(share * 100);
     });
+    // Sent and stored: leaving for its progress is not giving anything up.
+    sending.value = null;
     await router.push({ name: "progress", params: { id } });
   } catch (error) {
     if (!controller.signal.aborted) {
@@ -72,6 +75,7 @@ async function stop() {
   await focusOn("[type=submit]");
 }
 
+useAskWhileSending(() => sending.value !== null);
 onMounted(() => loadProfiles());
 onUnmounted(cancel);
 </script>
