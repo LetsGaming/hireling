@@ -205,7 +205,7 @@ describe("audience picker", () => {
     const picker = mount(AudiencePicker, {
       props: { modelValue: "party", legend: "Who reads it", people: [{ seat: "s1", name: "Osk" }] },
     });
-    await picker.findAll("input[type=radio]")[2]!.setValue();
+    await picker.findAll("input[type=radio]")[2]?.setValue();
     expect(picker.emitted("update:modelValue")).toEqual([["owner"]]);
     await picker.setProps({ modelValue: "owner" });
     expect(picker.find("input[type=checkbox]").exists()).toBe(true);
