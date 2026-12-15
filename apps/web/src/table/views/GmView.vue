@@ -212,6 +212,7 @@ const subtitle = computed(() => {
               <PoolBlock
                 :rows="rows"
                 :target="target"
+                :who="character.name"
               />
               <ConditionChips
                 :conditions="character.conditions ?? []"

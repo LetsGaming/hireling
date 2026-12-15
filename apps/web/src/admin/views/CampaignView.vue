@@ -268,7 +268,9 @@ async function remove() {
                 v-if="resetting === seat.character"
                 class="part"
               >
-                <p>Reset the PIN of {{ who(seat) }}? Anyone with the room code can then take the character.</p>
+                <p id="reset-warning">
+                  Reset the PIN of {{ who(seat) }}? Anyone with the room code can then take the character.
+                </p>
                 <div class="actions">
                   <button
                     type="button"
@@ -282,6 +284,7 @@ async function remove() {
                     type="button"
                     class="btn line"
                     data-safe
+                    aria-describedby="reset-warning"
                     @click="askReset(null)"
                   >
                     Keep the PIN
@@ -323,7 +326,7 @@ async function remove() {
               v-if="erasing === character.id"
               class="part erase"
             >
-              <p>
+              <p id="erase-warning">
                 {{ character.name }} is removed with the sheet and what the record of play says about it. This cannot be
                 undone.
               </p>
@@ -350,6 +353,7 @@ async function remove() {
                   type="button"
                   class="btn line"
                   data-keep-character
+                  aria-describedby="erase-warning"
                   @click="askErase(null)"
                 >
                   Keep it
@@ -391,7 +395,7 @@ async function remove() {
           v-if="deleting"
           class="part"
         >
-          <p>
+          <p id="delete-warning">
             "{{ campaign.name }}" is removed with all its characters, sessions and notes. The rulebook stays.
           </p>
           <label class="field">
@@ -417,6 +421,7 @@ async function remove() {
               type="button"
               class="btn line"
               data-keep
+              aria-describedby="delete-warning"
               @click="askDelete(false)"
             >
               Keep it

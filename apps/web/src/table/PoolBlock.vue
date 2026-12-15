@@ -7,7 +7,8 @@ import { useRouter } from "vue-router";
 import { changePool, deltaFor } from "./pools";
 import { useSession } from "./session";
 
-const { rows, target } = defineProps<{
+const { rows, target, who = undefined } = defineProps<{
+  who?: string | undefined;
   rows: PoolListItem[];
   /** Whose pools these are; shared pools belong to nobody. */
   target: Target;
@@ -24,7 +25,7 @@ function follow(event: MouseEvent) {
   void router.push(link.getAttribute("href") ?? "/rules");
 }
 const shown = computed(() =>
-  rows.map((row) => (row.locked ? { ...row, valueWord: `${row.valueWord}, needs a connection` } : row)),
+  rows.map((row) => ({ ...row, who, ...(row.locked ? { valueWord: `${row.valueWord}, needs a connection` } : {}) })),
 );
 const row = (id: string) => rows.find((r) => r.id === id);
 

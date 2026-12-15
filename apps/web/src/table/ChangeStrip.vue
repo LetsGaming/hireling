@@ -69,6 +69,12 @@ function act(id: string) {
 </script>
 
 <template>
+  <p
+    class="sr"
+    role="status"
+  >
+    {{ store.told }}
+  </p>
   <StatusStrip
     v-bind="line"
     @action="act"

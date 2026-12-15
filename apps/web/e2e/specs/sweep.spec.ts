@@ -15,7 +15,6 @@ async function seated(page: Page, name: string) {
 const focusedTag = (page: Page) => page.evaluate(() => document.activeElement?.tagName);
 
 test("a change of screen moves the focus to it", async ({ page }) => {
-  test.fail();
   await seated(page, "Sweep focus");
   await page.goto("/play");
   await page.getByRole("link", { name: "Rules", exact: true }).focus();
@@ -25,7 +24,6 @@ test("a change of screen moves the focus to it", async ({ page }) => {
 });
 
 test("Undo keeps the focus on the page", async ({ page }) => {
-  test.fail();
   await seated(page, "Sweep undo");
   await page.goto("/play");
   await page.getByRole("button", { name: /^Hurt/ }).click();

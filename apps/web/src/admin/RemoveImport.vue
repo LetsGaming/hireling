@@ -63,7 +63,7 @@ async function remove() {
       <p>{{ problem }}</p>
     </ProblemNote>
     <template v-if="asking">
-      <p>
+      <p :id="`warning-${id}`">
         {{ running ? `Cancel the import of "${name}"?` : `Remove "${name}"?` }}
         The book and its draft are deleted.
         <template v-if="finished">
@@ -88,6 +88,7 @@ async function remove() {
         <button
           type="button"
           class="btn destructive"
+          :aria-describedby="`warning-${id}`"
           :disabled="busy || !confirmed"
           @click="remove"
         >
@@ -97,6 +98,7 @@ async function remove() {
           type="button"
           class="btn line"
           data-safe
+          :aria-describedby="`warning-${id}`"
           @click="ask(false)"
         >
           Keep it

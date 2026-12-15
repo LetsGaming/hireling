@@ -14,6 +14,7 @@ const {
   mark = undefined,
   valueWord,
   scopeLabel = undefined,
+  who = undefined,
   thresholds = [],
   note = undefined,
   href = undefined,
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 
 const atMin = computed(() => locked || value <= min);
 const atMax = computed(() => locked || (max !== undefined && value >= max));
+const of = computed(() => (who ? ` for ${who}` : ""));
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 /** A limit the pool cannot pass would only read as trouble that is not there. */
 const reachable = computed(() => thresholds.filter((t) => max === undefined || t.above < max));
@@ -93,7 +95,7 @@ function pick(event: MouseEvent) {
           :disabled="atMin"
           @click="emit('step', -1)"
         >
-          <AppIcon name="minus" />Heal<span class="sr">{{ ` ${label} by one` }}</span>
+          <AppIcon name="minus" />Heal<span class="sr">{{ ` ${label} by one${of}` }}</span>
         </button>
         <button
           type="button"
@@ -101,7 +103,7 @@ function pick(event: MouseEvent) {
           :disabled="atMax"
           @click="emit('step', 1)"
         >
-          <AppIcon name="plus" />Hurt<span class="sr">{{ `: ${label} by one` }}</span>
+          <AppIcon name="plus" />Hurt<span class="sr">{{ `: ${label} by one${of}` }}</span>
         </button>
       </template>
       <template v-else>
@@ -111,7 +113,7 @@ function pick(event: MouseEvent) {
           :disabled="atMin"
           @click="emit('step', -1)"
         >
-          <AppIcon name="minus" /><span class="sr">{{ `${label}: one less` }}</span>
+          <AppIcon name="minus" /><span class="sr">{{ `${label}: one less${of}` }}</span>
         </button>
         <button
           type="button"
@@ -119,7 +121,7 @@ function pick(event: MouseEvent) {
           :disabled="atMax"
           @click="emit('step', 1)"
         >
-          <AppIcon name="plus" /><span class="sr">{{ `${label}: one more` }}</span>
+          <AppIcon name="plus" /><span class="sr">{{ `${label}: one more${of}` }}</span>
         </button>
       </template>
     </div>

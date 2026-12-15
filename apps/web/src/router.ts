@@ -1,3 +1,4 @@
+import { nextTick } from "vue";
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
@@ -112,6 +113,20 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   router.afterEach((to) => {
     // The server-side render in the tests has no document.
     if (typeof document !== "undefined") document.title = `${String(to.meta["title"])} | Hireling`;
+  });
+
+  // A new screen starts at its heading, unless it put the focus somewhere itself. Not on the first load.
+
+  router.afterEach((to, from) => {
+
+    if (to.path === from.path || from.matched.length === 0) return;
+
+    void nextTick(() => {
+
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus();
+
+    });
+
   });
 
   return router;

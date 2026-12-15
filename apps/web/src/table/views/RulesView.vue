@@ -182,14 +182,24 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
         v-for="hit in hits"
         :key="hit.id"
       >
-        <RouterLink
-          :to="rulePath(hit.id)"
+        <!-- The link is the title alone, stretched over the row, so that its name stays short. -->
+        <div
+          class="hit"
           :class="{ off: hit.off }"
         >
-          <span class="hit-title"><s v-if="hit.off">{{ hit.title }}</s><template v-else>{{ hit.title }}</template></span>
+          <RouterLink
+            class="hit-title"
+            :to="rulePath(hit.id)"
+            :aria-describedby="`hit-${hit.id}`"
+          >
+            <s v-if="hit.off">{{ hit.title }}</s><template v-else>{{ hit.title }}</template>
+          </RouterLink>
           <RuleMarks :entry="hit" />
-          <span class="hit-text">{{ meta(hit) }}</span>
-        </RouterLink>
+          <span
+            :id="`hit-${hit.id}`"
+            class="hit-text"
+          >{{ meta(hit) }}</span>
+        </div>
       </li>
     </ul>
     <template v-else>
@@ -256,7 +266,8 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
 .hits > li {
   border-bottom: 1px solid var(--rule);
 }
-.hits a {
+.hits .hit {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -266,7 +277,16 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.hits a.off {
+.hits .hit a {
+  color: inherit;
+  text-decoration: none;
+}
+.hits .hit a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.hits .hit.off {
   color: var(--soot);
 }
 .hit-title {

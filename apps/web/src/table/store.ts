@@ -99,6 +99,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     notice: "",
     /** What somebody else just did to something shared. */
     heard: null as { pool: string; value: number; by: string } | null,
+    /** What somebody else changed that is not named above, for a screen reader. */
+    told: "",
     /** Said once everything on its way has arrived. */
     closing: "",
     /** Something was revealed that has not been opened yet. */
@@ -232,6 +234,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       last: null,
       notice: "",
       heard: null,
+      told: "",
       closing: "",
       unread: false,
       reading: false,
@@ -321,6 +324,18 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       clearTimeout(heardTimer);
       heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
     }
+    // With nothing of this phone's on its way, a change to the own sheet came from somebody else.
+    if (inflight || state.queue.length) return;
+    const own = (view: SessionView) => view.characters.find((c) => c.seat === view.me.seat);
+    const [was, is] = [own(before), own(next)];
+    const told = Object.entries(is?.pools ?? {}).flatMap(([id, { value }]) => {
+      const label = state.definition?.pools.find((p) => p.id === id)?.label ?? is?.pools[id]?.label ?? "A pool";
+      return was?.pools[id] && was.pools[id].value !== value ? [`${label} now ${value}`] : [];
+    });
+    if (was && is && was.conditions?.length !== is.conditions?.length) told.push("Your conditions changed");
+    if (before.session.status !== next.session.status) told.push(`The session is now ${next.session.status}`);
+    // One sentence for what arrives together, which keeps a screen reader from being talked over.
+    if (told.length) state.told = `${told.join(". ")}.`;
   }
 
   function pump(): void {
@@ -417,6 +432,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     const extra = { ...(offline ? { offline } : {}), ...(spends ? { spends } : {}) };
     state.queue.push({ id, command, action: action ?? id, ...label, ...extra });
     state.heard = null;
+    state.told = "";
     state.notice = "";
     state.closing = "";
     persist();
@@ -470,6 +486,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     },
     get notice() {
       return state.notice;
+    },
+    get told() {
+      return state.told;
     },
     get heard() {
       return state.heard;
