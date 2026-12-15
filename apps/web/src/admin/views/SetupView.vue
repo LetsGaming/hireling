@@ -50,7 +50,7 @@ async function submit() {
 
 <template>
   <AdminScreen
-    title="Set up this instance"
+    title="Set up this server"
     :back="null"
     subtitle="Create the one admin password."
   >

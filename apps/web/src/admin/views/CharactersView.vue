@@ -37,7 +37,7 @@ async function load() {
   } catch (error) {
     // The routes exist only where an importer is configured.
     problem.value =
-      error instanceof ApiError && error.status === 404 ? "This instance has no importer." : explain(error);
+      error instanceof ApiError && error.status === 404 ? "This server has no importer." : explain(error);
   }
 }
 useAskWhileSending(() => busy.value);

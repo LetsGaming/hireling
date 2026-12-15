@@ -54,7 +54,7 @@ async function leave() {
           :disabled="busy || !store.online"
           @click="leave"
         >
-          {{ unsent ? "Leave and discard" : "Leave" }}
+          {{ mine ? `Free ${mine.name}` : "Leave the GM seat" }}{{ unsent ? " and discard" : "" }}
         </button>
         <RouterLink
           class="btn primary"

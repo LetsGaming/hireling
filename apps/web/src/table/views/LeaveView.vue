@@ -29,7 +29,7 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
       }
     : {
         to: "/leave/free",
-        icon: "undo",
+        icon: "exit",
         label: "Free this character",
         hint: store.lobby?.characters.find((c) => c.mine)?.pin
           ? "Your sheet is kept. Your PIN still guards it."

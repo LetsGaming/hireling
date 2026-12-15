@@ -83,7 +83,7 @@ onUnmounted(cancel);
 <template>
   <AdminScreen
     title="Add a rulebook"
-    subtitle="The book stays on this instance."
+    subtitle="The book stays on this server."
     sign-out
   >
     <ProblemNote v-if="!profiles && problem">

@@ -509,15 +509,7 @@ const subtitle = computed(() => {
     <template #dock>
       <ScreenDock v-if="lobby && step !== 'new'">
         <button
-          v-if="step === 'list' && !picked"
-          type="button"
-          class="btn primary"
-          @click="router.push({ query: { step: NEW } })"
-        >
-          <AppIcon name="plus" />New blank character
-        </button>
-        <button
-          v-else-if="step === 'list'"
+          v-if="step === 'list' && picked"
           type="button"
           class="btn primary"
           :disabled="busy"

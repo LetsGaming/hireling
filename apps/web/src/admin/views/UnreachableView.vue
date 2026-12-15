@@ -38,7 +38,7 @@ onMounted(retry);
     :back="null"
   >
     <ProblemNote>
-      <p>The server does not answer. Check that the instance is running.</p>
+      <p>The server does not answer. Check that the server is running.</p>
       <button
         type="button"
         class="btn line"

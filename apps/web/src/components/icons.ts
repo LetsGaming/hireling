@@ -3,6 +3,8 @@ export const ICONS = {
   "harm-cross": '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M6 18 18 6M6 6l12 12"/>',
   own: '<rect x="5" y="5" width="14" height="14" rx="1" fill="currentColor"/>',
   party: '<circle cx="12" cy="12" r="8" fill="currentColor"/>',
+  exit: '<path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9"/>',
+  settings: '<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>',
   gm: '<path d="M12 3 21 12 12 21 3 12Z"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
   ok: '<path d="m5 13 5 5L20 7"/>',
   no: '<path d="M6 6l12 12M18 6 6 18"/>',

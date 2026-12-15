@@ -137,7 +137,7 @@ function left(event: FocusEvent) {
             @click="choose"
           >
             <AppIcon
-              name="dot"
+              name="settings"
               :size="20"
             />Settings
           </RouterLink>
@@ -148,7 +148,7 @@ function left(event: FocusEvent) {
             @click="choose"
           >
             <AppIcon
-              name="undo"
+              name="exit"
               :size="20"
             />Leave
           </RouterLink>
