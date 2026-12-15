@@ -499,14 +499,14 @@ const subtitle = computed(() => {
         :disabled="busy"
         @click="claim(switching.claim, true)"
       >
-        Take this character here
+        {{ "gm" in switching.claim ? "Take the GM seat here" : "Take this character here" }}
       </button>
       <button
         type="button"
         class="btn line"
         @click="switching = null"
       >
-        Keep my character
+        {{ "gm" in switching.claim ? "Keep my seat" : "Keep my character" }}
       </button>
     </ProblemNote>
 

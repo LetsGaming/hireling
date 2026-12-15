@@ -208,7 +208,7 @@ const party = computed(() =>
   flex: 1 1 8rem;
   text-align: center;
 }
-/* The reason it cannot be used is its label, so the label keeps full contrast. */
+/* A disabled primary keeps its label readable. */
 .sheet-actions > .btn.primary:disabled {
   opacity: 1;
   background: var(--paper-sunken);

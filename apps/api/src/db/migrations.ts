@@ -303,7 +303,7 @@ ALTER TABLE seats ADD COLUMN holder_locked_until timestamptz;
     // Who saved a name, so that only they or the GM can remove it.
     id: 21,
     sql: `
-ALTER TABLE assets ADD COLUMN seat_id uuid;
+ALTER TABLE assets ADD COLUMN seat_id uuid REFERENCES seats(id) ON DELETE SET NULL;
 `,
   },
 ];

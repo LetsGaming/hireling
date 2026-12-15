@@ -260,7 +260,7 @@ onUnmounted(() => {
             type="button"
             class="chip"
             :aria-pressed="npc.listed"
-            :aria-label="`Players see it: ${npc.label}`"
+            :aria-label="`${npc.listed ? 'Players see it' : 'GM only'}: ${npc.label}`"
             :disabled="!store.online"
             @click="list(npc)"
           >

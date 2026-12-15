@@ -75,7 +75,10 @@ onBeforeUnmount(commit);
 
 <template>
   <label class="field">
-    <span class="field-label">{{ label }}</span>
+    <span
+      :id="`${wrong}-label`"
+      class="field-label"
+    >{{ label }}</span>
     <span
       v-if="hint"
       class="hint"
@@ -85,6 +88,7 @@ onBeforeUnmount(commit);
       v-model="typed"
       rows="4"
       :maxlength="maxlength"
+      :aria-labelledby="`${wrong}-label`"
       :aria-invalid="problem ? true : undefined"
       :aria-describedby="problem ? wrong : undefined"
       @input="problem = ''"
@@ -98,6 +102,7 @@ onBeforeUnmount(commit);
       :min="kind === 'number' ? min : undefined"
       :max="kind === 'number' ? MAX : undefined"
       :maxlength="maxlength"
+      :aria-labelledby="`${wrong}-label`"
       :aria-invalid="problem ? true : undefined"
       :aria-describedby="problem ? wrong : undefined"
       @input="problem = ''"

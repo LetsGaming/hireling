@@ -65,9 +65,7 @@ async function remove() {
     <template v-if="asking">
       <p :id="`warning-${id}`">
         {{ running ? `Cancel the import of "${name}"?` : `Remove "${name}"?` }}
-        The book and its draft are deleted<template v-if="finished">
-          , with all review work
-        </template>.
+        {{ finished ? "The book, its draft and all review work are deleted." : "The book and its draft are deleted." }}
         This cannot be undone.
       </p>
       <p class="hint">

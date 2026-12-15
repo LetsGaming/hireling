@@ -153,13 +153,14 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
     async (request, reply) => {
       const who = await member(request);
       if (!who) return reply.code(401).send({ error: "Choose a character first." });
-      // Every version of that name goes. A player only removes what they saved themselves; a name
+      // Every version of that name goes, a player's own and those nobody owns. A player only removes what they saved themselves; a name
       // saved before authors were kept has none, and stays open to every player.
       const gone = await db.query(
         `DELETE FROM assets a USING assets chosen
          WHERE chosen.id = $1 AND chosen.campaign_id = $2
            AND ($3 OR (chosen.audience = 'player' AND (chosen.seat_id IS NULL OR chosen.seat_id = $4)))
            AND a.campaign_id = chosen.campaign_id AND a.kind = chosen.kind
+           AND ($3 OR a.seat_id IS NULL OR a.seat_id = $4)
            AND lower(a.name) = lower(chosen.name) AND a.audience = chosen.audience RETURNING 1`,
         [request.params.id, who.campaignId, who.viewer.kind === "gm", who.viewer.seat],
       );

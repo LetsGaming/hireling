@@ -79,7 +79,7 @@ async function join() {
       v-if="seat"
       class="seated"
     >
-      <p>This phone already plays a character at another table. Joining another table gives it up.</p>
+      <p>This phone already holds a seat or a character at another table. Joining another table gives it up.</p>
       <RouterLink
         class="btn line"
         to="/play"

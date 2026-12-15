@@ -107,3 +107,12 @@ test("the GM finds the book's statblocks by part of a name, players do not", asy
   );
   expect((await call("GET", `/api/table/assets?q=${part}`, undefined, player)).json()).toEqual([]);
 });
+
+test("saving the same name again does not let its new author remove the earlier author's version", async () => {
+  const other = cookieOf(await call("POST", "/api/join", { roomCode: (await call("GET", "/api/table")).json().campaign.roomCode }, ""));
+  await call("POST", "/api/table/claim", { playerName: "q", newCharacter: { name: "Bryn", pools: { "hit-points": 8 } } }, other);
+  await call("POST", "/api/table/assets", { kind: "item", name: "Rope" }, player);
+  const { id } = (await call("POST", "/api/table/assets", { kind: "item", name: "rope" }, other)).json() as { id: string };
+  expect((await call("DELETE", `/api/table/assets/${id}`, undefined, other)).statusCode).toBe(204);
+  expect((await call("GET", "/api/table/assets?saved=true", undefined, player)).json()).toMatchObject([{ name: "Rope", mine: true }]);
+});

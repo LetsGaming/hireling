@@ -46,8 +46,9 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
 
 /** Whether this viewer may take back an event of this type that `actor` caused. */
 function mayUndo(viewer: Viewer, actor: string | null, type: SessionEvent["type"], hasGm: boolean): boolean {
-  // A note is its writer's alone, for the GM too: taking it back erases its words.
-  if (viewer.kind === "gm") return !type.startsWith("note-") || actor === viewer.seat;
+  // A note is its writer's alone, for the GM too: taking it back erases its words. What a player
+  // has been told cannot be taken back either.
+  if (viewer.kind === "gm") return type === "fact-revealed" ? false : !type.startsWith("note-") || actor === viewer.seat;
   if (actor !== viewer.seat) return false;
   // At a table without a GM, whoever may mark sessions, scenes and zones may also take that back.
   return PLAYER_UNDOABLE.has(type) || (!hasGm && ["session-", "scene-", "zone-"].some((kind) => type.startsWith(kind)));

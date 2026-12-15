@@ -302,6 +302,7 @@ const subtitle = computed(() => {
         <!-- While nobody has joined, the code is what the GM needs first. -->
         <Teleport
           to="#join-first"
+          defer
           :disabled="!nobody"
         >
           <section

@@ -31,6 +31,8 @@ interface Item extends Label {
   action: string;
   /** Made without a connection. */
   offline?: boolean;
+  /** Left this phone, so that the server may have it even when no answer came. */
+  sent?: boolean;
   /** Pools the server moves for a command that does not name them. */
   spends?: string[];
 }
@@ -349,6 +351,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     const item = state.queue[0];
     if (!ready || inflight || !item || !socket) return;
     inflight = item.id;
+    item.sent = true;
     socket.send(JSON.stringify({ type: "command", id: item.id, command: item.command }));
   }
 
@@ -616,7 +619,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       if (state.status !== "synced") {
         // Offline, the last change still waiting is taken off the queue instead.
         const action = state.queue.at(-1)?.action;
-        if (!action) return;
+        if (!action || state.queue.some((item) => item.action === action && item.sent)) return;
         state.queue = state.queue.filter((item) => item.action !== action);
         persist();
         return;

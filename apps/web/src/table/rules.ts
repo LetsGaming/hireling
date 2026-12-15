@@ -120,8 +120,13 @@ export function lookedUp(key: string): LookedUp["items"] {
   }
 }
 
-const keep = (key: string, items: LookedUp["items"]) =>
-  localStorage.setItem(LOOKED_UP, JSON.stringify({ key, items }));
+function keep(key: string, items: LookedUp["items"]): void {
+  try {
+    localStorage.setItem(LOOKED_UP, JSON.stringify({ key, items }));
+  } catch {
+    // A full store only costs the offline copy.
+  }
+}
 
 /** The entry as it was read, kept so that it can be read again without a connection. */
 export const cachedRule = (key: string, id: string): RuleView | undefined =>
