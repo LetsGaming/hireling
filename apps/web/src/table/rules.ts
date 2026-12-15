@@ -54,7 +54,7 @@ export const bookLink = (page: number): string => `/api/table/book?page=${page}`
 
 export const paragraphs = (text: string): string[] =>
   text
-    .split(/\n\s*\n/)
+    .split(/\n\s*\n|\n(?=\d{1,2}[.:]\t)/)
     .map((part) => part.trim())
     .filter(Boolean);
 

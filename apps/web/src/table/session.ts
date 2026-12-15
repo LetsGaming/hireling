@@ -1,6 +1,6 @@
 import { tableApi } from "./api";
 import { clearDrafts } from "./build/drafts";
-import { clearUnsent } from "./build/SavedField.vue";
+import { clearUnsent } from "./build/unsent";
 import { durable } from "./durable";
 import { createSessionStore, LOOKED_UP, type SessionStore, type SocketLike } from "./store";
 

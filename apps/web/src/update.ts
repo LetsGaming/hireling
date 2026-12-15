@@ -7,7 +7,8 @@ function reloadWhenIdle(): void {
   const field = document.activeElement;
   const typing = (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.value !== "";
   if (!typing) return location.reload();
-  field.addEventListener("blur", () => location.reload(), { once: true });
+  // After a pause: the tap that left the field may be on the button that saves what was typed.
+  field.addEventListener("blur", () => setTimeout(() => location.reload(), 2000), { once: true });
 }
 
 export function followUpdates(): void {

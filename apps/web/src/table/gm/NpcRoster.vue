@@ -32,7 +32,7 @@ const damageOn = (label: string) => store.view?.tally.find((entry) => entry.agai
 
 function damage() {
   const pool = harm.value;
-  if (!pool || !chosen.value.length) return;
+  if (!pool || !chosen.value.length || !hit.value || !store.online) return;
   const count = chosen.value.length;
   const on = count === 1 ? (chosen.value[0]?.label ?? "") : String(count);
   store.sendAll(

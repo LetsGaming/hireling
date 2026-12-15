@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CharacterView, Command, PublicDefinition } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useSession } from "../session";
 import { useDraft, useStepCommit } from "./drafts";
 import ReadRule from "./ReadRule.vue";
@@ -23,6 +23,7 @@ const MAX = 999;
 const name = useDraft(`${character.id} pool`);
 const most = useDraft(`${character.id} pool max`);
 const refused = ref("");
+watch(name, () => (refused.value = ""));
 function add() {
   const label = name.value.trim();
   const max = Number(String(most.value).trim());

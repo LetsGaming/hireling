@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CharacterView } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useSession } from "../session";
 import { skillsOf } from "../sheet";
 import { useDraft, useStepCommit } from "./drafts";
@@ -48,6 +48,7 @@ function setOwn(entry: { id: string; label: string }, value: number | null): boo
 const fresh = useDraft(`${character.id} own ${kind}`);
 const score = useDraft(`${character.id} own ${kind} value`);
 const refused = ref("");
+watch(fresh, () => (refused.value = ""));
 function add() {
   const label = fresh.value.trim();
   const typed = String(score.value).trim();

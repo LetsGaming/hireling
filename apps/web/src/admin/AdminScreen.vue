@@ -5,7 +5,7 @@ import ProblemNote from "./ProblemNote.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
 import { adminApi } from "./api";
-import { mayGiveUp } from "./sending";
+import { mayGiveUp, stayed } from "./sending";
 
 const {
   title,
@@ -28,13 +28,14 @@ const router = useRouter();
 const failed = ref(false);
 
 async function leave() {
-  if (!mayGiveUp() || (beforeSignOut && !(await beforeSignOut()))) return;
+  if (!mayGiveUp()) return;
+  if (beforeSignOut && !(await beforeSignOut())) return stayed();
   failed.value = false;
   try {
     await adminApi.signOut();
   } catch {
     failed.value = true;
-    return;
+    return stayed();
   }
   await router.push({ name: "sign-in" });
 }

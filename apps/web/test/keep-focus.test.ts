@@ -24,3 +24,12 @@ test("focus stays on the page when its control goes, and is left alone while it 
   await settled();
   expect(document.activeElement).toBe(document.body);
 });
+
+test("a step before a rule's numbers is a paragraph of its own", async () => {
+  const { paragraphs } = await import("../src/table/rules.ts");
+  expect(paragraphs("Basic pattern:\n1:\tDescribe a scene.\n2:\tAnswer.")).toEqual([
+    "Basic pattern:",
+    "1:\tDescribe a scene.",
+    "2:\tAnswer.",
+  ]);
+});

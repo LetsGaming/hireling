@@ -12,6 +12,11 @@ export function mayGiveUp(): boolean {
   return agreed;
 }
 
+/** The reader changed their mind after agreeing, or what they agreed to did not happen. */
+export function stayed(): void {
+  agreed = false;
+}
+
 /** Asks before the page is left, closed or reloaded while this part of it is sending. */
 export function useAskWhileSending(sending: () => boolean): void {
   busy.add(sending);

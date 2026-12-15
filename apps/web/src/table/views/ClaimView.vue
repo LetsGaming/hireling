@@ -107,17 +107,23 @@ const chosen = computed(() => {
 const switching = ref<{ claim: Omit<Claim, "playerName">; warning: string } | null>(null);
 
 function unsent(): number {
-  const kept = JSON.parse(localStorage.getItem("hireling.unsent") ?? "null") as { queue?: []; failed?: [] } | null;
-  return (kept?.queue?.length ?? 0) + (kept?.failed?.length ?? 0);
+  try {
+    const kept = JSON.parse(localStorage.getItem("hireling.unsent") ?? "null") as { queue?: []; failed?: [] } | null;
+    return (kept?.queue?.length ?? 0) + (kept?.failed?.length ?? 0);
+  } catch {
+    return 0;
+  }
 }
 
 /** What would be lost or opened by leaving the character held now; nothing when there is none. */
 function cost(what: Omit<Claim, "playerName">): string {
   const held = lobby.value?.mine ? lobby.value.characters.find((c) => c.mine) : undefined;
-  if (!held || what.character === held.id) return "";
+  // A phone with a seat and no character of its own holds the GM seat.
+  const gmSeat = Boolean(lobby.value?.mine) && !held;
+  if ((!held && !gmSeat) || (held && what.character === held.id) || (gmSeat && what.gm)) return "";
   const lost = unsent();
   return [
-    `This phone holds ${held.name} and gives that seat up.`,
+    held ? `This phone holds ${held.name} and gives that seat up.` : "This phone holds the GM seat and gives it up.",
     lost ? `${lost} unsent ${lost === 1 ? "change is" : "changes are"} lost.` : "",
     what.gm && !lobby.value?.hasGm ? "As GM it shows the enemies, the GM's rules and the adventure." : "",
   ]

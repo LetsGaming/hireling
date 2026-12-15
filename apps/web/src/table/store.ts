@@ -131,6 +131,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   let heardTimer: ReturnType<typeof setTimeout> | undefined;
   /** Changes made offline that this connection still has to deliver. */
   let flushing = new Set<string>();
+  /** The view that answers a change of this phone can arrive after its confirmation. */
+  let ownUntil = 0;
   let flushed = 0;
 
   const view = computed<ShownView | null>(() => {
@@ -326,8 +328,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       clearTimeout(heardTimer);
       heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
     }
-    // With nothing of this phone's on its way, a change to the own sheet came from somebody else.
-    if (inflight || state.queue.length) return;
+    // With nothing of this phone's on its way, and none lately, a change to the own sheet is somebody else's.
+    if (inflight || state.queue.length || Date.now() < ownUntil) return;
     const own = (view: SessionView) => view.characters.find((c) => c.seat === view.me.seat);
     const [was, is] = [own(before), own(next)];
     const told = Object.entries(is?.pools ?? {}).flatMap(([id, { value }]) => {
@@ -433,6 +435,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     const id = newId();
     const spends = spentBy(command);
     const extra = { ...(offline ? { offline } : {}), ...(spends ? { spends } : {}) };
+    ownUntil = Date.now() + 3000;
     state.queue.push({ id, command, action: action ?? id, ...label, ...extra });
     state.heard = null;
     state.told = "";

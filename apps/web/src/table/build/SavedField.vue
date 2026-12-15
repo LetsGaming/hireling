@@ -1,12 +1,7 @@
-<script lang="ts">
-const unsent = new Map<string, string>();
-/** After leaving or claiming, what was typed for the last seat must not reach the next. */
-export const clearUnsent = (): void => unsent.clear();
-</script>
-
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from "vue";
 import { useSession } from "../session";
+import { unsent } from "./unsent";
 
 /** A field that saves itself when it is left. */
 const {
@@ -33,7 +28,7 @@ const {
 const MAX = 999;
 const store = useSession();
 /** Text that could not be sent is kept, by the sheet and field it was typed into, until it can be. */
-const key = `${location.search} ${label}`;
+const key = `${store.view?.me.seat ?? ""} ${location.search} ${label}`;
 const typed = ref<string | number>(unsent.get(key) ?? value);
 let sent = value;
 
@@ -47,13 +42,19 @@ watch(
 
 function commit() {
   const next = String(typed.value).trim();
-  if (next === sent) return;
+  if (next === sent) {
+    unsent.delete(key);
+    return;
+  }
   const number = Number(next);
   const usable =
     kind === "number"
       ? next !== "" && Number.isInteger(number) && number >= min && number <= MAX
       : next !== "" || !required;
-  if (!usable) typed.value = sent;
+  if (!usable) {
+    typed.value = sent;
+    unsent.delete(key);
+  }
   else if (save(next)) {
     sent = next;
     unsent.delete(key);

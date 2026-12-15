@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MAX_ZONES, ZoneView } from "@hireling/shared";
-import { computed, ref, useId, useTemplateRef } from "vue";
+import { computed, ref, useId, useTemplateRef, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { useSession } from "./session";
 import ZoneChoice from "./ZoneChoice.vue";
@@ -25,6 +25,7 @@ const neighbours = (zone: ZoneView) =>
     .join(", ");
 
 const taken = ref(false);
+watch(name, () => (taken.value = false));
 function add() {
   const value = name.value.trim();
   if (!value || !scene.value) return;
