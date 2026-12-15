@@ -11,7 +11,7 @@ from .pdf import open_pdf
 from .profile import Profile
 from .segment import Entry, segment
 from .tables import table_text
-from .templates import Terms, abilities, presets, statblocks
+from .templates import Terms, abilities, described_items, presets, statblocks
 from .validate import LISTS, validate_definition
 from .vocabulary import vocabulary
 
@@ -160,6 +160,20 @@ def _items(entries: list[Entry], profile: Profile, keywords: dict[str, str]) -> 
     return found
 
 
+def _described(
+    entries: list[Entry], profile: Profile, keywords: dict[str, str], items: list[Found]
+) -> list[Found]:
+    """Described gear that no table row already names."""
+    ids = Ids()
+    for item in items:
+        ids.taken.add(item.id)
+    named = {slug(item.record["label"]) for item in items}
+    found = [item for item in described_items(entries, profile, keywords) if item.id not in named]
+    for item in found:
+        item.record["id"] = ids.take(item.record["label"])
+    return found
+
+
 def _entity_types(entities: list[Found], profile: Profile) -> list[Found]:
     rules = [profile.templates.preset, profile.templates.statblock]
     found = []
@@ -227,7 +241,13 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
             item.record["abilities"] = [ability["id"] for ability in item.record["abilities"]]
     entities = [f for f in templated if f.list_name == "entities"]
     _drop_unknown_pools(entities, {f.id for f in found if f.list_name == "pools"})
-    found += [*templated, *_entity_types(entities, profile), *_items(entries, profile, known)]
+    items = _items(entries, profile, known)
+    found += [
+        *templated,
+        *_entity_types(entities, profile),
+        *items,
+        *_described(entries, profile, known, items),
+    ]
 
     progress("links")
     names = [f.record["label"] for f in found if f.list_name in ("conditions", "pools", "testCategories")]

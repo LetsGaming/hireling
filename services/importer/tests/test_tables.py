@@ -46,3 +46,34 @@ def test_no_cell_is_lost_to_a_missing_header(monkeypatch, book, profile) -> None
     grid = [["", "NAME"], ["1", "Sling"]]
     monkeypatch.setattr(tables, "raw_tables", lambda document, number: [((0, 0, 10, 10), grid)])
     assert extract_tables(book, 1, profile)[0].rows == ({"#": "1", "NAME": "Sling"},)
+
+
+def _line(text: str, bbox: tuple[float, float, float, float]):
+    from hireling_importer.pdf import Line, Span
+
+    return Line((Span(text, "Body", 6, 0, bbox, 1),), bbox)
+
+
+def test_a_grid_of_scores_is_read_cell_by_cell_with_its_header(monkeypatch, book, profile) -> None:
+    grid = [
+        ["Str 14", "+2", "+2", "", "Dex 11", "+0", "+3"],
+        ["Int 1", "−5", "5", "", "Wis 3", "−4", "−4"],
+    ]
+    header = [_line("MOD SAVE", (20, 90, 60, 97)), _line("MOD SAVE", (80, 90, 120, 97))]
+    monkeypatch.setattr(tables, "raw_tables", lambda document, number: [((10, 100, 130, 130), grid)])
+    monkeypatch.setattr(tables, "read_lines", lambda document, number: header)
+    (table,) = extract_tables(book, 1, profile)
+    assert table.bbox == (10, 90, 130, 130)
+    assert tables.table_text(table).splitlines() == [
+        "Str 14 MOD +2 SAVE +2",
+        "Dex 11 MOD +0 SAVE +3",
+        "Int 1 MOD −5 SAVE 5",
+        "Wis 3 MOD −4 SAVE −4",
+    ]
+
+
+def test_a_grid_that_only_looks_like_scores_stays_a_table(monkeypatch, book, profile) -> None:
+    grid = [["Name", "Damage"], ["Sling 3", "3+1d"]]
+    monkeypatch.setattr(tables, "raw_tables", lambda document, number: [((0, 0, 10, 10), grid)])
+    monkeypatch.setattr(tables, "read_lines", lambda document, number: ())
+    assert extract_tables(book, 1, profile)[0].kind is None

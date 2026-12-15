@@ -219,3 +219,27 @@ def test_entries_of_the_setting_chapter_say_so(book, profile) -> None:
     assert {entry["title"] for entry in marked} == {"THE SALTMARSH", "TOLLGATE"}
     assert all(entry["audience"] == "player" and entry["page"] == 9 for entry in marked)
     assert not any(entry.get("setting") for entry in entries if entry.get("page") != 9)
+
+
+def test_powers_and_described_gear_are_read_from_their_entries() -> None:
+    from hireling_importer.profile import load_profile
+    from hireling_importer.segment import Entry
+    from hireling_importer.templates import abilities, described_items
+
+    profile = load_profile("wrath-and-glory")
+
+    def entry(title: str, *paragraphs: str) -> Entry:
+        return Entry(title, title, 1, "player", 1, 1, 4, paragraphs=list(paragraphs))
+
+    entries = [
+        entry("Smite", "XP Cost: 0", "DN: 3", "Activation: Action"),
+        entry(
+            "Blanket", "Warm.", "Effect: Keeps you warm.", "Value: 1", "Rarity: Common", "Keywords: IMPERIUM"
+        ),
+        entry("Lore", "Some prose."),
+    ]
+    assert [a.record["label"] for a in abilities(entries, profile)] == ["Smite"]
+    (item,) = described_items(entries, profile, {"imperium": "imperium"})
+    assert item.record["label"] == "Blanket"
+    assert item.record["stats"] == {"Effect": "Keeps you warm.", "Value": "1", "Rarity": "Common"}
+    assert item.record["traits"] == ["imperium"]

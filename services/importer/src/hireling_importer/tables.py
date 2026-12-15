@@ -1,10 +1,18 @@
 """Weapon, armour, gear and other grids, as rows keyed by column name."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .pdf import BBox, Document, raw_tables
+from .pdf import BBox, Document, raw_tables, read_lines
 from .profile import Profile, TableKind
+
+SCORES = "scores"
+"""Kind of a grid of ability scores, each with its modifiers: one ability per line."""
+_SCORE = re.compile(r"^([^\W\d_]{2,5})\s+(\d+)$")
+_MODIFIER = re.compile(r"^[+\-\u2212]?\d+$")
+_HEADER_REACH = 14
+_HEADER_SLACK = 4
 
 
 @dataclass(frozen=True)
@@ -91,7 +99,50 @@ def _is_card(grid: list[list[str | None]], labels: tuple[str, ...]) -> bool:
     return any(_clean(cell).startswith(labels) for row in grid for cell in row) if labels else False
 
 
+def _scores(page: int, bbox: BBox, grid: list[list[str | None]], above: list[str]) -> Table | None:
+    """Rows of `Name score modifier ...` side by side, split by empty cells; `above` names the modifiers."""
+    abilities: list[tuple[str, str, list[str]]] = []
+    for row in grid:
+        group: list[str] = []
+        for cell in [*(_clean(c) for c in row), ""]:
+            if cell:
+                group.append(cell)
+                continue
+            if group:
+                head = _SCORE.match(group[0])
+                if not head or not all(_MODIFIER.match(c) for c in group[1:]):
+                    return None
+                abilities.append((head[1], head[2], group[1:]))
+            group = []
+    size = len(abilities[0][2]) if abilities else 0
+    if len(abilities) < 2 or any(len(mods) != size for _, _, mods in abilities):
+        return None
+    labels = above[:size] if size and above == above[:size] * (len(above) // size) else []
+    labels = labels if len(labels) == size else [f"#{n + 1}" for n in range(size)]
+    columns = ("Ability", "Score", *labels)
+    rows = tuple(dict(zip(columns, (name, score, *mods), strict=True)) for name, score, mods in abilities)
+    return Table(page, bbox, None, columns, rows, kind=SCORES)
+
+
+def _score_header(document: Document, number: int, bbox: BBox) -> tuple[BBox, list[str]]:
+    """The capitalised labels printed just above a grid of scores, and the box that holds both."""
+    labels: list[str] = []
+    top = bbox[1]
+    for line in read_lines(document, number):
+        x0, y0, x1, y1 = line.bbox
+        above = bbox[1] - _HEADER_REACH <= y0 and y1 <= bbox[1] + _HEADER_SLACK
+        if above and x0 >= bbox[0] and x1 <= bbox[2] and line.text.isupper():
+            labels = labels or line.text.split()
+            top = min(top, y0)
+    return (bbox[0], top, bbox[2], bbox[3]), labels
+
+
 def table_text(table: Table) -> str:
+    if table.kind == SCORES:
+        return "\n".join(
+            " ".join([row["Ability"], row["Score"], *(f"{c} {row[c]}" for c in table.columns[2:])])
+            for row in table.rows
+        )
     rows = [" | ".join(row.get(column, "") for column in table.columns) for row in table.rows]
     head = [table.title, " | ".join(table.columns)]
     return "\n".join(line for line in [*head, *rows, *table.notes] if line)
@@ -105,9 +156,13 @@ def extract_tables(document: Document, number: int, profile: Profile) -> list[Ta
 def find_grids(
     document: Document, number: int, labels: tuple[str, ...] = (), kinds: Sequence[TableKind] = ()
 ) -> list[Table]:
-    return [
-        _build(number, bbox, title, body, list(kinds))
-        for bbox, grid in raw_tables(document, number)
-        if not _is_card(grid, labels)
-        for title, body in _split(grid)
-    ]
+    found: list[Table] = []
+    for bbox, grid in raw_tables(document, number):
+        if _is_card(grid, labels):
+            continue
+        grown, header = _score_header(document, number, bbox)
+        if scores := _scores(number, grown, grid, header):
+            found.append(scores)
+            continue
+        found += [_build(number, bbox, title, body, list(kinds)) for title, body in _split(grid)]
+    return found
