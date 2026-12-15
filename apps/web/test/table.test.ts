@@ -188,7 +188,12 @@ describe("party, sharing and journal", () => {
     const vigour = app.findAll("fieldset").find((f) => f.get("legend").text().startsWith("Vigour"));
     await vigour?.findAll("input[type=radio]")[2]?.trigger("change");
     await vigour?.get("input[type=checkbox]").setValue(true);
-    expect(commands()[0]?.command).toEqual({ type: "share.set", section: "pool:vigour", audience: ["seat-osk"] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [7] });
+    await flushPromises();
+    expect(commands().map((sent) => sent.command)).toEqual([
+      { type: "share.set", section: "pool:vigour", audience: "owner" },
+      { type: "share.set", section: "pool:vigour", audience: ["seat-osk"] },
+    ]);
   });
 
   test("starts a new note as only yours", async () => {

@@ -3,6 +3,7 @@ import { mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { h, nextTick } from "vue";
 import AppScreen from "../src/components/AppScreen.vue";
+import AudiencePicker from "../src/table/AudiencePicker.vue";
 import BottomNav from "../src/components/BottomNav.vue";
 import ChoiceList from "../src/components/ChoiceList.vue";
 import GmSeal from "../src/components/GmSeal.vue";
@@ -196,5 +197,17 @@ describe("the phone's colours", () => {
     device.theme = "light";
     await nextTick();
     expect(colour()).toBe("#f0f0f0");
+  });
+});
+
+describe("audience picker", () => {
+  test("choosing people shares with nobody until one is ticked", async () => {
+    const picker = mount(AudiencePicker, {
+      props: { modelValue: "party", legend: "Who reads it", people: [{ seat: "s1", name: "Osk" }] },
+    });
+    await picker.findAll("input[type=radio]")[2]!.setValue();
+    expect(picker.emitted("update:modelValue")).toEqual([["owner"]]);
+    await picker.setProps({ modelValue: "owner" });
+    expect(picker.find("input[type=checkbox]").exists()).toBe(true);
   });
 });

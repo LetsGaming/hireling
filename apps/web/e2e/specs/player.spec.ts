@@ -107,7 +107,6 @@ test("a new note is private until it is shared", async ({ browser }) => {
 });
 
 test("Choose with nobody ticked does not send a note to the party", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { wren, osk } = await table(browser);
   await wren.page.goto("/journal");
   await synced(wren.page);
