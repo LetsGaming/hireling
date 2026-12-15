@@ -304,7 +304,6 @@ test("the largest background the schema allows can be saved", async () => {
 });
 
 test("a stand-in cannot lock the owner out with a PIN", async () => {
-  test.fail(true, "the stand-in sets a first PIN in the settings");
   const { actor: owner, id } = await player("Absent");
   const standIn = await joined();
   await call(base, standIn, "POST", "/api/table/claim", { playerName: "s", character: id, takeOver: true });

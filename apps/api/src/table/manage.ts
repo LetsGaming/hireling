@@ -133,7 +133,7 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
     },
     async (request, reply) => {
       const reset = await db.query(
-        `UPDATE seats SET pin_hash = NULL, failed_count = 0, locked_until = NULL
+        `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL
          WHERE campaign_id = $1 AND character_id = $2 RETURNING 1`,
         [request.params.id, request.body.character],
       );

@@ -507,13 +507,25 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       } else {
         seatId = crypto.randomUUID();
         const pinHash = claim.pin && !claim.gm ? await hashPassword(claim.pin) : null;
-        await db.query(
-          "INSERT INTO seats (id, campaign_id, kind, character_id, display_name, pin_hash) VALUES ($1, $2, $3, $4, $5, $6)",
+        const made = await db.query(
+          `INSERT INTO seats (id, campaign_id, kind, character_id, display_name, pin_hash)
+           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING 1`,
           [seatId, device.campaignId, claim.gm ? "gm" : "player", characterId, playerName, pinHash],
         );
+        // Another phone made this seat in the same moment.
+        if (made.rows.length === 0) throw new TableError("taken");
       }
 
       await db.transaction(async (tx) => {
+        // Two phones may have passed the check above together: the row lock lets one of them through.
+        await tx.query("SELECT 1 FROM seats WHERE id = $1 FOR UPDATE", [seatId]);
+        if (!handed && !claim.takeOver) {
+          const other = await tx.query("SELECT 1 FROM devices WHERE seat_id = $1 AND token_hash <> $2", [
+            seatId,
+            device.tokenHash,
+          ]);
+          if (other.rows.length > 0) throw new TableError("taken");
+        }
         // A code was made for the GM seat as it was held until now: taking it or leaving it ends that.
         await tx.query(
           `DELETE FROM gm_handovers WHERE campaign_id = $1 AND ($2 OR EXISTS (
@@ -523,7 +535,10 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         // One device per seat: whoever held it before is signed out of it.
         await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seatId]);
         await tx.query("UPDATE devices SET seat_id = $2 WHERE token_hash = $1", [device.tokenHash, seatId]);
-        await tx.query("UPDATE seats SET display_name = $2 WHERE id = $1", [seatId, playerName]);
+        await tx.query(
+          "UPDATE seats SET display_name = $2, first_device = CASE WHEN $4 THEN $3 ELSE COALESCE(first_device, $3) END WHERE id = $1",
+          [seatId, playerName, device.tokenHash, handed],
+        );
       });
 
       if (data && characterId) {
@@ -544,7 +559,10 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       // Only while this device still holds the seat: it may have been taken over meanwhile.
       const written = await db.query(
         `UPDATE seats SET pin_hash = $2, failed_count = 0, locked_until = NULL
-         WHERE id = $1 AND EXISTS (SELECT 1 FROM devices WHERE token_hash = $3 AND seat_id = $1) RETURNING 1`,
+         WHERE id = $1 AND EXISTS (SELECT 1 FROM devices WHERE token_hash = $3 AND seat_id = $1)
+           -- A first PIN from a stand-in would lock the owner out.
+           AND (pin_hash IS NOT NULL OR first_device IS NULL OR first_device = $3)
+         RETURNING 1`,
         [seatId, hash, device.tokenHash],
       );
       if (written.rows.length === 0) throw new TableError("not-allowed");
@@ -563,7 +581,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         ).rows.length > 0;
       if (!allowed) throw new TableError("not-allowed");
       const reset = await db.query(
-        `UPDATE seats SET pin_hash = NULL, failed_count = 0, locked_until = NULL
+        `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL
          WHERE campaign_id = $1 AND character_id = $2 RETURNING 1`,
         [device.campaignId, character],
       );

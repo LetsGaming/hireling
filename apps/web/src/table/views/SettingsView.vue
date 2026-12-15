@@ -4,7 +4,7 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import SourceLink from "../../components/SourceLink.vue";
 import TableScreen from "../TableScreen.vue";
-import { tableApi, words } from "../api";
+import { reasonOf, tableApi, words } from "../api";
 import { canKeepAwake, device } from "../device";
 import { useSession } from "../session";
 
@@ -46,7 +46,10 @@ async function setPin() {
     message.value = "PIN set.";
     store.reload();
   } catch (error) {
-    message.value = words(error);
+    message.value =
+      reasonOf(error) === "not-allowed"
+        ? "Only the phone that first took this character can set its PIN. The GM or the admin can reset that."
+        : words(error);
   } finally {
     busy.value = false;
   }

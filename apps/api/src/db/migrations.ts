@@ -283,6 +283,14 @@ CREATE TABLE book_profiles (
 ALTER TABLE events ADD COLUMN id uuid NOT NULL DEFAULT gen_random_uuid();
 `,
   },
+  {
+    // Who first took a seat: only that phone may give it its first PIN.
+    id: 19,
+    sql: `
+ALTER TABLE seats ADD COLUMN first_device text;
+UPDATE seats SET first_device = (SELECT token_hash FROM devices WHERE devices.seat_id = seats.id LIMIT 1);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

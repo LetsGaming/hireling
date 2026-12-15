@@ -519,3 +519,28 @@ test("a new character may start from a ready-made one the player is allowed to k
     pools: { "hit-points": { max: 11 } },
   });
 });
+
+test("two phones claiming one character at once do not both get it", async () => {
+  const { roomCode } = await campaign();
+  const first = await join(roomCode);
+  await claim(first, newCharacter("Wren"));
+  const character = (await app.inject({ url: "/api/table", headers: { cookie: first } })).json().characters[0].id as string;
+  await post("/api/table/leave", {}, first);
+  const phones = [await join(roomCode), await join(roomCode)];
+  const answers = await Promise.all(phones.map((cookie) => claim(cookie, { character })));
+  expect(answers.map((answer) => answer.statusCode).sort()).toEqual([204, 409]);
+});
+
+test("a stand-in cannot set the first PIN on somebody else's character", async () => {
+  const { owner, roomCode } = await campaign();
+  const absent = await join(roomCode);
+  await claim(absent, newCharacter("Wren"));
+  const character = (await app.inject({ url: "/api/table", headers: { cookie: absent } })).json().characters[0].id as string;
+  const standIn = await join(roomCode);
+  await claim(standIn, { character, takeOver: true });
+  expect((await post("/api/table/pin", { pin: "111111" }, standIn)).statusCode).toBe(403);
+  // After a reset, whoever takes it next may set one.
+  expect((await post("/api/table/pin/reset", { character }, owner)).statusCode).toBe(204);
+  await claim(standIn, { character });
+  expect((await post("/api/table/pin", { pin: "111111" }, standIn)).statusCode).toBe(204);
+});
