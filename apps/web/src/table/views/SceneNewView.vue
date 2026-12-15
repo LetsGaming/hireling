@@ -63,7 +63,7 @@ function add() {
         >
       </label>
       <label class="field">
-        Your notes
+        {{ store.view?.hasGm === false ? "Scene notes" : "Your notes" }}
         <span class="hint">{{ store.view?.hasGm ? "Only the GM sees these." : "Everyone at the table sees these." }}</span>
         <textarea
           v-model="notes"

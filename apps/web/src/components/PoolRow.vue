@@ -31,11 +31,13 @@ const emit = defineEmits<{
 const atMin = computed(() => locked || value <= min);
 const atMax = computed(() => locked || (max !== undefined && value >= max));
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+/** A limit the pool cannot pass would only read as trouble that is not there. */
+const reachable = computed(() => thresholds.filter((t) => max === undefined || t.above < max));
 /** A limit still ahead is named as one; once crossed, the note under the row says so. */
 const word = computed(() =>
-  [valueWord, ...thresholds.filter((t) => value <= t.above).map((t) => `limit ${t.above}: ${lower(t.label)}`)].join(", "),
+  [valueWord, ...reachable.value.filter((t) => value <= t.above).map((t) => `limit ${t.above}: ${lower(t.label)}`)].join(", "),
 );
-const limits = computed(() => new Set(thresholds.map((threshold) => threshold.above)));
+const limits = computed(() => new Set(reachable.value.map((threshold) => threshold.above)));
 
 function pick(event: MouseEvent) {
   const box = (event.target as Element).closest<HTMLElement>("[data-box]");
@@ -126,6 +128,7 @@ function pick(event: MouseEvent) {
       v-if="max !== undefined && max <= MAX_BOXES"
       type="button"
       class="track"
+      aria-hidden="true"
       tabindex="-1"
       :disabled="locked"
       @click="pick"

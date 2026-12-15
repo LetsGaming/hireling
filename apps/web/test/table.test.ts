@@ -415,10 +415,10 @@ describe("what a player can tell from the sheet", () => {
   });
 
   test.each([
-    ["not-found", "Vigour +1 not sent: it is gone.", false],
-    ["not-allowed", "Vigour +1 not sent: not allowed.", false],
-    ["invalid", "Vigour +1 not sent: rejected.", false],
-    ["failed", "Vigour +1 not sent: server error.", true],
+    ["not-found", "Vigour hurt 1 not sent: it is gone.", false],
+    ["not-allowed", "Vigour hurt 1 not sent: not allowed.", false],
+    ["invalid", "Vigour hurt 1 not sent: rejected.", false],
+    ["failed", "Vigour hurt 1 not sent: server error.", true],
   ])("names the cause of a refusal (%s) and offers Retry only if it can help", async (reason, message, retry) => {
     const { app } = await open("/play");
     await arrive(playerView());
@@ -1839,7 +1839,7 @@ describe("the journal", () => {
     const today = app.get(".entries").text();
     expect(today).toContain("Session 2 started");
     expect(today).toContain("Wren Aldous: Shaken added");
-    expect(today).toContain("Wren Aldous: Vigour +2");
+    expect(today).toContain("Wren Aldous: Vigour hurt 2");
     expect(today).not.toContain("Removed since.");
     expect(today).not.toContain("The keeper wants a token.");
     await link(app, /^Session 1/).trigger("click");
@@ -2093,7 +2093,7 @@ describe("closing the gaps", () => {
   test("says who changed a shared thing and undoes it from the journal in two taps", async () => {
     replies["GET /api/table/journal"] = { body: [line({ who: "Wren Aldous", by: "Osk Ferrow", undo: true })] };
     const { app } = await asGm("/journal");
-    expect(app.text()).toContain("Vigour +1 (by Osk Ferrow)");
+    expect(app.text()).toContain("Vigour hurt 1 (by Osk Ferrow)");
     await button(app, /^Undo:/).trigger("click");
     expect(commands()).toHaveLength(0);
     await button(app, "Undo it").trigger("click");
@@ -2104,7 +2104,7 @@ describe("closing the gaps", () => {
     replies["GET /api/table/journal"] = { body: [line({})] };
     const { app } = await open("/journal");
     await arrive(playerView());
-    expect(app.text()).toContain("Vigour +1");
+    expect(app.text()).toContain("Vigour hurt 1");
     expect(app.text()).not.toContain("Undo:");
   });
 

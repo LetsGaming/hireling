@@ -85,7 +85,7 @@ function guard(event: MouseEvent) {
       <AppIcon
         name="undo"
         :size="18"
-      />Undo<span class="sr">: {{ store.last.label }}</span>
+      />Undo: {{ store.last.label }}
     </button>
   </section>
 </template>

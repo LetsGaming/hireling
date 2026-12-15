@@ -18,6 +18,9 @@ const { conditions, target, who = "", strip = false } = defineProps<{
 const emit = defineEmits<{ add: []; list: [] }>();
 const store = useSession();
 
+/** The condition without a rule that is shown in full. */
+const opened = ref("");
+
 const area = useTemplateRef<HTMLElement>("area");
 const more = useTemplateRef<HTMLElement>("more");
 const shown = ref(Infinity);
@@ -128,23 +131,33 @@ function remove(held: ConditionInstance) {
             /><span class="sr">Remove {{ conditionName(store.definition, held) }}{{ who ? ` from ${who}` : "" }}</span>
           </button>
         </span>
-        <button
+        <!-- A tap on the words reads them in full: only the cross removes. -->
+        <span
           v-else
-          type="button"
-          class="chip"
-          :class="{ unfit: index >= shown }"
-          :disabled="!store.online"
-          @click="remove(held)"
+          class="chip linked"
+          :class="{ unfit: index >= shown, open: opened === held.instance }"
         >
-          <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
-            name="no"
-            class="remove"
-            :size="16"
-          /><span
-            v-if="store.online"
-            class="sr"
-          >{{ who ? `: remove from ${who}` : ": remove" }}</span>
-        </button>
+          <button
+            type="button"
+            class="chip-read"
+            :aria-expanded="opened === held.instance"
+            @click="opened = opened === held.instance ? '' : held.instance"
+          >
+            <span class="chip-text">{{ conditionName(store.definition, held) }}</span>
+          </button>
+          <button
+            type="button"
+            class="chip-remove"
+            :disabled="!store.online"
+            @click="remove(held)"
+          >
+            <AppIcon
+              name="no"
+              class="remove"
+              :size="16"
+            /><span class="sr">Remove {{ conditionName(store.definition, held) }}{{ who ? ` from ${who}` : "" }}</span>
+          </button>
+        </span>
       </template>
     </div>
     <button
@@ -190,6 +203,10 @@ function remove(held: ConditionInstance) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.chips .chip.open .chip-text {
+  overflow: visible;
+  white-space: normal;
 }
 .chips .fit {
   display: contents;

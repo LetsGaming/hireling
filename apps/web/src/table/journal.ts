@@ -40,7 +40,9 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         // A pool a sheet added for itself is named only on that sheet.
         const label =
           named(definition?.pools) ?? view?.characters.map((c) => c.pools[ref]?.label).find(Boolean) ?? "A pool";
-        return `${label} ${signed(entry.amount ?? 0)}`;
+        const amount = entry.amount ?? 0;
+        const harm = definition?.pools.find((p) => p.id === ref)?.role === "harm";
+        return `${label} ${harm ? `${amount < 0 ? "heal" : "hurt"} ${Math.abs(amount)}` : signed(amount)}`;
       }
       case "condition":
         return `${entry.text ?? named(definition?.conditions) ?? "A condition"} ${entry.what}`;

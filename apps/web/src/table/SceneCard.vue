@@ -29,7 +29,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
         :aria-controls="open === current.id ? panel : undefined"
         @click="open = open === current.id ? '' : current.id"
       >
-        Your notes
+        {{ store.view?.hasGm === false ? "Scene notes" : "Your notes" }}
       </button>
     </div>
     <p

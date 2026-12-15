@@ -9,6 +9,7 @@ import SceneCard from "../SceneCard.vue";
 import ZonesPanel from "../ZonesPanel.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
+import JoinCode from "../JoinCode.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
 import { playerName, poolItems, sectionLabel } from "../sheet";
@@ -67,7 +68,15 @@ const sharing = computed(() => {
 
 const logging = ref(false);
 const tally = computed(() => store.view?.tally ?? []);
-const inScene = computed(() => list((store.view?.npcs ?? []).map((npc) => npc.label)));
+/** By name, with a count: thirty numbered enemies would push everything else off the screen. */
+const inScene = computed(() => {
+  const counts = new Map<string, number>();
+  for (const npc of store.view?.npcs ?? []) {
+    const name = npc.label.replace(/ \d+$/, "");
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return list([...counts].map(([name, count]) => (count > 1 ? `${count} × ${name}` : name)));
+});
 const canLog = computed(() => store.definition?.pools.some((p) => p.scope === "entity" && p.role === "harm"));
 
 const subtitle = computed(() => {
@@ -139,6 +148,16 @@ const subtitle = computed(() => {
       >
         Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
       </p>
+      <details
+        v-if="store.lobby"
+        class="details invite"
+      >
+        <summary>Invite someone</summary>
+        <p class="sub">
+          They join with room code {{ store.lobby.campaign.roomCode }}.
+        </p>
+        <JoinCode :code="store.lobby.campaign.roomCode" />
+      </details>
       <ul class="mates">
         <li
           v-for="{ character, rows, sub, shared } in mates"

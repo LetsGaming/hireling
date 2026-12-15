@@ -252,7 +252,7 @@ watch(
         close-label="Close"
         @close="store.read(false)"
       >
-        <ul class="known">
+        <ul class="known-facts">
           <li
             v-for="fact in store.view?.facts"
             :key="fact.id"
@@ -345,7 +345,7 @@ watch(
 .session-banner .link {
   margin-left: auto;
 }
-.known li {
+.known-facts li {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
 }
