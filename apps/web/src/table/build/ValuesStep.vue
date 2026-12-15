@@ -34,10 +34,11 @@ function save(entry: { id: string; label: string }, value: number): boolean {
 }
 
 function takeOff(entry: { id: string; label: string }) {
-  store.send(
-    { type: "skill.set", character: character.id, skill: entry.id, value: null },
-    { done: `${entry.label} taken off the sheet`, short: entry.label },
-  );
+  const command =
+    kind === "skill"
+      ? ({ type: "skill.set", character: character.id, skill: entry.id, value: null } as const)
+      : ({ type: "attribute.set", character: character.id, attribute: entry.id, value: null } as const);
+  store.send(command, { done: `${entry.label} taken off the sheet`, short: entry.label });
 }
 
 function setOwn(entry: { id: string; label: string }, value: number | null): boolean {
@@ -86,7 +87,7 @@ useStepCommit(add);
         :label="entry.label"
       />
       <button
-        v-if="kind === 'skill' && held[entry.id] !== undefined"
+        v-if="held[entry.id] !== undefined"
         type="button"
         class="link value-remove"
         :disabled="!store.online"

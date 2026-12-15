@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, ref, useId, watch } from "vue";
 
 /** A field that saves itself when it is left. */
 const {
@@ -26,6 +26,9 @@ const {
 const MAX = 999;
 const typed = ref<string | number>(value);
 let sent = value;
+/** Said beside the field when what was typed cannot be kept. */
+const problem = ref("");
+const wrong = useId();
 
 watch(
   () => value,
@@ -43,8 +46,10 @@ function commit() {
     kind === "number"
       ? next !== "" && Number.isInteger(number) && number >= min && number <= MAX
       : next !== "" || !required;
-  if (!usable) typed.value = sent;
-  else if (save(next)) sent = next;
+  if (!usable) {
+    problem.value = kind === "number" ? `Use a whole number from ${min} to ${MAX}.` : "This cannot be empty.";
+    typed.value = sent;
+  } else if (save(next)) sent = next;
 }
 // Tapping a link does not always take the focus off the field first.
 onBeforeUnmount(commit);
@@ -62,6 +67,9 @@ onBeforeUnmount(commit);
       v-model="typed"
       rows="4"
       :maxlength="maxlength"
+      :aria-invalid="problem ? true : undefined"
+      :aria-describedby="problem ? wrong : undefined"
+      @input="problem = ''"
       @change="commit"
     />
     <input
@@ -72,7 +80,16 @@ onBeforeUnmount(commit);
       :min="kind === 'number' ? min : undefined"
       :max="kind === 'number' ? MAX : undefined"
       :maxlength="maxlength"
+      :aria-invalid="problem ? true : undefined"
+      :aria-describedby="problem ? wrong : undefined"
+      @input="problem = ''"
       @change="commit"
     >
+    <span
+      v-if="problem"
+      :id="wrong"
+      class="field-problem"
+      role="alert"
+    >{{ problem }}</span>
   </label>
 </template>

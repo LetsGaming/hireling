@@ -106,7 +106,7 @@ export const Command = Type.Union([
     closed,
   ),
   Type.Object({ type: Type.Literal("pool.max"), character: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
-  Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Integer({ minimum: 0, maximum: 999 }) }, closed),
+  Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]) }, closed),
   /** Nothing is rolled: this only says that a test is being made, so reminders can appear. */
   Type.Object(
     {
@@ -389,6 +389,8 @@ export interface Lobby {
     intro?: string;
     /** The player's name, while a device holds the seat. */
     heldBy: string | null;
+    /** Somebody has played it before, so a new PIN cannot be set at the claim. */
+    played?: true;
     pin: boolean;
     mine?: boolean;
   }[];
