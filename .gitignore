@@ -11,3 +11,4 @@ data/
 .ruff_cache/
 hireling-backup-*
 .env
+apps/web/e2e/.auth/

@@ -11,9 +11,14 @@ export const SIZES = [
 /** Sets the browser's default font size, so em and rem media queries react as they do for a user. */
 export async function open(page: Page, url: string, size: Omit<(typeof SIZES)[number], "name">) {
   await page.setViewportSize({ width: size.width, height: size.height });
-  const session = await page.context().newCDPSession(page);
-  await session.send("Page.enable");
-  await session.send("Page.setFontSizes", { fontSizes: { standard: size.text } });
+  // Only Chromium can set the browser's own text size; other engines check the sizes that keep the default.
+  if (page.context().browser()?.browserType().name() === "chromium") {
+    const session = await page.context().newCDPSession(page);
+    await session.send("Page.enable");
+    await session.send("Page.setFontSizes", { fontSizes: { standard: size.text } });
+  } else {
+    test.skip(size.text !== 16, "the text size cannot be set in this engine");
+  }
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("html")).toHaveCSS("font-size", `${size.text}px`);

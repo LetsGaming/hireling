@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { buildApp } from "../../api/src/app.js";
+import { createAdminAuth } from "../../api/src/auth/admin.js";
 import type { Importer } from "../../api/src/imports/client.js";
 import { createSessions } from "../../api/src/session/service.js";
 import { createSystemStore } from "../../api/src/systems/store.js";
@@ -14,7 +15,14 @@ await createSystemStore(db).save(JSON.parse(definition));
 
 // No importer runs here: it is only needed for the adventure routes to exist.
 const imports = { importer: {} as Importer, dataDir: tmpdir() };
-const app = await buildApp({ db, secureCookies: false, imports });
+const app = await buildApp({ db, secureCookies: false, imports, trustedProxies: ["127.0.0.1", "::1"] });
+// Every spec runs on one machine. A request that claims no address gets a fresh one, so that the limit
+// on sign-ins and joins counts only what a spec means to count.
+let strangers = 0;
+app.server.prependListener("request", (request) => {
+  request.headers["x-forwarded-for"] ??= `10.0.${Math.floor(++strangers / 250) % 250}.${(strangers % 250) + 1}`;
+});
+app.get("/api/e2e/setup-code", async () => ({ code: await createAdminAuth(db).issueSetupCode() }));
 const tables = createTables(db, createSessions(db));
 app.get("/api/e2e/invite", async () => ({ invite: await tables.createInvite() }));
 app.post<{ Querystring: { room: string }; Body: object }>("/api/e2e/adventure", async (request, reply) => {
