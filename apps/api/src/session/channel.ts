@@ -38,8 +38,9 @@ function sameOrigin(request: FastifyRequest): boolean {
 }
 
 export async function registerChannel(app: FastifyInstance, { sessions, member }: ChannelOptions): Promise<void> {
+  // The largest valid command, every background section full of escaped characters, has to fit.
   // Compression is off on purpose: compressed secrets next to chosen text can leak through sizes.
-  await app.register(websocket, { options: { maxPayload: 16 * 1024, perMessageDeflate: false } });
+  await app.register(websocket, { options: { maxPayload: 512 * 1024, perMessageDeflate: false } });
 
   app.get("/api/table/socket", { websocket: true }, async (socket, request) => {
     // Cleanup is registered before anything is awaited: a socket can close at any moment.

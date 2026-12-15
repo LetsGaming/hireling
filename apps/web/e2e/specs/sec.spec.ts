@@ -299,7 +299,6 @@ test("a player's positions do not count hidden work", async () => {
 });
 
 test("the largest background the schema allows can be saved", async () => {
-  test.fail(true, "the socket accepts 16 KiB, the schema 80 000 characters");
   const { actor, id } = await player("Writer");
   const socket = await connect(base, actor);
   const sections = Array.from({ length: 5 }, (_, i) => ({ heading: `h${i}`, text: "x".repeat(4000) }));
