@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from "vue";
 import { type RouteLocationRaw, RouterLink, useRouter } from "vue-router";
+import ProblemNote from "./ProblemNote.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
 import { adminApi } from "./api";
@@ -23,11 +25,17 @@ const {
   signOut?: boolean;
 }>();
 const router = useRouter();
+const failed = ref(false);
 
 async function leave() {
   if (!mayGiveUp() || (beforeSignOut && !(await beforeSignOut()))) return;
-  // A failed request leaves the session in place, and the gate then keeps the reader signed in.
-  await adminApi.signOut().catch(() => undefined);
+  failed.value = false;
+  try {
+    await adminApi.signOut();
+  } catch {
+    failed.value = true;
+    return;
+  }
   await router.push({ name: "sign-in" });
 }
 </script>
@@ -72,6 +80,9 @@ async function leave() {
       </span>
     </template>
     <div class="admin">
+      <ProblemNote v-if="failed">
+        <p>Signing out did not work, so you are still signed in. Try again.</p>
+      </ProblemNote>
       <slot />
     </div>
   </AppScreen>

@@ -113,6 +113,7 @@ async function remove() {
         type="button"
         class="link"
         data-safe
+        :aria-label="`${running ? 'Cancel' : 'Remove'} import of ${name}`"
         @click="ask(true)"
       >
         {{ running ? "Cancel import" : "Remove import" }}

@@ -42,6 +42,7 @@ const who = (seat: { character: string | null; player: string }) => {
 const confirmed = computed(() => typed.value.trim() === campaign.value?.name.trim());
 
 async function load() {
+  problem.value = "";
   try {
     campaign.value = await adminApi.campaign(id);
   } catch (error) {
@@ -70,9 +71,16 @@ const makeGmCode = () =>
     gmCode.value = (await adminApi.gmCode(id)).code;
   }).then(() => (gmCode.value ? focusOn("[data-gm-code]") : undefined));
 
+const updating = ref(false);
+async function askUpdate(value: boolean) {
+  updating.value = value;
+  await focusOn(value ? "[data-keep-version]" : "[data-update]");
+}
+
 const update = () =>
   act(async () => {
     await adminApi.updateCampaign(id);
+    updating.value = false;
     campaign.value = await adminApi.campaign(id);
     notice.value = "The campaign now uses the newest version of the rulebook.";
   });
@@ -175,11 +183,37 @@ async function remove() {
         <h2>Rulebook</h2>
         <template v-if="campaign.version < campaign.latest">
           <p>A newer version of {{ campaign.system }} is saved. This campaign still uses the older one.</p>
+          <template v-if="updating">
+            <p id="update-warning">
+              The table changes to the newest rulebook at once, also in the middle of a game. There is no way back.
+            </p>
+            <div class="actions">
+              <button
+                type="button"
+                class="btn primary"
+                :disabled="busy"
+                @click="update"
+              >
+                Yes, take it
+              </button>
+              <button
+                type="button"
+                class="btn line"
+                data-keep-version
+                aria-describedby="update-warning"
+                @click="askUpdate(false)"
+              >
+                Keep the current one
+              </button>
+            </div>
+          </template>
           <button
+            v-else
             type="button"
             class="btn primary"
+            data-update
             :disabled="busy"
-            @click="update"
+            @click="askUpdate(true)"
           >
             Take the new version
           </button>
@@ -207,6 +241,9 @@ async function remove() {
         </template>
         <template v-else-if="campaign.setting.known">
           <p>Players can read the setting chapter.</p>
+          <p v-if="!campaign.setting.book">
+            Closing it also takes the whole book from them: there is no copy without those pages.
+          </p>
           <button
             type="button"
             class="btn line"

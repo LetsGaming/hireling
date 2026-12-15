@@ -930,7 +930,7 @@ describe("review", () => {
     const accepted = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
     const { app } = await review("", refused, accepted);
     await click(app, "Finish");
-    expect(app.get("[role=alert]").text()).toContain("Ask the GM to finish the review.");
+    expect(app.get("[role=alert]").text()).toContain("Open the GM entry after its warning and correct it here.");
     expect(app.text()).not.toContain("skipped entries");
     mounted?.unmount();
     const one = accepted.map((e) => (e.id === "warden" ? { ...e, status: "skipped" as const } : e));
@@ -990,7 +990,7 @@ describe("review", () => {
       "A GM-only entry does not fit with the accepted entries.",
     ]);
     expect(alert.findAll("button")).toHaveLength(4);
-    expect(alert.text()).toContain("Ask the GM to finish the review.");
+    expect(alert.text()).toContain("Open the GM entry after its warning and correct it here.");
     await click(app, "Show Might");
     expect(detail(app).get("h2").text()).toBe("Might");
   });

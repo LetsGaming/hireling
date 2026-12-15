@@ -255,9 +255,18 @@ export function createReviewStore(db: Db) {
         const hidden = new Set(gm.rows.map((row) => `${row.list}/${row.id}`));
         throw new SeedRefusedError(seedProblems(result.issues, lists, hidden));
       }
-      const saved = await systems.save(definition);
+      // Finishing again without a change must not make campaigns take a "new" version.
+      const latest = await db.query<{ version: number; body: SystemDefinition }>(
+        "SELECT version, body FROM definitions WHERE system_id = $1 ORDER BY version DESC LIMIT 1",
+        [system.id],
+      );
+      const current = latest.rows[0];
+      const saved =
+        current && isDeepStrictEqual(current.body, result.definition)
+          ? { systemId: system.id, version: Number(current.version) }
+          : await systems.save(definition);
       // Which book a version came from, so a table can open its pages.
-      await db.query("INSERT INTO seeds (system_id, version, job_id) VALUES ($1, $2, $3)", [
+      await db.query("INSERT INTO seeds (system_id, version, job_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [
         saved.systemId,
         saved.version,
         jobId,

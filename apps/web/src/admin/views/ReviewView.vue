@@ -693,8 +693,8 @@ onMounted(load);
         <p v-if="refusal.hasGm">
           {{
             counts.skipped
-              ? "Accept the skipped entries again, or ask the GM to finish the review."
-              : "Ask the GM to finish the review."
+              ? "Accept the skipped entries again, or open the GM entry after its warning and correct it here."
+              : "Open the GM entry after its warning and correct it here. It shows what only the GM should read."
           }}
         </p>
         <button

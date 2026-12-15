@@ -165,7 +165,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     const problem = upload.file.truncated ? 413 : (await isPdf(path)) ? null : 415;
     if (problem) {
       await rm(path, { force: true });
-      return reply.code(problem).send({ error: "Upload a PDF of at most 150 MB." });
+      const error = problem === 413 ? "The file is too large. The limit is 150 MB." : "This file is not a PDF.";
+      return reply.code(problem).send({ error });
     }
     try {
       const own = await db.query<{ content: string }>("SELECT content FROM book_profiles WHERE id = $1", [
@@ -189,7 +190,13 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     }
   });
 
-  app.get("/api/admin/imports", async () => {
+  app.get("/api/admin/imports", async (request) => {
+    const unfinished = await db.query<{ id: string }>("SELECT id FROM import_jobs WHERE status IN ('queued', 'running')");
+    for (const { id } of unfinished.rows) {
+      const row = await jobRow(id);
+      // The list is worth showing while the importer is down.
+      if (row) await refresh(row).catch((error: unknown) => request.log.warn(error, "an import could not be asked about"));
+    }
     const { rows } = await db.query(
       `SELECT id, profile, status, file_name AS "fileName", created_at AS "createdAt",
          EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved
@@ -249,14 +256,17 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     },
   );
 
-  app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
+  const jobRow = async (id: string): Promise<JobRow | undefined> => {
     const { rows } = await db.query<JobRow>(
       `SELECT id, profile, importer_job_id, status, error, steps, file_name, player_path
        FROM import_jobs WHERE id::text = $1`,
-      [request.params.id],
+      [id],
     );
-    const row = rows[0];
-    if (!row) throw new UnknownEntryError(request.params.id);
+    return rows[0];
+  };
+
+  /** Takes over what the importer says about an import that was not finished when last asked. */
+  async function refresh(row: JobRow): Promise<void> {
     if (row.status === "queued" || row.status === "running") {
       // A restored backup can name a job the importer never had.
       const job = await importer.job(row.importer_job_id).catch((error: unknown) => {
@@ -285,6 +295,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       ]);
       Object.assign(row, { status: job.status, error: job.error ?? null, steps: job.steps });
     }
+  }
+
+  app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
+    const row = await jobRow(request.params.id);
+    if (!row) throw new UnknownEntryError(request.params.id);
+    await refresh(row);
     const counts = row.status === "done" ? await review.counts(row.id) : null;
     const { id, profile, status, error, steps, file_name: fileName } = row;
     return { id, profile, status, error, steps, counts, fileName, playerEdition: row.player_path !== null };
