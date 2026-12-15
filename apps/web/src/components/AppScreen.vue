@@ -6,7 +6,7 @@ const {
   subtitle = undefined,
   announcement = "",
   skipLabel = "Go to the new message",
-  anchorBottom = true,
+  anchorBottom = false,
   wide = false,
   modal = false,
   stickyHead = false,

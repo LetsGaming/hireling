@@ -22,7 +22,7 @@ const {
   subtitle = undefined,
   current = undefined,
   wide = false,
-  anchorBottom = true,
+  anchorBottom = false,
   announcement = "",
   stripInHead = false,
   home = false,

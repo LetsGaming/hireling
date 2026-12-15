@@ -130,9 +130,10 @@ function remove(note: Note) {
           type="button"
           class="link"
           :disabled="!store.online"
+          :aria-label="`Save to use again: ${row.text}`"
           @click="save(row.npc)"
         >
-          Save to use again<span class="sr">{{ `: ${row.text}` }}</span>
+          Save to use again
         </button>
       </template>
       <template v-if="row.undo !== undefined">
@@ -167,9 +168,10 @@ function remove(note: Note) {
           class="link"
           :disabled="!store.online"
           data-undo
+          :aria-label="`Undo: ${row.text}`"
           @click="askUndo(row.key)"
         >
-          Undo<span class="sr">{{ `: ${row.text}` }}</span>
+          Undo
         </button>
       </template>
       <RouterLink

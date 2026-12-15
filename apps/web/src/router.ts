@@ -86,7 +86,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/admin/characters", name: "characters", component: CharactersView, meta: { gate: "admin", title: "Import character sheets" } },
       { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin", title: "Reading the book" } },
       { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the book" } },
-      { path: "/:rest(.*)*", redirect: "/" },
+      { path: "/:rest(.*)*", redirect: { path: "/", query: { missing: "1" } } },
     ],
   });
 

@@ -48,6 +48,7 @@ const party = computed(() =>
     :subtitle="character ? tagline(store.definition, character) || undefined : undefined"
     current="sheet"
     home
+    anchor-bottom
   >
     <template
       v-if="character"
@@ -56,8 +57,9 @@ const party = computed(() =>
       <RouterLink
         class="title-link"
         to="/settings"
+        :aria-label="`${character.name}, settings`"
       >
-        <span class="title-name">{{ character.name }}</span><span class="sr">, settings</span>
+        <span class="title-name">{{ character.name }}</span>
         <AppIcon
           name="go"
           :size="16"

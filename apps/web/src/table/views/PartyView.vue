@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import type { CharacterView } from "@hireling/shared";
 import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import RoleIcon from "../../components/RoleIcon.vue";
 import DamageLog from "../DamageLog.vue";
-import SceneCard from "../SceneCard.vue";
-import ZonesPanel from "../ZonesPanel.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
@@ -40,7 +38,11 @@ function mate(character: CharacterView) {
     ...rows.map((row) => row.label),
     ...(["attributes", "abilities", "items", "background"] as const)
       .filter((section) => character[section] !== undefined)
-      .map((section) => sectionLabel(store.definition, section).toLowerCase()),
+      .flatMap((section) =>
+        section === "attributes" && store.definition?.skills.length
+          ? ["attributes", "skills"]
+          : [sectionLabel(store.definition, section).toLowerCase()],
+      ),
   ];
   const player = playerName(store.lobby, character.id);
   return {
@@ -62,6 +64,7 @@ const sharing = computed(() => {
   return own.length ? `You share ${list(own)}.` : "You share nothing beyond your card.";
 });
 
+const scene = computed(() => store.view?.scenes.find((s) => s.current));
 const logging = ref(false);
 const tally = computed(() => store.view?.tally ?? []);
 const inScene = computed(() => list((store.view?.npcs ?? []).map((npc) => npc.label)));
@@ -82,17 +85,22 @@ const subtitle = computed(() => {
   >
     <PoolBlock
       v-if="party.length"
+      class="party-pool"
       :rows="party"
       :target="{ kind: 'shared' }"
     />
-    <section
+    <p
       v-if="store.view && !store.view.hasGm"
-      class="section"
-      aria-labelledby="scene"
+      class="scene-line"
     >
-      <SceneCard />
-      <ZonesPanel />
-    </section>
+      <span>{{ scene ? `Scene: ${scene.name}` : "No scene yet" }}</span>
+      <RouterLink
+        class="link"
+        to="/scenes"
+      >
+        Scenes
+      </RouterLink>
+    </p>
     <section
       v-if="!gm"
       class="section dealt"
@@ -248,6 +256,18 @@ const subtitle = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+.party-pool {
+  padding-top: var(--space-3);
+}
+.scene-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-3);
+  font-weight: 700;
 }
 .tone-role-harm {
   color: var(--harm);

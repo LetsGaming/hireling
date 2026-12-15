@@ -5,6 +5,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
 import { homeOf, mayRun } from "../running";
 import TableScreen from "../TableScreen.vue";
+import ZonesPanel from "../ZonesPanel.vue";
 import { useSession } from "../session";
 
 const store = useSession();
@@ -119,9 +120,10 @@ function remove(scene: { id: string; name: string }) {
               type="button"
               class="btn line"
               :disabled="!store.online"
+              :aria-label="`Run it: ${scene.name}`"
               @click="open(scene)"
             >
-              Run it<span class="sr">{{ `: ${scene.name}` }}</span>
+              Run it
             </button>
             <button
               type="button"
@@ -192,6 +194,7 @@ function remove(scene: { id: string; name: string }) {
           </div>
         </li>
       </ul>
+      <ZonesPanel v-if="!gm" />
     </template>
 
     <template

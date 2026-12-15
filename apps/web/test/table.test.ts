@@ -83,7 +83,10 @@ const commands = () => socket().sent.filter((m) => m.type === "command");
 const button = (app: VueWrapper, name: string | RegExp) => {
   const found = app
     .findAll("button")
-    .find((b) => (typeof name === "string" ? b.text() === name : name.test(b.text())));
+    .find((b) => {
+      const text = b.attributes("aria-label") ?? b.text();
+      return typeof name === "string" ? text === name : name.test(text);
+    });
   if (!found) throw new Error(`no button ${String(name)}`);
   return found;
 };
@@ -1594,7 +1597,7 @@ describe("what the book does not name", () => {
     await flushPromises();
     expect(app.text()).toContain("3");
     await app.get("[data-add=item] input").setValue("Rope");
-    await app.get("[data-add=item] input[inputmode=numeric]").setValue("2");
+    await app.get("[data-add=item] label:nth-of-type(2) input").setValue("2");
     await app.get("[data-add=item]").trigger("submit");
     await router.push("/edit?step=pools");
     await flushPromises();
