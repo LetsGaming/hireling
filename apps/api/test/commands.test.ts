@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import type { SessionView, Command } from "@hireling/shared";
-import { CommandError } from "../src/session/commands.js";
+import { CommandError, resolve } from "../src/session/commands.js";
 import type { Viewer } from "../src/session/project.js";
 import { apply } from "../src/session/state.js";
-import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
+import { definition, gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
 
 const refusal = (viewer: Viewer, command: Command, prepare = newGame()): string => {
   try {
@@ -305,4 +305,18 @@ test("a test for the whole table leaves out a character nobody has taken", () =>
   apply(state, { type: "character-added", id: "pre", seat: null, data: state.characters["wren"]?.data as never });
   const [event] = run(state, wren, { type: "test.declare", who: { table: true }, test: "saving-throw" });
   expect(event?.type === "tests-declared" && event.tests.map((t) => t.character)).toEqual(["wren", "osk"]);
+});
+
+test("a player cannot write over the notes of a scene they are not shown them of", () => {
+  const state = newGame();
+  apply(state, { type: "scene-added", id: "book", name: "Toll House", notes: "GM" });
+  apply(state, { type: "scene-added", id: "own", name: "Camp", table: true });
+  const write = (scene: string) => () =>
+    resolve({ type: "scene.rename", scene, name: "x", notes: "mine" }, wren, state, {
+      definition,
+      hasGm: false,
+      gmSecrets: true,
+    });
+  expect(write("book")).toThrow(CommandError);
+  expect(write("own")).not.toThrow();
 });

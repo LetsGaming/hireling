@@ -372,7 +372,8 @@ export interface SessionView {
   characters: CharacterView[];
   npcs: NpcView[];
   /** The GM's list; without a GM, everyone's. With a GM, players never learn a scene's name. */
-  scenes: { id: string; name: string; current: boolean; notes?: string; source?: string }[];
+  /** `sealed` marks a scene whose notes this viewer may neither read nor write. */
+  scenes: { id: string; name: string; current: boolean; notes?: string; source?: string; sealed?: true }[];
   /** The current scene's zones. */
   zones: ZoneView[];
   sharedPools: Record<string, PoolValue>;

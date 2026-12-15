@@ -16,6 +16,8 @@ export class CommandError extends Error {
 export interface Rules {
   definition: SystemDefinition;
   hasGm: boolean;
+  /** A GM seat exists, so there are things only the GM may read. */
+  gmSecrets?: boolean;
   /** The seats of the campaign, to which something may be addressed. */
   seats?: ReadonlySet<string>;
 }
@@ -31,7 +33,7 @@ export function resolve(
   command: Exclude<Command, { type: "undo" }>,
   viewer: Viewer,
   state: SessionState,
-  { definition, hasGm, seats }: Rules,
+  { definition, hasGm, gmSecrets, seats }: Rules,
   newId: () => string = () => crypto.randomUUID(),
 ): SessionEvent[] {
   const gm = viewer.kind === "gm";
@@ -160,7 +162,10 @@ export function resolve(
     case "scene.rename":
     case "scene.remove": {
       if (!gm && hasGm) fail("not-allowed");
-      if (!own(state.scenes, command.scene)) fail("not-found");
+      const named = own(state.scenes, command.scene) ?? fail("not-found");
+      // Notes a player is not shown are not theirs to write over.
+      if (command.type === "scene.rename" && command.notes !== undefined && !gm && gmSecrets && !named.table)
+        fail("not-allowed");
       return command.type === "scene.rename"
         ? [
             {

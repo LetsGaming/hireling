@@ -89,6 +89,7 @@ export function project(
               current: id === state.scene,
               ...(notes !== undefined && (gm || !gmSecrets || table) ? { notes } : {}),
               ...(source !== undefined && (gm || !gmSecrets) ? { source } : {}),
+              ...(!gm && gmSecrets && !table ? { sealed: true as const } : {}),
             }))
         : [],
     zones: zones(state, gm || !hasGm),

@@ -235,6 +235,7 @@ export function createSessions(db: Db) {
             seats: new Set(seats.rows.map((row) => row.id)),
             definition: session.definition,
             hasGm: await hasGm(session.campaignId),
+            gmSecrets: (await gmSeat(session.campaignId)) !== undefined,
           });
           outcome = await store.append(
             sessionId,

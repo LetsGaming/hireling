@@ -156,7 +156,10 @@ function remove(scene: { id: string; name: string }) {
                   maxlength="120"
                 >
               </label>
-              <label class="field">
+              <label
+                v-if="!scene.sealed"
+                class="field"
+              >
                 Notes
                 <textarea
                   v-model="notes"
