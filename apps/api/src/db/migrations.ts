@@ -276,6 +276,13 @@ CREATE TABLE book_profiles (
 );
 `,
   },
+  {
+    id: 18,
+    sql: `
+ALTER TABLE devices ADD COLUMN pin_failed_count integer NOT NULL DEFAULT 0;
+ALTER TABLE devices ADD COLUMN pin_locked_until timestamptz;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

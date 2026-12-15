@@ -169,8 +169,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     };
   }
 
-  /** Checks a PIN, counting failures on the seat so it cannot be guessed. */
-  async function checkPin(seatId: string, pin: string | undefined): Promise<void> {
+  /**
+   * Checks a PIN. Every device is counted on its own. The device that holds the seat is counted only
+   * there, so strangers failing on purpose cannot lock its holder out; everyone else also shares the
+   * seat's count, which keeps a PIN from being guessed with many devices.
+   */
+  async function checkPin(device: Device, seatId: string, pin: string | undefined): Promise<void> {
     const outcome = await db.transaction(async (tx) => {
       const { rows } = await tx.query<{ pin_hash: string | null; failed_count: number; locked_until: Date | null }>(
         "SELECT pin_hash, failed_count, locked_until FROM seats WHERE id = $1 FOR UPDATE",
@@ -178,14 +182,31 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       );
       const seat = rows[0];
       if (!seat?.pin_hash) return "ok" as const;
-      if (seat.locked_until && seat.locked_until > now()) return "locked" as const;
+      const own = (
+        await tx.query<{ pin_failed_count: number; pin_locked_until: Date | null }>(
+          "SELECT pin_failed_count, pin_locked_until FROM devices WHERE token_hash = $1 FOR UPDATE",
+          [device.tokenHash],
+        )
+      ).rows[0];
+      const holder = device.seatId === seatId;
+      if (own?.pin_locked_until && own.pin_locked_until > now()) return "locked" as const;
+      if (!holder && seat.locked_until && seat.locked_until > now()) return "locked" as const;
       const right = pin !== undefined && (await verifyPassword(pin, seat.pin_hash));
-      const failed = right ? 0 : Number(seat.failed_count) + 1;
-      await tx.query("UPDATE seats SET failed_count = $2, locked_until = $3 WHERE id = $1", [
-        seatId,
-        failed,
-        right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000),
+      const lock = (failed: number) => new Date(now().getTime() + lockoutSeconds(failed) * 1000);
+      const ownFailed = right ? 0 : Number(own?.pin_failed_count ?? 0) + 1;
+      await tx.query("UPDATE devices SET pin_failed_count = $2, pin_locked_until = $3 WHERE token_hash = $1", [
+        device.tokenHash,
+        ownFailed,
+        right ? null : lock(ownFailed),
       ]);
+      if (!holder) {
+        const failed = right ? 0 : Number(seat.failed_count) + 1;
+        await tx.query("UPDATE seats SET failed_count = $2, locked_until = $3 WHERE id = $1", [
+          seatId,
+          failed,
+          right ? null : lock(failed),
+        ]);
+      }
       return right ? ("ok" as const) : ("wrong-pin" as const);
     });
     if (outcome !== "ok") throw new TableError(outcome);
@@ -500,7 +521,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         }
         // The GM who made the code already agreed, PIN and all.
         if (!handed) {
-          await checkPin(seatId, claim.pin);
+          await checkPin(device, seatId, claim.pin);
           if (existing.rows[0]?.held && !claim.takeOver) throw new TableError("taken");
         }
       } else {
@@ -538,7 +559,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const seatId = device.seatId;
       if (!seatId) throw new TableError("not-allowed");
       // Counts failures and locks like any other PIN check. Passes when no PIN is set yet.
-      await checkPin(seatId, current);
+      await checkPin(device, seatId, current);
       const hash = await hashPassword(pin);
       // Only while this device still holds the seat: it may have been taken over meanwhile.
       const written = await db.query(

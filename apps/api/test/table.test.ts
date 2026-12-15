@@ -116,6 +116,17 @@ test("a held character asks first, and a PIN guards it with a growing lock", asy
   expect((await claim(first, { character, pin: "123456" })).statusCode).toBe(429);
 });
 
+test("strangers who fail a PIN cannot lock its holder out", async () => {
+  const { roomCode } = await campaign();
+  const holder = await join(roomCode);
+  await claim(holder, { ...newCharacter("Wren"), pin: "123456" });
+  const character = (await app.inject({ url: "/api/table", headers: { cookie: holder } })).json().characters[0].id as string;
+  const stranger = await join(roomCode);
+  for (let i = 0; i < 4; i++) await claim(stranger, { character, pin: "000000" });
+  expect((await claim(stranger, { character, pin: "123456" })).statusCode).toBe(429);
+  expect((await post("/api/table/pin", { pin: "999999", current: "123456" }, holder)).statusCode).toBe(204);
+});
+
 test("only the creator can take the GM seat", async () => {
   const { owner, roomCode } = await campaign();
   expect((await claim(await join(roomCode), { gm: true })).statusCode).toBe(403);
