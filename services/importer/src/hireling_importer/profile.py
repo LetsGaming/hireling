@@ -212,6 +212,10 @@ class Profile(Section):
     box_headings: list[Style] = []
     bookmark_min_size: float
     chapters: list[Chapter] = Field(min_length=1)
+    chapters_named: bool = Field(
+        False,
+        description="Each chapter's title is printed where it opens. A file where most are not is refused.",
+    )
     player_pages: list[tuple[int, int]] = Field(
         [], description="PDF page ranges outside the chapters that the player edition may show."
     )

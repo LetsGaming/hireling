@@ -5,7 +5,7 @@ import pytest
 import yaml
 from conftest import BOOK
 
-from hireling_importer.draft import Found, _mark_setting, build_draft
+from hireling_importer.draft import Found, WrongBook, _mark_setting, build_draft
 from hireling_importer.graph import summaries
 from hireling_importer.profile import Anchor, load_profile
 from hireling_importer.segment import Entry, segment
@@ -219,3 +219,9 @@ def test_entries_of_the_setting_chapter_say_so(book, profile) -> None:
     assert {entry["title"] for entry in marked} == {"THE SALTMARSH", "TOLLGATE"}
     assert all(entry["audience"] == "player" and entry["page"] == 9 for entry in marked)
     assert not any(entry.get("setting") for entry in entries if entry.get("page") != 9)
+
+
+def test_refuses_a_book_that_is_not_the_one_of_the_profile(profile) -> None:
+    # The synthetic book prints none of its chapter titles.
+    with pytest.raises(WrongBook):
+        build_draft(BOOK, profile.model_copy(update={"chapters_named": True}))

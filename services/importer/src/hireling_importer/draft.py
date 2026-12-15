@@ -1,14 +1,17 @@
 """Puts everything extracted from one book into a draft system definition."""
 
+import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
+
+from pymupdf import Document
 
 from .contract import Confidence, Draft, EntryReport
 from .found import Found, Ids, display_name, doubts, slug
 from .glossary import Term, build_glossary
 from .graph import Mentions, Node, link, summaries
 from .pdf import open_pdf
-from .profile import Profile
+from .profile import Chapter, Profile
 from .segment import Entry, segment
 from .tables import table_text
 from .templates import Terms, abilities, presets, statblocks
@@ -198,8 +201,31 @@ def _mark_setting(records: list[Found], profile: Profile, setting_only: set[str]
             found.record["setting"] = True
 
 
+class WrongBook(Exception):
+    """The file is not the book the profile describes."""
+
+
+def _check_book(document: Document, profile: Profile) -> None:
+    """A wrong profile would still read something, and give players pages meant for the Gamemaster.
+
+    A chapter names itself where it opens, in a heading, a running header or a margin tab.
+    """
+
+    def plain(text: str) -> str:
+        return re.sub(r"[\W_]", "", text.casefold())
+
+    def opens(chapter: Chapter) -> bool:
+        first, last = chapter.pages
+        pages = range(first, min(last, first + 1, document.page_count) + 1)
+        return any(plain(chapter.title) in plain(document[number - 1].get_text()) for number in pages)
+
+    if profile.chapters_named and 2 * sum(map(opens, profile.chapters)) <= len(profile.chapters):
+        raise WrongBook
+
+
 def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda step: None) -> Draft:
     document = open_pdf(path)
+    _check_book(document, profile)
     progress("sections")
     entries = segment(document, profile)
     progress("glossary")

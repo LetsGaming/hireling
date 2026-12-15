@@ -22,6 +22,7 @@ box_headings:
 bookmark_min_size: 11
 # The legal page with the attribution.
 player_pages: [[1, 1]]
+chapters_named: true
 chapters:
   - { number: 1, title: Playing the Game, pages: [5, 18], audience: player }
   - { number: 2, title: Character Creation, pages: [19, 27], audience: player }

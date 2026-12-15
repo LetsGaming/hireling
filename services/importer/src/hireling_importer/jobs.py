@@ -18,7 +18,7 @@ from typing import BinaryIO
 
 from . import player_edition
 from .contract import Draft, Job, JobStatus, Step
-from .draft import STEPS, build_draft
+from .draft import STEPS, WrongBook, build_draft
 from .isolation import run_isolated
 from .profile import load_profile
 
@@ -189,7 +189,11 @@ class Jobs:
         except Exception as failure:  # Any parser failure, or the death of its process, ends the job.
             # The message of a parser error can quote the book, so only its type is kept.
             log.error("import %s failed: %s", job_id, type(failure).__name__)
-            error = "The book could not be read with this profile."
+            error = (
+                "This file is not the book of this profile: its chapter titles are not where they should be."
+                if isinstance(failure, WrongBook)
+                else "The book could not be read with this profile."
+            )
         # The child recorded how far it got.
         job = self.get(job_id) or job
         if self.get(job_id):

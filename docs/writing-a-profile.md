@@ -90,6 +90,7 @@ A **style** is `{ font, size, color }`. `color` is optional. The size may differ
 - `headings`: styles with a `level`. A heading that the PDF bookmarks name, of at least `bookmark_min_size`, is also a heading.
 - `box_headings`: styles of a sidebar title.
 - `chapters`: `number`, `title`, `pages`, `audience` (`player` or `gm`), optional `setting: true`. Only these pages are read. Ranges are in order and do not overlap. The player edition shows only `player` chapters and `player_pages`.
+- `chapters_named: true`: each chapter's title is printed on its first or second page. A file where most are not is refused, so the profile cannot read the wrong book.
 - `terms`: `capitalized` (`true`: only capitalised words link to a rule), `page_reference` (required, not used at present). `keyword` is accepted and not used.
 - `formats`: entry templates of the book: `kind` and `labels`, the words that start a field. A label starts a new paragraph. A `title` pattern is accepted and not used.
 
