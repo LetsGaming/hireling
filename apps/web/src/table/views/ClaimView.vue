@@ -75,8 +75,8 @@ watch(picked, async () => {
 });
 
 const SHORT_PIN = "A PIN has 6 characters or more.";
-/** Nobody holds it and no PIN locks it, so whoever takes it may set one. */
-const unclaimed = (item: Lobby["characters"][number]) => !item.mine && !item.heldBy && !item.pin;
+/** Nobody holds it, nobody has played it and no PIN locks it, so whoever takes it may set one. */
+const unclaimed = (item: Lobby["characters"][number]) => !item.mine && !item.heldBy && !item.pin && !item.played;
 
 const stateOf = (item: Lobby["characters"][number]) => {
   if (item.mine) return "On this phone";
@@ -111,8 +111,9 @@ async function claim(what: Omit<Claim, "playerName">) {
     } else if (reasonOf(error) === "not-allowed" && what.code) {
       void refuse("code", "That code does not work. It works once and for a short time: ask the GM for a new one.");
     } else if (reasonOf(error) === "invalid" && what.pin && what.character) {
-      // The list cannot tell a character nobody has played from one that was left without a PIN.
       void refuse("pin", "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.");
+    } else if ((reasonOf(error) === "wrong-pin" || reasonOf(error) === "locked") && what.pin) {
+      void refuse("pin", words(error));
     } else problem.value = words(error);
   } finally {
     busy.value = false;
@@ -178,6 +179,7 @@ const subtitle = computed(() => {
       <RouterLink
         class="iconlink"
         :to="step === 'list' ? '/' : '/claim'"
+        aria-current-value="false"
       >
         <AppIcon
           name="back"
@@ -250,6 +252,7 @@ const subtitle = computed(() => {
               <RouterLink
                 v-if="item.pin && !item.mine"
                 class="link"
+                aria-current-value="false"
                 :to="{ query: { step: 'pin', c: item.id } }"
               >
                 This is mine, enter PIN<span class="sr">{{ ` for ${item.name}` }}</span>
@@ -483,6 +486,10 @@ const subtitle = computed(() => {
 }
 .cards li > .link {
   width: 100%;
+}
+/* The link and Show more belong to the card above them, not to the next one. */
+.cards li:has(> .link) {
+  padding-bottom: var(--space-3);
 }
 .claim-pin,
 .claim-code {

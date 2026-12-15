@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
 import { computed, ref } from "vue";
+import { useDraft } from "../build/drafts";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AudiencePicker from "../AudiencePicker.vue";
@@ -14,8 +15,10 @@ import { people } from "../sheet";
 const store = useSession();
 const others = computed(() => people(store.view));
 const route = useRoute();
+/** Kept while the screen is left, so that a half written note is still there on return. */
+const text = useDraft("journal note");
 /** A question carried over from a search that found nothing. */
-const text = ref(String(route.query["note"] ?? ""));
+if (typeof route.query["note"] === "string" && route.query["note"]) text.value = route.query["note"];
 const audience = ref<ShareAudience>("owner");
 
 const { lines, problem, read, load } = useJournal();

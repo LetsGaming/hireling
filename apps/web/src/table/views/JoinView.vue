@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ProblemNote from "../../admin/ProblemNote.vue";
-import { tableApi, words } from "../api";
+import { reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
 import { resetSession } from "../session";
 
@@ -16,6 +16,18 @@ const problem = ref("");
 const busy = ref(false);
 /** Joining again gives up the seat this phone holds. */
 const seated = ref(false);
+/** What is wrong with one field, said beside it. */
+const wrong = ref<{ field: "code" | "player"; text: string } | null>(null);
+const wrongId = useId();
+const form = useTemplateRef<HTMLElement>("form");
+const problemOf = (field: "code" | "player") => (wrong.value?.field === field ? wrong.value.text : undefined);
+watch([code, name], () => (wrong.value = null));
+
+async function refuse(field: "code" | "player", text: string) {
+  wrong.value = { field, text };
+  await nextTick();
+  form.value?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus({ preventScroll: true });
+}
 
 onMounted(async () => {
   seated.value = await tableApi.lobby().then(
@@ -25,8 +37,9 @@ onMounted(async () => {
 });
 
 async function join() {
-  problem.value = !code.value.trim() ? "Enter the room code." : !name.value.trim() ? "Enter your name." : "";
-  if (problem.value) return;
+  problem.value = "";
+  if (!code.value.trim()) return refuse("code", "Enter the room code.");
+  if (!name.value.trim()) return refuse("player", "Enter your name.");
   busy.value = true;
   try {
     await tableApi.join(code.value.trim());
@@ -34,7 +47,8 @@ async function join() {
     device.playerName = name.value.trim();
     await router.push("/claim");
   } catch (error) {
-    problem.value = words(error);
+    if (reasonOf(error) === "not-found") void refuse("code", words(error));
+    else problem.value = words(error);
     busy.value = false;
   }
 }
@@ -70,6 +84,7 @@ async function join() {
       </RouterLink>
     </div>
     <form
+      ref="form"
       class="form join"
       novalidate
       @submit.prevent="join"
@@ -83,8 +98,18 @@ async function join() {
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
+          :aria-invalid="problemOf('code') ? true : undefined"
+          :aria-describedby="problemOf('code') ? wrongId : undefined"
         >
       </label>
+      <p
+        v-if="problemOf('code')"
+        :id="wrongId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problemOf("code") }}
+      </p>
       <label class="field">
         Your name
         <input
@@ -92,8 +117,18 @@ async function join() {
           name="player"
           maxlength="60"
           autocomplete="nickname"
+          :aria-invalid="problemOf('player') ? true : undefined"
+          :aria-describedby="problemOf('player') ? `${wrongId}-name` : undefined"
         >
       </label>
+      <p
+        v-if="problemOf('player')"
+        :id="`${wrongId}-name`"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problemOf("player") }}
+      </p>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
       </ProblemNote>
