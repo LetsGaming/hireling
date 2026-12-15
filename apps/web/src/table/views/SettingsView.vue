@@ -17,6 +17,7 @@ const hasPin = computed(() =>
   gm.value ? (store.lobby?.gmPin ?? false) : (store.lobby?.characters.find((c) => c.mine)?.pin ?? false),
 );
 const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
+const someOnly = computed(() => Array.isArray(mine.value?.sharing?.["intro"]));
 
 const current = ref("");
 const pin = ref("");
@@ -90,7 +91,11 @@ async function setPin() {
       class="setting"
     >
       <span><b>Show my introduction</b><br><span class="sub">{{
-        store.online ? "Others see it on your character card." : "Changing this needs a connection."
+        !store.online
+          ? "Changing this needs a connection."
+          : someOnly
+            ? "Only chosen players see it now. Ticking this box off and on shares it with everyone."
+            : "Others see it on your character card."
       }}</span></span>
       <input
         type="checkbox"

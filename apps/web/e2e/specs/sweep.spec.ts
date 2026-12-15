@@ -40,7 +40,6 @@ test("a visitor without a seat is not shown a table screen's header", async ({ p
 });
 
 test("a confirmation does not follow to the next screen", async ({ page }) => {
-  test.fail();
   await seated(page, "Sweep notice");
   await page.goto("/play");
   await page.getByRole("button", { name: /^Hurt/ }).click();

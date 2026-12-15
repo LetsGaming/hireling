@@ -123,6 +123,12 @@ watch(slip, (now, before) => {
   if (before && !now) slipLeft.value = performance.now();
 });
 
+watch(
+  () => route.path,
+  () => store.leftScreen(),
+  { immediate: true },
+);
+
 // A GM has no sheet, and a player no GM screen.
 watch(
   () => store.view?.me.kind,

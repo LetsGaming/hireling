@@ -483,6 +483,11 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     get waiting() {
       return state.queue.length;
     },
+    /** A confirmation belongs to the screen it was made on. */
+    leftScreen(): void {
+      if (state.notice === "Undone.") state.notice = "";
+    },
+
     get last() {
       const last = state.last;
       return last && state.queue.some((item) => item.action === last.action) ? null : last;
