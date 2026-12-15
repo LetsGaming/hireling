@@ -299,3 +299,10 @@ test("the text of a block with options is what is kept of them, and it stays own
   ]);
   expect(JSON.stringify(view(state, osk))).not.toContain("Light the beacon");
 });
+
+test("a test for the whole table leaves out a character nobody has taken", () => {
+  const state = newGame();
+  apply(state, { type: "character-added", id: "pre", seat: null, data: state.characters["wren"]?.data as never });
+  const [event] = run(state, wren, { type: "test.declare", who: { table: true }, test: "saving-throw" });
+  expect(event?.type === "tests-declared" && event.tests.map((t) => t.character)).toEqual(["wren", "osk"]);
+});
