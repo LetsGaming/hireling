@@ -57,6 +57,15 @@ async function phone(cookie: string) {
   };
 }
 
+test("every bundled rule connects to another and sits in a group the list can open", () => {
+  type Rule = { id: string; parent?: string; edges: { to: string }[] };
+  const rules: Rule[] = definition.ruleEntries;
+  const linked = new Set(rules.flatMap((r) => r.edges.map((e) => e.to)));
+  const roots = rules.filter((r) => r.parent === undefined);
+  expect(rules.filter((r) => !r.edges.length && !linked.has(r.id) && !roots.includes(r))).toEqual([]);
+  expect(roots.length).toBeLessThan(10);
+});
+
 test("the bundled definition is valid and carries its attribution", () => {
   expect(validateDefinition(definition)).toMatchObject({ ok: true });
   expect(definition.system.attribution).toContain("System Reference Document 5.2.1");
