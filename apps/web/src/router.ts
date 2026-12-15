@@ -1,3 +1,4 @@
+import { arrival } from "./arrival";
 import { nextTick } from "vue";
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
@@ -124,6 +125,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   // A new screen starts at its heading, unless it put the focus somewhere itself. Not on the first load.
 
   router.afterEach((to, from) => {
+    arrival.inApp = from.matched.length > 0;
 
     if (to.path === from.path || from.matched.length === 0) return;
 

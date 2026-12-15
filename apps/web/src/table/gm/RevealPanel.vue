@@ -138,7 +138,7 @@ function reveal(fact: string, seats: string[]) {
         </button>
       </div>
       <form
-        v-if="changing === fact.id"
+        v-if="changing === fact.id && !fact.readers.length"
         class="reveal"
         @submit.prevent="save(fact)"
       >

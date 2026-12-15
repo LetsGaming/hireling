@@ -16,6 +16,7 @@ import SidePanel from "./SidePanel.vue";
 import { answer, slipFor } from "./reminders";
 import { peek, peekKey, sessionSince, sessionState } from "./running";
 import { useSession } from "./session";
+import { arrival } from "../arrival";
 import { testName } from "./tests";
 
 const {
@@ -78,8 +79,8 @@ const items = computed<NavItem[]>(() => [
 ]);
 
 /** A second tap on a button that has just taken the person here lands on the navigation under it. */
-// Only when this screen was reached from another one of the app: opened by its address nothing came before.
-const arrivedAt = history.state?.back ? Date.now() : 0;
+// Only when this screen was reached from another one of the app: opened or reloaded, nothing was tapped before.
+const arrivedAt = arrival.inApp ? Date.now() : 0;
 const SETTLE_MS = 400;
 
 function go(id: string, event: MouseEvent) {
