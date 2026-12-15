@@ -272,12 +272,16 @@ async function commit() {
               :value="picked[key(character.index, match)] ?? ''"
               @change="picked[key(character.index, match)] = ($event.target as HTMLSelectElement).value"
             >
-              <option value="">Keep as free text</option>
+              <option value="">
+                Keep as free text
+              </option>
               <option
                 v-for="suggestion in match.suggestions"
                 :key="suggestion.id"
                 :value="suggestion.id"
-              >{{ suggestion.label }}</option>
+              >
+                {{ suggestion.label }}
+              </option>
             </select>
           </component>
         </template>
