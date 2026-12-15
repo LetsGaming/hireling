@@ -6,7 +6,7 @@ layout:
   bottom: 794
   right: 610
   # Sidebars are narrower; wider shapes are page backgrounds.
-  boxes: { max_width_ratio: 0.75 }
+  boxes: { max_width_ratio: 0.85 }
   furniture:
     - { font: DemocraticaOT-Bold, size: 14.2 }
     - { font: PrioriSerifOT-Bold, size: 9 }
