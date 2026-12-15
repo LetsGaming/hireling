@@ -78,7 +78,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .scene-title {
   display: flex;

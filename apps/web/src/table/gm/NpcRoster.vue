@@ -259,6 +259,7 @@ onUnmounted(() => {
             type="button"
             class="chip"
             :aria-pressed="npc.listed"
+            :aria-label="`Players see it: ${npc.label}`"
             :disabled="!store.online"
             @click="list(npc)"
           >
@@ -266,7 +267,7 @@ onUnmounted(() => {
               :name="npc.listed ? 'people' : 'gm'"
               :size="16"
               :class="{ 'tone-gm': !npc.listed }"
-            />Players see it<span class="sr">{{ `: ${npc.label}` }}</span>
+            />{{ npc.listed ? "Players see it" : "GM only" }}
           </button>
           <button
             v-for="held in npc.conditions"

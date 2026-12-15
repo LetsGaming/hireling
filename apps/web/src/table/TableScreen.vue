@@ -391,7 +391,7 @@ watch(
   gap: var(--space-2);
   padding-top: var(--space-4);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .iconlink {
   display: grid;

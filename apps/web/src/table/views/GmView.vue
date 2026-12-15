@@ -366,7 +366,7 @@ const subtitle = computed(() => {
   align-items: start;
   gap: var(--space-4);
   padding-block: var(--space-4);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 @media (min-width: 53.75em) {
   .gm-grid {
