@@ -46,8 +46,11 @@ function mate(character: CharacterView) {
   return {
     character,
     rows,
-    sub: `${player ? `${player}. ` : "Not on a phone. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
-    shared: shared.length > 0,
+    // The GM receives everything, so what arrived says nothing about what is shared.
+    sub: gm.value
+      ? (player ?? "Not on a phone")
+      : `${player ? `${player}. ` : "Not on a phone. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
+    shared: !gm.value && shared.length > 0,
   };
 }
 const mates = computed(() => (store.view?.characters ?? []).filter((c) => !c.mine).map(mate));

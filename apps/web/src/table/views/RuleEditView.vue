@@ -249,7 +249,7 @@ const remove = () =>
             >
             <span>Everyone</span>
           </label>
-          <label>
+          <label v-if="store.view?.hasGm !== false">
             <input
               v-model="audience"
               type="radio"

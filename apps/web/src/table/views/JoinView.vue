@@ -14,14 +14,16 @@ const code = ref(typeof route.query["code"] === "string" ? route.query["code"].t
 const name = ref(device.playerName);
 const problem = ref("");
 const busy = ref(false);
-/** Joining again gives up the seat this phone holds. */
-const seated = ref(false);
+/** The seat this phone holds. Joining another table gives it up. */
+const seat = ref<string | null>(null);
+const heldSeat = () =>
+  tableApi.lobby().then(
+    (lobby) => lobby.mine,
+    () => null,
+  );
 
 onMounted(async () => {
-  seated.value = await tableApi.lobby().then(
-    (lobby) => lobby.mine !== null,
-    () => false,
-  );
+  seat.value = await heldSeat();
 });
 
 async function join() {
@@ -30,7 +32,8 @@ async function join() {
   busy.value = true;
   try {
     await tableApi.join(code.value.trim());
-    resetSession();
+    // The same table again: the server keeps the seat, so this phone keeps what it has not sent yet.
+    if (!seat.value || (await heldSeat()) !== seat.value) resetSession();
     device.playerName = name.value.trim();
     await router.push("/claim");
   } catch (error) {
@@ -58,10 +61,10 @@ async function join() {
     </template>
 
     <div
-      v-if="seated"
+      v-if="seat"
       class="seated"
     >
-      <p>This phone already holds a seat. Joining again gives it up.</p>
+      <p>This phone already holds a seat. Joining another table gives it up.</p>
       <RouterLink
         class="btn line"
         to="/play"

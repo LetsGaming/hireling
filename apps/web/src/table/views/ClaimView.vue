@@ -8,6 +8,7 @@ import AppScreen from "../../components/AppScreen.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
 import CharacterCard from "../CharacterCard.vue";
 import NameField from "../NameField.vue";
+import { focusOn } from "../../admin/focus";
 import PinField from "../PinField.vue";
 import { type Claim, reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
@@ -66,6 +67,7 @@ watch(step, () => {
   wrong.value = null;
   pin.value = "";
 });
+watch([picked, step], () => (switching.value = null));
 watch(picked, async () => {
   pin.value = "";
   wrong.value = null;
@@ -94,8 +96,37 @@ const chosen = computed(() => {
   return found.heldBy ? `Take over ${found.name}` : `Play ${found.name}`;
 });
 
-async function claim(what: Omit<Claim, "playerName">) {
+/** A claim that gives up the character this phone holds, waiting to be confirmed. */
+const switching = ref<{ claim: Omit<Claim, "playerName">; warning: string } | null>(null);
+
+function unsent(): number {
+  const kept = JSON.parse(localStorage.getItem("hireling.unsent") ?? "null") as { queue?: []; failed?: [] } | null;
+  return (kept?.queue?.length ?? 0) + (kept?.failed?.length ?? 0);
+}
+
+/** What would be lost or opened by leaving the character held now; nothing when there is none. */
+function cost(what: Omit<Claim, "playerName">): string {
+  const held = lobby.value?.mine ? lobby.value.characters.find((c) => c.mine) : undefined;
+  if (!held || what.character === held.id) return "";
+  const lost = unsent();
+  return [
+    `This phone holds ${held.name} and gives that seat up.`,
+    lost ? `${lost} unsent ${lost === 1 ? "change is" : "changes are"} lost.` : "",
+    what.gm && !lobby.value?.hasGm ? "As GM it shows the enemies, the GM's rules and the adventure." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+async function claim(what: Omit<Claim, "playerName">, agreed = false) {
   if (!player.value.trim()) return refuse("player", "Enter your name.");
+  const warning = agreed ? "" : cost(what);
+  if (warning) {
+    switching.value = { claim: what, warning };
+    await focusOn("[data-switch]");
+    return;
+  }
+  switching.value = null;
   busy.value = true;
   problem.value = "";
   try {
@@ -440,6 +471,29 @@ const subtitle = computed(() => {
         <p>The phone that holds it now is signed out of it.</p>
       </template>
     </div>
+
+    <ProblemNote
+      v-if="switching"
+      data-switch
+      tabindex="-1"
+    >
+      <p>{{ switching.warning }}</p>
+      <button
+        type="button"
+        class="btn destructive"
+        :disabled="busy"
+        @click="claim(switching.claim, true)"
+      >
+        Switch seats
+      </button>
+      <button
+        type="button"
+        class="btn line"
+        @click="switching = null"
+      >
+        Keep my seat
+      </button>
+    </ProblemNote>
 
     <template #dock>
       <ScreenDock v-if="lobby && step !== 'new'">
