@@ -112,7 +112,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
 
   router.afterEach((to) => {
     // The server-side render in the tests has no document.
-    if (typeof document !== "undefined") document.title = `${String(to.meta["title"])} | Hireling`;
+    if (typeof document === "undefined") return;
+    document.title = `${String(to.meta["title"])} | Hireling`;
+    // The heading names the rule, session or campaign shown, which the address-bound title cannot.
+    void nextTick(() => {
+      const heading = document.querySelector("h1")?.textContent?.replace(/\s+/g, " ").trim();
+      if (heading && router.currentRoute.value === to) document.title = `${heading} | Hireling`;
+    });
   });
 
   // A new screen starts at its heading, unless it put the focus somewhere itself. Not on the first load.
