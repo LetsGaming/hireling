@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { useDraft } from "../build/drafts";
@@ -58,6 +58,14 @@ function add() {
   text.value = "";
   audience.value = "owner";
   writing.value = false;
+}
+
+/** The audience appears above the field, which must not slip out of sight when it does. */
+async function open(event: FocusEvent) {
+  if (writing.value) return;
+  writing.value = true;
+  await nextTick();
+  if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest" });
 }
 
 function leave(event: FocusEvent) {
@@ -177,7 +185,7 @@ function leave(event: FocusEvent) {
       <form
         class="compose"
         @submit.prevent="add"
-        @focusin="writing = true"
+        @focusin="open"
         @focusout="leave"
       >
         <AudiencePicker
@@ -254,6 +262,10 @@ html:has(.compose) {
   .screen-foot:has(.compose) {
     position: static;
   }
+}
+/* A status line that sticks to the bottom would lie over the composer. */
+.dock:has(.compose) > .dock-status {
+  position: static;
 }
 .add-note {
   display: flex;

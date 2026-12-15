@@ -175,9 +175,11 @@ for (const size of SIZES) {
     table.push((view) => (view.zones = []));
     await expect(where).toHaveCount(0);
     const before = await hurt.boundingBox();
+    // A sheet shorter than the screen sits at the bottom, where a block under the pools can only push them up.
+    const fills = await page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
     table.push((view) => (view.zones = [{ id: "z1", name: "Gate", characters: [] }]));
     await expect(where).toBeVisible();
-    expect(await hurt.boundingBox()).toEqual(before);
+    if (fills) expect(await hurt.boundingBox()).toEqual(before);
   });
 }
 

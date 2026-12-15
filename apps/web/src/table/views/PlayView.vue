@@ -201,10 +201,11 @@ const party = computed(() =>
 <style>
 .sheet-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 .sheet-actions > * {
-  flex: 1;
+  flex: 1 1 8rem;
   text-align: center;
 }
 /* The reason it cannot be used is its label, so the label keeps full contrast. */

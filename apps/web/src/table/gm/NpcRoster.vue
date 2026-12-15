@@ -405,11 +405,11 @@ onUnmounted(() => {
   background: var(--ink);
   color: var(--paper);
 }
-/* Shared columns: name, edit, pool. The name takes what the boxes leave. */
+/* Shared columns: name, edit, pool, conditions. The name takes what the boxes leave. */
 @media (min-width: 40.01em) {
   .npcs > ul {
     display: grid;
-    grid-template-columns: minmax(10rem, 1fr) auto auto;
+    grid-template-columns: minmax(10rem, 1fr) auto auto auto;
     column-gap: var(--space-2);
   }
   .npc {
@@ -417,7 +417,6 @@ onUnmounted(() => {
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
-  .npc > .chips,
   .npc > .npc-edit {
     grid-column: 1 / -1;
   }

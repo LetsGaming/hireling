@@ -274,6 +274,9 @@ html:has(.screen.loose .over) {
     padding: 10px var(--space-4);
     background: var(--paper-raised);
   }
+  html:has(.dock-status) {
+    scroll-padding-bottom: calc(6rem + 30px);
+  }
   .over {
     position: fixed;
     max-height: 75dvh;
@@ -307,6 +310,9 @@ html:has(.screen.loose .over) {
   .dock-action {
     padding: 10px var(--space-4);
     background: var(--paper-raised);
+  }
+  html:has(.dock-status) {
+    scroll-padding-bottom: calc(6rem + 30px);
   }
   .over {
     position: fixed;

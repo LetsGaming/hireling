@@ -35,6 +35,7 @@ function act(action: string) {
     :title="sheet.title"
     :subtitle="sheet.subtitle"
     :announcement="announcement"
+    anchor-bottom
   >
     <template #status>
       <span class="tag tone-ok"><AppIcon

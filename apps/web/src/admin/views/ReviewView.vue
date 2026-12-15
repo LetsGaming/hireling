@@ -1104,7 +1104,7 @@ onMounted(load);
 }
 .confirm .left-out {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
   gap: var(--space-1) var(--space-4);
 }
 .snippet {
