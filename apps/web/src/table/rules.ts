@@ -107,7 +107,7 @@ const RECENT = 5;
 interface LookedUp {
   /** The seat and play session the list belongs to. */
   key: string;
-  items: { id: string; title: string }[];
+  items: { id: string; title: string; entry?: RuleView }[];
 }
 
 export function lookedUp(key: string): LookedUp["items"] {
@@ -122,8 +122,12 @@ export function lookedUp(key: string): LookedUp["items"] {
 const keep = (key: string, items: LookedUp["items"]) =>
   localStorage.setItem(LOOKED_UP, JSON.stringify({ key, items }));
 
-export function noteLookedUp(key: string, id: string, title: string): void {
-  keep(key, [{ id, title }, ...lookedUp(key).filter((item) => item.id !== id)].slice(0, RECENT));
+/** The entry as it was read, kept so that it can be read again without a connection. */
+export const cachedRule = (key: string, id: string): RuleView | undefined =>
+  lookedUp(key).find((item) => item.id === id)?.entry;
+
+export function noteLookedUp(key: string, id: string, title: string, entry?: RuleView): void {
+  keep(key, [{ id, title, ...(entry ? { entry } : {}) }, ...lookedUp(key).filter((item) => item.id !== id)].slice(0, RECENT));
 }
 
 export function forgetLookedUp(key: string, id: string): void {
