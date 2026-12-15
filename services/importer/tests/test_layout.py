@@ -58,3 +58,18 @@ def test_running_furniture_is_dropped(book, profile) -> None:
     result = texts(page_flow(read_page(book, 1), profile.layout))
     assert result[0] == "DAZE"
     assert not {"RULES", "GEAR", "FOES", "1"} & set(result)
+
+
+def test_gaps_between_table_cells_do_not_split_a_column() -> None:
+    left = [line(40, 100 + 12 * n, 280, f"l{n}") for n in range(40)]
+    prose = [line(320, 100 + 12 * n, 540, f"r{n}") for n in range(2)]
+    # Cells near the right edge of the right column, with prose running across the gap before them.
+    cells = [
+        item
+        for n in range(4)
+        for item in (line(320, 140 + 12 * n, 500, f"c{n}"), line(512, 140 + 12 * n, 540, f"v{n}"))
+    ]
+    result = texts(order([*left, *prose, *cells], 8))
+    assert result[:40] == [f"l{n}" for n in range(40)]
+    assert result.index("r0") > 39 and result.index("c3") < result.index("v3")
+    assert [t for t in result[40:] if t[0] in "cv"] == [f"{kind}{n}" for n in range(4) for kind in "cv"]

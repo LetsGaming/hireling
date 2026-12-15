@@ -10,6 +10,8 @@ from .profile import Layout, Style
 _SIZE_TOLERANCE = 0.4
 _EDGE = 3
 _MIN_LINES_PER_COLUMN = 3
+# A narrower strip that text also runs across is a gap between the cells of a table, not a column.
+_MIN_COLUMN_WIDTH = 72
 
 
 @dataclass(frozen=True)
@@ -113,7 +115,9 @@ def _gutters(items: Sequence[Item], min_width: float) -> list[tuple[float, float
             continue
         before = sum(1 for b in lines if edge <= b[0] and b[2] <= high)
         after = sum(1 for b in lines if b[0] >= low)
-        if before >= _MIN_LINES_PER_COLUMN and after >= _MIN_LINES_PER_COLUMN:
+        narrow = min(low - edge, right - high) < _MIN_COLUMN_WIDTH
+        crossed = any(b[0] < low and b[2] > high for b in lines)
+        if not (narrow and crossed) and before >= _MIN_LINES_PER_COLUMN and after >= _MIN_LINES_PER_COLUMN:
             gutters.append((low, high))
             edge = high
     return gutters

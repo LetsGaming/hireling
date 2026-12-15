@@ -1,5 +1,5 @@
 from hireling_importer import tables
-from hireling_importer.tables import _build, table_text, extract_tables
+from hireling_importer.tables import _build, extract_tables, table_text
 
 
 def test_ruled_and_zebra_tables_row_for_row(book, profile) -> None:
