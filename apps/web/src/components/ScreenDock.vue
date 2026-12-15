@@ -1,5 +1,8 @@
 <template>
-  <div class="dock">
+  <section
+    class="dock"
+    aria-label="Actions"
+  >
     <div class="dock-status">
       <slot name="status" />
     </div>
@@ -9,7 +12,7 @@
     >
       <slot />
     </div>
-  </div>
+  </section>
 </template>
 
 <style>

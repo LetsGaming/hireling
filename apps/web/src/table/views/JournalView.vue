@@ -26,6 +26,9 @@ const route = useRoute();
 const text = useDraft("journal note");
 if (route.query["note"] !== undefined) text.value = String(route.query["note"]);
 const audience = ref<ShareAudience>("owner");
+/** The audience is asked for once a note is being written. */
+const writing = ref(false);
+const query = ref("");
 
 const { lines, problem, read, load } = useJournal();
 const number = computed(() => store.view?.session.number ?? 1);
@@ -38,6 +41,10 @@ const past = computed(() =>
     return { session, date: at ? dayOf(at) : "" };
   }),
 );
+const found = computed(() => {
+  const words = query.value.trim().toLowerCase();
+  return words ? lines.value.filter((line) => line.text.toLowerCase().includes(words)).reverse() : [];
+});
 const state = computed(() => ({ open: "", paused: ", paused", ended: ", ended" })[store.view?.session.status ?? "open"]);
 
 function add() {
@@ -50,6 +57,12 @@ function add() {
   if (!sent) return;
   text.value = "";
   audience.value = "owner";
+  writing.value = false;
+}
+
+function leave(event: FocusEvent) {
+  const form = event.currentTarget as HTMLElement;
+  if (!text.value.trim() && audience.value === "owner" && !form.contains(event.relatedTarget as Node | null)) writing.value = false;
 }
 </script>
 
@@ -95,20 +108,47 @@ function add() {
         @click.prevent="jumpTo('past')"
       >Past sessions</a>
     </div>
-    <h2 class="journal-head">
-      Session {{ number }}{{ state }}
-    </h2>
-    <p
-      v-if="!current.length"
-      class="table-notice sub"
-    >
-      Nothing recorded yet. A new note is only yours until you share it.
-    </p>
-    <RecordTimeline
-      :lines="current"
-      editable
-    />
-    <template v-if="past.length">
+    <label class="field journal-search">
+      Search the journal
+      <input
+        v-model="query"
+        type="search"
+        maxlength="100"
+        enterkeyhint="search"
+      >
+    </label>
+    <template v-if="query.trim()">
+      <h2 class="journal-head">
+        Found in all sessions
+      </h2>
+      <p
+        v-if="!found.length"
+        class="table-notice sub"
+        role="status"
+      >
+        Nothing found.
+      </p>
+      <RecordTimeline
+        :lines="found"
+        editable
+      />
+    </template>
+    <template v-else>
+      <h2 class="journal-head">
+        Session {{ number }}{{ state }}
+      </h2>
+      <p
+        v-if="!current.length"
+        class="table-notice sub"
+      >
+        Nothing recorded yet. A new note is only yours until you share it.
+      </p>
+      <RecordTimeline
+        :lines="current"
+        editable
+      />
+    </template>
+    <template v-if="past.length && !query.trim()">
       <h2
         id="past"
         class="journal-head"
@@ -137,8 +177,11 @@ function add() {
       <form
         class="compose"
         @submit.prevent="add"
+        @focusin="writing = true"
+        @focusout="leave"
       >
         <AudiencePicker
+          v-if="writing || text || audience !== 'owner'"
           v-model="audience"
           :people="others"
           legend="Who can see the new note?"
@@ -172,6 +215,9 @@ function add() {
 <style>
 .journal-head {
   padding-top: var(--space-3);
+}
+.journal-search {
+  padding-top: var(--space-2);
 }
 .journal-links {
   display: flex;

@@ -112,11 +112,12 @@ function remove(held: ConditionInstance) {
           <RouterLink
             class="chip-read"
             :to="rulePath(ruleOf(held)!)"
+            :aria-label="`${conditionName(store.definition, held)}: read the rule`"
           >
             <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
               name="go"
               :size="14"
-            /><span class="sr">: read the rule</span>
+            />
           </RouterLink>
           <button
             type="button"
@@ -167,7 +168,7 @@ function remove(held: ConditionInstance) {
       class="chip more"
       @click="emit('list')"
     >
-      +{{ conditions.length - shown }}<span class="sr"> more conditions</span>
+      {{ conditions.length - shown }} more<span class="sr"> conditions</span>
     </button>
     <button
       type="button"

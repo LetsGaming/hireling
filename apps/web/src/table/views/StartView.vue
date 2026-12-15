@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { Lobby } from "@hireling/shared";
 import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import AppScreen from "../../components/AppScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
 import SourceLink from "../../components/SourceLink.vue";
 import { tableApi } from "../api";
 
+const route = useRoute();
+const lost = computed(() => route.query["missing"] === "1");
 const lobby = ref<Lobby | null>(null);
 /** No network, but this phone holds a copy of a sheet. */
 const cached = ref(false);
@@ -41,6 +44,13 @@ const resume = computed(() => {
     :subtitle="empty ? 'Nothing is set up yet' : 'Your table companion'"
   >
     <div class="start">
+      <p
+        v-if="lost"
+        role="status"
+        class="sub"
+      >
+        There is no page at that address. Start here.
+      </p>
       <template v-if="empty">
         <p>No rulebook and no campaign yet. The person who runs this server does the setup once.</p>
         <ChoiceLink

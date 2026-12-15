@@ -37,7 +37,7 @@ function add() {
 }
 useStepCommit(add);
 
-function setMax(pool: Pool, max: number): boolean {
+function setMax(pool: Pick<Pool, "id" | "label" | "role" | "start">, max: number): boolean {
   if (!store.online) return false;
   const before = held.value[pool.id];
   const commands: Command[] = [{ type: "pool.max", character: character.id, pool: pool.id, max }];
@@ -100,9 +100,13 @@ function remove(pool: { id: string; label: string }) {
       class="pool-setting"
       :data-pool="pool.id"
     >
-      <p class="own-pool">
-        <b>{{ pool.label }}</b>, maximum {{ pool.max }}
-      </p>
+      <SavedField
+        :label="`${pool.label}, maximum`"
+        kind="number"
+        :min="1"
+        :value="String(pool.max)"
+        :save="(value) => setMax({ id: pool.id, label: pool.label, role: 'own' }, Number(value))"
+      />
       <button
         type="button"
         class="link"
@@ -158,10 +162,6 @@ function remove(pool: { id: string; label: string }) {
   gap: var(--space-2);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
-}
-.own-pool {
-  flex: 1 1 9rem;
-  align-self: center;
 }
 .add-row .own-max {
   flex: 0 1 6rem;

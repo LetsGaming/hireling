@@ -80,6 +80,7 @@ function guard(event: MouseEvent) {
       type="button"
       class="link"
       :disabled="!store.online"
+      :aria-label="`Undo: ${store.last.label}`"
       @click="store.undo()"
     >
       <AppIcon

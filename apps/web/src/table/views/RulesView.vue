@@ -119,12 +119,16 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
       </label>
     </form>
 
-    <p
+    <div
       v-if="offline"
       class="table-notice"
     >
-      The rules need a connection. They come back when this phone is online.
-    </p>
+      <p>The rules need a connection. They come back when this phone is online.{{ recent.length ? " These were read earlier:" : "" }}</p>
+      <RuleRows
+        v-if="recent.length"
+        :items="recent"
+      />
+    </div>
     <div
       v-else-if="problem"
       class="table-notice"

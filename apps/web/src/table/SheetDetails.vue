@@ -276,7 +276,7 @@ const any = computed(
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 0 var(--space-3);
+  gap: 0 0.25em;
   margin: 0 0 0 auto;
 }
 .card-word:not(:last-child)::after {

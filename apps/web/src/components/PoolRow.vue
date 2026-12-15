@@ -93,17 +93,19 @@ function pick(event: MouseEvent) {
           type="button"
           class="step-btn"
           :disabled="atMin"
+          :aria-label="`Heal ${label} by one${of}`"
           @click="emit('step', -1)"
         >
-          <AppIcon name="minus" />Heal<span class="sr">{{ ` ${label} by one${of}` }}</span>
+          <AppIcon name="minus" />Heal
         </button>
         <button
           type="button"
           class="step-btn"
           :disabled="atMax"
+          :aria-label="`Hurt: ${label} by one${of}`"
           @click="emit('step', 1)"
         >
-          <AppIcon name="plus" />Hurt<span class="sr">{{ `: ${label} by one${of}` }}</span>
+          <AppIcon name="plus" />Hurt
         </button>
       </template>
       <template v-else>

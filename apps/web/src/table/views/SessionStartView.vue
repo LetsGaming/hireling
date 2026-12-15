@@ -48,15 +48,14 @@ function changes(pool: Pool): string {
       : shared
         ? line(pool.scope === "gm" ? "GM" : "Party", shared)
         : [];
-  return lines.length ? lines.join(". ") : "Nothing to change now.";
+  return lines.join(". ");
 }
 
 const resets = computed(() =>
   (store.view?.resets ?? []).flatMap((id) => {
     const pool = store.definition?.pools.find((p) => p.id === id);
-    return pool
-      ? [{ id, label: `${pool.label} back to ${startsEmpty(pool) ? "empty" : "full"}`, hint: changes(pool) }]
-      : [];
+    const hint = pool ? changes(pool) : "";
+    return pool && hint ? [{ id, label: `${pool.label} back to ${startsEmpty(pool) ? "empty" : "full"}`, hint }] : [];
   }),
 );
 
@@ -123,7 +122,7 @@ function start() {
       </ul>
     </template>
     <p v-else>
-      Your rulebook resets nothing at the start of a session.
+      Nothing needs refilling at the start of this session.
     </p>
     <p
       v-if="may && !store.online"
