@@ -62,6 +62,16 @@ const sharing = computed(() => {
   return own.length ? `You share ${list(own)}.` : "You share nothing beyond your card.";
 });
 
+/** As on the character cards: a longer introduction starts cut to a few lines. */
+const LONG_INTRO = 90;
+const isLong = (intro: string) => intro.length > LONG_INTRO || intro.split("\n").length > 3;
+const opened = ref(new Set<string>());
+const toggle = (id: string) => {
+  const next = new Set(opened.value);
+  if (!next.delete(id)) next.add(id);
+  opened.value = next;
+};
+
 const logging = ref(false);
 const tally = computed(() => store.view?.tally ?? []);
 const inScene = computed(() => list((store.view?.npcs ?? []).map((npc) => npc.label)));
@@ -172,12 +182,25 @@ const subtitle = computed(() => {
               :size="16"
             />Private</span>
           </div>
-          <p
-            v-if="character.intro"
-            class="sub"
-          >
-            {{ character.intro }}
-          </p>
+          <template v-if="character.intro">
+            <p
+              :id="`intro-${character.id}`"
+              class="sub intro"
+              :class="{ clamped: isLong(character.intro) && !opened.has(character.id) }"
+            >
+              {{ character.intro }}
+            </p>
+            <button
+              v-if="isLong(character.intro)"
+              type="button"
+              class="link"
+              :aria-controls="`intro-${character.id}`"
+              :aria-expanded="opened.has(character.id)"
+              @click="toggle(character.id)"
+            >
+              {{ opened.has(character.id) ? "Show less" : "Show more" }}<span class="sr">{{ ` of ${character.name}` }}</span>
+            </button>
+          </template>
           <SheetDetails
             :level="4"
             :character="character"

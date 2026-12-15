@@ -1237,6 +1237,17 @@ describe("navigation", () => {
     expect(router.currentRoute.value.path).toBe("/journal");
   });
 
+  test("cuts the introduction of another character short on the Party screen", async () => {
+    const { app } = await open("/party");
+    const view = playerView();
+    const intro = "Keeps the lamps of the causeway lit. ".repeat(5);
+    await arrive({ ...view, characters: view.characters.map((c) => (c.id === "osk" ? { ...c, intro } : c)) });
+    expect(app.get(".mates .intro").classes()).toContain("clamped");
+    await button(app, "Show more of Osk Ferrow").trigger("click");
+    expect(app.get(".mates .intro").classes()).not.toContain("clamped");
+    expect(button(app, "Show less of Osk Ferrow").attributes("aria-expanded")).toBe("true");
+  });
+
   test("shows no Search on a screen without a seat", async () => {
     const { app } = await open("/");
     expect(app.text()).not.toContain("Search");
