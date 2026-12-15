@@ -51,7 +51,7 @@ const newCharacter = (name: string) => ({ newCharacter: { name, pools: { "hit-po
 async function phone(cookie: string, headers: Record<string, string> = {}) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}/api/table/socket`, { headers: { cookie, ...headers } });
   open.push(socket);
-  const messages: { type: string; view?: SessionView; revision?: number; id?: string; reason?: string; positions?: number[] }[] = [];
+  const messages: { type: string; view?: SessionView; revision?: number; id?: string; reason?: string; events?: string[] }[] = [];
   let closed: number | undefined;
   socket.on("message", (data) => messages.push(JSON.parse(String(data))));
   socket.on("close", (code) => (closed = code));
@@ -145,12 +145,12 @@ test("each phone gets its own view, changes arrive, and hidden activity sends no
   const command = crypto.randomUUID();
   const hurt: Command = { type: "pool.change", target: { kind: "character", id: wrenId }, pool: "hit-points", delta: 2 };
   const first = await wren.send(hurt, command);
-  expect((await wren.send(hurt, command)).positions).toEqual(first.positions);
+  expect((await wren.send(hurt, command)).events).toEqual(first.events);
   await wren.until(() => (wren.view().characters.find((c) => c.mine)?.pools["hit-points"]?.value === 2 ? true : undefined));
   expect(await osk.send(hurt)).toMatchObject({ type: "refused", reason: "not-allowed" });
 
-  expect(await osk.send({ type: "undo", position: first.positions?.[0] as number })).toMatchObject({ reason: "not-found" });
-  expect((await wren.send({ type: "undo", position: first.positions?.[0] as number })).type).toBe("ack");
+  expect(await osk.send({ type: "undo", event: first.events?.[0] as string })).toMatchObject({ reason: "not-found" });
+  expect((await wren.send({ type: "undo", event: first.events?.[0] as string })).type).toBe("ack");
   await wren.until(() => (wren.view().characters.find((c) => c.mine)?.pools["hit-points"]?.value === 0 ? true : undefined));
   expect(JSON.stringify(osk.messages)).not.toContain("THE-SECRET");
 });
@@ -402,7 +402,7 @@ test("a handover code dies when its GM moves to a character", async () => {
 const record = async () => JSON.stringify((await db.query("SELECT type, payload FROM events ORDER BY position")).rows);
 const journalOf = async (cookie: string) =>
   (await app.inject({ url: "/api/table/journal", headers: { cookie } })).json() as {
-    position: number;
+    id: string;
     kind: string;
     by?: string;
     undo?: true;
@@ -424,11 +424,11 @@ test("a removed note's words leave the event log, whether removed or undone", as
 
   expect((await gm.send({ type: "note.remove", note: first }))?.type).toBe("refused");
   expect((await wren.send({ type: "note.remove", note: first }))?.type).toBe("ack");
-  expect((await wren.send({ type: "undo", position: added?.positions?.[0] as number }))?.type).toBe("ack");
+  expect((await wren.send({ type: "undo", event: added?.events?.[0] as string }))?.type).toBe("ack");
 
   // The GM takes back anything at the table, but not what someone else wrote down: that would erase it.
   const kept = await wren.send({ type: "note.add", text: "PRIVATE-WORDS", audience: "owner" });
-  expect((await gm.send({ type: "undo", position: kept?.positions?.[0] as number }))?.type).toBe("refused");
+  expect((await gm.send({ type: "undo", event: kept?.events?.[0] as string }))?.type).toBe("refused");
   expect(await record()).toContain("PRIVATE-WORDS");
 
   const events = await record();
@@ -453,11 +453,11 @@ test("an earlier change is undone from the journal: any by the GM, a player only
   const mine = (await journalOf(player)).filter((line) => line.kind === "pool");
   expect(mine.map((line) => line.undo ?? false)).toEqual([true, false, true]);
   expect(mine.map((line) => line.by)).toEqual([undefined, "GM", undefined]);
-  expect((await wren.send({ type: "undo", position: mine[1]?.position as number }))?.type).toBe("refused");
+  expect((await wren.send({ type: "undo", event: mine[1]?.id as string }))?.type).toBe("refused");
 
   const earliest = (await journalOf(owner)).filter((line) => line.kind === "pool");
   expect(earliest.every((line) => line.undo)).toBe(true);
-  expect((await gm.send({ type: "undo", position: earliest[0]?.position as number }))?.type).toBe("ack");
+  expect((await gm.send({ type: "undo", event: earliest[0]?.id as string }))?.type).toBe("ack");
   await wren.until(() => (wren.view().characters[0]?.pools["hit-points"]?.value === 2 ? true : undefined));
 });
 

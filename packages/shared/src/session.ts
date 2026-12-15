@@ -196,7 +196,7 @@ export const Command = Type.Union([
   /** Starts the next one. `reset` names the pools a person confirmed, out of the view's `resets`. */
   Type.Object({ type: Type.Literal("session.start"), reset: Type.Array(Id, { maxItems: 40, uniqueItems: true }) }, closed),
   Type.Object({ type: Type.Literal("pool.remove"), character: Id, pool: Id }, closed),
-  Type.Object({ type: Type.Literal("undo"), position: Type.Integer({ minimum: 1 }) }, closed),
+  Type.Object({ type: Type.Literal("undo"), event: Id }, closed),
 ]);
 
 export type Command = Static<typeof Command>;

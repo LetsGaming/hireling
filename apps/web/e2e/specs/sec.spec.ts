@@ -283,21 +283,14 @@ test("a closed setting chapter's ability rules stay closed", async () => {
   reader.close();
 });
 
-test("a player's positions do not count hidden work", async () => {
-  test.fail(true, "ack and journal carry raw event log positions");
-  const gm = await connect(base, a.gm!);
+test("a player is told nothing that counts hidden work", async () => {
   const osk = await connect(base, a.osk);
-  const positions = async () => {
-    await osk.send({ type: "note.add", text: "p", audience: "owner" });
-    const acks = osk.received.map((frame) => JSON.parse(frame) as { type: string; positions?: number[] }).filter((m) => m.type === "ack");
-    return acks.at(-1)!.positions![0]!;
-  };
-  const first = await positions();
-  await gm.send({ type: "npc.add", label: "unseen", count: 5, listed: false });
-  const second = await positions();
-  gm.close();
+  await osk.send({ type: "note.add", text: "p", audience: "owner" });
+  const ack = osk.received.map((frame) => JSON.parse(frame) as { type: string; events?: string[] }).find((m) => m.type === "ack");
+  const journal = (await (await call(base, a.osk, "GET", "/api/table/journal")).json()) as Record<string, unknown>[];
   osk.close();
-  expect(second - first).toBe(1);
+  expect(ack?.events).toEqual([expect.stringMatching(/^[0-9a-f-]{36}$/)]);
+  expect(JSON.stringify([ack, journal])).not.toContain("position");
 });
 
 test("the largest background the schema allows can be saved", async () => {

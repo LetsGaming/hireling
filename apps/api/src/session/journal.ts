@@ -3,7 +3,8 @@ import { apply, emptyState, own, type SessionEvent, type SessionState } from "./
 import type { Viewer } from "./project.js";
 
 export interface JournalEntry {
-  position: number;
+  /** Names the event this line came from; one event may give several lines. */
+  id: string;
   at: string;
   /** The number of the session it happened in. */
   session: number;
@@ -25,13 +26,14 @@ export interface JournalEntry {
 }
 
 export interface Recorded {
+  id: string;
   position: number;
   at: string;
   actor: string | null;
   payload: unknown;
 }
 
-type Line = Omit<JournalEntry, "position" | "at" | "session" | "by" | "undo">;
+type Line = Omit<JournalEntry, "id" | "at" | "session" | "by" | "undo">;
 
 export interface May {
   /** Notes the viewer can read now: one taken back or removed is gone from the journal too. */
@@ -52,7 +54,7 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const state = emptyState();
   const gm = viewer.kind === "gm";
   const entries: JournalEntry[] = [];
-  for (const { position, at, actor, payload } of events) {
+  for (const { id, at, actor, payload } of events) {
     const event = payload as SessionEvent;
     // Read before applying: a removed condition is named by what was there.
     const lines = read(event, state, viewer, gm, may);
@@ -62,7 +64,7 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
       // A note is signed where it is shown, and a change to one's own sheet needs no name.
       const by = line.kind !== "note" && author !== line.who ? author : undefined;
       entries.push({
-        position,
+        id,
         at,
         session: state.session.number,
         ...line,

@@ -15,7 +15,7 @@ export interface Claim {
 
 /** The shape `GET /api/table/journal` answers with. */
 export interface JournalEntry {
-  position: number;
+  id: string;
   at: string;
   session: number;
   kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc";

@@ -112,12 +112,12 @@ describe("the sheet", () => {
       pool: "vigour",
       delta: 1,
     });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [7] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e7"] });
     await arrive(playerView({ vigour: 3 }));
     expect(app.get(".dock").text()).toContain("Vigour now 3 of 8 lost");
     expect(app.get(".pool.changed").text()).toContain("Vigour");
     await button(app, "Undo").trigger("click");
-    expect(commands()[1]?.command).toEqual({ type: "undo", position: 7 });
+    expect(commands()[1]?.command).toEqual({ type: "undo", event: "e7" });
   });
 
   test("locks party pools and conditions offline, and counts what waits", async () => {
@@ -188,7 +188,7 @@ describe("party, sharing and journal", () => {
     const vigour = app.findAll("fieldset").find((f) => f.get("legend").text().startsWith("Vigour"));
     await vigour?.findAll("input[type=radio]")[2]?.trigger("change");
     await vigour?.get("input[type=checkbox]").setValue(true);
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [7] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e7"] });
     await flushPromises();
     expect(commands().map((sent) => sent.command)).toEqual([
       { type: "share.set", section: "pool:vigour", audience: "owner" },
@@ -241,13 +241,13 @@ describe("the GM view", () => {
     await app.get("input[name=npc-rename]").setValue("Warden");
     await app.get(".npc-edit-line").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "npc.rename", npc: "w2", label: "Warden" });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await flushPromises();
     await button(app, "Edit Wight 2").trigger("click");
     await app.get("input[name=npc-pool-max]").setValue(4);
     await app.findAll(".npc-edit-line")[1]?.trigger("submit");
     expect(commands()[1]?.command).toEqual({ type: "npc.pool", npc: "w2", pool: "vigour", max: 4 });
-    socket().receive({ type: "ack", id: commands()[1]?.id, positions: [2] });
+    socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
     await button(app, "Edit Wight 2").trigger("click");
     await button(app, "Remove").trigger("click");
@@ -271,15 +271,15 @@ describe("the GM view", () => {
     const { app } = await asGm();
     for (const box of app.findAll(".npc input[type=checkbox]").slice(1)) await box.setValue(true);
     await button(app, /^Log 1 damage on 2/).trigger("click");
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
-    socket().receive({ type: "ack", id: commands()[1]?.id, positions: [2] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
     expect(commands().map((m) => m.command)).toMatchObject([
       { type: "damage.log", npc: "w2", pool: "vigour", amount: 1 },
       { type: "damage.log", npc: "keeper", pool: "vigour", amount: 1 },
     ]);
     await button(app, "Undo").trigger("click");
-    expect(commands().at(-1)?.command).toEqual({ type: "undo", position: 2 });
+    expect(commands().at(-1)?.command).toEqual({ type: "undo", event: "e2" });
   });
 
   test("suggests down for a full pool and leaves it to the GM", async () => {
@@ -387,7 +387,7 @@ describe("what a player can tell from the sheet", () => {
     const { app } = await open("/play");
     await arrive(playerView());
     await button(app, "Hurt: Vigour by one").trigger("click");
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [7] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e7"] });
     await arrive({ ...playerView({ vigour: 3 }), facts: [{ id: "f", text: "The bell is hollow." }] });
     expect(button(app, "Read")).toBeDefined();
     expect(button(app, "Undo")).toBeDefined();
@@ -566,7 +566,7 @@ describe("skills, portraits and scenes", () => {
     await flushPromises();
     expect(commands()[0]?.command).toEqual({ type: "scene.add", name: "Toll house" });
     expect(router.currentRoute.value.path).toBe("/gm");
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await arrive({ ...gmView(), scenes });
     expect(app.get(".scene-card").text()).not.toContain("belong to no scene");
     await router.push("/scenes");
@@ -582,7 +582,7 @@ describe("skills, portraits and scenes", () => {
     await app.get("input[name=scene-name]").setValue("Ferry landing");
     await app.get(".scene-rename").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "scene.rename", scene: "s2", name: "Ferry landing" });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await arrive({ ...gmView(), scenes });
     await button(app, "Rename or remove Ferry").trigger("click");
     await button(app, "Remove scene").trigger("click");
@@ -818,7 +818,7 @@ describe("reminders", () => {
     await arrive({ ...playerView(), reminders: [rekindle] });
     await button(app, "Spend 1 Spark").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "reminder.answer", reminder: "r2", yes: true });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [3] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e3"] });
     await arrive(playerView());
     expect(app.get(".dock").text()).toContain("Rekindle: 1 Spark spent");
     const broke = { ...playerView(), reminders: [{ ...rekindle, id: "r3", cost: { pool: "spark", amount: 2 } }] };
@@ -874,7 +874,7 @@ describe("declaring a test", () => {
     expect(commands()[0]?.command).toEqual({ type: "test.declare", who: { character: "wren" }, test: "saving-throw" });
     expect(app.find(".over").exists()).toBe(false);
     await arrive({ ...playerView(), tests: [declared()] });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await flushPromises();
     expect(app.get(".over").text()).toContain("Declared for Wren Aldous.");
     await button(app, "Failed").trigger("click");
@@ -888,7 +888,7 @@ describe("declaring a test", () => {
     await app.get(".over input[value=other]").setValue(true);
     await button(app, /^Saving Throw/).trigger("click");
     expect(commands()[0]?.command).toMatchObject({ who: { character: "osk" } });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await flushPromises();
     await button(app, "Declare test").trigger("click");
     await app.get(".over input[value=table]").setValue(true);
@@ -958,7 +958,7 @@ describe("declaring a test", () => {
 
 describe("changing the sheet", () => {
   const ack = async (at: number) => {
-    socket().receive({ type: "ack", id: commands()[at]?.id, positions: [at + 1] });
+    socket().receive({ type: "ack", id: commands()[at]?.id, events: [`e${at + 1}`] });
     await flushPromises();
   };
   const sent = async (count: number) => {
@@ -1102,7 +1102,7 @@ describe("changing the sheet", () => {
       ability: "vow",
       setting: "quiet",
     });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await flushPromises();
     await button(app, /^Add a rule/).trigger("click");
     await app.get("textarea[name=text]").setValue("Add a die.");
@@ -1563,7 +1563,7 @@ describe("a picture off a phone", () => {
 
 describe("what the book does not name", () => {
   const ack = async (at: number) => {
-    socket().receive({ type: "ack", id: commands()[at]?.id, positions: [at + 1] });
+    socket().receive({ type: "ack", id: commands()[at]?.id, events: [`e${at + 1}`] });
     await flushPromises();
   };
   const written = (): SessionView => {
@@ -1762,7 +1762,7 @@ describe("a session", () => {
     await app.get("input[name=session-note]").setValue("  The token is still missing.  ");
     await button(app, "End session").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "session.end", note: "The token is still missing." });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     const since = "2026-03-02T19:30:00.000Z";
     const note = "The token is still missing.";
     await arrive({ ...playerView(), session: { number: 1, status: "ended", since, note } });
@@ -1803,7 +1803,7 @@ describe("a session", () => {
     await app.get("#scene-new").trigger("submit");
     await flushPromises();
     expect(commands()[0]?.command).toEqual({ type: "scene.add", name: "Toll house", notes: "The keeper lies." });
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await arrive({ ...gmView(), scenes: [{ id: "s1", name: "Toll house", current: true, notes: "The keeper lies." }] });
     expect(router.currentRoute.value.path).toBe("/gm");
     expect(app.get(".scene-card").text()).not.toContain("The keeper lies.");
@@ -1824,12 +1824,12 @@ describe("a session", () => {
 describe("the journal", () => {
   const at = "2026-03-02T19:30:00.000Z";
   const record = [
-    { position: 1, at, session: 1, kind: "note", text: "The keeper wants a token." },
-    { position: 2, at, session: 1, kind: "session", what: "ended" },
-    { position: 3, at, session: 2, kind: "session", what: "started" },
-    { position: 4, at, session: 2, kind: "condition", who: "Wren Aldous", ref: "shaken", what: "added" },
-    { position: 5, at, session: 2, kind: "pool", who: "Wren Aldous", ref: "vigour", amount: 2 },
-    { position: 6, at, session: 2, kind: "note", text: "Removed since." },
+    { id: "e1", at, session: 1, kind: "note", text: "The keeper wants a token." },
+    { id: "e2", at, session: 1, kind: "session", what: "ended" },
+    { id: "e3", at, session: 2, kind: "session", what: "started" },
+    { id: "e4", at, session: 2, kind: "condition", who: "Wren Aldous", ref: "shaken", what: "added" },
+    { id: "e5", at, session: 2, kind: "pool", who: "Wren Aldous", ref: "vigour", amount: 2 },
+    { id: "e6", at, session: 2, kind: "note", text: "Removed since." },
   ];
 
   test("names what happened this session and keeps past sessions apart", async () => {
@@ -2072,7 +2072,7 @@ describe("an adventure", () => {
 });
 
 describe("closing the gaps", () => {
-  const line = (over: object) => ({ position: 4, at: "2026-01-01T20:00:00Z", session: 1, kind: "pool", ref: "vigour", amount: 1, ...over });
+  const line = (over: object) => ({ id: "e4", at: "2026-01-01T20:00:00Z", session: 1, kind: "pool", ref: "vigour", amount: 1, ...over });
   const asGm = async (path: string) => {
     replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
     const opened = await open(path);
@@ -2097,7 +2097,7 @@ describe("closing the gaps", () => {
     await button(app, /^Undo:/).trigger("click");
     expect(commands()).toHaveLength(0);
     await button(app, "Undo it").trigger("click");
-    expect(commands()[0]?.command).toEqual({ type: "undo", position: 4 });
+    expect(commands()[0]?.command).toEqual({ type: "undo", event: "e4" });
   });
 
   test("offers no undo for a line the server did not allow", async () => {
@@ -2137,15 +2137,15 @@ describe("closing the gaps", () => {
     await app.get("input[name=npc-max]").setValue(3);
     await app.get("input[name=npc-leader]").setValue("Barrow lord");
     await app.get(".npc-add").trigger("submit");
-    socket().receive({ type: "ack", id: commands()[0]?.id, positions: [1] });
-    socket().receive({ type: "ack", id: commands()[1]?.id, positions: [2] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
     expect(commands().map((m) => m.command)).toMatchObject([
       { label: "Wight", count: 6, pool: { id: "vigour", max: 3 } },
       { label: "Barrow lord", count: 1, pool: { id: "vigour", max: 3 } },
     ]);
     await button(app, "Undo").trigger("click");
-    expect(commands().at(-1)?.command).toEqual({ type: "undo", position: 2 });
+    expect(commands().at(-1)?.command).toEqual({ type: "undo", event: "e2" });
   });
 
   test("reveals a prepared fact to one player in two taps", async () => {

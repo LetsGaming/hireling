@@ -33,6 +33,7 @@ const read = (viewer: typeof wren) => {
   const { state, events, actors } = played();
   const notes = new Set(view(state, viewer).notes.map((n) => n.id));
   const recorded = events.map((payload, i) => ({
+    id: `e${i + 1}`,
     position: i + 1,
     at: "2026-01-01T20:00:00Z",
     actor: actors[i] ?? null,

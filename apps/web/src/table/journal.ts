@@ -15,7 +15,7 @@ export interface Line {
   text: string;
   note?: Note;
   /** The position this viewer may take back. */
-  undo?: number;
+  undo?: string;
   /** An enemy that left the table, which can still be saved. */
   npc?: string;
 }
@@ -93,9 +93,9 @@ export function useJournal() {
     if (!view) return [];
     const left = [...view.notes];
     const recorded = (entries.value ?? []).flatMap((entry): Line[] => {
-      const base = { key: `${entry.position}:${entry.kind}:${entry.who ?? ""}`, session: entry.session, at: entry.at };
+      const base = { key: `${entry.id}:${entry.kind}:${entry.who ?? ""}`, session: entry.session, at: entry.at };
       if (entry.kind !== "note") {
-        const more = { ...(entry.undo ? { undo: entry.position } : {}), ...(entry.npc ? { npc: entry.npc } : {}) };
+        const more = { ...(entry.undo ? { undo: entry.id } : {}), ...(entry.npc ? { npc: entry.npc } : {}) };
         return [{ ...base, ...more, key: `${base.key}:${entry.npc ?? ""}`, text: sentence(entry, store.definition, view) }];
       }
       // The record names no note, so the two are paired by their words, in the order written.

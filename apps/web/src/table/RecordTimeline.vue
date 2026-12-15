@@ -42,11 +42,11 @@ async function askUndo(key: string) {
 }
 
 /** One event can fill several lines, and they all go together. */
-const together = (position: number) => lines.filter((line) => line.undo === position);
+const together = (event: string) => lines.filter((line) => line.undo === event);
 
-function undo(position: number) {
+function undo(event: string) {
   undoing.value = "";
-  store.send({ type: "undo", position }, { done: "Undone.", short: "Undo" });
+  store.send({ type: "undo", event }, { done: "Undone.", short: "Undo" });
 }
 
 const saved = ref<Record<string, string>>({});

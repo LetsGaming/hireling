@@ -276,6 +276,13 @@ CREATE TABLE book_profiles (
 );
 `,
   },
+  {
+    // Positions count everything that happens, so a phone names an event by this instead.
+    id: 18,
+    sql: `
+ALTER TABLE events ADD COLUMN id uuid NOT NULL DEFAULT gen_random_uuid();
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

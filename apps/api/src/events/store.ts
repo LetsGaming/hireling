@@ -6,6 +6,8 @@ export interface NewEvent {
 }
 
 export interface StoredEvent extends NewEvent {
+  /** What names this event outside the server. */
+  id: string;
   position: number;
   actor: string | null;
   at: string;
@@ -66,7 +68,7 @@ export function createEventStore(db: Db) {
 
   async function read(sessionId: string, after = 0, source: Queryable = db): Promise<StoredEvent[]> {
     const { rows } = await source.query<StoredEvent>(
-      "SELECT position, actor, type, payload, created_at AS at FROM events WHERE session_id = $1 AND position > $2 ORDER BY position",
+      "SELECT id, position, actor, type, payload, created_at AS at FROM events WHERE session_id = $1 AND position > $2 ORDER BY position",
       [sessionId, after],
     );
     return rows.map((row) => ({ ...row, position: Number(row.position), at: new Date(row.at).toISOString() }));

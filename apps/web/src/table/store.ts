@@ -45,7 +45,7 @@ const FINAL = new Set(["not-found", "not-allowed", "invalid"]);
 export interface LastChange {
   action: string;
   label: string;
-  positions: number[];
+  events: string[];
   /** "<character or npc id>:<pool id>" of every pool the change moved. */
   pools: string[];
 }
@@ -263,14 +263,14 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   type ServerMessage =
     | { type: "view"; view: SessionView }
-    | { type: "ack"; id: string; positions: number[] }
+    | { type: "ack"; id: string; events: string[] }
     | { type: "refused"; id: string; reason: string }
     | { type: "pong" };
 
   function receive(message: ServerMessage): void {
     awaiting = false;
     if (message.type === "view") arrived(message.view);
-    else if (message.type === "ack") acked(message.id, message.positions);
+    else if (message.type === "ack") acked(message.id, message.events);
     else if (message.type === "refused") refused(message.id, message.reason);
   }
 
@@ -345,7 +345,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     }
   }
 
-  function acked(id: string, positions: number[]): void {
+  function acked(id: string, events: string[]): void {
     const item = take(id);
     if (!item) return;
     state.settling.push(item);
@@ -353,7 +353,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     settleTimer = setTimeout(() => (state.settling = []), SETTLE_MS);
     if (item.command.type === "undo") {
       // Taken back from a list, the change this phone would still offer to undo may be that one.
-      if (state.last?.positions.includes(item.command.position)) state.last = null;
+      if (state.last?.events.includes(item.command.event)) state.last = null;
       if (!state.queue.some((i) => i.command.type === "undo")) state.notice = "Undone.";
     } else {
       state.notice = "";
@@ -363,7 +363,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         state.last = {
           action: item.action,
           label: item.done,
-          positions: [...(earlier?.positions ?? []), ...positions],
+          events: [...(earlier?.events ?? []), ...events],
           pools: [...(earlier?.pools ?? []), ...movedPools(item.command), ...(item.spends ?? [])],
         };
       } else state.last = null;
@@ -581,8 +581,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       if (!last || state.status !== "synced") return;
       state.last = null;
       const action = newId();
-      for (const position of [...last.positions].reverse()) {
-        enqueue({ type: "undo", position }, { done: "Undone.", short: "Undo" }, action);
+      for (const event of [...last.events].reverse()) {
+        enqueue({ type: "undo", event }, { done: "Undone.", short: "Undo" }, action);
       }
     },
 

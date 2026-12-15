@@ -98,6 +98,8 @@ interface Live {
 
 export interface Outcome {
   positions: number[];
+  /** The same events, as a phone may name them. */
+  events: string[];
   replayed: boolean;
 }
 
@@ -164,16 +166,22 @@ export function createSessions(db: Db) {
     session.state = await readState(sessionId);
   }
 
+  const named = async (sessionId: string, positions: number[]): Promise<string[]> => {
+    const ids = new Map((await store.read(sessionId)).map((event) => [event.position, event.id]));
+    return positions.map((position) => ids.get(position) ?? "");
+  };
+
   const notify = (session: Live): void => session.listeners.forEach((listener) => listener());
 
-  async function undo(session: Live, sessionId: string, commandId: string, viewer: Viewer, position: number) {
+  async function undo(session: Live, sessionId: string, commandId: string, viewer: Viewer, id: string) {
     const effective = await store.readEffective(sessionId);
-    const target = effective.find((event) => event.position === position);
+    const target = effective.find((event) => event.id === id);
     if (!target) {
       // A repeat of an undo that already happened is answered like the first time.
       const all = await store.read(sessionId);
-      const undone = all.some((e) => e.type === "undo" && (e.payload as { undoes: number }).undoes === position);
-      if (!undone || (viewer.kind !== "gm" && all.find((e) => e.position === position)?.actor !== viewer.seat)) {
+      const past = all.find((e) => e.id === id);
+      const undone = all.some((e) => e.type === "undo" && (e.payload as { undoes: number }).undoes === past?.position);
+      if (!undone || (viewer.kind !== "gm" && past?.actor !== viewer.seat)) {
         throw new CommandError("not-found");
       }
       return { positions: [], replayed: true };
@@ -183,7 +191,7 @@ export function createSessions(db: Db) {
     if (!mayUndo(viewer, target.actor, event.type, await hasGm(session.campaignId))) {
       throw new CommandError("not-allowed");
     }
-    const result = await store.undo(sessionId, commandId, viewer.seat, position);
+    const result = await store.undo(sessionId, commandId, viewer.seat, target.position);
     session.state = await readState(sessionId);
     if (event.type === "note-added") await forgetNote(session, sessionId, event.id);
     return result;
@@ -192,17 +200,21 @@ export function createSessions(db: Db) {
   return {
     /** Applies one command. The same command id is applied once. */
     async command(sessionId: string, commandId: string, viewer: Viewer, command: Command): Promise<Outcome> {
+      type Applied = Omit<Outcome, "events">;
       const session = await open(sessionId);
       return inTurn(session, async () => {
         const known = await db.query<{ positions: (number | string)[] }>(
           "SELECT positions FROM commands WHERE session_id = $1 AND command_id = $2",
           [sessionId, commandId],
         );
-        if (known.rows[0]) return { positions: known.rows[0].positions.map(Number), replayed: true };
+        if (known.rows[0]) {
+          const positions = known.rows[0].positions.map(Number);
+          return { positions, events: await named(sessionId, positions), replayed: true };
+        }
 
-        let outcome: Outcome;
+        let outcome: Applied;
         if (command.type === "undo") {
-          outcome = await undo(session, sessionId, commandId, viewer, command.position);
+          outcome = await undo(session, sessionId, commandId, viewer, command.event);
         } else {
           const events = resolve(command, viewer, session.state, {
             definition: session.definition,
@@ -220,7 +232,7 @@ export function createSessions(db: Db) {
           }
         }
         notify(session);
-        return outcome;
+        return { ...outcome, events: await named(sessionId, outcome.positions) };
       });
     },
 

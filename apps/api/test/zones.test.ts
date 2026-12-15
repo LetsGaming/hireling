@@ -122,7 +122,7 @@ test("the journal says nothing about zones", () => {
   const events = [
     { type: "zone-added", scene, id: gate, name: "Gate" },
     ...place(state, "wren", gate),
-  ].map((payload, i) => ({ position: i + 1, at: "2026-01-01T20:00:00Z", actor: null, payload }));
+  ].map((payload, i) => ({ id: `e${i}`, position: i + 1, at: "2026-01-01T20:00:00Z", actor: null, payload }));
   expect(journal(events, gm, { notes: new Set(), partyPools: new Set(), undo: () => false })).toEqual([]);
 });
 
@@ -159,9 +159,9 @@ test("a player takes back their own placement, and deleting a character takes it
     { type: "scene-added", id: "s", name: "Ford" },
     { type: "zone-added", scene: "s", id: "a", name: "Bank" },
   ]);
-  const { positions } = await send({ type: "character.place", character, zone: "a" });
+  const { events } = await send({ type: "character.place", character, zone: "a" });
   expect((await seen()).zones[0]?.characters).toEqual([character]);
-  await send({ type: "undo", position: positions[0] as number });
+  await send({ type: "undo", event: events[0] as string });
   expect((await seen()).zones[0]?.characters).toEqual([]);
 
   await send({ type: "character.place", character, zone: "a" });

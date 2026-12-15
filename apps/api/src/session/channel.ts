@@ -118,8 +118,8 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
       if (!isCommand(command)) return refuse("invalid");
       if (!(await stillSeated())) return;
       try {
-        const { positions } = await sessions.command(seated.sessionId, id, seated.viewer, command as Command);
-        socket.send(JSON.stringify({ type: "ack", id, positions }));
+        const { events } = await sessions.command(seated.sessionId, id, seated.viewer, command as Command);
+        socket.send(JSON.stringify({ type: "ack", id, events }));
       } catch (error) {
         if (!(error instanceof CommandError)) request.log.error(error);
         refuse(error instanceof CommandError ? error.reason : "failed");
