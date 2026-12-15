@@ -105,6 +105,9 @@ onUnmounted(() => {
         />{{ STATES[step.state].word }}</span>
       </li>
     </ol>
+    <p v-if="job?.status === 'queued'">
+      Another book is being read first.
+    </p>
     <p v-if="running">
       You can leave this page and come back. Leaving does not stop the import.
     </p>

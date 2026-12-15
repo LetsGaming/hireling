@@ -21,7 +21,8 @@ def _compiles(pattern: str) -> str:
 
 
 Regex = Annotated[str, AfterValidator(_compiles)]
-PageRange = tuple[Annotated[int, Field(ge=1)], Annotated[int, Field(ge=1)]]
+_Page = Annotated[int, Field(ge=1, le=10_000)]
+PageRange = tuple[_Page, _Page]
 
 
 class Section(BaseModel):

@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -21,6 +22,7 @@ from .contract import Draft, Job, JobStatus, Step
 from .draft import STEPS, WrongBook, build_draft
 from .isolation import run_isolated
 from .profile import load_profile
+from .vocabulary import MissingRule
 
 MAX_UPLOAD = 150 * 1024 * 1024
 _CHUNK = 1024 * 1024
@@ -64,6 +66,16 @@ def _write(path: Path, text: str) -> None:
 
 def _read(path: Path) -> str:
     return _patiently(lambda: path.read_text(encoding="utf-8"))
+
+
+# What can be said about a failure without quoting the book.
+_REASONS: tuple[tuple[type[BaseException], str], ...] = (
+    (WrongBook, "It is another book: its chapter titles are not where they should be."),
+    (MissingRule, "A pool found in the book has no rule in pool_rules."),
+    (IndexError, "The profile names pages the book does not have."),
+    (MemoryError, "Reading it took more memory than allowed."),
+    (TimeoutError, "Reading it took too long: a pattern in the profile may never finish."),
+)
 
 
 def _store(upload: BinaryIO, target: Path) -> None:
@@ -111,6 +123,8 @@ class Jobs:
         root.mkdir(parents=True, exist_ok=True)
         # PyMuPDF is not thread safe, so books are read one at a time.
         self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="import")
+        # Set to end the reading of a job that was deleted.
+        self._stops: dict[str, threading.Event] = {}
         self._fail_interrupted()
 
     def _fail_interrupted(self) -> None:
@@ -155,6 +169,7 @@ class Jobs:
         steps = [Step(id=name, label=label, state=JobStatus.queued) for name, label in STEPS]
         job = Job(id=job_id, profile=profile, status=JobStatus.queued, steps=steps)
         self._save(job)
+        self._stops[job_id] = threading.Event()
         self.worker.submit(self._run, job_id)
         return job
 
@@ -164,6 +179,8 @@ class Jobs:
         # Without its state the job is gone, even while the worker still holds the upload open.
         self._state(job_id).unlink()
         shutil.rmtree(self.root / job_id, ignore_errors=True)
+        if stop := self._stops.get(job_id):
+            stop.set()
         return True
 
     def _finish(self, job: Job, error: str | None) -> None:
@@ -184,16 +201,13 @@ class Jobs:
         try:
             job.status = JobStatus.running
             self._save(job)
-            run_isolated(_parse, directory, job.profile)
+            run_isolated(_parse, directory, job.profile, stop=self._stops.get(job_id))
             error = None
         except Exception as failure:  # Any parser failure, or the death of its process, ends the job.
             # The message of a parser error can quote the book, so only its type is kept.
             log.error("import %s failed: %s", job_id, type(failure).__name__)
-            error = (
-                "This file is not the book of this profile: its chapter titles are not where they should be."
-                if isinstance(failure, WrongBook)
-                else "The book could not be read with this profile."
-            )
+            reason = next((text for kind, text in _REASONS if isinstance(failure, kind)), "")
+            error = f"The book could not be read with this profile. {reason}".strip()
         # The child recorded how far it got.
         job = self.get(job_id) or job
         if self.get(job_id):

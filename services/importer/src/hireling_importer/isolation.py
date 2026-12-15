@@ -6,6 +6,8 @@ child with its own ceiling, such a file costs that child and fails that one requ
 
 import multiprocessing
 import os
+import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 
@@ -23,12 +25,19 @@ def _limit() -> None:
         resource.setrlimit(resource.RLIMIT_DATA, (int(limit), int(limit)))
 
 
-def run_isolated[T](function: Callable[..., T], *args: object) -> T:
+def run_isolated[T](function: Callable[..., T], *args: object, stop: threading.Event | None = None) -> T:
     """`function` must be a module level function, and its arguments and result picklable."""
     context = multiprocessing.get_context("spawn")
     pool = ProcessPoolExecutor(max_workers=1, mp_context=context, initializer=_limit)
     try:
-        return pool.submit(function, *args).result(int(os.environ.get(TIME_LIMIT) or _DEFAULT_SECONDS))
+        future = pool.submit(function, *args)
+        deadline = time.monotonic() + int(os.environ.get(TIME_LIMIT) or _DEFAULT_SECONDS)
+        while True:
+            try:
+                return future.result(0.2)
+            except TimeoutError:
+                if future.done() or time.monotonic() > deadline or (stop and stop.is_set()):
+                    raise
     except TimeoutError:
         # A pattern in a profile can match for ever, and shutting down would wait for it.
         for child in list(pool._processes.values()):

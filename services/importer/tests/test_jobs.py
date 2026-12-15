@@ -1,3 +1,4 @@
+import threading
 import time
 
 import pytest
@@ -5,7 +6,7 @@ from conftest import BOOK
 from fastapi.testclient import TestClient
 
 from hireling_importer import app as service
-from hireling_importer import jobs
+from hireling_importer import isolation, jobs
 
 
 @pytest.fixture
@@ -91,3 +92,13 @@ def test_unknown_profiles_jobs_and_editions(client) -> None:
 def test_lists_profiles_without_the_test_profile(client) -> None:
     listed = [profile["id"] for profile in client.get("/profiles").json()]
     assert listed and "synthetic" not in listed
+
+
+def test_deleting_a_job_stops_its_reader(tmp_path) -> None:
+    stop = threading.Event()
+    threading.Timer(0.5, stop.set).start()
+    started = time.monotonic()
+
+    with pytest.raises(TimeoutError):
+        isolation.run_isolated(time.sleep, 60, stop=stop)
+    assert time.monotonic() - started < 30
