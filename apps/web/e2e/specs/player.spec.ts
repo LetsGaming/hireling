@@ -202,6 +202,23 @@ test("a change made offline survives the loss of localStorage", async ({ browser
   await wren.context.setOffline(true);
   await hurt(wren.page).click();
   await expect.poll(() => wren.page.evaluate(() => localStorage.getItem("hireling.unsent"))).not.toBeNull();
+  // The database takes the copy a moment after the tap; the app is killed only after that.
+  await expect
+    .poll(() =>
+      wren.page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const open = indexedDB.open("hireling", 1);
+            open.onerror = () => resolve(false);
+            open.onsuccess = () => {
+              const get = open.result.transaction("kept").objectStore("kept").get("hireling.unsent");
+              get.onsuccess = () => resolve(get.result !== undefined);
+              get.onerror = () => resolve(false);
+            };
+          }),
+      ),
+    )
+    .toBe(true);
   // As after the app was killed before the browser wrote localStorage to disk.
   await wren.page.evaluate(() => localStorage.removeItem("hireling.unsent"));
   await wren.page.close();

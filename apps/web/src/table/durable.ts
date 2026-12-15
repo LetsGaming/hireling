@@ -40,7 +40,11 @@ export async function restoreUnsent(): Promise<void> {
   const value = await Promise.race([read, late]).catch(() => undefined);
   const kept = typeof value === "string" ? { at: 0, value } : value;
   if (!kept || typeof kept !== "object" || !("at" in kept) || !("value" in kept)) return;
-  if (typeof kept.at !== "number" || kept.at <= Number(localStorage.getItem(WHEN) ?? 0)) return;
+  if (typeof kept.at !== "number") return;
+  const local = Number(localStorage.getItem(WHEN) ?? 0);
+  // The same moment, but nothing left in `localStorage`: the copy it lost.
+  const lost = kept.at === local && typeof kept.value === "string" && localStorage.getItem(UNSENT) === null;
+  if (kept.at <= local && !lost) return;
   if (typeof kept.value === "string") localStorage.setItem(UNSENT, kept.value);
   else localStorage.removeItem(UNSENT);
   localStorage.setItem(WHEN, String(kept.at));
