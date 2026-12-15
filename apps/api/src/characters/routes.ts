@@ -76,7 +76,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
     "/api/admin/campaigns/:id/characters/import",
     { preHandler: guard },
     async (request, reply) => {
-      const { definition } = await campaign(request.params.id);
+      const { session, definition } = await campaign(request.params.id);
       const upload = await request.file();
       const profile = upload?.fields["profile"];
       if (!upload || !profile || Array.isArray(profile) || profile.type !== "field") {
@@ -99,7 +99,15 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
           request.params.id,
           JSON.stringify(parsed.characters),
         ]);
-        return { id, characters: parsed.characters.map(summary) };
+        const present = await sessions.view(session, { seat: "", kind: "player" });
+        const names = new Set(present.characters.map((c) => c.name.toLowerCase()));
+        return {
+          id,
+          characters: parsed.characters.map((character, index) => ({
+            ...summary(character, index),
+            exists: names.has(character.data.name.toLowerCase()),
+          })),
+        };
       } finally {
         // The sheets are needed only while being read.
         await rm(path, { force: true });
@@ -150,6 +158,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
       };
       const skipped = new Set(request.body.skip ?? []);
       const added: string[] = [];
+      const events: Parameters<Sessions["system"]>[1] = [];
 
       for (const [position, character] of found.characters.entries()) {
         if (skipped.has(position)) continue;
@@ -161,9 +170,18 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
           if (target) target.id = choice.id;
         }
         await storePortrait(found.campaign_id, data);
-        await sessions.system(session, [{ type: "character-added", id: crypto.randomUUID(), seat: null, data }]);
+        events.push({ type: "character-added", id: crypto.randomUUID(), seat: null, data });
         added.push(data.name);
       }
+      // All of them or none, and the reading stays for another try.
+      await sessions.system(session, events).catch(async (error: unknown) => {
+        await db.query("INSERT INTO sheet_imports (id, campaign_id, characters) VALUES ($1, $2, $3)", [
+          request.params.id,
+          found.campaign_id,
+          JSON.stringify(found.characters),
+        ]);
+        throw error;
+      });
       return { added };
     },
   );

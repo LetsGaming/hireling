@@ -238,6 +238,7 @@ export function fromFields(original: Record<string, unknown>, fields: Field[]): 
       if (shapeOf(parsed) !== wanted) return fail(WANTED[wanted] ?? `this must stay ${wanted}.`);
       body[key] = parsed;
     } else {
+      if ((key === "label" || key === "title" || key === "name") && !value.trim()) return fail("enter a name.");
       body[key] = value;
     }
   }

@@ -112,6 +112,9 @@ const counts = computed(() => {
 });
 const sure = computed(() => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence === "high"));
 const gmAmong = (list: ReviewEntry[]) => list.filter((e) => e.audience === "gm").length;
+const unsure = computed(
+  () => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence !== "high").length,
+);
 const gmPending = computed(() => gmAmong((entries.value ?? []).filter((e) => e.status === "pending")));
 /** What finishing now would leave out, by kind. GM entries are only counted as a whole. */
 const leftOut = computed(() => {
@@ -617,6 +620,9 @@ onMounted(load);
             >
               {{ line }}
             </p>
+            <p v-if="unsure">
+              {{ unsure }} of the open entries {{ unsure === 1 ? "is" : "are" }} marked To check or worse.
+            </p>
             <p v-if="empty">
               {{ empty }} Finishing without the open entries is off.
             </p>
@@ -625,7 +631,7 @@ onMounted(load);
             <template v-if="asking === 'finish'">
               <button
                 type="button"
-                class="btn primary"
+                class="btn line"
                 :disabled="busy"
                 @click="finishWithAll"
               >
@@ -651,7 +657,8 @@ onMounted(load);
             </button>
             <button
               type="button"
-              class="btn line"
+              class="btn"
+              :class="asking === 'finish' ? 'primary' : 'line'"
               data-safe
               @click="ask(null)"
             >

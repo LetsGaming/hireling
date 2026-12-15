@@ -68,7 +68,7 @@ async function act(work: () => Promise<void>) {
 const makeGmCode = () =>
   act(async () => {
     gmCode.value = (await adminApi.gmCode(id)).code;
-  });
+  }).then(() => (gmCode.value ? focusOn("[data-gm-code]") : undefined));
 
 const update = () =>
   act(async () => {
@@ -230,7 +230,12 @@ async function remove() {
         <p v-else>
           No GM. A GM is optional.
         </p>
-        <p v-if="gmCode">
+        <p
+          v-if="gmCode"
+          data-gm-code
+          role="status"
+          tabindex="-1"
+        >
           On the new phone: join with the room code, pick "Take the GM seat with a code" and type
           <b class="gm-code">{{ gmCode }}</b>. It works once, for 30 minutes.
         </p>

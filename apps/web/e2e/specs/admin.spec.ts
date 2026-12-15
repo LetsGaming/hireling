@@ -129,7 +129,6 @@ test("a sign-in the browser does not keep says why", async ({ page }) => {
 });
 
 test("a name of spaces is refused when the entry is saved", async ({ page }) => {
-  test.fail();
   await stub(page, { ...reviewRoutes, "PUT /api/admin/imports/job/entries/abilities/night-watch": {} });
   const saves: string[] = [];
   page.on("request", (request) => request.method() === "PUT" && saves.push(request.url()));

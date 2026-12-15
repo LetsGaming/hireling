@@ -334,6 +334,11 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     { schema: { body: { type: "object" } } },
     async (request, reply) => {
       const { id, list, entry } = request.params;
+      const blank = ["label", "title", "name"].some((key) => {
+        const value = request.body[key];
+        return typeof value === "string" && !value.trim();
+      });
+      if (blank) return reply.code(400).send({ error: "An entry needs a name." });
       await review.edit(id, listName(list), await entryId(id, listName(list), entry), request.body);
       return reply.code(204).send();
     },

@@ -44,7 +44,8 @@ import StartView from "./table/views/StartView.vue";
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
-    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+    // A change of the query alone, like picking an entry of a list, keeps the place on the page.
+    scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
     routes: [
       { path: "/", name: "home", component: StartView, meta: { title: "Start" } },
       { path: "/join", component: JoinView, meta: { title: "Join a table" } },

@@ -49,6 +49,12 @@ const unmatched = (character: Character) => character.matches.filter((match) => 
 const matched = (character: Character) => character.matches.length - unmatched(character).length;
 const key = (character: number, match: { kind: string; index: number }) => `${character}-${match.kind}-${match.index}`;
 
+/** The picker comes back empty, so the file read before must not stay chosen behind it. */
+function startOver() {
+  read.value = null;
+  file.value = null;
+}
+
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
   problem.value = "";
@@ -235,13 +241,16 @@ async function commit() {
             :value="character.index"
           >Skip this character
         </label>
+        <p v-if="character.exists">
+          A character of this name is in the campaign already.
+        </p>
         <template v-if="!skipped.includes(character.index)">
           <ul v-if="character.warnings.length">
             <li
               v-for="(warning, at) in character.warnings"
               :key="at"
             >
-              {{ warning.message }}
+              {{ warning.field }}: {{ warning.message }}
             </li>
           </ul>
           <p
@@ -285,7 +294,7 @@ async function commit() {
         type="button"
         class="btn line"
         :disabled="busy"
-        @click="read = null"
+        @click="startOver"
       >
         Start over
       </button>

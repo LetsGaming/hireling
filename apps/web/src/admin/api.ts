@@ -83,6 +83,8 @@ export interface SheetImport {
     name: string;
     matches: ImporterApi["schemas"]["NameMatch"][];
     warnings: ImporterApi["schemas"]["FieldWarning"][];
+    /** The campaign has a character of this name. */
+    exists?: boolean;
   }[];
 }
 
