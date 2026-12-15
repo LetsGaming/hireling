@@ -80,13 +80,16 @@ export function project(
       .map(([id, npc]) => npcView(id, npc, gm)),
     scenes:
       gm || !hasGm
-        ? Object.entries(state.scenes).map(([id, { name, notes, source }]) => ({
-            id,
-            name,
-            current: id === state.scene,
-            ...(notes !== undefined && (gm || !gmSecrets) ? { notes } : {}),
-            ...(source !== undefined && (gm || !gmSecrets) ? { source } : {}),
-          }))
+        ? Object.entries(state.scenes)
+            // While a GM seat exists, players get the running scene and their own, never the GM's others.
+            .filter(([id, scene]) => gm || !gmSecrets || scene.table || id === state.scene)
+            .map(([id, { name, notes, source, table }]) => ({
+              id,
+              name,
+              current: id === state.scene,
+              ...(notes !== undefined && (gm || !gmSecrets || table) ? { notes } : {}),
+              ...(source !== undefined && (gm || !gmSecrets) ? { source } : {}),
+            }))
         : [],
     zones: zones(state, gm || !hasGm),
     sharedPools: Object.fromEntries(

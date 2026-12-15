@@ -57,6 +57,8 @@ export interface SceneState {
   name: string;
   notes?: string;
   source?: string;
+  /** Made by the players, so nothing in it is a GM's preparation. */
+  table?: true;
   zones: Record<string, { name: string; next: string[] }>;
   /** The zone each placed character is in, by character id. */
   places: Record<string, string>;
@@ -93,7 +95,7 @@ export type SessionEvent =
   | { type: "npc-added"; id: string; label: string; listed: boolean; pools: Record<string, PoolValue> }
   | { type: "npc-listed"; npc: string; listed: boolean }
   /** `source` says what it was prepared from, so that it is not prepared twice. */
-  | { type: "scene-added"; id: string; name: string; notes?: string; source?: string }
+  | { type: "scene-added"; id: string; name: string; notes?: string; source?: string; table?: true }
   | { type: "scene-opened"; scene: string }
   | { type: "npc-down"; npc: string; down: boolean }
   | { type: "zone-added"; scene: string; id: string; name: string }
@@ -282,6 +284,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
         name: event.name,
         ...(event.notes ? { notes: event.notes } : {}),
         ...(event.source ? { source: event.source } : {}),
+        ...(event.table ? { table: true as const } : {}),
         zones: {},
         places: {},
       };

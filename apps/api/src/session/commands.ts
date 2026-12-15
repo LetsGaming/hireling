@@ -140,7 +140,8 @@ export function resolve(
       if (!gm && hasGm) fail("not-allowed");
       if (command.type === "scene.add") {
         const { name, notes } = command;
-        return [{ type: "scene-added", id: newId(), name, ...(notes !== undefined ? { notes } : {}) }];
+        const table = gm ? {} : { table: true as const };
+        return [{ type: "scene-added", id: newId(), name, ...table, ...(notes !== undefined ? { notes } : {}) }];
       }
       if (!own(state.scenes, command.scene)) fail("not-found");
       return [{ type: "scene-opened", scene: command.scene }];
