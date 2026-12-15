@@ -3,7 +3,7 @@ name: Wrath & Glory
 page_offset: 1
 layout:
   bottom: 730
-  right: 553
+  right: 540
   furniture:
     - { font: DemocraticaOT-Bold, size: 14.2 }
   bullet_fonts: [onlyskulls]
