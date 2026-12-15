@@ -37,7 +37,7 @@ const tableCookie = (response: { cookies: { name: string; value: string }[] }) =
 
 async function campaign() {
   const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" }, adminCookie);
-  return { owner: tableCookie(created), roomCode: created.json().roomCode as string };
+  return { id: created.json().id as string, owner: tableCookie(created), roomCode: created.json().roomCode as string };
 }
 
 async function join(roomCode: string) {
@@ -576,4 +576,22 @@ test("closing one socket does not stop the count of what the others send", async
   await second.until(() => (second.messages.filter((m) => m.type === "pong").length >= 180 ? true : undefined));
   expect(second.closedWith()).toBeUndefined();
   vi.useRealTimers();
+});
+
+test("deleting a character erases the notes only its player could read", async () => {
+  const { id, roomCode } = await campaign();
+  const cookie = await join(roomCode);
+  await claim(cookie, newCharacter("Wren"));
+  const wren = await phone(cookie);
+  await wren.send({ type: "note.add", text: "ONLY-MINE", audience: "owner" });
+  await wren.send({ type: "note.add", text: "FOR-THE-TABLE", audience: "party" });
+  const character = wren.view().characters.find((c) => c.mine)?.id as string;
+  const gone = await app.inject({
+    method: "DELETE",
+    url: `/api/admin/campaigns/${id}/characters/${character}`,
+    headers: { cookie: adminCookie },
+  });
+  expect(gone.statusCode).toBe(204);
+  expect(await record()).not.toContain("ONLY-MINE");
+  expect(await record()).toContain("FOR-THE-TABLE");
 });

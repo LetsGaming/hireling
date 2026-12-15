@@ -35,6 +35,8 @@ const players = computed(() => campaign.value?.seats.filter((seat) => seat.kind 
 const gm = computed(() => campaign.value?.seats.find((seat) => seat.kind === "gm"));
 const characterName = (id: string | null) => campaign.value?.characters.find((item) => item.id === id)?.name;
 /** The player, with the character where its name is known. */
+/** The player who sits on a character, whose seat goes with it. */
+const playerOf = (character: string) => players.value.find((seat) => seat.character === character)?.player;
 const who = (seat: { character: string | null; player: string }) => {
   const character = characterName(seat.character);
   return character ? `${seat.player} (${character})` : seat.player;
@@ -364,8 +366,11 @@ async function remove() {
               class="part erase"
             >
               <p id="erase-warning">
-                {{ character.name }} is removed with the sheet and what the record of play says about it. This cannot be
-                undone.
+                {{ character.name }} is removed with the sheet and what the record of play says about it.
+                <template v-if="playerOf(character.id)">
+                  {{ playerOf(character.id) }} loses the seat and the notes only they could read.
+                </template>
+                This cannot be undone.
               </p>
               <label class="field">
                 Type {{ character.name }} to confirm

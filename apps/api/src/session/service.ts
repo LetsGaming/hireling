@@ -375,6 +375,20 @@ export function createSessions(db: Db) {
       });
     },
 
+    /**
+     * Erases the words of the notes only one seat could read. Once the seat is gone nobody can, and
+     * the record would keep them for good.
+     */
+    async eraseOwnNotes(sessionId: string, seat: string): Promise<void> {
+      const session = await open(sessionId);
+      await inTurn(session, async () => {
+        const own = Object.entries(session.state.notes)
+          .filter(([, note]) => note.author === seat && (note.audience ?? "owner") === "owner")
+          .map(([id]) => id);
+        for (const note of own) await forgetNote(session, sessionId, note);
+      });
+    },
+
     /** Drops a campaign that no longer exists. Its watchers find out they are no longer seated. */
     async forget(campaignId: string): Promise<void> {
       for (const [sessionId, opened] of live) {

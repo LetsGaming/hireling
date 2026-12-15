@@ -160,6 +160,11 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
       if (!rows[0]) return reply.code(404).send({ error: "Not found." });
       const view = await sessions.view(rows[0].id, { seat: "", kind: "gm" });
       const portrait = view.characters.find((c) => c.id === character)?.portrait?.split("/").at(-1);
+      const seat = await db.query<{ id: string }>("SELECT id FROM seats WHERE campaign_id = $1 AND character_id = $2", [
+        id,
+        character,
+      ]);
+      if (seat.rows[0]) await sessions.eraseOwnNotes(rows[0].id, seat.rows[0].id);
       // The seat first, so that no phone is left pointing at a character that is gone.
       await db.query("DELETE FROM seats WHERE campaign_id = $1 AND character_id = $2", [id, character]);
       if (!(await sessions.erase(rows[0].id, character))) return reply.code(404).send({ error: "Not found." });

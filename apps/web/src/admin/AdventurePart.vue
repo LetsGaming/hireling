@@ -150,9 +150,18 @@ onUnmounted(cancel);
     </dl>
 
     <template v-if="counts !== undefined">
-      <p v-if="(counts === null || asking === 'replace') && !profiles.length">
-        The importer has no adventure profile. Add one to the importer, then reload this page.
-      </p>
+      <div v-if="(counts === null || asking === 'replace') && !profiles.length">
+        <p>The importer has no adventure profile. Add one to the importer, then reload this page.</p>
+        <button
+          v-if="counts"
+          type="button"
+          class="btn line"
+          data-keep-adventure
+          @click="ask(null)"
+        >
+          Keep the current one
+        </button>
+      </div>
       <form
         v-else-if="counts === null || asking === 'replace'"
         class="form adventure-form"
