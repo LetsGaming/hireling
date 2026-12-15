@@ -119,7 +119,13 @@ test("lists doubtful entries first and folds GM-only content until asked", async
   const base = await imported();
   const entries = (await call("GET", `${base}/entries`)).json() as { id: string; audience: string; body: unknown }[];
   expect(entries[0]?.id).toBe("frightened");
-  expect(entries.find((e) => e.id === "marsh-wight")).toMatchObject({ audience: "gm", body: null });
+  const hidden = entries.find((e) => e.audience === "gm") as unknown as { id: string; list: string; body: unknown };
+  expect(hidden).toMatchObject({ body: null, id: expect.stringMatching(/^~/) });
+  expect(JSON.stringify(entries)).not.toMatch(/marsh-wight/);
+  // The stand-in works where the id would: to open the entry and to decide about it.
+  const opened = (await call("GET", `${base}/entries/${hidden.list}/${hidden.id}?revealGm=true`)).json();
+  expect(opened).toMatchObject({ id: hidden.id, body: expect.any(Object) });
+  expect((await call("POST", `${base}/entries/${hidden.list}/${hidden.id}/status`, { status: "skipped" })).statusCode).toBe(204);
   const revealed = (await call("GET", `${base}/entries?list=entities&revealGm=true`)).json();
   expect(revealed[0].body.label).toBe("Marsh Wight");
 });
@@ -236,7 +242,9 @@ test("a hidden entry carries no page, reason or body and no kind filter finds it
   const base = await imported();
   await call("PUT", `${base}/entries/ruleEntries/frightened`, { ...fragment.ruleEntries[0], audience: "gm" });
   const all = (await call("GET", `${base}/entries`)).json() as Record<string, unknown>[];
-  expect(all.find((e) => e["id"] === "frightened")).toMatchObject({ reason: null, page: null, body: null });
+  const hidden = all.find((e) => e["list"] === "ruleEntries" && e["audience"] === "gm");
+  expect(hidden).toMatchObject({ reason: null, page: null, body: null });
+  expect(hidden?.["id"]).not.toBe("frightened");
   const listed = async (query: string) =>
     ((await call("GET", `${base}/entries?${query}`)).json() as { id: string }[]).map((e) => e.id);
   expect(await listed("list=ruleEntries")).toEqual(["saving-throw-rule"]);

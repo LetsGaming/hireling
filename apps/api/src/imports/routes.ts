@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -183,6 +183,18 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     return reply.code(204).send();
   });
 
+  // The ids of GM entries are made from their names. Unopened, an entry goes by a key that tells nothing.
+  const secret = randomBytes(32);
+  const keyOf = (job: string, list: ListName, id: string): string =>
+    `~${createHmac("sha256", secret).update(`${job}/${list}/${id}`).digest("base64url").slice(0, 22)}`;
+  const entryId = async (job: string, list: ListName, given: string): Promise<string> => {
+    if (!given.startsWith("~")) return given;
+    const all = await review.entries(job, { list, revealGm: true });
+    const found = all.find((item) => keyOf(job, list, item.id) === given);
+    if (!found) throw new UnknownEntryError(given);
+    return found.id;
+  };
+
   app.get<{ Params: { id: string; list: string; entry: string }; Querystring: { revealGm?: boolean } }>(
     "/api/admin/imports/:id/entries/:list/:entry",
     { schema: { querystring: { type: "object", properties: { revealGm: { type: "boolean" } } } } },
@@ -190,11 +202,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       const { id, list, entry } = request.params;
       const [found] = await review.entries(id, {
         list: listName(list),
-        id: entry,
+        id: await entryId(id, listName(list), entry),
         revealGm: request.query.revealGm === true,
       });
       if (!found) throw new UnknownEntryError(entry);
-      return found;
+      // Under the name it was asked for, so that the screen still knows its row.
+      return { ...found, id: entry };
     },
   );
 
@@ -271,12 +284,15 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
         },
       },
     },
-    (request) => {
+    async (request) => {
       const { list, ...filter } = request.query;
-      return review.entries(request.params.id, {
+      const found = await review.entries(request.params.id, {
         ...(filter as Parameters<typeof review.entries>[1]),
         ...(list ? { list: listName(list) } : {}),
       });
+      return found.map((item) =>
+        item.body === null ? { ...item, id: keyOf(request.params.id, item.list, item.id) } : item,
+      );
     },
   );
 
@@ -285,7 +301,7 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     { schema: { body: { type: "object" } } },
     async (request, reply) => {
       const { id, list, entry } = request.params;
-      await review.edit(id, listName(list), entry, request.body);
+      await review.edit(id, listName(list), await entryId(id, listName(list), entry), request.body);
       return reply.code(204).send();
     },
   );
@@ -304,7 +320,7 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     },
     async (request, reply) => {
       const { id, list, entry } = request.params;
-      await review.setStatus(id, listName(list), entry, request.body.status);
+      await review.setStatus(id, listName(list), await entryId(id, listName(list), entry), request.body.status);
       return reply.code(204).send();
     },
   );
