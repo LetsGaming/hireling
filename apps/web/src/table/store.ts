@@ -307,7 +307,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       state.asking = [];
     } else if (before && next.me.kind === "player" && next.facts.some((f) => !before.facts.some((o) => o.id === f.id))) {
       state.unread = !state.reading;
-    }
+    } else if (!next.facts.length) state.unread = false;
     if (before && before.me.seat === next.me.seat && next.me.kind === "player") {
       const known = new Set(before.tests.map((t) => t.id));
       const fresh = next.tests.filter((t) => t.mine && !t.outcome && !known.has(t.id)).map((t) => t.id);
@@ -395,11 +395,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       // A removed note's words are gone for good, so no Undo is offered for it.
       if (item.command.type !== "note.remove") {
         const earlier = state.last?.action === item.action ? state.last : null;
+        // Taking back a fact that was typed and revealed at once takes back the reveal, the last event.
+        const own = item.command.type === "fact.add" && item.command.to.length ? events.slice(-1) : events;
         state.last = {
           action: item.action,
           kind: item.command.type,
           label: item.done,
-          events: [...(earlier?.events ?? []), ...events],
+          events: [...(earlier?.events ?? []), ...own],
           pools: [...(earlier?.pools ?? []), ...movedPools(item.command), ...(item.spends ?? [])],
         };
       } else state.last = null;

@@ -203,6 +203,17 @@ describe("commands", () => {
     expect(store.notice).toBe("Undone.");
   });
 
+  test("undoes only the reveal of a fact that was typed and revealed at once", () => {
+    const store = start();
+    socket().view();
+    store.send({ type: "fact.add", text: "The bell is hollow.", to: ["seat-osk"] }, label);
+    socket().ack(["e1", "e2"]);
+    store.undo();
+    expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", event: "e2" });
+    socket().ack(["e3"]);
+    expect(socket().commands().filter((c) => c.command.type === "undo")).toHaveLength(1);
+  });
+
   test("lists a refused command with Retry and Discard, and retries with the same id", () => {
     const store = start();
     socket().view();

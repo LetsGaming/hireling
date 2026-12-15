@@ -448,6 +448,36 @@ test("a removed note's words leave the event log, whether removed or undone", as
   expect(events).toContain("KEPT-WORDS");
 });
 
+test("taking back a reveal keeps the fact the GM typed", async () => {
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const [wren, gm] = [await phone(player), await phone(owner)];
+  const seat = wren.view().me.seat;
+  const facts = (of: typeof gm) => of.view().facts.map((fact) => fact.text);
+  const told = async () => {
+    await wren.until(() => (facts(wren).length === 1 ? true : undefined));
+    await gm.until(() => (gm.view().facts[0]?.to?.length === 1 ? true : undefined));
+  };
+  const untold = async () => {
+    await wren.until(() => (facts(wren).length === 0 ? true : undefined));
+    await gm.until(() => (gm.view().facts[0]?.to?.length === 0 ? true : undefined));
+    expect(facts(gm)).toEqual(["THE-CLUE"]);
+  };
+
+  const added = await gm.send({ type: "fact.add", text: "THE-CLUE", to: [seat] });
+  await told();
+  expect((await gm.send({ type: "undo", event: added.events?.at(-1) as string })).type).toBe("ack");
+  await untold();
+  expect((await journalOf(owner)).some((line) => line.kind === "reveal")).toBe(false);
+
+  const again = await gm.send({ type: "fact.reveal", fact: gm.view().facts[0]?.id as string, to: [seat] });
+  await told();
+  expect((await gm.send({ type: "undo", event: again.events?.[0] as string })).type).toBe("ack");
+  await untold();
+});
+
 test("an earlier change is undone from the journal: any by the GM, a player only their own", async () => {
   const { owner, roomCode } = await campaign();
   const player = await join(roomCode);

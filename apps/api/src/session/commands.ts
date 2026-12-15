@@ -249,9 +249,14 @@ export function resolve(
       ];
     }
 
-    case "fact.add":
+    case "fact.add": {
       gmOnly();
-      return [{ type: "fact-added", id: newId(), text: command.text, to: factAudience(command.to) }];
+      const to = factAudience(command.to);
+      const id = newId();
+      const added: SessionEvent = { type: "fact-added", id, text: command.text, to: [] };
+      // Telling is its own event, so that it can be taken back without the words.
+      return to.length ? [added, { type: "fact-revealed", fact: id, to }] : [added];
+    }
 
     case "fact.reveal":
       gmOnly();
@@ -262,7 +267,7 @@ export function resolve(
     case "fact.remove": {
       gmOnly();
       const fact = own(state.facts, command.fact) ?? fail("not-found");
-      // What a player has been told cannot be taken back.
+      // A player may have read it: it is not reworded or removed while they are told it.
       if (fact.to.length) fail("not-allowed");
       return [
         command.type === "fact.edit"
