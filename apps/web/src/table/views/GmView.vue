@@ -30,6 +30,8 @@ const roomy = useMedia("(min-width: 53.75em) and (min-height: 40em)");
 /** What the condition panel adds to. */
 const adding = ref<Target[] | null>(null);
 const declaring = ref(false);
+/** While enemies are ticked, their bar above the dock is the action. */
+const ticked = ref(0);
 
 const characters = computed(() =>
   (store.view?.characters ?? []).map((character) => ({
@@ -107,7 +109,7 @@ const subtitle = computed(() => {
       <a
         v-for="part in parts"
         :key="part.id"
-        class="btn line"
+        class="link"
         :href="`#${part.id}`"
         @click.prevent="jumpTo(part.id)"
       >
@@ -115,7 +117,7 @@ const subtitle = computed(() => {
       </a>
       <RouterLink
         v-if="roomy"
-        class="btn line"
+        class="link"
         to="/session"
       >
         <AppIcon
@@ -145,11 +147,15 @@ const subtitle = computed(() => {
             <span
               v-if="!store.online"
               class="sub"
-            >Changes need a connection</span>
+            >Changes need a connection.</span>
             <GmSeal />
           </div>
-          <NpcRoster @condition="(targets) => (adding = targets)" />
+          <NpcRoster
+            @condition="(targets) => (adding = targets)"
+            @ticked="(count) => (ticked = count)"
+          />
           <RouterLink
+            v-if="roomy"
             class="btn line"
             to="/enemies/add"
           >
@@ -250,12 +256,24 @@ const subtitle = computed(() => {
             :disabled="!store.online || !characters.length"
             @click="declaring = true"
           >
-            {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
+            Declare a test
           </button>
+          <p
+            v-if="!store.online"
+            class="sub"
+          >
+            Declaring a test needs a connection.
+          </p>
+          <p
+            v-else-if="!characters.length"
+            class="sub"
+          >
+            Nobody has a character yet.
+          </p>
           <TestList />
         </section>
         <section
-          class="gm-panel"
+          class="gm-panel setup"
           aria-labelledby="shared"
         >
           <h2
@@ -270,7 +288,7 @@ const subtitle = computed(() => {
           />
         </section>
         <section
-          class="gm-panel"
+          class="gm-panel setup"
           aria-labelledby="reveal"
         >
           <h2
@@ -287,7 +305,7 @@ const subtitle = computed(() => {
           :disabled="!nobody"
         >
           <section
-            class="gm-panel"
+            class="gm-panel setup"
             aria-labelledby="table"
           >
             <h2
@@ -327,7 +345,7 @@ const subtitle = computed(() => {
 
     <!-- Pausing or ending the session is in the menu; the wide screen keeps it beside the jump links. -->
     <template
-      v-if="!roomy"
+      v-if="!roomy && !ticked"
       #action
     >
       <RouterLink
@@ -384,13 +402,15 @@ const subtitle = computed(() => {
 .gm-jump {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rule);
 }
-.gm-jump .btn {
-  flex: 1 1 auto;
-  min-height: 3rem;
+.gm-jump .link {
+  flex: none;
   padding-inline: var(--space-3);
+  white-space: nowrap;
 }
 .table-list li {
   display: flex;
@@ -415,6 +435,12 @@ const subtitle = computed(() => {
   background: var(--paper-raised);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sheet);
+}
+.gm-panel.setup {
+  padding-inline: 0;
+  background: none;
+  border-width: 1px 0 0;
+  border-radius: 0;
 }
 .gm-head {
   display: flex;

@@ -75,7 +75,7 @@ async function upload() {
 
 <template>
   <AdminScreen
-    title="Add without a book"
+    title="Try without a book"
     subtitle="A game as a ready-made file"
     sign-out
   >
@@ -98,14 +98,14 @@ async function upload() {
       </button>
     </ProblemNote>
     <p v-if="!bundled && !problem">
-      Reading what comes with Hireling.
+      Loading.
     </p>
 
     <section
       v-if="bundled?.length"
       class="part"
     >
-      <h2>Try without a book</h2>
+      <h2>Ready-made games</h2>
       <div
         v-for="system in bundled"
         :key="system.id"

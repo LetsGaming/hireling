@@ -166,7 +166,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   await wren.page.getByRole("link", { name: "Back to sheet" }).click();
 
   const panel = (page: Page) => page.locator(".over");
-  await wren.page.getByRole("button", { name: "Declare test" }).click();
+  await wren.page.getByRole("button", { name: "Declare a test" }).click();
   await wren.page.getByRole("button", { name: /^Saving Throw/ }).click();
   await expect(panel(wren.page)).toContainText("Hold the lamp high.");
   await wren.page.getByRole("button", { name: "Dismiss" }).dispatchEvent("click");
@@ -178,7 +178,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   expect(osk.received.join()).not.toContain("Hold the lamp high.");
 
   // A test for the whole table reaches every phone.
-  await gm.page.getByRole("button", { name: "Declare test" }).click();
+  await gm.page.getByRole("button", { name: "Declare a test" }).click();
   await gm.page.getByRole("button", { name: /^Saving Throw/ }).click();
   await expect(panel(osk.page)).toContainText("Declared for Osk.");
   await osk.page.getByRole("button", { name: "Close" }).click();
@@ -189,7 +189,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   // Zones reach the players by name, and each says where they are.
   await gm.page.getByRole("link", { name: "New scene" }).click();
   await gm.page.getByLabel("Scene name").fill("Ford");
-  await gm.page.getByRole("button", { name: "Start this scene" }).click();
+  await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(osk.page.getByRole("group", { name: "Where are you?" })).toHaveCount(0);
   for (const zone of ["Near bank", "Far bank"]) {
     await gm.page.getByLabel("New zone").fill(zone);
@@ -309,7 +309,7 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   await expect(gm.page.getByText("From Coast book, page 6")).toBeVisible();
   await expect(gm.page.getByText("A drowned watchman.")).toBeVisible();
   await gm.page.getByRole("button", { name: "Back" }).click();
-  await gm.page.getByRole("button", { name: "Open this scene" }).click();
+  await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.getByText("Already set up and running.")).toBeVisible();
 
   // Declared after the scene was opened: once it arrives, the rest would have arrived too.
@@ -320,6 +320,7 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
     expect(wren.received.join()).not.toContain(secret);
     await expect(wren.page.getByText(secret)).toHaveCount(0);
   }
+  await wren.page.waitForTimeout(500);
   await wren.page.getByRole("link", { name: "Journal" }).click();
   await expect(wren.page.locator(".entries")).toContainText("Saving Throw");
   for (const secret of hidden) await expect(wren.page.getByText(secret)).toHaveCount(0);
@@ -332,11 +333,11 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   // A second scene takes over; opening the first again returns to it without adding anything.
   await gm.page.getByRole("link", { name: "New scene" }).click();
   await gm.page.getByLabel("Scene name").fill("Elsewhere");
-  await gm.page.getByRole("button", { name: "Start this scene" }).click();
+  await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.locator(".npc")).toHaveCount(0);
   await gm.page.getByRole("link", { name: "Adventure" }).click();
   await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
-  await gm.page.getByRole("button", { name: "Open this scene" }).click();
+  await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.getByText("was already set up. Switched to it.")).toBeVisible();
   await gm.page.getByRole("link", { name: "To the table" }).click();
   await expect(gm.page.locator(".npc")).toHaveCount(2);

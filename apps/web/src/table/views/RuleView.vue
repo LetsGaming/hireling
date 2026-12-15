@@ -117,7 +117,7 @@ async function toggle() {
       v-if="offline"
       class="table-notice"
     >
-      {{ entry ? "Offline: this is the copy read earlier." : "The rules need a connection. They come back when this phone is online." }}
+      {{ entry ? "Offline: this is the copy read earlier." : "Reading a rule needs a connection." }}
     </p>
     <div
       v-if="problem"
@@ -138,14 +138,13 @@ async function toggle() {
       class="table-notice sub"
       role="status"
     >
-      Looking it up.
+      Loading the rule.
     </p>
 
     <article
       v-if="entry"
       class="rule-entry"
     >
-      <RuleMarks :entry="entry" />
       <p
         v-if="entry.partOf"
         class="crumb"
@@ -173,6 +172,7 @@ async function toggle() {
       >
         {{ part }}
       </p>
+      <RuleMarks :entry="entry" />
       <details
         v-if="original"
         class="original"

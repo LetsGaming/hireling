@@ -517,7 +517,7 @@ onMounted(load);
       </button>
     </ProblemNote>
     <p v-if="!entries && !problem">
-      Reading the draft.
+      Loading.
     </p>
     <template v-if="entries && saved">
       <p>
@@ -547,7 +547,7 @@ onMounted(load);
           :disabled="busy"
           @click="take(campaign)"
         >
-          Take the new version in {{ campaign.name }}
+          Update to the new version<span class="sr"> in </span><span class="btn-hint">{{ campaign.name }}</span>
         </button>
         <ChoiceLink
           to="/campaigns/new?from=admin"
@@ -676,7 +676,7 @@ onMounted(load);
               {{ unsure }} of the open entries {{ unsure === 1 ? "is" : "are" }} marked To check or worse.
             </p>
             <p v-if="empty">
-              {{ empty }} Finishing without the open entries is off.
+              {{ empty }} You cannot finish without the open entries.
             </p>
           </template>
           <div class="actions">
@@ -705,7 +705,7 @@ onMounted(load);
               :disabled="busy"
               @click="acceptSure"
             >
-              Yes, accept {{ sure.length }}
+              Accept {{ plural(sure.length, "entry", "entries") }}
             </button>
             <button
               type="button"
@@ -1102,9 +1102,15 @@ onMounted(load);
   flex-direction: column;
   gap: var(--space-2);
 }
+.what-next .btn-hint {
+  display: block;
+  font-weight: 400;
+}
 .confirm .left-out {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  grid-auto-rows: auto;
+  align-content: start;
   gap: var(--space-1) var(--space-4);
 }
 .snippet {

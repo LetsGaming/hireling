@@ -24,7 +24,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
       <button
         v-if="current?.notes"
         type="button"
-        class="chip"
+        class="link"
         :aria-pressed="open === current.id"
         :aria-expanded="open === current.id"
         :aria-controls="open === current.id ? panel : undefined"
@@ -57,13 +57,13 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
     <div class="scene-actions">
       <RouterLink
         v-if="scenes.length"
-        class="btn line"
+        class="link"
         to="/scenes"
       >
         Change scene
       </RouterLink>
       <RouterLink
-        class="btn line"
+        class="link"
         to="/scenes/new"
       >
         New scene
@@ -89,15 +89,11 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
   flex: 1;
   min-width: 0;
 }
-.scene-title .chip {
+.scene-title .link {
   flex: none;
-  min-height: 3rem;
-  padding: 0 var(--space-3);
 }
-.scene-title .chip[aria-pressed="true"] {
-  color: var(--paper);
-  background: var(--ink);
-  border-color: var(--ink);
+.scene-title .link[aria-expanded="true"] {
+  font-weight: 700;
 }
 .scene-notes {
   padding: var(--space-2) var(--space-3);
@@ -107,9 +103,6 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
 .scene-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.scene-actions .btn {
-  flex: 1 1 8rem;
+  gap: 0 var(--space-3);
 }
 </style>

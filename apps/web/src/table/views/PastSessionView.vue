@@ -66,7 +66,7 @@ const date = computed(() => {
       class="table-notice sub"
       role="status"
     >
-      Reading the journal.
+      Loading the journal.
     </p>
     <p
       v-else-if="!shown.length"

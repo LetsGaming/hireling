@@ -138,6 +138,10 @@ const any = computed(
               v-if="row.rule"
               name="go"
               :size="14"
+            /><span
+              v-else-if="typeof row.value === 'number'"
+              class="sheet-row-gap"
+              aria-hidden="true"
             /></span>
           </component>
           <p
@@ -241,8 +245,8 @@ const any = computed(
   cursor: pointer;
 }
 .details :is(h2, h3, h4) {
-  margin: var(--space-4) 0 var(--space-1);
-  font-size: 1.25rem;
+  margin: var(--space-8) 0 var(--space-1);
+  font: var(--text-heading);
 }
 .details.open > :is(h2, h3, h4):first-child {
   margin-top: 0;
@@ -266,7 +270,7 @@ const any = computed(
   text-decoration: none;
 }
 .sheet-row-name {
-  font-size: 1.1875rem;
+  font-size: 1.0625rem;
   min-width: 0;
   font-weight: 700;
   overflow-wrap: break-word;
@@ -278,6 +282,10 @@ const any = computed(
   margin-left: auto;
   color: var(--soot);
   text-align: right;
+}
+.sheet-row-gap {
+  flex: none;
+  width: 14px;
 }
 .sheet-row-value.numeral {
   color: var(--ink);

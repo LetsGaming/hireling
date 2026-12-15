@@ -242,7 +242,7 @@ function save() {
     <div class="actions">
       <button
         type="submit"
-        class="btn primary"
+        class="btn line"
         :disabled="!store.online"
       >
         Save the rule

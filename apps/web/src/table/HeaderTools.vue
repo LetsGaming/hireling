@@ -200,7 +200,18 @@ function left(event: FocusEvent) {
   max-height: 24px;
 }
 .head-btn span {
-  font-size: min(1rem, max(16px, 4.6vw));
+  font-size: 1rem;
+}
+/* With enlarged text the labels would take the header: the icons stay, the names go to screen readers. */
+@media (width < 20em) {
+  .head-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .menu-list {
   position: absolute;

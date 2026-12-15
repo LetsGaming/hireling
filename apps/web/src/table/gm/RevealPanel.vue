@@ -76,6 +76,9 @@ function reveal(fact: string, seats: string[]) {
     </label>
     <fieldset class="readers">
       <legend>Who learns it</legend>
+      <p class="sub readers-hint">
+        Tick a player to reveal it now. Leave all empty to keep it for later.
+      </p>
       <label
         v-for="player in players"
         :key="player.seat"
@@ -97,7 +100,8 @@ function reveal(fact: string, seats: string[]) {
     </fieldset>
     <button
       type="submit"
-      class="btn line"
+      class="btn"
+      :class="to.length ? 'primary' : 'line'"
       :disabled="!store.online || !text.trim()"
     >
       {{ to.length ? "Reveal" : "Save for later" }}
@@ -178,7 +182,7 @@ function reveal(fact: string, seats: string[]) {
             :disabled="!store.online"
             @click="reveal(fact.id, fact.rest.map((p) => p.seat))"
           >
-            <span class="sr">Reveal to </span>Everyone left
+            <span class="sr">Reveal to </span>Everyone else
           </button>
         </div>
       </details>
@@ -200,6 +204,9 @@ function reveal(fact: string, seats: string[]) {
   margin: 0;
   padding: 0;
   border: 0;
+}
+.readers-hint {
+  flex: 1 1 100%;
 }
 .readers legend {
   padding: 0;

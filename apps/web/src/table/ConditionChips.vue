@@ -187,14 +187,11 @@ function remove(held: ConditionInstance) {
         >condition</span></span>
       </template>
       <template v-else>
-        <span class="sr">{{ who ? `Add a condition to ${who}` : "Add a condition" }}: </span>
         <AppIcon
           name="plus"
-          class="add-icon"
           :size="18"
         />
-        <span class="add-what">Add condition</span>
-        <span class="add-why">needs a connection</span>
+        <span class="sr">Adding a condition{{ who ? ` to ${who}` : "" }} needs a connection.</span>
       </template>
     </button>
   </div>
@@ -322,35 +319,7 @@ function remove(held: ConditionInstance) {
 .chips .chip:disabled .remove {
   visibility: hidden;
 }
-.add-what {
-  font-weight: 700;
-}
-.add-what,
-.add-why {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.add-why {
-  max-width: 6.5rem;
-  line-height: 1.15;
-  color: var(--soot);
-}
-.add-icon {
-  display: none;
-}
-/* The narrowest phones have no room for the words beside a condition; the list says them in full. */
-@media (max-width: 22em) {
-  .chips.strip .add.holds .add-icon {
-    display: block;
-    opacity: 0.55;
-  }
-  .chips.strip .add.holds .add-why {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.chips .chip.add:disabled {
+  padding: 0 12px;
 }
 </style>

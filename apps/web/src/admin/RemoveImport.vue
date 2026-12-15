@@ -65,10 +65,12 @@ async function remove() {
     <template v-if="asking">
       <p :id="`warning-${id}`">
         {{ running ? `Cancel the import of "${name}"?` : `Remove "${name}"?` }}
-        The book and its draft are deleted.
-        <template v-if="finished">
-          All review work on this draft is lost.
-        </template>
+        The book and its draft are deleted<template v-if="finished">
+          , with all review work
+        </template>.
+        This cannot be undone.
+      </p>
+      <p class="hint">
         A rulebook saved from it is deleted too, which is refused while a campaign plays with that game.
       </p>
       <label
@@ -92,7 +94,7 @@ async function remove() {
           :disabled="busy || !confirmed"
           @click="remove"
         >
-          <AppIcon name="no" />{{ running ? "Yes, cancel it" : "Yes, remove it" }}
+          <AppIcon name="no" />{{ running ? "Cancel import" : "Remove import" }}
         </button>
         <button
           type="button"
@@ -111,12 +113,12 @@ async function remove() {
     >
       <button
         type="button"
-        class="link"
+        class="link harm"
         data-safe
         :aria-label="`${running ? 'Cancel' : 'Remove'} import of ${name}`"
         @click="ask(true)"
       >
-        {{ running ? "Cancel import" : "Remove import" }}
+        <AppIcon name="no" />{{ running ? "Cancel import" : "Remove import" }}
       </button>
     </div>
   </div>

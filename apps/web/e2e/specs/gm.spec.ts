@@ -192,12 +192,12 @@ test("a replaced adventure's scene is not taken for the old one", async ({ brows
   const scene = (title: string) => ({ title, page: 1, text: "Text.", npcs: [], tests: [], facts: [] });
   await gm.context.request.post(`/api/e2e/adventure?room=${roomCode}`, { data: { scenes: [scene("Toll House")] } });
   await gm.page.goto("/adventure/0");
-  await gm.page.getByRole("button", { name: "Open this scene" }).click();
+  await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.getByText("Already set up and running.")).toBeVisible();
   // The harness only inserts, so the replacement is served to the page.
   await gm.page.route("**/api/table/adventure", (route) => route.fulfill({ json: { scenes: [scene("Ferry")] } }));
   await gm.page.reload();
-  await expect(gm.page.getByRole("button", { name: "Open this scene" })).toBeVisible({ timeout: 3000 });
+  await expect(gm.page.getByRole("button", { name: "Use this scene" })).toBeVisible({ timeout: 3000 });
 });
 
 // Last: it frees the character the other tests use.

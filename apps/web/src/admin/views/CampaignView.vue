@@ -196,7 +196,7 @@ async function remove() {
       </button>
     </ProblemNote>
     <p v-if="!campaign && !missing && !problem">
-      Reading the campaign.
+      Loading.
     </p>
     <div
       v-if="campaign"
@@ -223,7 +223,7 @@ async function remove() {
                 :disabled="busy"
                 @click="update"
               >
-                Yes, take it
+                Yes, update
               </button>
               <button
                 type="button"
@@ -244,7 +244,7 @@ async function remove() {
             :disabled="busy"
             @click="askUpdate(true)"
           >
-            Take the new version
+            Update to the new version
           </button>
         </template>
         <p v-else>
@@ -328,7 +328,7 @@ async function remove() {
           >
             <span class="player">
               <b>{{ seat.player }}</b>
-              <span v-if="characterName(seat.character)">{{ characterName(seat.character) }}</span>
+              <span v-if="characterName(seat.character)">plays {{ characterName(seat.character) }}</span>
               <span class="tag"><AppIcon
                 :name="seat.pin ? 'lock' : 'dot'"
                 :size="16"
@@ -349,7 +349,7 @@ async function remove() {
                     :disabled="busy"
                     @click="reset(seat.character, seat.player)"
                   >
-                    Yes, reset it
+                    Reset PIN
                   </button>
                   <button
                     type="button"
@@ -398,7 +398,7 @@ async function remove() {
               class="part erase"
             >
               <p id="erase-warning">
-                {{ character.name }} is removed with the sheet and what the record of play says about it.
+                {{ character.name }} is deleted with the sheet and what the record of play says about it.
                 <template v-if="playerOf(character.id)">
                   {{ playerOf(character.id) }} loses the seat and the notes only they could read.
                 </template>
@@ -437,11 +437,11 @@ async function remove() {
             <button
               v-else
               type="button"
-              class="btn destructive"
+              class="link harm"
               :data-erase="character.id"
               @click="askErase(character.id)"
             >
-              Delete<span class="sr">{{ ` ${character.name}` }}</span>
+              <AppIcon name="no" />Delete<span class="sr">{{ ` ${character.name}` }}</span>
             </button>
           </li>
         </ul>
@@ -506,12 +506,17 @@ async function remove() {
         >
           Invite someone to start their own campaign
         </RouterLink>
+      </section>
+
+      <section class="part danger">
+        <h2>Delete</h2>
         <div
           v-if="deleting"
           class="part"
         >
           <p id="delete-warning">
-            "{{ campaign.name }}" is removed with all its characters, sessions and notes. The rulebook stays.
+            "{{ campaign.name }}" is deleted with all its characters, sessions and notes. The rulebook stays.
+            This cannot be undone.
           </p>
           <label class="field">
             Type {{ campaign.name }} to confirm
@@ -574,6 +579,18 @@ async function remove() {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
+}
+.campaign-sections > .part {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+.campaign-sections > .danger {
+  border-top-color: var(--harm);
+}
+@media (min-width: 60em) {
+  .campaign-sections > .danger {
+    grid-column: 1 / -1;
+  }
 }
 /* In em, so that enlarged text falls back to one column. */
 @media (min-width: 60em) {

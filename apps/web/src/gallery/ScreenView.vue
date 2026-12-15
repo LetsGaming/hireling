@@ -60,7 +60,7 @@ function act(action: string) {
           type="button"
           class="btn primary"
         >
-          Declare test
+          Declare a test
         </button>
       </ScreenDock>
     </template>

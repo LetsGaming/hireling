@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
+import ScreenDock from "../../components/ScreenDock.vue";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import { reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
@@ -78,7 +79,7 @@ async function join() {
       v-if="seat"
       class="seated"
     >
-      <p>This phone already holds a seat. Joining another table gives it up.</p>
+      <p>This phone already plays a character at another table. Joining another table gives it up.</p>
       <RouterLink
         class="btn line"
         to="/play"
@@ -87,6 +88,7 @@ async function join() {
       </RouterLink>
     </div>
     <form
+      id="join-form"
       ref="form"
       class="form join"
       novalidate
@@ -135,13 +137,6 @@ async function join() {
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
       </ProblemNote>
-      <button
-        type="submit"
-        class="btn primary"
-        :disabled="busy"
-      >
-        Join
-      </button>
       <p class="sub">
         Have an invite code instead? It starts a new campaign.
       </p>
@@ -152,6 +147,19 @@ async function join() {
         Start a campaign
       </RouterLink>
     </form>
+
+    <template #dock>
+      <ScreenDock>
+        <button
+          type="submit"
+          form="join-form"
+          class="btn primary"
+          :disabled="busy"
+        >
+          Join
+        </button>
+      </ScreenDock>
+    </template>
   </AppScreen>
 </template>
 

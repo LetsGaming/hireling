@@ -114,7 +114,7 @@ async function openScene() {
         v-if="!store.online"
         class="table-notice sub"
       >
-        Changes need a connection.
+        Using a scene or declaring a test needs a connection.
       </p>
       <p
         v-if="failed"
@@ -131,7 +131,7 @@ async function openScene() {
           name="ok"
           :size="16"
         />{{ found.current ? "Already set up and running." : "Already set up." }}</span>
-        <span v-if="!found.current">Opening it switches to it and adds nothing.</span>
+        <span v-if="!found.current">Using it switches to it and adds nothing.</span>
       </p>
 
       <section
@@ -210,7 +210,7 @@ async function openScene() {
       >
         <h2>Facts</h2>
         <p class="sub">
-          Opening the scene prepares these. Nobody sees one until you reveal it on the table screen.
+          Using the scene prepares these. Nobody sees one until you reveal it on the table screen.
         </p>
         <ul class="scene-parts">
           <li
@@ -256,7 +256,7 @@ async function openScene() {
         :disabled="!store.online || sent"
         @click="openScene"
       >
-        Open this scene
+        Use this scene
       </button>
     </template>
   </TableScreen>

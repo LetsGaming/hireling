@@ -61,7 +61,7 @@ async function setPin() {
 <template>
   <TableScreen
     title="Settings"
-    :subtitle="mine ? `This phone, ${mine.name}` : 'This device'"
+    :subtitle="mine ? `This phone, ${mine.name}` : 'This phone'"
     :anchor-bottom="false"
   >
     <template #back>
@@ -121,8 +121,11 @@ async function setPin() {
       </select>
     </label>
 
+    <h2 class="gap">
+      PIN
+    </h2>
     <form
-      class="form gap"
+      class="form"
       novalidate
       @submit.prevent="setPin"
     >
@@ -172,7 +175,7 @@ async function setPin() {
     </form>
 
     <RouterLink
-      class="btn line gap"
+      class="btn destructive leave"
       to="/leave"
     >
       Leave
@@ -197,5 +200,8 @@ async function setPin() {
 }
 .gap {
   margin-top: var(--space-4);
+}
+.leave {
+  margin-block: var(--space-8) var(--space-4);
 }
 </style>

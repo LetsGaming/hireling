@@ -128,7 +128,7 @@ describe("the sheet", () => {
     await arrive(playerView());
     await offline();
     expect(button(app, "Resolve dice: one more").element.disabled).toBe(true);
-    expect(button(app, /^Add a condition/).element.disabled).toBe(true);
+    expect(button(app, /^Adding a condition/).element.disabled).toBe(true);
     expect(button(app, "Hurt: Vigour by one").element.disabled).toBe(false);
     await button(app, "Hurt: Vigour by one").trigger("click");
     expect(app.get(".dock").text()).toContain("Offline. 1 change waiting.");
@@ -519,7 +519,7 @@ describe("the damage log", () => {
     const { app } = await open("/party");
     await arrive(withNpc());
     await offline();
-    expect(button(app, /^Log damage/).element.disabled).toBe(true);
+    expect(button(app, /^Logging damage/).element.disabled).toBe(true);
   });
 });
 
@@ -574,20 +574,20 @@ describe("skills, portraits and scenes", () => {
     expect(app.get(".scene-card").text()).not.toContain("belong to no scene");
     await router.push("/scenes");
     await flushPromises();
-    await button(app, "Run it: Ferry").trigger("click");
+    await button(app, "Use this scene: Ferry").trigger("click");
     expect(commands()[1]?.command).toEqual({ type: "scene.open", scene: "s2" });
   });
 
   test("renames a scene, and removes one only after asking", async () => {
     const { app } = await open("/scenes");
     await arrive({ ...gmView(), scenes });
-    await button(app, "Rename or remove Ferry").trigger("click");
+    await button(app, "Edit Ferry").trigger("click");
     await app.get("input[name=scene-name]").setValue("Ferry landing");
     await app.get(".scene-rename").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "scene.rename", scene: "s2", name: "Ferry landing" });
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await arrive({ ...gmView(), scenes });
-    await button(app, "Rename or remove Ferry").trigger("click");
+    await button(app, "Edit Ferry").trigger("click");
     await button(app, "Remove scene").trigger("click");
     expect(app.text()).toContain("The enemies in it are removed too.");
     expect(commands()).toHaveLength(1);
@@ -602,7 +602,7 @@ describe("skills, portraits and scenes", () => {
     await arrive({ ...playerView(), hasGm: false, scenes });
     await router.push("/scenes");
     await flushPromises();
-    await button(app, "Run it: Ferry").trigger("click");
+    await button(app, "Use this scene: Ferry").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "scene.open", scene: "s2" });
   });
 });
@@ -872,7 +872,7 @@ describe("declaring a test", () => {
   test("takes two taps for the own character, then offers the result", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
-    await button(app, "Declare test").trigger("click");
+    await button(app, "Declare a test").trigger("click");
     await button(app, /^Saving Throw/).trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "test.declare", who: { character: "wren" }, test: "saving-throw" });
     expect(app.find(".over").exists()).toBe(false);
@@ -887,13 +887,13 @@ describe("declaring a test", () => {
   test("declares for someone else and for the whole table, with a skill if one is used", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
-    await button(app, "Declare test").trigger("click");
+    await button(app, "Declare a test").trigger("click");
     await app.get(".over input[value=other]").setValue(true);
     await button(app, /^Saving Throw/).trigger("click");
     expect(commands()[0]?.command).toMatchObject({ who: { character: "osk" } });
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await flushPromises();
-    await button(app, "Declare test").trigger("click");
+    await button(app, "Declare a test").trigger("click");
     await app.get(".over input[value=table]").setValue(true);
     await button(app, /^Skill Test/).trigger("click");
     expect(commands()).toHaveLength(1);
@@ -911,7 +911,7 @@ describe("declaring a test", () => {
     (view.characters[0] as SessionView["characters"][number]).conditions = [{ instance: "c", condition: "shaken" }];
     const { app } = await open("/play");
     await arrive(view);
-    await button(app, "Declare test").trigger("click");
+    await button(app, "Declare a test").trigger("click");
     expect(button(app, /^Saving Throw/).text()).toContain("Shaken");
     expect(button(app, /^Skill Test/).text()).not.toContain("Shaken");
     await arrive({ ...view, tests: [declared({ test: "skill-test" })] });
@@ -923,7 +923,7 @@ describe("declaring a test", () => {
     (view.characters[0] as SessionView["characters"][number]).conditions = [{ instance: "c", condition: "shaken" }];
     const { app } = await open("/play");
     await arrive(view);
-    await button(app, "Declare test").trigger("click");
+    await button(app, "Declare a test").trigger("click");
     await button(app, /^Saving Throw/).trigger("click");
     await arrive({ ...view, tests: [declared()] });
     const text = app.get(".over").text().replace(/\s+/g, " ");
@@ -935,7 +935,7 @@ describe("declaring a test", () => {
     const { app } = await open("/play");
     await arrive(playerView());
     await offline();
-    expect(button(app, /^Declare test/).element.disabled).toBe(true);
+    expect(button(app, /^Declare a test/).element.disabled).toBe(true);
   });
 
   test("shows the GM who declared, passed and failed, and sends to chosen players", async () => {
@@ -951,7 +951,7 @@ describe("declaring a test", () => {
     });
     const rows = app.findAll(".declared").map((row) => row.get(".declared-head").text());
     expect(rows).toEqual(["Wren Aldous: Saving ThrowDeclared", "Osk Ferrow: Saving ThrowFailed", "Wren Aldous: Saving ThrowPassed"]);
-    await button(app, "Declare test").trigger("click");
+    await button(app, "Declare a test").trigger("click");
     await app.get(".over input[value=chosen]").setValue(true);
     await app.get(".over input[value=osk]").setValue(true);
     await button(app, /^Saving Throw/).trigger("click");
@@ -1335,7 +1335,7 @@ describe("looking up a rule", () => {
     const { app } = await open("/rules");
     await arrive(playerView());
     await offline();
-    expect(app.text()).toContain("The rules need a connection.");
+    expect(app.text()).toContain("Searching the rules needs a connection.");
   });
 
   test("lets the GM turn a rule off and add a missing one", async () => {
@@ -2051,8 +2051,8 @@ describe("an adventure", () => {
     replies[OPEN] = { status: 204 };
     const { app } = await open("/adventure/0");
     await arrive(atTable());
-    await button(app, "Open this scene").trigger("click");
-    expect(button(app, "Open this scene").attributes("disabled")).toBeDefined();
+    await button(app, "Use this scene").trigger("click");
+    expect(button(app, "Use this scene").attributes("disabled")).toBeDefined();
     await flushPromises();
     expect(calls.filter((c) => c.path.endsWith("/scenes/0/open"))).toHaveLength(1);
     expect(commands()).toEqual([]);
@@ -2063,7 +2063,7 @@ describe("an adventure", () => {
     const { app } = await open("/adventure/0");
     await arrive({ ...atTable(), scenes: [{ id: "s1", name: "Renamed", source: "adventure:0", current: false }] });
     expect(app.text()).toContain("Already set up.");
-    await button(app, "Open this scene").trigger("click");
+    await button(app, "Use this scene").trigger("click");
     await flushPromises();
     expect(app.text()).toContain("was already set up. Switched to it.");
   });
@@ -2072,10 +2072,10 @@ describe("an adventure", () => {
     replies[OPEN] = { status: 500, body: { error: "Broken." } };
     const { app } = await open("/adventure/0");
     await arrive(atTable());
-    await button(app, "Open this scene").trigger("click");
+    await button(app, "Use this scene").trigger("click");
     await flushPromises();
     expect(app.find("[role=alert]").exists()).toBe(true);
-    expect(button(app, "Open this scene").attributes("disabled")).toBeUndefined();
+    expect(button(app, "Use this scene").attributes("disabled")).toBeUndefined();
   });
 
   test("declares a test of the scene for the whole table in one tap", async () => {
@@ -2096,8 +2096,8 @@ describe("an adventure", () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());
     await offline();
-    expect(app.text()).toContain("Changes need a connection.");
-    expect(button(app, "Open this scene").attributes("disabled")).toBeDefined();
+    expect(app.text()).toContain("Using a scene or declaring a test needs a connection.");
+    expect(button(app, "Use this scene").attributes("disabled")).toBeDefined();
   });
 });
 

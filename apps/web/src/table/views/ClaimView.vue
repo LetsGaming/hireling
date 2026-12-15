@@ -123,7 +123,7 @@ function cost(what: Omit<Claim, "playerName">): string {
   if ((!held && !gmSeat) || (held && what.character === held.id) || (gmSeat && what.gm)) return "";
   const lost = unsent();
   return [
-    held ? `This phone holds ${held.name} and gives that seat up.` : "This phone holds the GM seat and gives it up.",
+    held ? `This phone holds ${held.name} and gives that character up.` : "This phone holds the GM seat and gives it up.",
     lost ? `${lost} unsent ${lost === 1 ? "change is" : "changes are"} lost.` : "",
     what.gm && !lobby.value?.hasGm ? "As GM it shows the enemies, the GM's rules and the adventure." : "",
   ]
@@ -259,7 +259,7 @@ const subtitle = computed(() => {
         v-if="!lobby && !problem"
         role="status"
       >
-        Reading the table.
+        Loading the table.
       </p>
 
       <template v-else-if="lobby && step === 'list'">
@@ -297,7 +297,8 @@ const subtitle = computed(() => {
                 v-model="pin"
                 class="claim-pin"
                 label="PIN, if you want one"
-                hint="6 characters or more. Without one, whoever takes this character later reads your private notes."
+                hint="6 characters or more."
+                why="Without a PIN, whoever takes this character later reads your private notes."
                 autocomplete="new-password"
                 :problem="problemOf('pin')"
               />
@@ -397,6 +398,7 @@ const subtitle = computed(() => {
 
       <form
         v-else-if="lobby && step === 'new'"
+        id="new-form"
         class="form"
         novalidate
         @submit.prevent="create"
@@ -434,17 +436,11 @@ const subtitle = computed(() => {
         <PinField
           v-model="pin"
           label="PIN, if you want one"
-          hint="6 characters or more. Without one, whoever takes this character later reads your private notes."
+          hint="6 characters or more."
+          why="Without a PIN, whoever takes this character later reads your private notes."
           autocomplete="new-password"
           :problem="problemOf('pin')"
         />
-        <button
-          type="submit"
-          class="btn primary"
-          :disabled="busy"
-        >
-          Create character
-        </button>
       </form>
 
       <form
@@ -503,21 +499,30 @@ const subtitle = computed(() => {
         :disabled="busy"
         @click="claim(switching.claim, true)"
       >
-        Switch seats
+        Take this character here
       </button>
       <button
         type="button"
         class="btn line"
         @click="switching = null"
       >
-        Keep my seat
+        Keep my character
       </button>
     </ProblemNote>
 
     <template #dock>
-      <ScreenDock v-if="lobby && step !== 'new'">
+      <ScreenDock v-if="lobby">
         <button
-          v-if="step === 'list' && picked"
+          v-if="step === 'new'"
+          type="submit"
+          form="new-form"
+          class="btn primary"
+          :disabled="busy"
+        >
+          Create character
+        </button>
+        <button
+          v-else-if="step === 'list' && picked"
           type="button"
           class="btn primary"
           :disabled="busy"

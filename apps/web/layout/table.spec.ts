@@ -215,7 +215,7 @@ for (const size of SIZES) {
   test(`pools stay where they are when a reminder arrives, ${size.name}`, async ({ page }) => {
     const table = await mockTableApi(page);
     await open(page, "/play", size);
-    await expect(page.getByRole("button", { name: "Declare test" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Declare a test" })).toBeVisible();
     const hurt = page.getByRole("button", { name: /Hurt.*Vigour/ });
     await hurt.scrollIntoViewIfNeeded();
     const before = await hurt.boundingBox();
@@ -258,7 +258,7 @@ for (const size of SIZES) {
       test.beforeEach(async ({ page }) => {
         const table = await mockTableApi(page);
         await open(page, "/play", size);
-        await expect(page.getByRole("button", { name: "Declare test" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Declare a test" })).toBeVisible();
         table.push((view) => {
           view.reminders.push({ ...REMINDER }, { ...REMINDER, id: "r2", quiet: true });
           view.tests.push({ id: "t9", character: "wren", test: "saving-throw", mine: true });

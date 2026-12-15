@@ -110,7 +110,7 @@ onUnmounted(cancel);
   <section class="part adventure">
     <h2>Adventure</h2>
     <p>
-      Only counts are shown here, never a name or a line of the text, so you can upload it even if you play in it.
+      Only counts are shown here, never a name or a line of the text.
     </p>
     <p class="adventure-warning">
       <AppIcon name="warn" />
@@ -137,7 +137,7 @@ onUnmounted(cancel);
       </button>
     </ProblemNote>
     <p v-if="counts === undefined && !problem">
-      Reading the adventure.
+      Loading.
     </p>
     <dl
       v-if="counts"
@@ -253,7 +253,7 @@ onUnmounted(cancel);
             :disabled="deleting"
             @click="remove"
           >
-            <AppIcon name="no" />Yes, delete it
+            <AppIcon name="no" />Delete adventure
           </button>
           <button
             type="button"

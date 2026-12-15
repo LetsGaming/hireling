@@ -19,7 +19,7 @@ const items = computed(() =>
     return {
       id: String(index),
       label: sceneName(scene),
-      hint: found ? (found.current ? "Running" : "Set up") : `Page ${scene.page}`,
+      hint: `${found ? (found.current ? "Running" : "Set up") : "Not set up"}, page ${scene.page}`,
       ...(found ? { icon: "ok" as const } : {}),
       href: `/adventure/${index}`,
     };

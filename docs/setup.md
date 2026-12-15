@@ -117,7 +117,7 @@ The script refuses an instance that holds data. `--force` replaces the whole dat
    From source: `git pull`, then `docker compose up -d --build`.
 3. Read `docker compose logs api`.
 
-The database is migrated when `api` starts. A line that begins with `Incompatible definition` names a stored system that this release no longer accepts. Nothing is changed or deleted. Import or install that system again, then select **Take the new version** on the campaign's admin page.
+The database is migrated when `api` starts. A line that begins with `Incompatible definition` names a stored system that this release no longer accepts. Nothing is changed or deleted. Import or install that system again, then select **Update to the new version** on the campaign's admin page.
 
 To go back to an older release, restore the backup that you made with it. An older release refuses a newer database.
 

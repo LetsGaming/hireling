@@ -220,7 +220,7 @@ function remove(note: Note) {
         <button
           v-else
           type="button"
-          class="btn destructive"
+          class="link note-remove"
           @click="ask(row.signed.note.id)"
         >
           Remove note
@@ -256,6 +256,10 @@ function remove(note: Note) {
 }
 .entries .details > :not(summary) {
   margin-bottom: var(--space-2);
+}
+.entries .details > .note-remove {
+  margin-top: var(--space-6);
+  color: var(--harm);
 }
 .confirm {
   display: flex;

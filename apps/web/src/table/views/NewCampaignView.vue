@@ -6,6 +6,7 @@ import { adminApi } from "../../admin/api";
 import AppIcon from "../../components/AppIcon.vue";
 import LicenceNotice from "../../components/LicenceNotice.vue";
 import AppScreen from "../../components/AppScreen.vue";
+import ScreenDock from "../../components/ScreenDock.vue";
 import JoinCode from "../JoinCode.vue";
 import JoinSteps from "../JoinSteps.vue";
 import { reasonOf, tableApi, words } from "../api";
@@ -125,11 +126,13 @@ async function create() {
         v-if="roomCode"
         class="created"
       >
-        <h2 tabindex="-1">
-          The campaign is ready
+        <h2
+          class="created-title"
+          tabindex="-1"
+        >
+          Campaign ready
         </h2>
-        <h3>Next: your character</h3>
-        <p>Build one step by step. A GM is optional.</p>
+        <h3>Your character</h3>
         <button
           v-for="(seat, at) in seats"
           :key="seat.to"
@@ -140,8 +143,8 @@ async function create() {
         >
           {{ seat.label }}
         </button>
-        <h3>Later: bring others in</h3>
-        <p>They join with this room code. It is also on the Party and GM screens.</p>
+        <h3>Invite players</h3>
+        <p>They join with this room code.</p>
         <JoinCode :code="roomCode" />
         <JoinSteps />
         <RouterLink
@@ -166,7 +169,7 @@ async function create() {
         v-else-if="!systems"
         role="status"
       >
-        Reading the rulebooks.
+        Loading the rulebooks.
       </p>
       <div
         v-else-if="!systems.length"
@@ -182,6 +185,7 @@ async function create() {
       </div>
       <form
         v-else
+        id="campaign-form"
         ref="form"
         class="form"
         novalidate
@@ -264,21 +268,29 @@ async function create() {
           </label>
         </fieldset>
         <p class="sub">
-          A GM is optional. Alone or without one you get the sheet, the rules and the journal. A GM adds scenes,
-          enemies and hidden notes, and can join later.
+          A GM is optional. A GM adds scenes, enemies and hidden notes, and can join later.
         </p>
         <ProblemNote v-if="problem">
           <p>{{ problem }}</p>
         </ProblemNote>
+      </form>
+    </div>
+
+    <template
+      v-if="!roomCode && systems?.length"
+      #dock
+    >
+      <ScreenDock>
         <button
           type="submit"
+          form="campaign-form"
           class="btn primary"
           :disabled="busy"
         >
           Start the campaign
         </button>
-      </form>
-    </div>
+      </ScreenDock>
+    </template>
   </AppScreen>
 </template>
 
@@ -286,6 +298,9 @@ async function create() {
 .create {
   padding-block: var(--space-4);
   overflow-wrap: anywhere;
+}
+.created-title {
+  font: var(--text-title);
 }
 .created {
   display: flex;

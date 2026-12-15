@@ -62,7 +62,7 @@ function share(section: string, label: string, audience: ShareAudience) {
         <AudiencePicker
           :model-value="section.audience"
           :people="others"
-          :legend="`${section.label}: ${audienceName(section.audience, others)}`"
+          :legend="section.label"
           :disabled="!store.online"
           @update:model-value="(audience) => share(section.id, section.label, audience)"
         />
@@ -72,6 +72,9 @@ function share(section: string, label: string, audience: ShareAudience) {
 </template>
 
 <style>
+.shares legend {
+  font: var(--text-heading);
+}
 .shares > li {
   padding: var(--space-4) 0;
   border-bottom: 1px solid var(--rule);

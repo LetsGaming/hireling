@@ -130,7 +130,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/rules",
     scenario: { offline: true },
     act: async (page) => {
-      await expect(page.getByText(/The rules need a connection/)).toBeVisible();
+      await expect(page.getByText(/Searching the rules needs a connection/)).toBeVisible();
     },
   },
   "sheet with the menu": {
@@ -148,7 +148,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: gm,
     act: async (page) => {
       await synced(page);
-      await click(page, "Open this scene");
+      await click(page, "Use this scene");
       await expect(page.getByText(/set up$/)).toBeVisible();
     },
   },
@@ -181,11 +181,11 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByText("Offline. No reminders.", { exact: true })).toBeVisible();
     },
   },
-  "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare test") },
+  "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare a test") },
   "sheet choosing a skill": {
     url: "/play",
     act: async (page) => {
-      await click(page, "Declare test");
+      await click(page, "Declare a test");
       await click(page, /^Skill Test/);
     },
   },
@@ -222,7 +222,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/gm",
     scenario: gm,
     act: async (page) => {
-      await click(page, "Declare test");
+      await click(page, "Declare a test");
       await page.getByRole("radio", { name: "Chosen players" }).check();
     },
   },
@@ -270,7 +270,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/scenes",
     scenario: gm,
     act: async (page) => {
-      await click(page, /^Rename or remove Ferry/);
+      await click(page, /^Edit Ferry/);
       await click(page, "Remove scene");
     },
   },

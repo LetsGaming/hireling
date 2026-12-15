@@ -95,7 +95,7 @@ const canLog = computed(() => store.definition?.pools.some((p) => p.scope === "e
 
 const subtitle = computed(() => {
   const all = store.lobby?.characters ?? [];
-  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} are on a phone now.` : undefined;
+  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} on phones` : undefined;
 });
 </script>
 
@@ -133,18 +133,17 @@ const subtitle = computed(() => {
         {{ store.view?.hasGm ? "Damage you dealt" : "Damage the party dealt" }}
       </h2>
       <p
-        v-if="inScene"
+        v-if="inScene || !tally.length"
         class="sub"
       >
-        In the scene: {{ inScene }}.
+        <template v-if="inScene">
+          In the scene: {{ inScene }}.
+        </template>
+        <template v-if="!tally.length">
+          Nothing logged yet.
+        </template>
       </p>
-      <p
-        v-if="!tally.length"
-        class="sub"
-      >
-        Nothing logged yet.
-      </p>
-      <ul v-else>
+      <ul v-if="tally.length">
         <li
           v-for="entry in tally"
           :key="entry.against"
@@ -259,7 +258,7 @@ const subtitle = computed(() => {
           :disabled="!store.online"
           @click="logging = true"
         >
-          {{ store.online ? "Log damage" : "Log damage: needs a connection" }}
+          {{ store.online ? "Log damage" : "Logging damage needs a connection." }}
         </button>
         <button
           type="button"

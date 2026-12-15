@@ -84,7 +84,7 @@ function remove(scene: { id: string; name: string }) {
       v-if="!may"
       class="table-notice"
     >
-      Scenes are the GM's.
+      Only the GM manages scenes.
     </p>
     <template v-else>
       <p class="table-notice">
@@ -126,10 +126,10 @@ function remove(scene: { id: string; name: string }) {
               type="button"
               class="btn line"
               :disabled="!store.online"
-              :aria-label="`Run it: ${scene.name}`"
+              :aria-label="`Use this scene: ${scene.name}`"
               @click="open(scene)"
             >
-              Run it
+              Use this scene
             </button>
             <button
               type="button"
@@ -137,7 +137,7 @@ function remove(scene: { id: string; name: string }) {
               :aria-expanded="changing === scene.id"
               @click="change(scene)"
             >
-              Rename or remove<span class="sr">{{ ` ${scene.name}` }}</span>
+              Edit<span class="sr">{{ ` ${scene.name}` }}</span>
             </button>
           </div>
           <div

@@ -30,7 +30,7 @@ const resume = computed(() => {
   if (cached.value) return { to: "/play", label: "Open your sheet", hint: "The copy kept on this phone" };
   if (!table) return null;
   const campaign = table.campaign.name;
-  if (!table.mine) return { to: "/claim", label: "Continue: choose your seat", hint: campaign };
+  if (!table.mine) return { to: "/claim", label: "Continue: choose your character", hint: campaign };
   const character = table.characters.find((item) => item.mine);
   return character
     ? { to: "/play", label: "Continue", hint: `${character.name} in ${campaign}` }
@@ -41,7 +41,7 @@ const resume = computed(() => {
 <template>
   <AppScreen
     title="Hireling"
-    :subtitle="empty ? 'Nothing is set up yet' : 'Your table companion'"
+    :subtitle="empty ? 'Nothing is set up yet' : undefined"
   >
     <div class="start">
       <p

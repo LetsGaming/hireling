@@ -156,6 +156,17 @@ html:has(.screen-head.sticky) {
   min-width: 0;
   overflow-wrap: break-word;
 }
+/* Enlarged text: the title gets its own row under Back, so no word is split. */
+@media (max-width: 17em) {
+  .screen-titles {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 64em) {
+  .screen-titles h1 {
+    font-size: 2.5rem;
+  }
+}
 .screen-sub {
   display: flex;
   flex-wrap: wrap;

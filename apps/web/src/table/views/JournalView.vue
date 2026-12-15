@@ -198,7 +198,7 @@ function leave(event: FocusEvent) {
           v-if="unguarded && audience !== 'party'"
           class="sub"
         >
-          No PIN is set, so whoever takes this seat later reads your notes.
+          No PIN is set, so whoever takes {{ store.view?.me.kind === "gm" ? "this seat" : "this character" }} later reads your notes.
         </p>
         <div class="add-note">
           <label class="field">
@@ -258,7 +258,7 @@ html:has(.compose) {
   scroll-padding-bottom: 22rem;
 }
 /* The composer is tall: on a short screen or with enlarged text it goes back into the page. */
-@media (max-height: 37em) {
+@media (max-height: 45em) {
   .screen-foot:has(.compose) {
     position: static;
   }

@@ -73,7 +73,7 @@ const log = (...parts: unknown[]) => (lastEvent.value = parts.join(" "));
         type="button"
         class="btn primary"
       >
-        Declare test
+        Declare a test
       </button>
     </ScreenDock>
     <ScreenDock>

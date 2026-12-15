@@ -131,7 +131,6 @@ onUnmounted(cancel);
     <h2>Setting books and rule variants</h2>
     <p>
       A setting book adds entries that only the GM can open. A rule variant changes the wording of rules for everybody.
-      Only counts are shown here, never a name or a line of the text.
     </p>
     <p
       class="documents-notice"
@@ -154,7 +153,7 @@ onUnmounted(cancel);
       </button>
     </ProblemNote>
     <p v-if="documents === undefined && !problem">
-      Reading the documents.
+      Loading.
     </p>
     <ul
       v-if="documents?.length"
@@ -179,7 +178,7 @@ onUnmounted(cancel);
             :disabled="deleting"
             @click="remove(item)"
           >
-            <AppIcon name="no" />Yes, delete it
+            <AppIcon name="no" />Delete document
           </button>
           <button
             type="button"
@@ -204,11 +203,11 @@ onUnmounted(cancel);
           </button>
           <button
             type="button"
-            class="btn destructive"
+            class="link harm"
             :data-document="`delete-${item.id}`"
             @click="ask({ what: 'delete', document: item })"
           >
-            Delete<span class="sr">{{ ` ${item.name}` }}</span>
+            <AppIcon name="no" />Delete<span class="sr">{{ ` ${item.name}` }}</span>
           </button>
         </div>
       </li>

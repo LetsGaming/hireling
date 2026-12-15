@@ -163,7 +163,7 @@ const party = computed(() =>
           :disabled="!store.online"
           @click="declaring = true"
         >
-          {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
+          Declare a test
         </button>
       </div>
     </template>
@@ -241,6 +241,12 @@ const party = computed(() =>
   overflow: hidden;
   min-width: 0;
 }
+@media (width < 20em) {
+  .title-name {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+}
 .sheet-strip {
   display: flex;
   align-items: stretch;
@@ -274,11 +280,8 @@ const party = computed(() =>
   justify-content: center;
   padding: 0 6px;
 }
-.sheet-strip .add-why {
-  max-width: 4.75rem;
-}
 .sheet-strip .chip.add:disabled {
-  padding: 0 4px;
+  padding: 0 12px;
 }
 .known-slot {
   flex: 0 0 4.75rem;
@@ -291,7 +294,7 @@ const party = computed(() =>
   font-weight: 700;
   line-height: 1.15;
   background: var(--paper-raised);
-  border: 2px solid var(--party);
+  border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
   overflow: hidden;
 }
@@ -339,7 +342,6 @@ const party = computed(() =>
   .known-slot {
     grid-area: 2 / 2;
   }
-  .sheet-strip .add-why,
   .known {
     font-size: 0.75rem;
   }

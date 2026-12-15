@@ -280,7 +280,7 @@ async function remove(asset: Asset) {
     </ul>
 
     <h2 class="saved-head">
-      Note a new name
+      Add a name
     </h2>
     <blockquote
       v-if="source"

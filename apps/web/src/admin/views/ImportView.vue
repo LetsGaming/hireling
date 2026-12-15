@@ -83,7 +83,6 @@ onUnmounted(cancel);
 <template>
   <AdminScreen
     title="Add a rulebook"
-    subtitle="The book stays on this server."
     sign-out
   >
     <ProblemNote v-if="!profiles && problem">
@@ -100,7 +99,7 @@ onUnmounted(cancel);
       v-else-if="!profiles"
       role="status"
     >
-      Reading the profiles.
+      Loading.
     </p>
     <p v-else-if="!profiles.length">
       The importer has no book profile. Add one below.
@@ -139,7 +138,7 @@ onUnmounted(cancel);
           v-if="file"
           class="chosen"
         >{{ file.name }}, {{ size(file.size) }}</span>
-        <span class="hint">A PDF of at most 150 MB.</span>
+        <span class="hint">A PDF of at most 150 MB. The book stays on this server.</span>
       </label>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
@@ -177,15 +176,15 @@ onUnmounted(cancel);
         Upload and read
       </button>
     </form>
+    <EarlierImports
+      v-if="!sending"
+      :profiles="profiles ?? []"
+    />
     <BookProfiles
       v-if="profiles && !sending"
       :profiles="profiles"
       @added="loadProfiles"
       @removed="loadProfiles()"
-    />
-    <EarlierImports
-      v-if="!sending"
-      :profiles="profiles ?? []"
     />
   </AdminScreen>
 </template>

@@ -92,6 +92,7 @@ const open = ref(false);
         >{{ intro }}</span>
       </span>
       <span
+        v-if="!checked"
         :id="stateId"
         class="tag tone-plain"
       ><AppIcon
@@ -100,6 +101,7 @@ const open = ref(false);
       />{{ state }}</span>
       <span
         v-if="checked"
+        :id="stateId"
         class="tag tone-ink"
       ><AppIcon
         name="ok"
@@ -147,7 +149,7 @@ label.card {
   border-style: dashed;
 }
 .card.checked {
-  border-color: var(--ink);
+  border-color: var(--lantern);
   border-width: 3px;
 }
 .card:has(input:focus-visible) {

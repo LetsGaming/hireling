@@ -116,7 +116,7 @@ async function remove(profile: Profile) {
           v-if="asking === profile.id"
           class="actions"
         >
-          <span>Delete this profile? Books already read stay.</span>
+          <span>Delete this profile? Books already read stay. This cannot be undone.</span>
           <button
             type="button"
             class="btn destructive"
@@ -124,7 +124,7 @@ async function remove(profile: Profile) {
             data-confirm-delete
             @click="remove(profile)"
           >
-            <AppIcon name="no" />Yes, delete it
+            <AppIcon name="no" />Delete profile
           </button>
           <button
             type="button"
@@ -137,11 +137,11 @@ async function remove(profile: Profile) {
         <button
           v-else
           type="button"
-          class="btn destructive"
+          class="link harm"
           :data-delete="profile.id"
           @click="ask(profile.id)"
         >
-          Delete<span class="sr">{{ ` ${profile.name}` }}</span>
+          <AppIcon name="no" />Delete<span class="sr">{{ ` ${profile.name}` }}</span>
         </button>
       </li>
     </ul>

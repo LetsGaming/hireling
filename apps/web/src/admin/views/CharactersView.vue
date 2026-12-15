@@ -119,7 +119,7 @@ async function commit() {
 <template>
   <AdminScreen
     title="Import character sheets"
-    subtitle="Only names are shown here. What is on a sheet stays with its player."
+    subtitle="From filled-in sheets"
     sign-out
   >
     <ProblemNote v-if="problem">
@@ -145,7 +145,7 @@ async function commit() {
       v-if="!campaigns && !problem"
       role="status"
     >
-      Reading the campaigns.
+      Loading.
     </p>
     <div
       v-else-if="campaigns && !campaigns.length"
@@ -202,7 +202,7 @@ async function commit() {
           accept="application/pdf,.pdf"
           @change="choose"
         >
-        <span class="hint">A PDF of at most 50 MB. It is deleted once it has been read.</span>
+        <span class="hint">A PDF of at most 50 MB. It is deleted once it has been read. Only names are shown here.</span>
       </label>
       <p
         v-if="busy"
@@ -238,15 +238,6 @@ async function commit() {
         class="sheet"
       >
         <legend>{{ character.name }}</legend>
-        <label class="check">
-          <input
-            v-model="skipped"
-            type="checkbox"
-            class="tick"
-            :name="`skip-${character.index}`"
-            :value="character.index"
-          >Skip this character
-        </label>
         <p v-if="character.exists">
           A character of this name is in the campaign already.
         </p>
@@ -291,6 +282,15 @@ async function commit() {
             </select>
           </component>
         </template>
+        <label class="check">
+          <input
+            v-model="skipped"
+            type="checkbox"
+            class="tick"
+            :name="`skip-${character.index}`"
+            :value="character.index"
+          >Skip this character
+        </label>
       </fieldset>
       <p class="sub">
         They join {{ campaigns?.find((item) => item.id === campaign)?.name }}.

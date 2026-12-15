@@ -123,7 +123,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
       v-if="offline"
       class="table-notice"
     >
-      <p>The rules need a connection. They come back when this phone is online.{{ recent.length ? " These were read earlier:" : "" }}</p>
+      <p>Searching the rules needs a connection.{{ recent.length ? " These were read earlier:" : "" }}</p>
       <RuleRows
         v-if="recent.length"
         :items="recent"
@@ -244,7 +244,10 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
       </section>
     </template>
 
-    <LicenceNotice :text="store.definition?.system.attribution" />
+    <LicenceNotice
+      compact
+      :text="store.definition?.system.attribution"
+    />
 
     <template
       v-if="may && !missing && !offline"
@@ -284,6 +287,8 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
 .hits .hit a {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  text-align: left;
   min-height: 3rem;
   color: inherit;
   text-decoration: none;

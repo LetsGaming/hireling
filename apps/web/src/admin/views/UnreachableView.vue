@@ -34,7 +34,7 @@ onMounted(retry);
 
 <template>
   <AdminScreen
-    title="Instance admin"
+    title="Admin"
     :back="null"
   >
     <ProblemNote>

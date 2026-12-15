@@ -66,7 +66,7 @@ async function finish() {
 
 const subtitle = computed(() =>
   character.value
-    ? `${character.value.name}. Step ${at.value + 1} of ${steps.length}. Saved as you go.`
+    ? `${character.value.name}. Saved as you go.`
     : undefined,
 );
 </script>
@@ -183,15 +183,12 @@ const subtitle = computed(() =>
 
 <style>
 .build-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  /* Six targets of full size fit a narrow phone only into part of the page margin. */
-  margin-inline: calc(-1 * var(--space-2));
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: var(--space-1);
   padding-top: var(--space-3);
 }
 .build-steps button {
-  flex: 1 1 auto;
   min-width: var(--touch-min);
   min-height: 3rem;
   padding: 0 var(--space-2);
@@ -201,11 +198,9 @@ const subtitle = computed(() =>
   font-weight: 700;
 }
 .build-steps button[aria-current="step"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  border-color: var(--rule-strong);
+  border-top: 6px solid var(--ink);
+  color: var(--ink);
 }
 .step-fields {
   display: flex;

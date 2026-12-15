@@ -170,7 +170,7 @@ defineExpose({
           :disabled="busy"
           @click="emit('acceptUnopened')"
         >
-          Yes, accept {{ gmPending }} unopened
+          Accept {{ gmPending }} unopened
         </button>
         <button
           type="button"
@@ -254,7 +254,7 @@ defineExpose({
         </button>
       </div>
       <p v-if="entry.reason">
-        Why to check: {{ entry.reason }}
+        Reason: {{ entry.reason }}
       </p>
       <BookLink
         v-if="entry.page"
@@ -437,6 +437,10 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.detail-entry textarea {
+  field-sizing: content;
+  min-height: 3lh;
 }
 .detail-entry [aria-invalid="true"] {
   border-color: var(--ink);

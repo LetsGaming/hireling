@@ -108,6 +108,9 @@ async function leave() {
     flex-basis: 100%;
   }
 }
+.admin .link.harm {
+  color: var(--harm);
+}
 .admin {
   display: flex;
   flex-direction: column;

@@ -43,6 +43,6 @@ const store = useSession();
     class="table-notice sub"
     role="status"
   >
-    Reading the adventure.
+    Loading the adventure.
   </p>
 </template>

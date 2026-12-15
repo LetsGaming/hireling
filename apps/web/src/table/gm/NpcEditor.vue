@@ -102,7 +102,7 @@ function remove() {
       :disabled="!store.online || saving || Boolean(saved)"
       @click="save"
     >
-      Save to use again
+      {{ saved ? "Saved to use again" : "Save to use again" }}
     </button>
     <p
       role="status"

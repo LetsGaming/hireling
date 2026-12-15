@@ -96,8 +96,8 @@ function rulebook(): Step {
   return {
     title,
     done: false,
-    text: "Upload the PDF you own. Only the books listed on the upload page are supported. It stays on this server.",
-    actions: [{ label: "Upload a rulebook", to: add }, without],
+    text: "Upload the PDF you own. Only the books listed on the upload page are supported.",
+    actions: [{ label: "Add a rulebook", to: add }, without],
   };
 }
 
@@ -162,7 +162,7 @@ const summary = (campaign: CampaignDetail) => {
 <template>
   <AdminScreen
     title="Admin"
-    subtitle="This server, not a campaign"
+    subtitle="Server settings"
     :back="null"
     sign-out
   >
@@ -180,7 +180,7 @@ const summary = (campaign: CampaignDetail) => {
       v-else-if="!loaded"
       role="status"
     >
-      Looking at where things stand.
+      Loading.
     </p>
     <template v-if="loaded">
       <section
@@ -189,7 +189,7 @@ const summary = (campaign: CampaignDetail) => {
         class="campaigns"
       >
         <h2 id="campaigns">
-          Campaigns
+          Your campaigns
         </h2>
         <label
           v-if="campaigns.length > FILTER_FROM"
@@ -239,7 +239,10 @@ const summary = (campaign: CampaignDetail) => {
           <div class="todo-body">
             <h2>{{ step.title }}</h2>
             <p>
-              <b v-if="step.done">Done.</b>
+              <span
+                v-if="step.done"
+                class="sr"
+              >Done. </span>
               <b v-else-if="index === next">Do this next.</b>
               {{ step.text }}
             </p>
@@ -315,6 +318,10 @@ const summary = (campaign: CampaignDetail) => {
 }
 .todo-body .link {
   padding: 0;
+}
+.campaigns {
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--rule-strong);
 }
 .campaigns,
 .campaigns ul {

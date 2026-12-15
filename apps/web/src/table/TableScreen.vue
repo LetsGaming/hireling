@@ -263,7 +263,7 @@ watch(
       class="table-notice sub"
       role="status"
     >
-      {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Reading the table." }}
+      {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Loading the table." }}
     </p>
     <SessionChoices
       v-else-if="covered"

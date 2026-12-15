@@ -10,7 +10,7 @@ import { deltaFor } from "../pools";
 import { useSession } from "../session";
 import { conditionName } from "../sheet";
 
-const emit = defineEmits<{ condition: [targets: Target[]] }>();
+const emit = defineEmits<{ condition: [targets: Target[]]; ticked: [count: number] }>();
 const store = useSession();
 
 const npcs = computed(() => store.view?.npcs ?? []);
@@ -21,6 +21,7 @@ const hit = ref(1);
 const picker = useTemplateRef<InstanceType<typeof AmountPicker>>("picker");
 
 const chosen = computed(() => npcs.value.filter((npc) => selected.value.includes(npc.id)));
+watch(() => chosen.value.length, (count) => emit("ticked", count), { immediate: true });
 
 /** Damage is counted on the harm pool an entity has in this system. */
 const harm = computed(() => store.definition?.pools.find((p) => p.scope === "entity" && p.role === "harm"));
@@ -427,10 +428,6 @@ onUnmounted(() => {
 }
 .npc.down .npc-name {
   color: var(--soot);
-  text-decoration: line-through;
-}
-.npc.down .boxes {
-  opacity: 0.55;
 }
 .npc-pool {
   display: flex;
