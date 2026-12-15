@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { readdir, readFile } from "node:fs/promises";
 import type { SystemDefinition } from "@hireling/shared";
 import type { FastifyError, FastifyInstance, preHandlerAsyncHookHandler } from "fastify";
@@ -48,14 +49,14 @@ export function registerSystemRoutes(
   });
 
   app.get("/api/admin/systems/bundled", admin, async () => {
-    const { rows } = await db.query<{ id: string }>("SELECT id FROM systems");
-    const installed = new Set(rows.map((row) => row.id));
-    return (await bundled()).map(({ system }) => ({
-      id: system.id,
-      name: system.name,
-      attribution: system.attribution,
-      installed: installed.has(system.id),
-    }));
+    return Promise.all(
+      (await bundled()).map(async (shipped) => {
+        const stored = await systems.load(shipped.system.id);
+        const { id, name, attribution } = shipped.system;
+        // An upgrade may ship a newer definition than the one installed.
+        return { id, name, attribution, installed: stored !== null, newer: stored !== null && !isDeepStrictEqual(stored, shipped) };
+      }),
+    );
   });
 
   app.post<{ Params: { id: string } }>("/api/admin/systems/bundled/:id", admin, async (request, reply) => {

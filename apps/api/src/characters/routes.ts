@@ -12,6 +12,7 @@ import { createSystemStore } from "../systems/store.js";
 
 type SheetCharacter = ImporterApi["schemas"]["SheetCharacter"];
 
+import { abandoned } from "../table/upload.js";
 const MAX_BYTES = 50 * 1024 * 1024;
 const PORTRAIT = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/;
 
@@ -87,6 +88,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
         await pipeline(upload.file, createWriteStream(path));
         if (upload.file.truncated) return reply.code(413).send({ error: "The file is too large." });
         const parsed = await importer.sheets(path, definition, String(profile.value));
+        if (abandoned(request)) return reply;
         const id = crypto.randomUUID();
         // A read that was never confirmed holds private parts of sheets: it does not stay.
         await db.query("DELETE FROM sheet_imports WHERE created_at < now() - interval '1 hour' OR campaign_id = $1", [

@@ -113,16 +113,16 @@ async function upload() {
       >
         <h3>{{ system.name }}</h3>
         <p v-if="system.installed">
-          Installed.
+          {{ system.newer ? "Installed. This release has a newer version of it." : "Installed." }}
         </p>
         <button
-          v-else
+          v-if="!system.installed || system.newer"
           type="button"
           class="btn primary"
           :disabled="busy"
           @click="install(system)"
         >
-          Install<span class="sr">{{ ` ${system.name}` }}</span>
+          {{ system.newer ? "Install the newer version" : "Install" }}<span class="sr">{{ ` ${system.name}` }}</span>
         </button>
         <LicenceNotice :text="system.attribution" />
       </div>

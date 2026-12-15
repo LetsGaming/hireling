@@ -8,7 +8,7 @@ import { byTitle, named, type Titled } from "../lookup/mentions.js";
 import type { Viewer } from "../session/project.js";
 import type { Sessions } from "../session/service.js";
 import type { SessionEvent, SessionState } from "../session/state.js";
-import { MAX_UPLOAD_BYTES, readingPdf } from "./upload.js";
+import { abandoned, MAX_UPLOAD_BYTES, readingPdf } from "./upload.js";
 
 type Adventure = ImporterApi["schemas"]["Adventure"];
 
@@ -116,6 +116,7 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
       }
       const received = await readingPdf(upload, dataDir, (path) => importer.adventure(path, String(profile.value)));
       if (!received.ok) return reply.code(received.status).send({ error: received.error });
+      if (abandoned(request)) return reply;
       await db.query(
         `INSERT INTO adventures (campaign_id, body) VALUES ($1, $2::jsonb)
          ON CONFLICT (campaign_id) DO UPDATE SET body = excluded.body`,

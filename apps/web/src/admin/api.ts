@@ -50,6 +50,7 @@ export interface BundledSystem {
   name: string;
   attribution?: string;
   installed: boolean;
+  newer?: boolean;
 }
 
 export interface Campaign {

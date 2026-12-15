@@ -408,3 +408,26 @@ test("only the admin reaches the profiles", async () => {
     expect((await app.inject({ method, url })).statusCode).toBe(401);
   }
 });
+
+test("removes the files of an import even while the importer is down", async () => {
+  const base = await imported();
+  expect(await readdir(dataDir)).not.toEqual([]);
+  importer.remove = async () => {
+    throw new TypeError("fetch failed");
+  };
+  expect((await call("DELETE", base)).statusCode).toBe(204);
+  expect(await readdir(dataDir)).toEqual([]);
+});
+
+test("refuses a profile that would file a book under a system read from elsewhere", async () => {
+  await createSystemStore(db).save(fragment);
+  importer.checkProfile = async () => ({ id: fragment.system.id, name: "Home rules" });
+  const body = '--p\r\nContent-Disposition: form-data; name="file"; filename="p.yaml"\r\n\r\nid: x\r\n--p--\r\n';
+  const answer = await app.inject({
+    method: "POST",
+    url: "/api/admin/import/profiles",
+    headers: { cookie, "content-type": "multipart/form-data; boundary=p" },
+    payload: body,
+  });
+  expect(answer.statusCode).toBe(409);
+});

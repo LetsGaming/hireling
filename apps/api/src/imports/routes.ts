@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, open, rm } from "node:fs/promises";
+import { mkdir, open, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -8,6 +8,7 @@ import multipart from "@fastify/multipart";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
 import { playerBook } from "../lookup/setting.js";
+import { abandoned } from "../table/upload.js";
 import { type Importer, ImporterError, ProfileRejectedError } from "./client.js";
 import { createReviewStore, isListName, type ListName, SeedRefusedError, UnknownEntryError } from "./review.js";
 
@@ -81,9 +82,10 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       return reply.code(422).send({ error: "The accepted entries do not fit together.", problems: error.problems });
     }
     if (error instanceof BookInUseError) {
-      const who = error.campaigns === 1 ? "A campaign plays" : `${error.campaigns} campaigns play`;
+      const one = error.campaigns.length === 1;
+      const who = one ? "A campaign plays" : `${error.campaigns.length} campaigns play`;
       return reply.code(409).send({
-        error: `${who} with the rulebook saved from this book, so it cannot be removed. Delete ${error.campaigns === 1 ? "that campaign" : "those campaigns"} first.`,
+        error: `${who} with the rulebook saved from this book (${error.campaigns.join(", ")}), so it cannot be removed. Delete ${one ? "that campaign" : "those campaigns"} first.`,
       });
     }
     if (error instanceof ImporterError) return reply.code(502).send({ error: error.message });
@@ -108,6 +110,16 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     if (size > MAX_PROFILE) return reply.code(413).send({ error: "A profile is at most 64 KB." });
     const content = Buffer.concat(parts);
     const { id, name } = await importer.checkProfile(content);
+    // A rulebook is filed under its profile's id: it must not take the place of another system.
+    const other = await db.query(
+      `SELECT 1 FROM systems WHERE id = $1 AND NOT EXISTS (
+         SELECT 1 FROM seeds s JOIN import_jobs j ON j.id = s.job_id WHERE s.system_id = $1 AND j.profile = $1)`,
+      [id],
+    );
+    if (other.rows.length > 0) {
+      const error = `A system "${id}" is installed that was not read with this profile. Give the profile another id.`;
+      return reply.code(409).send({ error });
+    }
     await db.query(
       `INSERT INTO book_profiles (id, name, content) VALUES ($1, $2, $3)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, content = excluded.content`,
@@ -137,7 +149,13 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
         done(null, chunk);
       },
     });
-    await pipeline(upload.file, tee, createWriteStream(path));
+    try {
+      await pipeline(upload.file, tee, createWriteStream(path));
+    } catch (error) {
+      // Cut off half way: no import will ever name this file.
+      await rm(path, { force: true });
+      throw error;
+    }
 
     const problem = upload.file.truncated ? 413 : (await isPdf(path)) ? null : 415;
     if (problem) {
@@ -149,6 +167,11 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
         String(profile.value),
       ]);
       const job = await importer.createJob(path, String(profile.value), own.rows[0]?.content);
+      if (abandoned(request)) {
+        await importer.remove(job.id).catch(() => undefined);
+        await rm(path, { force: true });
+        return reply;
+      }
       await db.query(
         `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps, file_name)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -173,14 +196,24 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
   /** Cancels or removes an import with its files and every rulebook saved from it. */
   app.delete<{ Params: { id: string } }>("/api/admin/imports/:id", async (request, reply) => {
     const row = await removeBook(db, request.params.id);
-    // The importer may already have forgotten the job; its copy is not the record.
-    await importer.remove(row.importer_job_id).catch((error: unknown) => {
-      if (!(error instanceof ImporterError)) throw error;
-    });
+    // Our files first: with the row gone, nothing else could ever find them.
     for (const file of [row.path, row.player_path, row.player_path_no_setting]) {
       if (file) await rm(file, { force: true });
     }
+    // The importer may be down, or have forgotten the job; its copy is not the record.
+    await importer.remove(row.importer_job_id).catch((error: unknown) => {
+      request.log.warn(error, "the importer kept its copy of a removed import");
+    });
     return reply.code(204).send();
+  });
+
+  /** An upload cut off by a restart leaves a book no row names, and nothing could delete it. */
+  app.addHook("onReady", async () => {
+    const kept = new Set((await db.query<{ id: string }>("SELECT id::text AS id FROM import_jobs")).rows.map((row) => row.id));
+    for (const file of await readdir(dataDir).catch(() => [])) {
+      const id = /^([0-9a-f-]{36})(\.players(-without-setting)?)?\.pdf$/.exec(file)?.[1];
+      if (id && !kept.has(id)) await rm(join(dataDir, file), { force: true });
+    }
   });
 
   // The ids of GM entries are made from their names. Unopened, an entry goes by a key that tells nothing.
@@ -348,7 +381,7 @@ interface RemovedImport {
 }
 
 class BookInUseError extends Error {
-  constructor(readonly campaigns: number) {
+  constructor(readonly campaigns: string[]) {
     super("The book is in use.");
   }
 }
@@ -364,12 +397,14 @@ function removeBook(db: Db, id: string): Promise<RemovedImport> {
     if (systems.length > 0) {
       // Held until the end, so that no campaign starts on a version about to go.
       await tx.query("SELECT 1 FROM definitions WHERE system_id = ANY($1::text[]) FOR UPDATE", [systems]);
-      const used = await tx.query<{ n: number | string }>(
-        "SELECT count(*) AS n FROM campaigns WHERE system_id = ANY($1::text[])",
-        [systems],
+      // Only the versions saved from this book: a later one, from another book, stays.
+      const used = await tx.query<{ name: string }>(
+        `SELECT c.name FROM campaigns c
+         JOIN seeds s ON s.system_id = c.system_id AND s.version = c.definition_version
+         WHERE s.job_id::text = $1 ORDER BY c.name`,
+        [id],
       );
-      const campaigns = Number(used.rows[0]?.n);
-      if (campaigns > 0) throw new BookInUseError(campaigns);
+      if (used.rows.length > 0) throw new BookInUseError(used.rows.map((row) => row.name));
     }
     const { rows } = await tx.query<RemovedImport & { system_id: string | null }>(
       `DELETE FROM import_jobs WHERE id::text = $1
