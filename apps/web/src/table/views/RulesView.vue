@@ -278,6 +278,9 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
   overflow-wrap: anywhere;
 }
 .hits .hit a {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
   color: inherit;
   text-decoration: none;
 }

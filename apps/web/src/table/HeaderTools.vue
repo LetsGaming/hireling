@@ -210,6 +210,9 @@ function left(event: FocusEvent) {
   width: max-content;
   min-width: min(12rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
+  /* With every section listed, the menu is longer than a short screen. */
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
   background: var(--paper-raised);
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
