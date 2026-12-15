@@ -240,6 +240,7 @@ export const adminApi = {
     const path = `/api/admin/campaigns/${encodeURIComponent(campaignId)}/characters/import`;
     return send<SheetImport>(path, form, signal, () => undefined);
   },
+  dropSheets: (id: string) => request("DELETE", `/api/admin/character-imports/${encodeURIComponent(id)}`),
   commitSheets: (id: string, choices: SheetChoice[], skip: number[]) =>
     request<{ added: string[] }>("POST", `/api/admin/character-imports/${encodeURIComponent(id)}/commit`, {
       json: { choices, skip },

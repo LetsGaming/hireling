@@ -77,6 +77,16 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
   purge.unref();
   app.addHook("onClose", async () => clearInterval(purge));
 
+  /** Start over or leaving: a reading nobody confirmed holds private parts of sheets. */
+  app.delete<{ Params: { id: string } }>(
+    "/api/admin/character-imports/:id",
+    { preHandler: guard },
+    async (request, reply) => {
+      await db.query("DELETE FROM sheet_imports WHERE id::text = $1", [request.params.id]);
+      return reply.code(204).send();
+    },
+  );
+
   app.get("/api/admin/sheet-profiles", { preHandler: guard }, () => importer.sheetProfiles());
 
   app.post<{ Params: { id: string } }>(

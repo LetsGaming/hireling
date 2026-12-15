@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
@@ -11,6 +11,10 @@ const store = useSession();
 const router = useRouter();
 const home = computed(() => homeOf(store.view));
 const number = computed(() => store.view?.session.number ?? 1);
+// Opened by its address, a screen only the one who runs the session can use leads to the session page.
+watchEffect(() => {
+  if (store.view && !mayRun(store.view)) void router.replace("/session");
+});
 const may = computed(() => Boolean(store.view && mayRun(store.view) && store.view.session.status !== "ended"));
 const characters = computed(() => store.view?.characters.length ?? 0);
 

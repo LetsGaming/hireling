@@ -806,7 +806,10 @@ onMounted(load);
               </select>
             </label>
           </div>
-          <p class="sub">
+          <p
+            class="sub"
+            role="status"
+          >
             {{ plural(listed.length, "entry", "entries") }}{{ searching ? " found" : ", doubtful first" }}
           </p>
           <ul class="entry-list">

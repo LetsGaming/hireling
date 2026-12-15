@@ -422,6 +422,8 @@ export function apply(state: SessionState, event: SessionEvent): void {
       break;
     case "session-ended":
       state.session.status = "ended";
+      // What was open belonged to the session that ended; it must not lie over the next screens.
+      state.reminders = {};
       if (event.at) state.session.since = event.at;
       if (event.note) state.session.note = event.note;
       else delete state.session.note;

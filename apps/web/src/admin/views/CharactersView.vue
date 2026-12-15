@@ -42,7 +42,10 @@ async function load() {
 }
 useAskWhileSending(() => busy.value);
 onMounted(load);
-onUnmounted(() => controller.abort());
+onUnmounted(() => {
+  controller.abort();
+  if (read.value) void adminApi.dropSheets(read.value.id).catch(() => undefined);
+});
 
 type Character = SheetImport["characters"][number];
 const unmatched = (character: Character) => character.matches.filter((match) => !match.id);
@@ -51,6 +54,8 @@ const key = (character: number, match: { kind: string; index: number }) => `${ch
 
 /** The picker comes back empty, so the file read before must not stay chosen behind it. */
 function startOver() {
+  // The reading is not kept on the server for another try.
+  if (read.value) void adminApi.dropSheets(read.value.id).catch(() => undefined);
   read.value = null;
   file.value = null;
 }
