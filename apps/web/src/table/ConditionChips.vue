@@ -304,7 +304,7 @@ function remove(held: ConditionInstance) {
   min-width: 3rem;
   max-width: 100%;
   padding: 0 14px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
   background: var(--paper-raised);

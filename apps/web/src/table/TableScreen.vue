@@ -51,6 +51,8 @@ const stopped = computed(() => {
 });
 const covered = computed(() => home && stopped.value !== undefined && peek.key !== peekKey(stopped.value));
 const heading = computed(() => {
+  // A phone without a seat is on no screen of the table, whatever its address says.
+  if (store.status === "unseated") return "Not at the table";
   if (!covered.value || !stopped.value) return title;
   return stopped.value.status === "paused" ? "Paused" : `Session ${stopped.value.number} ended`;
 });
@@ -98,7 +100,9 @@ const focusMoved = (target: EventTarget | null) => {
   typing.value = target instanceof Element && target.matches("textarea, input:not([type=checkbox], [type=radio])");
 };
 
-const nudge = computed(() => (typing.value ? undefined : store.nudge));
+/** The slip comes up where play happens. Elsewhere the status line counts the reminders and opens them. */
+const atPlay = computed(() => current === "sheet" || current === "table" || current === "party");
+const nudge = computed(() => (typing.value || !atPlay.value ? undefined : store.nudge));
 const slip = computed(() =>
   nudge.value && store.view ? slipFor(nudge.value, store.view, store.definition, store.online) : undefined,
 );
@@ -134,7 +138,7 @@ watch(
 <template>
   <AppScreen
     :title="heading"
-    :subtitle="covered ? coveredSubtitle : subtitle"
+    :subtitle="store.status === 'unseated' ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
     :announcement="slip ? `Reminder: ${slip.title}` : announcement"
@@ -145,7 +149,7 @@ watch(
     @focusout="focusMoved($event.relatedTarget)"
   >
     <template
-      v-if="$slots['title'] && !covered"
+      v-if="$slots['title'] && !covered && store.status !== 'unseated'"
       #title
     >
       <slot name="title" />

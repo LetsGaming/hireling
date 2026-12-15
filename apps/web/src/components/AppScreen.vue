@@ -245,7 +245,8 @@ html:has(.screen.loose .over) {
     scroll-padding-bottom: calc(75dvh + 1rem);
   }
 }
-@media (max-height: 19em) {
+/* A zoomed phone is narrow and low at once: a fixed foot would leave a slot for the screen itself. */
+@media (max-height: 19em), (max-width: 16em) and (max-height: 30em) {
   .screen-foot {
     position: static;
   }

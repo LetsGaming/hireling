@@ -5,6 +5,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import { MAX_BOXES } from "../../components/boxes";
 import AmountPicker from "../AmountPicker.vue";
 import NpcEditor from "./NpcEditor.vue";
+import { jumpTo } from "../focus";
 import { deltaFor } from "../pools";
 import { useSession } from "../session";
 import { conditionName } from "../sheet";
@@ -313,6 +314,13 @@ onUnmounted(() => {
         />
       </li>
     </ul>
+
+    <a
+      v-if="npcs.length > 8"
+      class="link"
+      href="#enemies"
+      @click.prevent="jumpTo('enemies')"
+    >Back to the top of the enemies</a>
 
     <div
       v-if="chosen.length"

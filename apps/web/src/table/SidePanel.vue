@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, useId } from "vue";
+import { useCloseOnBack } from "../components/close-on-back";
 
 const { title, closeLabel = "Cancel" } = defineProps<{ title: string; closeLabel?: string }>();
 const emit = defineEmits<{ close: [] }>();
 const heading = useId();
 const root = ref<HTMLElement>();
+useCloseOnBack(
+  () => true,
+  () => emit("close"),
+);
 let opener: HTMLElement | null = null;
 
 // Focus moves into the panel and goes back to what opened it.

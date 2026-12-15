@@ -202,7 +202,7 @@ function pick(event: MouseEvent) {
 a.pool-title {
   position: relative;
   z-index: 1;
-  min-height: 2.75rem;
+  min-height: 3rem;
   min-width: 2.75rem;
   padding-block: 10px;
   margin: -4px 0 -16px;
@@ -210,6 +210,8 @@ a.pool-title {
   text-decoration: none;
 }
 .pool-scope {
+  flex: none;
+  white-space: nowrap;
   font-weight: 400;
 }
 .pool-value {
@@ -363,13 +365,13 @@ a.pool-title {
   }
   .pool > .track {
     grid-area: track;
-    min-height: 2.75rem;
+    min-height: 3rem;
   }
   .pool-note {
     grid-area: note;
   }
   .pool .step-btn {
-    min-height: 2.75rem;
+    min-height: 3rem;
   }
   .pool .boxes {
     gap: 2px;

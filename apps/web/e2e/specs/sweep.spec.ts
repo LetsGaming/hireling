@@ -34,7 +34,6 @@ test("Undo keeps the focus on the page", async ({ page }) => {
 });
 
 test("a visitor without a seat is not shown a table screen's header", async ({ page }) => {
-  test.fail();
   await page.goto("/session/end");
   await expect(page.getByText("This phone holds no character")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("End session 1?");
@@ -53,7 +52,6 @@ test("a confirmation does not follow to the next screen", async ({ page }) => {
 });
 
 test("step buttons on a small phone are at least 48px", async ({ page }) => {
-  test.fail();
   await page.setViewportSize({ width: 320, height: 640 });
   await seated(page, "Sweep targets");
   await page.goto("/play");
