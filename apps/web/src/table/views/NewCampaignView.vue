@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import { adminApi } from "../../admin/api";
@@ -31,6 +31,12 @@ const problem = ref("");
 const busy = ref(false);
 /** Set once the campaign exists. */
 const roomCode = ref("");
+// The form is replaced by the result: the heading says so to a screen reader and starts the new part.
+watch(roomCode, async (code) => {
+  if (!code) return;
+  await nextTick();
+  document.querySelector<HTMLElement>(".created h2")?.focus();
+});
 
 async function load() {
   problem.value = "";
@@ -105,7 +111,9 @@ async function create() {
         v-if="roomCode"
         class="created"
       >
-        <h2>The campaign is ready</h2>
+        <h2 tabindex="-1">
+          The campaign is ready
+        </h2>
         <h3>Next: your character</h3>
         <p>Build one step by step. A GM is optional.</p>
         <button

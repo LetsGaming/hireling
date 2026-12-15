@@ -221,8 +221,13 @@ watch(
       v-if="store.status === 'unseated'"
       class="table-notice"
     >
-      <h2>This phone holds no character</h2>
-      <p>It moved to another phone, was left, or this phone never joined.</p>
+      <h2>{{ store.lostGmSeat ? "This phone no longer holds the GM seat" : "This phone holds no character" }}</h2>
+      <p v-if="store.lostGmSeat">
+        It was handed over, or left. The person who started the campaign can take it again.
+      </p>
+      <p v-else>
+        It moved to another phone, was left, or this phone never joined.
+      </p>
       <p v-if="store.dropped">
         {{ store.dropped }} unsent {{ store.dropped === 1 ? "change was" : "changes were" }} dropped with it.
       </p>

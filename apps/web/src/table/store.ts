@@ -131,6 +131,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   let heardTimer: ReturnType<typeof setTimeout> | undefined;
   /** Changes made offline that this connection still has to deliver. */
   let flushing = new Set<string>();
+  /** The seat that was lost was the GM's. */
+  let wasGm = false;
   /** The view that answers a change of this phone can arrive after its confirmation. */
   let ownUntil = 0;
   let flushed = 0;
@@ -261,6 +263,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   function unseat(): void {
     const unsent = state.queue.length + state.failed.length;
+    wasGm = state.base?.me.kind === "gm";
     close();
     stopped = true;
     forget();
@@ -497,6 +500,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     },
     get notice() {
       return state.notice;
+    },
+    get lostGmSeat() {
+      return wasGm;
     },
     get told() {
       return state.told;
