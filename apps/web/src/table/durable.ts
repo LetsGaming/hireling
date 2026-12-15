@@ -3,6 +3,8 @@
  * phone that closes the app in that time would lose them.
  */
 const UNSENT = "hireling.unsent";
+/** When `localStorage` and the database last changed it, so that the newer of the two wins on start. */
+const WHEN = "hireling.unsent.at";
 const STORE = "kept";
 
 let opening: Promise<IDBDatabase> | undefined;
@@ -17,11 +19,9 @@ function database(): Promise<IDBDatabase> {
   return opening;
 }
 
-async function write(value: string | null): Promise<void> {
+async function write(value: string | null, at: number): Promise<void> {
   const transaction = (await database()).transaction(STORE, "readwrite", { durability: "strict" });
-  const store = transaction.objectStore(STORE);
-  if (value === null) store.delete(UNSENT);
-  else store.put(value, UNSENT);
+  transaction.objectStore(STORE).put({ at, value }, UNSENT);
 }
 
 /** Brings back what `localStorage` lost. Call it before anything reads the unsent changes. */
@@ -38,11 +38,19 @@ export async function restoreUnsent(): Promise<void> {
   // The app must start even where the database hangs or is refused.
   const late = new Promise<undefined>((resolve) => setTimeout(resolve, 2000));
   const value = await Promise.race([read, late]).catch(() => undefined);
-  if (typeof value === "string") localStorage.setItem(UNSENT, value);
+  const kept = typeof value === "string" ? { at: 0, value } : value;
+  if (!kept || typeof kept !== "object" || !("at" in kept) || !("value" in kept)) return;
+  if (typeof kept.at !== "number" || kept.at <= Number(localStorage.getItem(WHEN) ?? 0)) return;
+  if (typeof kept.value === "string") localStorage.setItem(UNSENT, kept.value);
+  else localStorage.removeItem(UNSENT);
+  localStorage.setItem(WHEN, String(kept.at));
 }
 
 const mirror = (key: string, value: string | null): void => {
-  if (key === UNSENT && typeof indexedDB !== "undefined") void write(value).catch(() => undefined);
+  if (key !== UNSENT) return;
+  const at = Date.now();
+  localStorage.setItem(WHEN, String(at));
+  if (typeof indexedDB !== "undefined") void write(value, at).catch(() => undefined);
 };
 
 export const durable: Pick<Storage, "getItem" | "setItem" | "removeItem"> = {
