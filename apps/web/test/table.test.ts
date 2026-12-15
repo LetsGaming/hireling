@@ -690,7 +690,7 @@ describe("joining", () => {
     await app.get("input[name=player]").setValue("Ana");
     expect(app.find(".claim-pin").exists()).toBe(false);
     await app.get("input[type=radio]").setValue(true);
-    expect(app.get(".claim-pin").text()).toContain("reading the private parts");
+    expect(app.get(".claim-pin").text()).toContain("reads your private notes");
     await app.get(".claim-pin input").setValue("123");
     await button(app, "Play Wren Aldous").trigger("click");
     expect(app.text()).toContain("A PIN has 6 characters or more.");
