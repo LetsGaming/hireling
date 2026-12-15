@@ -7,7 +7,7 @@ export interface JournalEntry {
   at: string;
   /** The number of the session it happened in. */
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal";
   /** Who it happened to, by name. Absent for the table as a whole. */
   who?: string;
   /** A pool, condition or test category id, for the screen to name. */
@@ -15,7 +15,7 @@ export interface JournalEntry {
   text?: string;
   /** A pool change, or damage done. */
   amount?: number;
-  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
+  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
   /** The enemy that left the table. The GM's lines only. */
   npc?: string;
   /** Who did it, by character name, when that is not the one it happened to. */
@@ -68,7 +68,7 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
         ...line,
         ...(by !== undefined ? { by } : {}),
         // Undoing a note would remove it for good; its author does that where it is shown.
-        ...(line.kind !== "note" && may.undo(actor, event.type) ? { undo: true as const } : {}),
+        ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(actor, event.type) ? { undo: true as const } : {}),
       });
     }
   }
@@ -141,6 +141,16 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
             .filter(([, npc]) => npc.scene === event.scene)
             .map(([id, npc]) => ({ kind: "npc", what: "removed", text: npc.label, npc: id }))
         : [];
+    case "scene-added":
+      return gm ? [{ kind: "scene", what: "added", text: event.name }] : [];
+    case "scene-opened": {
+      const scene = own(state.scenes, event.scene);
+      return gm && scene ? [{ kind: "scene", what: "opened", text: scene.name }] : [];
+    }
+    case "fact-revealed": {
+      const fact = own(state.facts, event.fact);
+      return gm && fact ? [{ kind: "reveal", text: fact.text }] : [];
+    }
     case "note-added":
       return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];
     default:

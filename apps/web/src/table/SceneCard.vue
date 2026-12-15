@@ -43,8 +43,8 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
       v-if="!current"
       class="sub"
     >
-      A scene is the place or moment you play now. It keeps its own enemies. Change the scene and this one is kept as it
-      is.
+      A scene is the place or moment you play now.
+      {{ store.view?.hasGm ? "It keeps its own enemies. " : "" }}Change the scene and this one is kept as it is.
     </p>
     <p
       v-if="unplaced"

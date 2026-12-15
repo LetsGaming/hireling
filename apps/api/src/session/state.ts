@@ -98,11 +98,14 @@ export type SessionEvent =
   | { type: "npc-down"; npc: string; down: boolean }
   | { type: "zone-added"; scene: string; id: string; name: string }
   | { type: "zone-removed"; scene: string; zone: string }
+  | { type: "zone-renamed"; scene: string; zone: string; name: string }
   | { type: "zone-linked"; scene: string; zone: string; other: string; next: boolean }
   | { type: "character-placed"; scene: string; character: string; zone: string | null }
   | { type: "damage-logged"; by: string; against: string; amount: number; npc?: string; pool: string }
   | { type: "fact-added"; id: string; text: string; to: string[] }
   | { type: "fact-revealed"; fact: string; to: string[] }
+  | { type: "fact-edited"; fact: string; text: string }
+  | { type: "fact-removed"; fact: string }
   | { type: "note-added"; id: string; author: string; text: string; audience: ShareAudience }
   | { type: "note-shared"; note: string; audience: ShareAudience }
   | { type: "note-removed"; note: string }
@@ -125,7 +128,7 @@ export type SessionEvent =
   | { type: "npc-renamed"; npc: string; label: string }
   | { type: "npc-removed"; npc: string }
   | { type: "npc-pool-set"; npc: string; pool: string; max: number }
-  | { type: "scene-renamed"; scene: string; name: string }
+  | { type: "scene-renamed"; scene: string; name: string; notes?: string }
   | { type: "scene-removed"; scene: string }
   | { type: "session-paused"; at?: string }
   | { type: "session-resumed" }
@@ -267,7 +270,10 @@ export function apply(state: SessionState, event: SessionEvent): void {
     }
     case "scene-renamed": {
       const scene = own(state.scenes, event.scene);
-      if (scene) scene.name = event.name;
+      if (!scene) break;
+      scene.name = event.name;
+      if (event.notes === "") delete scene.notes;
+      else if (event.notes !== undefined) scene.notes = event.notes;
       break;
     }
     case "scene-removed":
@@ -304,6 +310,12 @@ export function apply(state: SessionState, event: SessionEvent): void {
       for (const [character, zone] of Object.entries(scene.places)) {
         if (zone === event.zone) Reflect.deleteProperty(scene.places, character);
       }
+      break;
+    }
+    case "zone-renamed": {
+      const zones = own(state.scenes, event.scene)?.zones;
+      const zone = zones && own(zones, event.zone);
+      if (zone) zone.name = event.name;
       break;
     }
     case "zone-linked": {
@@ -349,6 +361,14 @@ export function apply(state: SessionState, event: SessionEvent): void {
       if (fact) fact.to = [...new Set([...fact.to, ...event.to])];
       break;
     }
+    case "fact-edited": {
+      const fact = own(state.facts, event.fact);
+      if (fact) fact.text = event.text;
+      break;
+    }
+    case "fact-removed":
+      Reflect.deleteProperty(state.facts, event.fact);
+      break;
     case "note-added":
       state.notes[event.id] = { author: event.author, text: event.text, audience: event.audience };
       break;
@@ -430,6 +450,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
         ...(note ? { note } : {}),
         ...(since ? { lastPlayed: since } : {}),
       };
+      state.damage = [];
       for (const { character, pool, value } of event.values) {
         const pools = character === undefined ? state.sharedPools : own(state.characters, character)?.data.pools;
         const held = pools ? own(pools, pool) : undefined;

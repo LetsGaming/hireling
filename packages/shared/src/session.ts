@@ -63,13 +63,18 @@ export const Command = Type.Union([
   Type.Object({ type: Type.Literal("npc.remove"), npc: Id }, closed),
   /** Gives an enemy that is taking damage something to track it in. */
   Type.Object({ type: Type.Literal("npc.pool"), npc: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
-  Type.Object({ type: Type.Literal("scene.rename"), scene: Id, name: Short }, closed),
+  /** `notes` replaces the notes of the scene; an empty text clears them. */
+  Type.Object(
+    { type: Type.Literal("scene.rename"), scene: Id, name: Short, notes: Type.Optional(Type.String({ maxLength: 2000 })) },
+    closed,
+  ),
   /** Takes the enemies in it away too. */
   Type.Object({ type: Type.Literal("scene.remove"), scene: Id }, closed),
   Type.Object({ type: Type.Literal("npc.down"), npc: Id, down: Type.Boolean() }, closed),
   /** Parts of a scene that say who is near whom. A scene has none until one is added. */
   Type.Object({ type: Type.Literal("zone.add"), scene: Id, name: Short }, closed),
   Type.Object({ type: Type.Literal("zone.remove"), scene: Id, zone: Id }, closed),
+  Type.Object({ type: Type.Literal("zone.rename"), scene: Id, zone: Id, name: Short }, closed),
   /** Whether two zones are next to each other. */
   Type.Object({ type: Type.Literal("zone.link"), scene: Id, zone: Id, other: Id, next: Type.Boolean() }, closed),
   /** Where a character is in the current scene; `null` for nowhere said. */
@@ -80,6 +85,9 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("fact.add"), text: Text, to: Type.Array(Id, { maxItems: 20 }) }, closed),
   Type.Object({ type: Type.Literal("fact.reveal"), fact: Id, to: Type.Array(Id, { minItems: 1, maxItems: 20 }) }, closed),
+  /** Only a fact nobody knows yet can be changed or removed. */
+  Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: Text }, closed),
+  Type.Object({ type: Type.Literal("fact.remove"), fact: Id }, closed),
   Type.Object({ type: Type.Literal("note.add"), text: Text, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.share"), note: Id, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.remove"), note: Id }, closed),

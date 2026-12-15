@@ -142,12 +142,20 @@ export function resolve(
       if (!gm && hasGm) fail("not-allowed");
       if (!own(state.scenes, command.scene)) fail("not-found");
       return command.type === "scene.rename"
-        ? [{ type: "scene-renamed", scene: command.scene, name: command.name }]
+        ? [
+            {
+              type: "scene-renamed",
+              scene: command.scene,
+              name: command.name,
+              ...(command.notes !== undefined ? { notes: command.notes } : {}),
+            },
+          ]
         : [{ type: "scene-removed", scene: command.scene }];
     }
 
     case "zone.add":
     case "zone.remove":
+    case "zone.rename":
     case "zone.link": {
       if (!gm && hasGm) fail("not-allowed");
       const scene = own(state.scenes, command.scene) ?? fail("not-found");
@@ -158,6 +166,7 @@ export function resolve(
       const { scene: id, zone } = command;
       if (!own(scene.zones, zone)) fail("not-found");
       if (command.type === "zone.remove") return [{ type: "zone-removed", scene: id, zone }];
+      if (command.type === "zone.rename") return [{ type: "zone-renamed", scene: id, zone, name: command.name }];
       if (!own(scene.zones, command.other)) fail("not-found");
       if (command.other === zone) fail("invalid");
       return [{ type: "zone-linked", scene: id, zone, other: command.other, next: command.next }];
@@ -221,6 +230,19 @@ export function resolve(
       gmOnly();
       if (!own(state.facts, command.fact)) fail("not-found");
       return [{ type: "fact-revealed", fact: command.fact, to: factAudience(command.to) }];
+
+    case "fact.edit":
+    case "fact.remove": {
+      gmOnly();
+      const fact = own(state.facts, command.fact) ?? fail("not-found");
+      // What a player has been told cannot be taken back.
+      if (fact.to.length) fail("not-allowed");
+      return [
+        command.type === "fact.edit"
+          ? { type: "fact-edited", fact: command.fact, text: command.text }
+          : { type: "fact-removed", fact: command.fact },
+      ];
+    }
 
     case "entry.add": {
       editable(command.character);
