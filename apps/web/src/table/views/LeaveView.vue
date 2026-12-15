@@ -15,7 +15,7 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
     to: "/",
     icon: "home",
     label: "Back to the start page",
-    hint: mine.value ? `You stay ${mine.value.name}. Your character waits there.` : "You stay GM. Your seat waits there.",
+    hint: mine.value ? `You stay ${mine.value.name}. Others still see the character as taken.` : "You stay GM. Your seat waits there.",
   },
   ...(gm.value
     ? [{ to: "/leave/handover", icon: "gm" as const, label: "Hand over the GM seat", hint: "Another phone takes it with a code." }]
@@ -32,8 +32,8 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
         icon: "exit",
         label: "Free this character",
         hint: store.lobby?.characters.find((c) => c.mine)?.pin
-          ? "Your sheet is kept. Your PIN still guards it."
-          : "Someone else can take it. Your sheet is kept.",
+          ? "Others see it as needing a PIN. Your sheet is kept."
+          : "Others see it as free to take. Your sheet is kept.",
       },
 ]);
 </script>

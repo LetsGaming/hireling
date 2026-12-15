@@ -187,7 +187,7 @@ function remove(note: Note) {
         v-if="editable && row.signed?.note.mine && !row.signed.note.waiting"
         class="details"
       >
-        <summary>Change or remove</summary>
+        <summary>Share or remove</summary>
         <AudiencePicker
           :model-value="row.signed.to"
           :people="others"

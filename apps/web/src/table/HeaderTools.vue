@@ -108,6 +108,9 @@ function left(event: FocusEvent) {
         :id="list"
         class="menu-list"
       >
+        <li class="menu-note">
+          {{ store.view?.me.kind === "gm" ? "You are the GM" : "You are a player" }}
+        </li>
         <!-- A short screen tucks the navigation below the edge: its places are here as well. -->
         <li
           v-for="place in places"
@@ -130,6 +133,12 @@ function left(event: FocusEvent) {
               :size="20"
             />{{ session }}
           </RouterLink>
+          <p
+            v-if="store.view?.session.status === 'open'"
+            class="menu-note"
+          >
+            Pauses or ends the session for everyone.
+          </p>
         </li>
         <li>
           <RouterLink
@@ -240,6 +249,10 @@ function left(event: FocusEvent) {
   padding: var(--space-2) var(--space-3);
   color: var(--ink);
   text-decoration: none;
+}
+.menu-note {
+  padding: var(--space-2) var(--space-3);
+  color: var(--soot);
 }
 .menu-list a:focus-visible {
   outline-offset: -5px;

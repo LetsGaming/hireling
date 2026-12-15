@@ -98,7 +98,7 @@ const chosen = computed(() => {
   if (picked.value === GM) return "Run the game";
   if (picked.value === CODE) return "Take the GM seat";
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
-  if (!found) return "Pick a character";
+  if (!found) return "Pick a character first";
   if (found.mine) return `Open ${found.name}`;
   return found.heldBy ? `Take over ${found.name}` : `Play ${found.name}`;
 });
@@ -275,56 +275,6 @@ const subtitle = computed(() => {
             Who are you playing?
           </legend>
           <ul class="cards">
-            <li
-              v-for="item in lobby.characters"
-              :key="item.id"
-            >
-              <CharacterCard
-                :name="item.name"
-                :fields="item.fields"
-                :definition="definition"
-                :intro="item.intro"
-                :portrait="item.portrait"
-                :state="stateOf(item)"
-                :icon="item.mine ? 'ok' : item.heldBy || item.pin ? 'lock' : 'dot'"
-                :held="!item.mine && item.heldBy !== null"
-                :selectable="item.mine || !item.pin"
-                :checked="picked === item.id"
-                @pick="picked = item.id"
-              />
-              <PinField
-                v-if="picked === item.id && unclaimed(item)"
-                v-model="pin"
-                class="claim-pin"
-                label="PIN, if you want one"
-                hint="6 characters or more."
-                why="Without a PIN, whoever takes this character later reads your private notes."
-                autocomplete="new-password"
-                :problem="problemOf('pin')"
-              />
-              <RouterLink
-                v-if="item.pin && !item.mine"
-                class="link"
-                aria-current-value="false"
-                :to="{ query: { step: 'pin', c: item.id } }"
-              >
-                This is mine, enter PIN<span class="sr">{{ ` for ${item.name}` }}</span>
-              </RouterLink>
-            </li>
-            <li>
-              <label
-                class="card choice-card"
-                :class="{ checked: picked === NEW }"
-              >
-                <input
-                  type="radio"
-                  name="character"
-                  :checked="picked === NEW"
-                  @change="picked = NEW"
-                >
-                <AppIcon name="plus" />New blank character
-              </label>
-            </li>
             <li v-if="lobby.owner">
               <label
                 class="card choice-card"
@@ -392,6 +342,56 @@ const subtitle = computed(() => {
                   {{ problemOf("code") }}
                 </p>
               </div>
+            </li>
+            <li
+              v-for="item in lobby.characters"
+              :key="item.id"
+            >
+              <CharacterCard
+                :name="item.name"
+                :fields="item.fields"
+                :definition="definition"
+                :intro="item.intro"
+                :portrait="item.portrait"
+                :state="stateOf(item)"
+                :icon="item.mine ? 'ok' : item.heldBy || item.pin ? 'lock' : 'dot'"
+                :held="!item.mine && item.heldBy !== null"
+                :selectable="item.mine || !item.pin"
+                :checked="picked === item.id"
+                @pick="picked = item.id"
+              />
+              <PinField
+                v-if="picked === item.id && unclaimed(item)"
+                v-model="pin"
+                class="claim-pin"
+                label="PIN, if you want one"
+                hint="6 characters or more."
+                why="Without a PIN, whoever takes this character later reads your private notes."
+                autocomplete="new-password"
+                :problem="problemOf('pin')"
+              />
+              <RouterLink
+                v-if="item.pin && !item.mine"
+                class="link"
+                aria-current-value="false"
+                :to="{ query: { step: 'pin', c: item.id } }"
+              >
+                This is mine, enter PIN<span class="sr">{{ ` for ${item.name}` }}</span>
+              </RouterLink>
+            </li>
+            <li>
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === NEW }"
+              >
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === NEW"
+                  @change="picked = NEW"
+                >
+                <AppIcon name="plus" />New blank character
+              </label>
             </li>
           </ul>
         </fieldset>
@@ -520,13 +520,13 @@ const subtitle = computed(() => {
           class="btn primary"
           :disabled="busy"
         >
-          Create character
+          Create a character
         </button>
         <button
-          v-else-if="step === 'list' && picked"
+          v-else-if="step === 'list'"
           type="button"
           class="btn primary"
-          :disabled="busy"
+          :disabled="busy || !picked"
           @click="choose"
         >
           {{ chosen }}
@@ -547,7 +547,7 @@ const subtitle = computed(() => {
           :disabled="busy"
           @click="takeOver"
         >
-          Take over
+          {{ subject === GM ? "Take the GM seat over" : "Take this character over" }}
         </button>
       </ScreenDock>
     </template>

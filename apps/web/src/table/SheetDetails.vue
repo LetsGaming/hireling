@@ -102,9 +102,15 @@ const facts = computed(() =>
 const introLabel = computed(
   () => store.definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction",
 );
+/** The part that only repeats the introduction is shown once, as the introduction. */
+const background = computed(() =>
+  (character.background ?? [])
+    .map((part, index) => ({ part, index }))
+    .filter(({ part }) => part.choices || !character.intro || part.text?.replace(/\s+/g, " ").trim() !== character.intro.replace(/\s+/g, " ").trim()),
+);
 const card = computed(() => Boolean(portrait.value) || facts.value.length > 0);
 const any = computed(
-  () => groups.value.length > 0 || card.value || Boolean(character.intro || character.background?.length),
+  () => groups.value.length > 0 || card.value || Boolean(character.intro || background.value.length),
 );
 </script>
 
@@ -216,12 +222,12 @@ const any = computed(
         {{ character.intro }}
       </p>
     </template>
-    <template v-if="character.background?.length">
+    <template v-if="background.length">
       <component :is="`h${level}`">
         Background
       </component>
       <template
-        v-for="(part, index) in character.background"
+        v-for="{ part, index } in background"
         :key="index"
       >
         <ChoiceBlock

@@ -142,13 +142,30 @@ const warningText = (message: string): string =>
         Try again
       </button>
     </ProblemNote>
-    <p
+    <div
       v-if="added"
-      tabindex="-1"
-      data-added
+      class="form"
     >
-      {{ added.length ? `Added: ${added.join(", ")}. Each player can now claim their character.` : "Nobody was added." }}
-    </p>
+      <p
+        tabindex="-1"
+        data-added
+      >
+        {{ added.length ? `Added: ${added.join(", ")}. Each player can now claim their character.` : "Nobody was added." }}
+      </p>
+      <RouterLink
+        class="btn primary"
+        :to="{ name: 'campaign', params: { id: campaign } }"
+      >
+        View the campaign
+      </RouterLink>
+      <button
+        type="button"
+        class="btn line"
+        @click="added = null"
+      >
+        Import more sheets
+      </button>
+    </div>
 
     <p
       v-if="!campaigns && !problem"
@@ -172,7 +189,7 @@ const warningText = (message: string): string =>
       The importer has no sheet layout. Add one to the importer, then reload this page.
     </p>
     <form
-      v-else-if="campaigns && !read"
+      v-else-if="campaigns && !read && !added"
       class="form"
       novalidate
       @submit.prevent="upload"

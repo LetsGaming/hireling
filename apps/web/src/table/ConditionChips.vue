@@ -191,6 +191,10 @@ function remove(held: ConditionInstance) {
           name="plus"
           :size="18"
         />
+        <span
+          v-if="!(strip && conditions.length)"
+          aria-hidden="true"
+        >Add{{ who ? "" : " condition" }}</span>
         <span class="sr">Adding a condition{{ who ? ` to ${who}` : "" }} needs a connection.</span>
       </template>
     </button>

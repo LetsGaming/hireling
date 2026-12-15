@@ -128,7 +128,7 @@ describe("the sheet", () => {
     await arrive(playerView());
     await offline();
     expect(button(app, "Resolve dice: one more").element.disabled).toBe(true);
-    expect(button(app, /^Adding a condition/).element.disabled).toBe(true);
+    expect(button(app, /Adding a condition/).element.disabled).toBe(true);
     expect(button(app, "Hurt: Vigour by one").element.disabled).toBe(false);
     await button(app, "Hurt: Vigour by one").trigger("click");
     expect(app.get(".dock").text()).toContain("Offline. 1 change waiting.");
@@ -179,7 +179,9 @@ describe("party, sharing and journal", () => {
   test("shows only what arrived about the others", async () => {
     const { app } = await open("/party");
     await arrive(playerView());
-    const mates = app.get(".mates").text();
+    const own = app.get(".mates > li").text();
+    expect(own).toContain("You share nothing beyond your card.");
+    const mates = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
     expect(mates).toContain("Mira. Shares Vigour");
     expect(mates).toContain("3 of 8 lost");
     expect(mates).not.toContain("Daze");
@@ -636,7 +638,7 @@ describe("joining", () => {
     replies["POST /api/table/claim"] = {};
     const { app, router } = await open("/claim");
     await app.get("input[name=player]").setValue("Ana");
-    await app.get("input[type=radio]").trigger("change");
+    await app.get(".card:not(.choice-card) input[type=radio]").trigger("change");
     await button(app, "Play Wren Aldous").trigger("click");
     await flushPromises();
     expect(calls).toContainEqual({
@@ -652,7 +654,7 @@ describe("joining", () => {
     replies["POST /api/table/claim"] = {};
     const { app, router } = await open("/claim");
     await app.get("input[name=player]").setValue("Ana");
-    await app.findAll("input[type=radio]")[1]?.trigger("change");
+    await app.findAll(".card:not(.choice-card) input[type=radio]")[1]?.trigger("change");
     await button(app, "Take over Bryn Cotter").trigger("click");
     await flushPromises();
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
@@ -692,7 +694,7 @@ describe("joining", () => {
     const { app } = await open("/claim");
     await app.get("input[name=player]").setValue("Ana");
     expect(app.find(".claim-pin").exists()).toBe(false);
-    await app.get("input[type=radio]").setValue(true);
+    await app.get(".card:not(.choice-card) input[type=radio]").setValue(true);
     expect(app.get(".claim-pin").text()).toContain("reads your private notes");
     await app.get(".claim-pin input").setValue("123");
     await button(app, "Play Wren Aldous").trigger("click");
@@ -1515,7 +1517,7 @@ describe("choosing a character without a name", () => {
     replies["GET /api/table"] = { body: free };
     const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => undefined);
     const { app } = await open("/claim");
-    await app.get("input[type=radio]").setValue(true);
+    await app.get(".card:not(.choice-card) input[type=radio]").setValue(true);
     await button(app, "Play Wren Aldous").trigger("click");
     await flushPromises();
     const name = app.get<HTMLInputElement>("input[name=player]");
@@ -1532,7 +1534,7 @@ describe("choosing a character without a name", () => {
     replies["GET /api/table"] = { body: free };
     const { app, router } = await open("/claim");
     expect(app.text()).toContain("PIN needed");
-    await app.get("input[type=radio]").setValue(true);
+    await app.get(".card:not(.choice-card) input[type=radio]").setValue(true);
     expect(app.get(".dock").text()).not.toContain("New blank character");
     await router.push("/claim?step=new");
     await router.push("/claim");
@@ -1655,7 +1657,7 @@ describe("what the book does not name", () => {
     const osk = view.characters[1] as SessionView["characters"][number];
     osk.pools["own-4"] = { value: 2, max: 2, label: "Debts" };
     await arrive(view);
-    expect(app.get(".mate-pools").text()).toContain("Debts 2 of 2 held");
+    expect(app.findAll(".mate-pools").map((p) => p.text()).join(" ")).toContain("Debts 2 of 2 held");
     await router.push("/share");
     await flushPromises();
     expect(app.text()).toContain("Favours");
@@ -1892,8 +1894,8 @@ describe("taking the GM seat with a code", () => {
     replies["POST /api/table/claim"] = { status: 403, body: { error: "not-allowed" } };
     const { app } = await open("/claim");
     await app.get("input[name=player]").setValue("Robin");
-    const radios = app.findAll("input[type=radio]");
-    await radios.at(-1)?.trigger("change");
+    const seat = app.findAll("label.choice-card").find((l) => l.text().includes("GM seat with a code"));
+    await seat?.get("input").trigger("change");
     await app.get("input[name=gm-code]").setValue("ABCDE23456");
     await button(app, "Take the GM seat").trigger("click");
     await flushPromises();

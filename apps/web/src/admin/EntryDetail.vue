@@ -256,6 +256,12 @@ defineExpose({
       <p v-if="entry.reason">
         Reason: {{ entry.reason }}
       </p>
+      <p
+        v-if="entry.page"
+        class="sub"
+      >
+        Accept if the text matches the book page.
+      </p>
       <BookLink
         v-if="entry.page"
         :job-id="jobId"

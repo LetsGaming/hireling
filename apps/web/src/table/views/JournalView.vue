@@ -123,6 +123,9 @@ function leave(event: FocusEvent) {
         @click.prevent="jumpTo('past')"
       >Past sessions</a>
     </div>
+    <p class="sub">
+      Saved names are people and places you keep to use again.
+    </p>
     <label class="field journal-search">
       Search the journal
       <input
@@ -132,6 +135,9 @@ function leave(event: FocusEvent) {
         enterkeyhint="search"
       >
     </label>
+    <p class="sub">
+      Searches every session. Type a word from a note or its title.
+    </p>
     <template v-if="query.trim()">
       <h2 class="journal-head">
         Found in all sessions

@@ -30,6 +30,15 @@ const own = computed(() =>
       })
     : [],
 );
+const gear = computed(() => {
+  const count = (list: unknown[] | undefined, one: string, many: string) =>
+    list?.length ? [`${list.length} ${list.length === 1 ? one : many}`] : [];
+  const parts = [
+    ...count(character.value?.abilities, "ability", "abilities"),
+    ...count(character.value?.items, "item", "items"),
+  ];
+  return parts.length ? `On this sheet: ${parts.join(" and ")}.` : "";
+});
 const party = computed(() =>
   store.definition && store.view
     ? poolItems(store.definition, store.view.sharedPools, {
@@ -114,6 +123,12 @@ const party = computed(() =>
           :rows="own"
           :target="target"
         />
+        <p
+          v-if="own.length"
+          class="sub pool-hint"
+        >
+          Tap a box to set the exact value.
+        </p>
         <PoolBlock
           v-if="party.length"
           :rows="party"
@@ -126,6 +141,18 @@ const party = computed(() =>
         :character="character.id"
         legend="Where are you?"
       />
+      <p
+        v-if="gear"
+        class="sub"
+      >
+        {{ gear }}
+        <RouterLink
+          class="link"
+          to="/character"
+        >
+          See them
+        </RouterLink>
+      </p>
       <p>
         <RouterLink
           class="link"
@@ -166,6 +193,12 @@ const party = computed(() =>
           Declare a test
         </button>
       </div>
+      <p
+        v-if="!store.online && store.definition?.testCategories.length"
+        class="sub"
+      >
+        Declaring a test needs a connection.
+      </p>
     </template>
 
     <template

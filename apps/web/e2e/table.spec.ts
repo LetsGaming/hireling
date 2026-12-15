@@ -36,7 +36,7 @@ async function createAs(page: Page, roomCode: string, player: string, character:
   await page.getByRole("radio", { name: "New blank character" }).check();
   await page.getByRole("button", { name: "Create a character" }).click();
   await page.getByLabel("Character name").fill(character);
-  await page.getByRole("button", { name: "Create character" }).click();
+  await page.getByRole("button", { name: "Create a character" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Card" })).toBeVisible();
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
 }

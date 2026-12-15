@@ -24,6 +24,8 @@ const current = ref("");
 const pin = ref("");
 const again = ref("");
 const message = ref("");
+const failed = ref(false);
+const shown = ref(false);
 const busy = ref(false);
 
 function showIntro(on: boolean) {
@@ -40,14 +42,17 @@ async function setPin() {
       : pin.value === again.value
         ? ""
         : "The two PINs do not match.";
+  failed.value = Boolean(message.value);
   if (message.value) return;
   busy.value = true;
   try {
     await tableApi.setPin(pin.value, current.value);
     current.value = pin.value = again.value = "";
     message.value = "PIN set.";
+    failed.value = false;
     store.reload();
   } catch (error) {
+    failed.value = true;
     message.value =
       reasonOf(error) === "not-allowed"
         ? "Only the phone that first took this character can set its PIN. The GM or the admin can reset that."
@@ -136,7 +141,7 @@ async function setPin() {
         Current PIN
         <input
           v-model="current"
-          type="password"
+          :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="current-password"
         >
@@ -145,7 +150,7 @@ async function setPin() {
         New PIN, {{ PIN_LENGTH }} characters or more
         <input
           v-model="pin"
-          type="password"
+          :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="new-password"
         >
@@ -154,10 +159,17 @@ async function setPin() {
         New PIN again
         <input
           v-model="again"
-          type="password"
+          :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="new-password"
         >
+      </label>
+      <label class="check">
+        <input
+          v-model="shown"
+          type="checkbox"
+          class="tick"
+        >Show PIN
       </label>
       <button
         type="submit"
@@ -166,7 +178,17 @@ async function setPin() {
       >
         {{ hasPin ? "Change PIN" : "Set PIN" }}
       </button>
-      <p role="status">
+      <p
+        v-if="failed"
+        class="field-problem"
+        role="alert"
+      >
+        {{ message }}
+      </p>
+      <p
+        v-else
+        role="status"
+      >
         {{ message }}
       </p>
       <p class="sub">

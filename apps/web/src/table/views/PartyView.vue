@@ -46,17 +46,21 @@ function mate(character: CharacterView) {
       ),
   ];
   const player = playerName(store.lobby, character.id);
+  if (character.mine && !gm.value) {
+    return { character, rows, sub: sharing.value, shared: true, own: true };
+  }
   return {
+    own: false,
     character,
     rows,
     // The GM receives everything, so what arrived says nothing about what is shared.
     sub: gm.value
-      ? (player ?? "Not on a phone")
-      : `${player ? `${player}. ` : "Not on a phone. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
+      ? (player ?? "Not on a phone yet")
+      : `${player ? `${player}. ` : "Not on a phone yet. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
     shared: !gm.value && shared.length > 0,
   };
 }
-const mates = computed(() => (store.view?.characters ?? []).filter((c) => !c.mine).map(mate));
+const mates = computed(() => (store.view?.characters ?? []).map(mate).sort((a, b) => Number(b.own) - Number(a.own)));
 
 const sharing = computed(() => {
   const own = Object.entries(mine.value?.sharing ?? {})
@@ -158,7 +162,7 @@ const subtitle = computed(() => {
       aria-labelledby="mates"
     >
       <h2 id="mates">
-        {{ gm ? "The characters" : "What the others share with you" }}
+        {{ gm ? "The characters" : "You and what the others share with you" }}
       </h2>
       <p
         v-if="!mates.length"
@@ -166,19 +170,9 @@ const subtitle = computed(() => {
       >
         Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
       </p>
-      <details
-        v-if="store.lobby"
-        class="details invite"
-      >
-        <summary>Invite someone</summary>
-        <p class="sub">
-          They join with room code {{ store.lobby.campaign.roomCode }}.
-        </p>
-        <JoinCode :code="store.lobby.campaign.roomCode" />
-      </details>
       <ul class="mates">
         <li
-          v-for="{ character, rows, sub, shared } in mates"
+          v-for="{ character, rows, sub, shared, own } in mates"
           :key="character.id"
         >
           <div class="mate">
@@ -232,19 +226,24 @@ const subtitle = computed(() => {
             </button>
           </template>
           <SheetDetails
+            v-if="!own"
             :level="4"
             :character="character"
             :label="`Read what ${character.name} shares`"
           />
         </li>
       </ul>
+      <details
+        v-if="store.lobby"
+        class="details invite"
+      >
+        <summary>Invite someone</summary>
+        <p class="sub">
+          They join with room code {{ store.lobby.campaign.roomCode }}.
+        </p>
+        <JoinCode :code="store.lobby.campaign.roomCode" />
+      </details>
     </section>
-    <p
-      v-if="!gm"
-      class="sub sharing"
-    >
-      {{ sharing }}
-    </p>
 
     <template
       v-if="!gm"
@@ -335,8 +334,5 @@ const subtitle = computed(() => {
   border-bottom: 1px solid var(--rule);
   padding: var(--space-2) 0;
   overflow-wrap: anywhere;
-}
-.sharing {
-  margin-block: var(--space-4) var(--space-3);
 }
 </style>

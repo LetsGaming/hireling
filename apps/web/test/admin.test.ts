@@ -1076,7 +1076,7 @@ describe("review", () => {
     });
     await click(app, "Finish");
     expect(app.findAll(".left-out li").length).toBeGreaterThan(0);
-    expect(app.get(".left-out").text()).toContain("1 GM-only entry, accepted without opening");
+    expect(app.get(".left-out").text()).toContain("1 is GM-only. It is accepted without being shown to you.");
     await click(app, `Accept these ${reviewEntries().length} and finish`);
     expect(sent("POST", `${base}/accept-rest`)).toHaveLength(1);
     expect(sent("POST", `${base}/accept-gm-unseen`)).toHaveLength(1);

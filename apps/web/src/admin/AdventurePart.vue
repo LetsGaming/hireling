@@ -107,7 +107,10 @@ onUnmounted(cancel);
 </script>
 
 <template>
-  <section class="part adventure">
+  <section
+    id="adventure"
+    class="part adventure"
+  >
     <h2>Adventure</h2>
     <p>
       Only counts are shown here, never a name or a line of the text.
