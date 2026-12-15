@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError } from "../api";
+import { focusOn } from "../focus";
 
 const MIN_PASSWORD = 10;
 const router = useRouter();
@@ -23,7 +24,7 @@ function invalid(): string {
 async function submit() {
   refused.value = false;
   problem.value = invalid();
-  if (problem.value) return;
+  if (problem.value) return focusOn(".problem");
   busy.value = true;
   try {
     await adminApi.setup(code.value.trim(), password.value);
@@ -32,6 +33,7 @@ async function submit() {
     const status = error instanceof ApiError ? error.status : 0;
     refused.value = status === 403;
     problem.value = status === 429 ? "Too many attempts. Wait a minute, then try again." : (error as Error).message;
+    await focusOn(".problem");
   } finally {
     busy.value = false;
   }

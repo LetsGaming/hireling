@@ -71,6 +71,11 @@ async function upload() {
   await focusOn(problem.value ? ".problem" : "[data-found]");
 }
 
+async function startOver() {
+  read.value = null;
+  await focusOn("input[name=file]");
+}
+
 async function commit() {
   const current = read.value;
   if (!current || busy.value) return;
@@ -278,7 +283,7 @@ async function commit() {
         type="button"
         class="btn line"
         :disabled="busy"
-        @click="read = null"
+        @click="startOver"
       >
         Start over
       </button>

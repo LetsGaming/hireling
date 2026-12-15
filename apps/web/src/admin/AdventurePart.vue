@@ -75,7 +75,7 @@ async function submit() {
   } finally {
     if (sending.value === controller) sending.value = null;
   }
-  await focusOn(problem.value ? ".adventure .problem" : ".adventure-notice");
+  await focusOn(problem.value ? ".adventure .problem" : notice.value ? ".adventure-notice" : ".adventure input[name=adventure]");
 }
 
 async function remove() {
