@@ -49,7 +49,7 @@ export interface SessionState {
   /** Who last changed a shared pool: a seat id, or "gm". */
   sharedBy: Record<string, string>;
   damage: { by: string; against: string; amount: number }[];
-  facts: Record<string, { text: string; to: string[] }>;
+  facts: Record<string, { text: string; to: string[]; meant?: string }>;
   notes: Record<string, { author: string; text: string; audience: ShareAudience }>;
 }
 
@@ -108,6 +108,7 @@ export type SessionEvent =
   | { type: "fact-revealed"; fact: string; to: string[] }
   | { type: "fact-edited"; fact: string; text: string }
   | { type: "fact-removed"; fact: string }
+  | { type: "fact-meant"; fact: string; character: string | null }
   | { type: "note-added"; id: string; author: string; text: string; audience: ShareAudience }
   | { type: "note-shared"; note: string; audience: ShareAudience }
   | { type: "note-removed"; note: string }
@@ -373,6 +374,13 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "fact-removed":
       Reflect.deleteProperty(state.facts, event.fact);
       break;
+    case "fact-meant": {
+      const fact = own(state.facts, event.fact);
+      if (!fact) break;
+      if (event.character === null) delete fact.meant;
+      else fact.meant = event.character;
+      break;
+    }
     case "note-added":
       state.notes[event.id] = { author: event.author, text: event.text, audience: event.audience };
       break;

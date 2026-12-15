@@ -110,6 +110,22 @@ describe("facts, notes and shared pools", () => {
     expect(json(view(state, osk))).not.toContain("THE-CLUE");
   });
 
+  test("who a fact is meant for is told to the GM alone, even once it is revealed", () => {
+    const state = newGame();
+    const [added] = run(state, gm, { type: "fact.add", text: "THE-CLUE", to: [] });
+    const fact = (added as { id: string }).id;
+    run(state, gm, { type: "fact.meant", fact, character: "wren" });
+    expect(view(state, gm).facts[0]?.meant).toBe("wren");
+    for (const player of [wren, osk]) expect(view(state, player).facts).toEqual([]);
+    run(state, gm, { type: "fact.reveal", fact, to: [wren.seat, osk.seat] });
+    for (const player of [wren, osk]) {
+      expect(view(state, player).facts).toEqual([{ id: fact, text: "THE-CLUE" }]);
+      expect(json(view(state, player))).not.toContain("meant");
+    }
+    run(state, gm, { type: "fact.meant", fact, character: null });
+    expect(view(state, gm).facts[0]).not.toHaveProperty("meant");
+  });
+
   test("a private note stays with its author, even from the GM", () => {
     const state = newGame();
     run(state, wren, { type: "note.add", text: "PRIVATE-NOTE", audience: "owner" });

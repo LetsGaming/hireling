@@ -2185,9 +2185,31 @@ describe("closing the gaps", () => {
     const view = gmView();
     view.facts = [{ id: "f9", text: "Prepared.", to: [] }];
     await arrive(view);
-    await app.get(".facts-known summary").trigger("click");
     await button(app, "Reveal to Osk Ferrow").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "fact.reveal", fact: "f9", to: ["seat-osk"] });
+  });
+
+  test("marks the player a fact is meant for and puts them first", async () => {
+    const { app } = await asGm("/gm");
+    const view = gmView();
+    view.facts = [{ id: "f9", text: "Prepared.", to: [], meant: "osk" }];
+    await arrive(view);
+    expect(app.get(".facts-known li").text()).toContain("Meant for Osk Ferrow");
+    const first = app.get(".reveal-to button");
+    expect(first.text()).toContain("Osk Ferrow");
+    expect(first.classes()).toContain("primary");
+    expect(commands()).toEqual([]);
+  });
+
+  test("says who a prepared fact is meant for without revealing it", async () => {
+    const { app } = await asGm("/gm");
+    const view = gmView();
+    view.facts = [{ id: "f9", text: "Prepared.", to: [] }];
+    await arrive(view);
+    await button(app, "Change this fact").trigger("click");
+    await app.get("select[name=fact-meant]").setValue("wren");
+    await app.get(".fact-change").trigger("submit");
+    expect(commands().map((m) => m.command)).toEqual([{ type: "fact.meant", fact: "f9", character: "wren" }]);
   });
 
   test("gives the admin's phone the rule controls at a table without a GM, and nobody else", async () => {

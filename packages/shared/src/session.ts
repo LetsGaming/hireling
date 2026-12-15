@@ -88,6 +88,8 @@ export const Command = Type.Union([
   /** Only a fact nobody knows yet can be changed or removed. */
   Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: Text }, closed),
   Type.Object({ type: Type.Literal("fact.remove"), fact: Id }, closed),
+  /** Whom the GM has in mind for a fact, or `null` for nobody. A note to themself: it tells nobody anything. */
+  Type.Object({ type: Type.Literal("fact.meant"), fact: Id, character: Type.Union([Id, Type.Null()]) }, closed),
   Type.Object({ type: Type.Literal("note.add"), text: Text, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.share"), note: Id, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.remove"), note: Id }, closed),
@@ -383,7 +385,8 @@ export interface SessionView {
   revision?: number;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];
-  facts: { id: string; text: string; to?: string[] }[];
+  /** `to` and `meant`, a character, are the GM's alone. */
+  facts: { id: string; text: string; to?: string[]; meant?: string }[];
   notes: { id: string; text: string; author: string; audience?: ShareAudience; mine: boolean }[];
 }
 

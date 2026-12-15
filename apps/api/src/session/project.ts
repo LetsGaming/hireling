@@ -110,7 +110,11 @@ export function project(
     tally: tally(state, viewer, gmSecrets),
     facts: Object.entries(state.facts)
       .filter(([, fact]) => gm || fact.to.includes(viewer.seat))
-      .map(([id, fact]) => ({ id, text: fact.text, ...(gm ? { to: [...fact.to] } : {}) })),
+      .map(([id, fact]) => ({
+        id,
+        text: fact.text,
+        ...(gm ? { to: [...fact.to], ...(fact.meant !== undefined ? { meant: fact.meant } : {}) } : {}),
+      })),
     notes: Object.entries(state.notes)
       .filter(([, note]) => note.author === viewer.seat || includes(note.audience, viewer.seat))
       .map(([id, note]) => {

@@ -26,6 +26,8 @@ test.each<[string, Viewer, Command, string]>([
   ["the GM's pool by a player", osk, { type: "pool.change", target: shared, pool: "gloom", delta: 1 }, "not-found"],
   ["adding an NPC as a player", wren, { type: "npc.add", label: "x", count: 1, listed: true }, "not-allowed"],
   ["adding a fact as a player", wren, { type: "fact.add", text: "x", to: [] }, "not-allowed"],
+  ["saying as a player who a fact is for", wren, { type: "fact.meant", fact: "f", character: "wren" }, "not-allowed"],
+  ["saying who a missing fact is for", gm, { type: "fact.meant", fact: "f", character: "wren" }, "not-found"],
   ["a condition without content", wren, { type: "condition.add", target: own }, "invalid"],
   ["an unknown condition", wren, { type: "condition.add", target: own, condition: "nope" }, "not-found"],
 ])("%s", (_name, viewer, command, expected) => {

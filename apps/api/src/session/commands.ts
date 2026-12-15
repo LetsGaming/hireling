@@ -276,6 +276,13 @@ export function resolve(
       ];
     }
 
+    case "fact.meant": {
+      gmOnly();
+      if (!own(state.facts, command.fact)) fail("not-found");
+      if (command.character !== null && !own(state.characters, command.character)) fail("not-found");
+      return [{ type: "fact-meant", fact: command.fact, character: command.character }];
+    }
+
     case "entry.add": {
       editable(command.character);
       const known = command.kind === "item" ? definition.items : definition.abilities;
