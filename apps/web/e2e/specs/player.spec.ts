@@ -256,7 +256,6 @@ test("leaving asks first, and Stay changes nothing", async ({ browser }) => {
 });
 
 test("a GM with a PIN can take the seat back", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { gm } = await table(browser);
   await post(gm, "/api/table/pin", { pin: "424242" });
   await post(gm, "/api/table/leave", {});

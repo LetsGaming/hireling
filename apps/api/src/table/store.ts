@@ -450,6 +450,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         campaign: { name: campaign.rows[0].name, roomCode: campaign.rows[0].room_code },
         owner: await ownedBy(device),
         hasGm: seats.rows.some((seat) => seat.kind === "gm"),
+        gmPin: seats.rows.some((seat) => seat.kind === "gm" && seat.pin),
         mine: device.seatId,
         characters: view.characters.map(({ id, name, fields, portrait, intro }) => {
           const seat = seats.rows.find((s) => s.character_id === id);

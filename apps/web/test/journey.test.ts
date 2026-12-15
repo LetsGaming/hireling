@@ -167,7 +167,7 @@ describe("the start page", () => {
   test("offers to continue to a phone that joined and took no seat", async () => {
     routes["GET /api/systems"] = { body: [{ id: "emberdeep", name: "Emberdeep" }] };
     routes["GET /api/table"] = {
-      body: { campaign: { name: "The causeway", roomCode: "ABC234" }, owner: false, hasGm: false, mine: null, characters: [] },
+      body: { campaign: { name: "The causeway", roomCode: "ABC234" }, owner: false, hasGm: false, gmPin: false, mine: null, characters: [] },
     };
     const { app } = await open("/");
     expect(app.get('a[href="/claim"]').text()).toContain("Continue: choose your seat");

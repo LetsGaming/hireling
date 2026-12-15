@@ -172,6 +172,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
             mine: null,
             owner: true,
             hasGm: gmTaken,
+            gmPin: false,
             characters: [
               {
                 id: "wren",

@@ -13,7 +13,9 @@ const store = useSession();
 
 const gm = computed(() => store.view?.me.kind === "gm");
 const mine = computed(() => store.view?.characters.find((c) => c.mine));
-const hasPin = computed(() => store.lobby?.characters.find((c) => c.mine)?.pin ?? false);
+const hasPin = computed(() =>
+  gm.value ? (store.lobby?.gmPin ?? false) : (store.lobby?.characters.find((c) => c.mine)?.pin ?? false),
+);
 const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
 
 const current = ref("");

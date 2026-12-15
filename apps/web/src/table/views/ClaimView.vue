@@ -121,7 +121,7 @@ async function claim(what: Omit<Claim, "playerName">) {
 
 async function choose() {
   if (picked.value === NEW) return router.push({ query: { step: NEW } });
-  if (picked.value === GM) return claim({ gm: true });
+  if (picked.value === GM) return claimGm();
   if (picked.value === CODE) {
     const typed = code.value.trim();
     return typed ? claim({ gm: true, code: typed }) : refuse("code", "Enter the code.");
@@ -132,6 +132,11 @@ async function choose() {
   if (found.heldBy) return router.push({ query: { step: "takeover", c: found.id } });
   if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
   return claim({ character: found.id, ...(pin.value ? { pin: pin.value } : {}) });
+}
+
+function claimGm(takeOver = false) {
+  if (lobby.value?.gmPin && !pin.value) return refuse("pin", "Enter the PIN.");
+  return claim({ gm: true, ...(pin.value ? { pin: pin.value } : {}), ...(takeOver ? { takeOver } : {}) });
 }
 
 function create() {
@@ -146,7 +151,7 @@ function create() {
 }
 
 const takeOver = () =>
-  claim(subject.value === GM ? { gm: true, takeOver: true } : { character: subject.value, takeOver: true });
+  subject.value === GM ? claimGm(true) : claim({ character: subject.value, takeOver: true });
 
 function withPin() {
   if (!pin.value) return refuse("pin", "Enter the PIN.");
@@ -285,6 +290,14 @@ const subtitle = computed(() => {
                   class="tone-gm"
                 />Run the game as GM
               </label>
+              <PinField
+                v-if="picked === GM && lobby.gmPin"
+                v-model="pin"
+                class="claim-pin"
+                label="PIN"
+                autocomplete="current-password"
+                :problem="problemOf('pin')"
+              />
             </li>
             <li v-if="lobby.hasGm">
               <label
@@ -416,6 +429,13 @@ const subtitle = computed(() => {
           field="player"
           autocomplete="nickname"
           :problem="problemOf('player')"
+        />
+        <PinField
+          v-if="subject === GM && lobby.gmPin"
+          v-model="pin"
+          label="PIN"
+          autocomplete="current-password"
+          :problem="problemOf('pin')"
         />
         <p>The phone that holds it now is signed out of it.</p>
       </template>

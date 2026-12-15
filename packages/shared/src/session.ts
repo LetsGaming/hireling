@@ -379,6 +379,8 @@ export interface Lobby {
   /** This device started the campaign, so it may take the GM seat. */
   owner: boolean;
   hasGm: boolean;
+  /** A PIN locks the GM seat. */
+  gmPin: boolean;
   /** The seat this device holds. */
   mine: string | null;
   characters: {
