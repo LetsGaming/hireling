@@ -68,6 +68,10 @@ class Words:
         return head + tail
 
 
+# A numbered step: its number, then a tab.
+_STEP = re.compile(r"\d{1,2}[.:]\t")
+
+
 class Prose:
     def __init__(self, bullet_fonts: list[str], words: Words, labels: tuple[str, ...] = ()) -> None:
         self.bullet_fonts = bullet_fonts
@@ -88,6 +92,7 @@ class Prose:
             not paragraphs
             or previous is None
             or bullet
+            or _STEP.match(text)
             or (self.labels and text.startswith(self.labels))
             or self._breaks(previous, line)
         ):
