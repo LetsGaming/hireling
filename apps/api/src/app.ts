@@ -65,7 +65,7 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
         settingEntries: (id) => tables.settingEntries(id),
       }),
     );
-    await app.register((scope) => registerDocumentRoutes(scope, { db, ...imports, guard: requireAdmin(auth) }));
+    await app.register((scope) => registerDocumentRoutes(scope, { db, sessions, ...imports, guard: requireAdmin(auth) }));
     await app.register((scope) =>
       registerCharacterRoutes(scope, { db, sessions, ...imports, guard: requireAdmin(auth) }),
     );

@@ -90,6 +90,7 @@ interface Live {
   state: SessionState;
   definition: SystemDefinition;
   campaignId: string;
+  revision: number;
   /** Serialises everything that reads or changes `state`. */
   queue: Promise<unknown>;
   listeners: Set<() => void>;
@@ -117,6 +118,7 @@ export function createSessions(db: Db) {
       state: await readState(sessionId),
       definition: rows[0].setting_closed ? withoutSetting(rows[0].body) : rows[0].body,
       campaignId: rows[0].campaign_id,
+      revision: 0,
       queue: Promise.resolve(),
       listeners: new Set(),
     };
@@ -244,7 +246,8 @@ export function createSessions(db: Db) {
           session.definition.pools.filter((pool) => pool.scope === "party").map((pool) => pool.id),
         );
         const { definition } = session;
-        return project(session.state, viewer, { hasGm: await hasGm(session.campaignId), partyPools, definition });
+        const seen = project(session.state, viewer, { hasGm: await hasGm(session.campaignId), partyPools, definition });
+        return session.revision ? { ...seen, revision: session.revision } : seen;
       });
     },
 
@@ -309,13 +312,14 @@ export function createSessions(db: Db) {
       return () => session.listeners.delete(listener);
     },
 
-    /** Reads the definition of a campaign again, after it moved to another version. */
+    /** Reads the rules of a campaign again, after they changed, and tells the phones. */
     async reload(campaignId: string): Promise<void> {
       for (const [sessionId, opened] of live) {
         const session = await opened;
         if (session.campaignId !== campaignId) continue;
         await inTurn(session, async () => {
           session.definition = (await load(sessionId)).definition;
+          session.revision += 1;
           notify(session);
         });
       }

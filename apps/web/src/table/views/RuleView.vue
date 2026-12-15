@@ -37,6 +37,7 @@ async function load() {
   }
 }
 watch(id, load, { immediate: true });
+watch(() => store.view?.revision, load);
 watch(offline, (now) => {
   if (!now) void load();
 });

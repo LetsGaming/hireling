@@ -303,6 +303,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       flushing = new Set(state.queue.filter((i) => i.offline).map((i) => i.id));
       flushed = 0;
       reload();
+    } else if (before?.revision !== next.revision) {
+      // What was looked up may no longer be readable.
+      storage.removeItem(LOOKED_UP);
+      reload();
     } else if (people(before) !== people(next)) reload();
     cache();
     persist();

@@ -62,6 +62,10 @@ watch(
 watch(offline, (now) => {
   if (!now) void load(asked());
 });
+watch(
+  () => store.view?.revision,
+  () => void load(asked()),
+);
 onUnmounted(() => clearTimeout(timer));
 
 const field = useTemplateRef<HTMLInputElement>("field");

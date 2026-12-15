@@ -278,6 +278,8 @@ test("a closed setting chapter's ability rules stay closed", async () => {
   expect(await setting(false)).toBe(204);
   await settle();
   expect(reader.received.at(-1)).not.toContain("MARK-SETTING-TRIGGER");
+  // What tells an open phone to read the rules again.
+  expect(reader.received.at(-1)).toContain('"revision":2');
   reader.close();
 });
 
