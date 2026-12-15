@@ -27,6 +27,8 @@ const fail = (reason: CommandError["reason"]): never => {
 };
 
 const MAX_ENTRIES = 200;
+/** Notes one seat may have, so that no seat can fill the table's history without end. */
+export const MAX_NOTES = 500;
 
 /** Checks that the sender may do this, and resolves it into events with all ids chosen. */
 export function resolve(
@@ -517,6 +519,7 @@ export function resolve(
     }
 
     case "note.add":
+      if (Object.values(state.notes).filter((n) => n.author === viewer.seat).length >= MAX_NOTES) fail("out-of-bounds");
       return [
         { type: "note-added", id: newId(), author: viewer.seat, text: command.text, audience: reaches(command.audience) },
       ];

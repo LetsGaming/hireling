@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { SessionView, Command } from "@hireling/shared";
-import { CommandError, resolve } from "../src/session/commands.js";
+import { CommandError, MAX_NOTES, resolve } from "../src/session/commands.js";
 import type { Viewer } from "../src/session/project.js";
 import { apply } from "../src/session/state.js";
 import { definition, gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
@@ -319,4 +319,11 @@ test("a player cannot write over the notes of a scene they are not shown them of
     });
   expect(write("book")).toThrow(CommandError);
   expect(write("own")).not.toThrow();
+});
+
+test("a seat cannot add notes without end", () => {
+  const state = newGame();
+  for (let i = 0; i < MAX_NOTES; i++) state.notes[`n${i}`] = { author: wren.seat, text: "x", audience: "owner" };
+  expect(refusal(wren, { type: "note.add", text: "one more", audience: "owner" }, state)).toBe("out-of-bounds");
+  expect(run(state, osk, { type: "note.add", text: "mine", audience: "owner" })).toHaveLength(1);
 });

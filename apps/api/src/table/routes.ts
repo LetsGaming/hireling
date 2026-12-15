@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
 import { ADMIN_COOKIE, requireAdmin, secureFor } from "../auth/routes.js";
-import { unstorable } from "../input.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
@@ -29,10 +28,6 @@ export interface TableRouteOptions {
 }
 
 export function registerTableRoutes(app: FastifyInstance, { tables, auth, secureCookies }: TableRouteOptions): void {
-  app.addHook("preValidation", async (request, reply) => {
-    if (!unstorable(request.body) && !unstorable(request.query)) return undefined;
-    return reply.code(400).send({ error: "The text has a character the server cannot store, such as a control code. Remove it and try again." });
-  });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof TableError) return reply.code(STATUS[error.reason]).send({ error: error.reason });
     throw error;

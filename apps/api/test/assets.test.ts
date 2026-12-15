@@ -116,3 +116,8 @@ test("saving the same name again does not let its new author remove the earlier 
   expect((await call("DELETE", `/api/table/assets/${id}`, undefined, other)).statusCode).toBe(204);
   expect((await call("GET", "/api/table/assets?saved=true", undefined, player)).json()).toMatchObject([{ name: "Rope", mine: true }]);
 });
+
+test("text the database cannot store is refused on every route", async () => {
+  const response = await call("POST", "/api/table/assets", { kind: "item", name: "Rope\u0000" }, player);
+  expect(response.statusCode).toBe(400);
+});

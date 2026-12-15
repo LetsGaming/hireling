@@ -6,7 +6,14 @@ import { createAdminAuth } from "./auth/admin.js";
 import { registerAdminRoutes, requireAdmin } from "./auth/routes.js";
 import { registerCharacterRoutes, registerPortraitRoute } from "./characters/routes.js";
 import type { Db } from "./db/db.js";
-import { sameOrigin } from "./input.js";
+import { sameOrigin, unstorable } from "./input.js";
+
+declare module "fastify" {
+  interface FastifyContextConfig {
+    /** The route checks its body itself. */
+    checksText?: boolean;
+  }
+}
 import { registerChannel } from "./session/channel.js";
 import { createSessions } from "./session/service.js";
 import { registerTableRoutes, TABLE_COOKIE } from "./table/routes.js";
@@ -38,6 +45,14 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
     if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return undefined;
     if (sameOrigin(request.headers.origin, request.host)) return undefined;
     return reply.code(403).send({ error: "This request came from another site." });
+  });
+  app.addHook("preValidation", async (request, reply) => {
+    // A definition is checked by its own limits, which also stop one nested too deeply to walk.
+    if (request.routeOptions.config.checksText) return undefined;
+    if (!unstorable(request.body) && !unstorable(request.query)) return undefined;
+    return reply
+      .code(400)
+      .send({ error: "The text has a character the server cannot store, such as a control code. Remove it and try again." });
   });
   // Answers carry private parts of sheets and notes: no cache on the way keeps them.
   app.addHook("onSend", async (request, reply, payload) => {
