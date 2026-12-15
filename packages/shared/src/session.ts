@@ -7,6 +7,8 @@ import type { SystemDefinition } from "./definition.js";
 const closed = { additionalProperties: false } as const;
 const Id = Type.String({ minLength: 1, maxLength: 80 });
 const Text = Type.String({ minLength: 1, maxLength: 2000 });
+/** A fact may be a whole passage of an adventure. */
+const FactText = Type.String({ minLength: 1, maxLength: 4000 });
 const Short = Type.String({ minLength: 1, maxLength: 120, pattern: "\\S" });
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
@@ -83,10 +85,10 @@ export const Command = Type.Union([
     { type: Type.Literal("damage.log"), against: Short, npc: Type.Optional(Id), pool: Id, amount: Type.Integer({ minimum: 1, maximum: 999 }) },
     closed,
   ),
-  Type.Object({ type: Type.Literal("fact.add"), text: Text, to: Type.Array(Id, { maxItems: 20 }) }, closed),
+  Type.Object({ type: Type.Literal("fact.add"), text: FactText, to: Type.Array(Id, { maxItems: 20 }) }, closed),
   Type.Object({ type: Type.Literal("fact.reveal"), fact: Id, to: Type.Array(Id, { minItems: 1, maxItems: 20 }) }, closed),
   /** Only a fact nobody knows yet can be changed or removed. */
-  Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: Text }, closed),
+  Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: FactText }, closed),
   Type.Object({ type: Type.Literal("fact.remove"), fact: Id }, closed),
   /** Whom the GM has in mind for a fact, or `null` for nobody. A note to themself: it tells nobody anything. */
   Type.Object({ type: Type.Literal("fact.meant"), fact: Id, character: Type.Union([Id, Type.Null()]) }, closed),

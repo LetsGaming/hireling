@@ -306,6 +306,20 @@ ALTER TABLE seats ADD COLUMN holder_locked_until timestamptz;
 ALTER TABLE assets ADD COLUMN seat_id uuid;
 `,
   },
+  {
+    // Setting up an adventure scene used to make facts of its text, with no sender. Those nobody was told and
+    // nobody reworded are no longer the GM's choice to reveal. Their content stays in the row.
+    id: 22,
+    sql: `
+UPDATE events AS prepared SET type = 'removed'
+WHERE prepared.type = 'fact-added' AND prepared.actor IS NULL AND prepared.payload->'to' = '[]'::jsonb
+  AND NOT EXISTS (
+    SELECT 1 FROM events later
+    WHERE later.session_id = prepared.session_id AND later.type IN ('fact-revealed', 'fact-edited')
+      AND later.payload->>'fact' = prepared.payload->>'id'
+  );
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

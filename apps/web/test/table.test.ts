@@ -2094,6 +2094,32 @@ describe("an adventure", () => {
     });
   });
 
+  test("keeps the passages of a scene folded by title and makes a fact of one only when asked", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    const passage = app.get("details.passage");
+    expect(passage.get("summary").text()).toBe("The bell");
+    expect((passage.element as HTMLDetailsElement).open).toBe(false);
+    expect(commands()).toEqual([]);
+    await button(app, "Make a fact: The bell").trigger("click");
+    await button(app, "Make a fact: The bell").trigger("click");
+    expect(commands().map((m) => m.command)).toEqual([{ type: "fact.add", text: "The bell: It is hollow.", to: [] }]);
+    await arrive({ ...atTable(), facts: [{ id: "f", text: "The bell: It is hollow.", to: [] }] });
+    expect(passage.text()).toContain("Already a fact");
+    expect(passage.find("button").exists()).toBe(false);
+  });
+
+  test("offers the passages of the running scene where the GM reveals", async () => {
+    const { app } = await open("/gm");
+    await arrive(atTable());
+    expect(app.find("details.passage").exists()).toBe(false);
+    await arrive({ ...atTable(), scenes: [{ id: "s1", name: "Ford", source: "adventure:0:The ford house", current: true }] });
+    const reveal = app.get('section[aria-labelledby="reveal"]');
+    expect(reveal.text()).toContain("Passages of The ford house");
+    await reveal.get('button[aria-label="Make a fact: The bell"]').trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "fact.add", text: "The bell: It is hollow.", to: [] });
+  });
+
   test("needs a connection", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());

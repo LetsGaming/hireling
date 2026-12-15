@@ -478,6 +478,14 @@ test("taking back a reveal keeps the fact the GM typed", async () => {
   await untold();
 });
 
+test("a fact holds as much text as a passage of an adventure", async () => {
+  const { owner } = await campaign();
+  await claim(owner, { gm: true });
+  const gm = await phone(owner);
+  expect((await gm.send({ type: "fact.add", text: "x".repeat(4000), to: [] })).type).toBe("ack");
+  expect((await gm.send({ type: "fact.add", text: "x".repeat(4001), to: [] })).type).toBe("refused");
+});
+
 test("an earlier change is undone from the journal: any by the GM, a player only their own", async () => {
   const { owner, roomCode } = await campaign();
   const player = await join(roomCode);

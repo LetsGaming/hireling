@@ -342,8 +342,11 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   await gm.page.getByRole("link", { name: "To the table" }).click();
   await expect(gm.page.locator(".npc")).toHaveCount(2);
 
-  // A prepared fact reaches the player when the GM reveals it, and only then.
+  // A passage becomes a fact when the GM makes it one, and reaches a player when it is revealed.
   expect(wren.received.join()).not.toContain("cut from below");
+  await gm.page.locator("details.passage > summary").filter({ hasText: "The bell rope" }).click();
+  await gm.page.getByRole("button", { name: "Make a fact: The bell rope" }).click();
+  await expect(gm.page.getByText("Already a fact")).toBeVisible();
   const prepared = gm.page.locator(".facts-known li").filter({ hasText: "cut from below" });
   await expect(prepared).toHaveCount(1);
   await prepared.getByRole("button", { name: "Reveal to Wren" }).click();

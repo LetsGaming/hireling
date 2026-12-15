@@ -149,7 +149,7 @@ onUnmounted(cancel);
       <div><dt>Scenes</dt><dd>{{ counts.scenes }}</dd></div>
       <div><dt>Threats</dt><dd>{{ counts.threats }}</dd></div>
       <div><dt>Tests</dt><dd>{{ counts.tests }}</dd></div>
-      <div><dt>Facts</dt><dd>{{ counts.facts }}</dd></div>
+      <div><dt>Passages</dt><dd>{{ counts.facts }}</dd></div>
     </dl>
 
     <template v-if="counts !== undefined">

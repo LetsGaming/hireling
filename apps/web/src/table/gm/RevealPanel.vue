@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { Command } from "@hireling/shared";
 import { computed, ref } from "vue";
+import { type Adventure, MAX_FACT, sceneName, scenePassages, setUp } from "../adventure";
+import ScenePassages from "../ScenePassages.vue";
 import { useSession } from "../session";
 
+const { adventure = null } = defineProps<{ adventure?: Adventure | null | undefined }>();
 const store = useSession();
 const text = ref("");
 const to = ref<string[]>([]);
@@ -29,6 +32,14 @@ const names = (seats: string[]) =>
     .filter((p) => seats.includes(p.seat))
     .map((p) => p.name)
     .join(", ");
+
+/** The adventure's scene the table is in, with its text. */
+const running = computed(() => {
+  const scenes = store.view?.scenes ?? [];
+  const scene = adventure?.scenes.find((s, index) => setUp(index, s, scenes)?.current);
+  const passages = scene ? scenePassages(scene) : [];
+  return scene && passages.length ? { name: sceneName(scene), passages } : null;
+});
 
 function add() {
   const value = text.value.trim();
@@ -88,7 +99,7 @@ function reveal(fact: string, seats: string[]) {
         v-model="text"
         name="fact"
         rows="2"
-        maxlength="2000"
+        :maxlength="MAX_FACT"
       />
     </label>
     <fieldset class="readers">
@@ -171,7 +182,7 @@ function reveal(fact: string, seats: string[]) {
             v-model="reword"
             name="fact-change"
             rows="2"
-            maxlength="2000"
+            :maxlength="MAX_FACT"
           />
         </label>
         <label class="field">
@@ -229,6 +240,10 @@ function reveal(fact: string, seats: string[]) {
       </div>
     </li>
   </ul>
+  <template v-if="running">
+    <h3>Passages of {{ running.name }}</h3>
+    <ScenePassages :passages="running.passages" />
+  </template>
 </template>
 
 <style>

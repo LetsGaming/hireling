@@ -297,7 +297,7 @@ const subtitle = computed(() => {
           >
             Reveal
           </h2>
-          <RevealPanel />
+          <RevealPanel :adventure="adventure" />
         </section>
         <!-- While nobody has joined, the code is what the GM needs first. -->
         <Teleport

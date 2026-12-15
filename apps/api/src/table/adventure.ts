@@ -34,7 +34,7 @@ const counts = ({ scenes }: Adventure) => ({
 });
 
 const MAX_NAME = 120;
-const MAX_FACT = 4000;
+const MAX_NOTES = 4000;
 const MAX_COUNT = 50;
 
 function setUp(
@@ -49,7 +49,7 @@ function setUp(
   const there = Object.entries(state.scenes).find(([, held]) => held.source === own || held.source === source);
   if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0] }];
 
-  const notes = scene.text.trim().slice(0, MAX_FACT);
+  const notes = scene.text.trim().slice(0, MAX_NOTES);
   const events: SessionEvent[] = [
     { type: "scene-added", id: crypto.randomUUID(), name, source: own, ...(notes ? { notes } : {}) },
   ];
@@ -67,17 +67,6 @@ function setUp(
         pools: Object.fromEntries(pools.map(([id, pool]) => [id, { value: 0, max: pool.max }])),
       });
     }
-  }
-  // Facts outlive a removed scene, so one already prepared is not written twice.
-  const written = new Set(Object.values(state.facts).map((fact) => fact.text));
-  for (const fact of scene.facts) {
-    // The book's own Tests and Threats sections are already the scene's tests and threats.
-    const heading = fact.title.trim().toLowerCase();
-    if ((heading === "tests" && scene.tests.length) || (heading === "threats" && scene.npcs.length)) continue;
-    const text = [fact.title.trim(), fact.text.trim()].filter(Boolean).join(": ").slice(0, MAX_FACT);
-    if (!text || written.has(text)) continue;
-    written.add(text);
-    events.push({ type: "fact-added", id: crypto.randomUUID(), text, to: [] });
   }
   return events;
 }
@@ -141,8 +130,8 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
   );
 
   /**
-   * Puts a scene on the table in one step: its threats unseen, its facts told to nobody. A scene set
-   * up before is only switched to.
+   * Puts a scene on the table in one step, its threats unseen. Its text stays the GM's reading: only
+   * the GM makes a fact of it. A scene set up before is only switched to.
    */
   app.post<{ Params: { index: number } }>(
     "/api/table/adventure/scenes/:index/open",

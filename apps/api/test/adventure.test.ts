@@ -77,7 +77,7 @@ test("the uploader learns only counts; the GM reads it, a player is told there i
   expect((await call("GET", "/api/table/adventure", undefined, gm)).statusCode).toBe(404);
 });
 
-test("the server sets a scene up in one step, once, and only for the GM", async () => {
+test("the server sets a scene up in one step, once, only for the GM, and makes no fact of its text", async () => {
   const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
   const { id, roomCode } = created.json() as { id: string; roomCode: string };
   await upload(id, "%PDF-1.7 test");
@@ -94,5 +94,5 @@ test("the server sets a scene up in one step, once, and only for the GM", async 
   const added = await db.query<{ type: string }>(
     "SELECT type FROM events WHERE type IN ('scene-added', 'npc-added', 'fact-added') ORDER BY position",
   );
-  expect(added.rows.map((r) => r.type)).toEqual(["scene-added", "npc-added", "npc-added", "fact-added"]);
+  expect(added.rows.map((r) => r.type)).toEqual(["scene-added", "npc-added", "npc-added"]);
 });

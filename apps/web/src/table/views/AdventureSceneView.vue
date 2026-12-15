@@ -4,10 +4,11 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import GmSeal from "../../components/GmSeal.vue";
-import { sceneFacts, sceneName, setUp, testIds, tooLong } from "../adventure";
+import { sceneName, scenePassages, setUp, testIds } from "../adventure";
 import RuleRows from "../RuleRows.vue";
 import AdventureStatus from "../AdventureStatus.vue";
 import { tableApi, words } from "../api";
+import ScenePassages from "../ScenePassages.vue";
 import TableScreen from "../TableScreen.vue";
 import { rulePath } from "../rules";
 import { useSession } from "../session";
@@ -20,7 +21,7 @@ const { adventure, problem, load } = useAdventure();
 
 const scene = computed(() => adventure.value?.scenes[Number(index)]);
 const name = computed(() => (scene.value ? sceneName(scene.value) : "Scene"));
-const facts = computed(() => (scene.value ? sceneFacts(scene.value) : []));
+const passages = computed(() => (scene.value ? scenePassages(scene.value) : []));
 const found = computed(() => setUp(Number(index), scene.value, store.view?.scenes ?? []));
 
 const threats = computed(() =>
@@ -210,30 +211,14 @@ async function openScene() {
       </section>
 
       <section
-        v-if="facts.length"
+        v-if="passages.length"
         class="section"
       >
-        <h2>Facts</h2>
+        <h2>Passages</h2>
         <p class="sub">
-          Using the scene prepares these. Nobody sees one until you reveal it on the table screen.
+          For you to read. A player can only be told one after you make it a fact and reveal it.
         </p>
-        <ul class="scene-parts">
-          <li
-            v-for="(fact, at) in facts"
-            :key="at"
-          >
-            <h3>{{ fact.title }}</h3>
-            <p class="book-text">
-              {{ fact.text }}
-            </p>
-            <p
-              v-if="tooLong(fact)"
-              class="sub"
-            >
-              Too long for one reveal: only the start is prepared.
-            </p>
-          </li>
-        </ul>
+        <ScenePassages :passages="passages" />
       </section>
     </template>
     <AdventureStatus

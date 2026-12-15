@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { digest, newToken } from "../src/auth/secrets.js";
 import { migrate, MIGRATIONS } from "../src/db/migrations.js";
+import { createEventStore } from "../src/events/store.js";
+import { replay, type SessionEvent } from "../src/session/state.js";
 import { checkDefinitions } from "../src/systems/check.js";
 import { TABLE_COOKIE } from "../src/table/routes.js";
 import { emptyDb } from "./helpers.js";
@@ -86,4 +88,47 @@ test("a definition the schema no longer accepts is reported and kept", async () 
   expect(reports[0]).toMatch(/system "d20" version 1 .*\/system\/schemaVersion.*Campaigns on this version: 1\./);
   expect(await stored(db)).toEqual(before);
   expect((await (await buildApp({ db })).inject("/api/health")).statusCode).toBe(200);
+});
+
+test("facts a scene set up by itself are no longer facts unless told or reworded; the GM's own stay", async () => {
+  const db = await emptyDb();
+  await db.exec("CREATE TABLE schema_migrations (id integer PRIMARY KEY)");
+  for (const { id, sql } of MIGRATIONS.filter((m) => m.id <= 21)) {
+    await db.exec(sql);
+    await db.query("INSERT INTO schema_migrations (id) VALUES ($1)", [id]);
+  }
+  const [campaign, session, gm] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await db.query("INSERT INTO systems (id, name) VALUES ('d20', 'Invented')");
+  await db.query("INSERT INTO definitions (system_id, version, body) VALUES ('d20', 1, $1::jsonb)", [
+    JSON.stringify(definition),
+  ]);
+  await db.query(
+    `INSERT INTO campaigns (id, name, system_id, definition_version, room_code)
+     VALUES ($1, 'Old campaign', 'd20', 1, 'OLDCODE')`,
+    [campaign],
+  );
+  await db.query("INSERT INTO game_sessions (id, campaign_id, number) VALUES ($1, $2, 1)", [session, campaign]);
+  let position = 0;
+  const record = (actor: string | null, event: { type: string; [key: string]: unknown }) =>
+    db.query("INSERT INTO events (session_id, position, actor, type, payload) VALUES ($1, $2, $3, $4, $5::jsonb)", [
+      session,
+      ++position,
+      actor,
+      event.type,
+      JSON.stringify(event),
+    ]);
+  const fact = (id: string) => ({ type: "fact-added", id, text: id, to: [] });
+  for (const id of ["untouched", "revealed", "reworded"]) await record(null, fact(id));
+  await record(gm, fact("typed"));
+  await record(gm, { type: "fact-revealed", fact: "revealed", to: [gm] });
+  await record(gm, { type: "fact-edited", fact: "reworded", text: "reworded by hand" });
+
+  await migrate(db);
+
+  const events = await createEventStore(db).readEffective(session);
+  const state = replay(events.map((event) => event.payload as SessionEvent));
+  expect(Object.keys(state.facts).sort()).toEqual(["revealed", "reworded", "typed"]);
+  // Nothing is erased.
+  const { rows } = await db.query<{ count: number }>("SELECT count(*)::int AS count FROM events WHERE payload->>'id' = 'untouched'");
+  expect(rows[0]?.count).toBe(1);
 });
