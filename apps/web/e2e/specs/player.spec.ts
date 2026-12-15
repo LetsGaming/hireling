@@ -261,7 +261,7 @@ test("leaving asks first, and Stay changes nothing", async ({ browser }) => {
   await wren.page.goto("/play");
   await expect(wren.page.getByRole("heading", { level: 1, name: /Wren/ })).toBeVisible();
   await wren.page.goto("/leave/free");
-  await wren.page.getByRole("button", { name: "Leave" }).click();
+  await wren.page.getByRole("button", { name: /^Free / }).click();
   await expect(wren.page.getByRole("link", { name: /Join a table/ })).toBeVisible();
   await wren.page.goBack();
   await expect(wren.page.getByText("This phone holds no character")).toBeVisible();
