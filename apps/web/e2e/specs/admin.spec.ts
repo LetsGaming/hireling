@@ -178,7 +178,6 @@ test("stored documents stay visible while the importer is down", async ({ page }
 });
 
 test("the way to sign-in from setup is not a dead link", async ({ page }) => {
-  test.fail();
   await stub(
     page,
     { "POST /api/admin/setup": (route: Route) => route.fulfill({ status: 403, json: { error: "Wrong code." } }) },
@@ -199,7 +198,6 @@ test("the way to sign-in from setup is not a dead link", async ({ page }) => {
 });
 
 test("Try again clears the failed load from the campaign page", async ({ page }) => {
-  test.fail();
   let calls = 0;
   await stub(page, {
     ...campaignRoutes,
@@ -213,7 +211,6 @@ test("Try again clears the failed load from the campaign page", async ({ page })
 });
 
 test("replacing an adventure can be backed out of without any profile", async ({ page }) => {
-  test.fail();
   await stub(page, {
     ...campaignRoutes,
     "GET /api/admin/adventure-profiles": [],

@@ -226,7 +226,10 @@ onUnmounted(() => {
               <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
             </button>
             <span class="count">{{ pool.value }}/{{ pool.max }}</span>
-            <span class="npc-pool-name">{{ poolLabel(id) }}</span>
+            <span
+              v-if="Object.keys(npc.pools ?? {}).length > 1"
+              class="npc-pool-name"
+            >{{ poolLabel(id) }}</span>
           </span>
           <span class="npc-steps"><button
                                     type="button"

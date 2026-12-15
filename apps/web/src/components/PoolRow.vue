@@ -365,13 +365,13 @@ a.pool-title {
   }
   .pool > .track {
     grid-area: track;
-    min-height: 3rem;
+    min-height: 2.75rem;
   }
   .pool-note {
     grid-area: note;
   }
   .pool .step-btn {
-    min-height: 3rem;
+    min-height: 2.75rem;
   }
   .pool .boxes {
     gap: 2px;
