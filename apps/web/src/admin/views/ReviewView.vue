@@ -479,7 +479,7 @@ onMounted(load);
       <p>
         {{ saved.name }} is saved with {{ plural(counts.accepted, "entry", "entries") }}.
         <template v-if="counts.pending + counts.skipped">
-          {{ counts.pending + counts.skipped }} were left out.
+          {{ counts.pending + counts.skipped }} {{ counts.pending + counts.skipped === 1 ? "was" : "were" }} left out.
         </template>
         New campaigns use it. A campaign that already runs takes it only when you say so.
       </p>

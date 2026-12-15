@@ -7,7 +7,8 @@ import { type Claim, type Device, TableError, type Tables } from "./store.js";
 export const TABLE_COOKIE = "hireling_table";
 
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
-const NAME = { type: "string", minLength: 1, maxLength: 60 } as const;
+/** At least one character that is not a space. */
+const NAME = { type: "string", minLength: 1, maxLength: 60, pattern: "\\S" } as const;
 const body = (required: string[], properties: Record<string, unknown>) => ({
   schema: { body: { type: "object", additionalProperties: false, required, properties } },
 });
@@ -190,7 +191,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
         },
         gm: { type: "boolean" },
         code: { type: "string", maxLength: 20 },
-        pin: { type: "string", minLength: 6, maxLength: 20 },
+        pin: { type: "string", minLength: 6, maxLength: 20, pattern: "\\S" },
         takeOver: { type: "boolean" },
       }),
     },
@@ -208,7 +209,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     {
       ...STRICT,
       ...body(["pin"], {
-        pin: { type: "string", minLength: 6, maxLength: 20 },
+        pin: { type: "string", minLength: 6, maxLength: 20, pattern: "\\S" },
         current: { type: "string", maxLength: 20 },
       }),
     },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
@@ -28,6 +28,8 @@ async function retry() {
   result.value = `Still no answer at ${clock(new Date())}.`;
   await focusOn("[data-retry]");
 }
+// Opened by its address, the page must not claim a silence nobody has tried.
+onMounted(retry);
 </script>
 
 <template>

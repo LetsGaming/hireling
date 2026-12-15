@@ -341,7 +341,6 @@ test("a fact for an id that is no seat is refused", async () => {
 });
 
 test("a name of spaces is refused", async () => {
-  test.fail(true, "only the length is checked");
   expect(
     await status(await joined(), "POST", "/api/table/claim", { playerName: "   ", newCharacter: { name: "   ", pools: {} } }),
   ).toBe(400);

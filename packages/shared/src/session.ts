@@ -7,7 +7,7 @@ import type { SystemDefinition } from "./definition.js";
 const closed = { additionalProperties: false } as const;
 const Id = Type.String({ minLength: 1, maxLength: 80 });
 const Text = Type.String({ minLength: 1, maxLength: 2000 });
-const Short = Type.String({ minLength: 1, maxLength: 120 });
+const Short = Type.String({ minLength: 1, maxLength: 120, pattern: "\\S" });
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
 /** How many zones one scene may have. */
