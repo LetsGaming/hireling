@@ -9,6 +9,15 @@ export function keepFocus(root: Document = document): void {
     path = [];
     for (let node = event.target as Element | null; node && node !== root.body; node = node.parentElement) path.push(node);
   });
+  // Focus on its way to another control is not lost, even while what it came from is being removed.
+  // Heard before the component's own handler, which may remove that and have the DOM updated at once.
+  root.addEventListener(
+    "focusout",
+    (event) => {
+      if (event.relatedTarget) path = [];
+    },
+    true,
+  );
   new MutationObserver(() => {
     const last = path[0];
     if (!last || last.isConnected || root.activeElement !== root.body) return;
