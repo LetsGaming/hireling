@@ -156,7 +156,7 @@ test("a GM and two players share a table", async ({ browser }) => {
 
   // An ability written down at the table, with a reminder, is told to its owner on a declaration.
   await wren.page.getByRole("link", { name: "Change the sheet" }).click();
-  await wren.page.getByRole("button", { name: "Step 4: Abilities" }).click();
+  await wren.page.getByRole("button", { name: /^Step 4\s*:\s*Abilities/ }).click();
   await wren.page.getByLabel("New ability").fill("Lamp Vigil");
   await wren.page.getByRole("button", { name: "Add ability" }).click();
   await wren.page.getByRole("button", { name: "Add a rule to Lamp Vigil" }).click();
