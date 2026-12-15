@@ -247,6 +247,10 @@ export function resolve(
       const known = command.kind === "item" ? definition.items : definition.abilities;
       if (command.ref !== undefined && !known.some((e) => e.id === command.ref)) fail("not-found");
       const held = editable(command.character).data[command.kind === "item" ? "items" : "abilities"];
+      // A second tap before the sheet came back would put a rulebook ability there twice.
+      if (command.kind !== "item" && command.ref !== undefined && held.some((entry) => entry.id === command.ref)) {
+        fail("invalid");
+      }
       // Far above any real sheet, and it keeps one player from growing what everyone is sent.
       if (held.length >= MAX_ENTRIES) fail("out-of-bounds");
       return [

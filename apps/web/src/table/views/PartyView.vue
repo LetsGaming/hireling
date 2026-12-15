@@ -195,7 +195,7 @@ const subtitle = computed(() => {
             />Private</span>
           </div>
           <p
-            v-if="character.intro"
+            v-if="character.intro && !character.background"
             class="sub"
           >
             {{ character.intro }}

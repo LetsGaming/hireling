@@ -123,7 +123,6 @@ test("Choose with nobody ticked does not send a note to the party", async ({ bro
 });
 
 test("a room code typed in two groups is accepted", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { roomCode } = await table(browser);
   const device = await phone(browser);
   const response = await device.context.request.post("/api/join", {
@@ -133,7 +132,6 @@ test("a room code typed in two groups is accepted", async ({ browser }) => {
 });
 
 test("a claim address without a character leads back to the list", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { roomCode } = await table(browser);
   const device = await phone(browser);
   await post(device, "/api/join", { roomCode });
@@ -144,7 +142,6 @@ test("a claim address without a character leads back to the list", async ({ brow
 });
 
 test("Undo in a test panel leaves an earlier change alone", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { gm, wren } = await table(browser);
   await wren.page.goto("/play");
   await synced(wren.page);
@@ -178,7 +175,6 @@ test("Undo in a test panel leaves an earlier change alone", async ({ browser }) 
 });
 
 test("a double tap adds a rulebook ability once", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { wren } = await table(browser);
   await wren.page.goto("/edit?step=abilities");
   await synced(wren.page);
@@ -188,7 +184,6 @@ test("a double tap adds a rulebook ability once", async ({ browser }) => {
 });
 
 test("an own score without a value is not stored as 0", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { wren } = await table(browser);
   await wren.page.goto("/edit?step=attributes");
   await synced(wren.page);

@@ -394,7 +394,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     /** The room code admits a device to a campaign. It holds no seat yet. */
     async join(roomCode: string, held?: string): Promise<{ token: string; campaignId: string }> {
       const { rows } = await db.query<{ id: string }>("SELECT id FROM campaigns WHERE room_code = $1", [
-        roomCode.trim().toUpperCase(),
+        roomCode.replace(/[^a-z0-9]/gi, "").toUpperCase(),
       ]);
       if (!rows[0]) throw new TableError("not-found");
       // A phone already known to this campaign stays itself: a new identity would lose what it owns.

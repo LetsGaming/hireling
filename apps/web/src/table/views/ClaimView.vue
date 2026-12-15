@@ -54,6 +54,7 @@ const subject = computed(() => String(route.query["c"] ?? ""));
 const character = computed(() => lobby.value?.characters.find((c) => c.id === subject.value));
 
 async function load() {
+  problem.value = "";
   try {
     [lobby.value, definition.value] = await Promise.all([tableApi.lobby(), tableApi.definition()]);
   } catch (error) {
@@ -62,6 +63,12 @@ async function load() {
   }
 }
 onMounted(load);
+/** An address naming a step or a character that does not exist leads back to the list. */
+watch([lobby, step, subject], () => {
+  if (!lobby.value || step.value === "list" || step.value === "new") return;
+  const known = subject.value === GM || lobby.value.characters.some((c) => c.id === subject.value);
+  if (!known || (step.value !== "pin" && step.value !== "takeover")) void router.replace("/claim");
+});
 watch(step, () => {
   problem.value = "";
   wrong.value = null;
@@ -144,7 +151,11 @@ async function claim(what: Omit<Claim, "playerName">, agreed = false) {
     } else if (reasonOf(error) === "invalid" && what.pin && what.character) {
       // The list cannot tell a character nobody has played from one that was left without a PIN.
       void refuse("pin", "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.");
-    } else problem.value = words(error);
+    } else {
+      // The card may have changed since the list was read: somebody took it, or gave it a PIN.
+      await load();
+      problem.value = words(error);
+    }
   } finally {
     busy.value = false;
   }

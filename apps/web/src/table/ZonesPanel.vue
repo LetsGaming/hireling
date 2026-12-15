@@ -24,9 +24,12 @@ const neighbours = (zone: ZoneView) =>
     .map((other) => other.name)
     .join(", ");
 
+const taken = ref(false);
 function add() {
   const value = name.value.trim();
   if (!value || !scene.value) return;
+  taken.value = zones.value.some((zone) => zone.name.toLowerCase() === value.toLowerCase());
+  if (taken.value) return;
   const done = `Zone added: ${value}`;
   if (store.send({ type: "zone.add", scene: scene.value, name: value }, { done, short: done })) name.value = "";
 }
@@ -155,6 +158,13 @@ function remove(zone: ZoneView) {
         />Add zone
       </button>
     </form>
+    <p
+      v-if="taken"
+      class="field-problem"
+      role="alert"
+    >
+      This scene has a zone of that name already.
+    </p>
     <p
       v-if="!store.online"
       class="sub"

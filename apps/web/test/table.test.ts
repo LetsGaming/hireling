@@ -1586,6 +1586,7 @@ describe("what the book does not name", () => {
     await app.get("[data-value=own-1] input").setValue("5");
     await app.get("[data-value=own-1] button").trigger("click");
     await app.get("[data-add=own-attribute] input").setValue("Grit");
+    await app.findAll("[data-add=own-attribute] input")[1]?.setValue("0");
     await app.get("[data-add=own-attribute]").trigger("submit");
     await router.push("/edit?step=skills");
     await flushPromises();

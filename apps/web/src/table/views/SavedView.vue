@@ -252,7 +252,7 @@ async function remove(asset: Asset) {
       class="saved-source"
     >
       <p class="sub">
-        From {{ source.mine ? "your" : "a shared" }} note{{ copied ? "" : ", not copied because the party does not read it" }}
+        From {{ source.mine ? "your" : "a shared" }} note{{ copied || !source.mine ? "" : ", not copied because the party does not read it" }}
       </p>
       <p>{{ source.text }}</p>
     </blockquote>

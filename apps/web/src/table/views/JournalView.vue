@@ -3,6 +3,7 @@ import type { ShareAudience } from "@hireling/shared";
 import { computed, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import { useDraft } from "../build/drafts";
 import AudiencePicker from "../AudiencePicker.vue";
 import { jumpTo } from "../focus";
 import { dayOf, useJournal } from "../journal";
@@ -21,7 +22,9 @@ const unguarded = computed(() =>
 );
 const route = useRoute();
 /** A question carried over from a search that found nothing. */
-const text = ref(String(route.query["note"] ?? ""));
+/** Kept by the page, so that a look at another screen does not lose half a note. */
+const text = useDraft("journal note");
+if (route.query["note"] !== undefined) text.value = String(route.query["note"]);
 const audience = ref<ShareAudience>("owner");
 
 const { lines, problem, read, load } = useJournal();

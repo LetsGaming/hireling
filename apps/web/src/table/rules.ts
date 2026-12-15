@@ -99,7 +99,8 @@ export function connections(view: RuleView): { id: string; title: string; hint: 
 
 /** The entry that explains a thing of the definition, found by its id or its name. */
 export function entryOf(list: PublicDefinition["abilities"] | undefined, key: string | undefined): string | undefined {
-  return list?.find((item) => item.id === key || item.label === key)?.ruleEntry;
+  const lower = key?.toLowerCase();
+  return list?.find((item) => item.id === key || item.label.toLowerCase() === lower)?.ruleEntry;
 }
 
 const RECENT = 5;

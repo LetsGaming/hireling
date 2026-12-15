@@ -44,6 +44,8 @@ const FINAL = new Set(["not-found", "not-allowed", "invalid"]);
 
 export interface LastChange {
   action: string;
+  /** The type of the command, so that a panel can tell its own change from another. */
+  kind: string;
   label: string;
   events: string[];
   /** "<character or npc id>:<pool id>" of every pool the change moved. */
@@ -377,6 +379,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         const earlier = state.last?.action === item.action ? state.last : null;
         state.last = {
           action: item.action,
+          kind: item.command.type,
           label: item.done,
           events: [...(earlier?.events ?? []), ...events],
           pools: [...(earlier?.pools ?? []), ...movedPools(item.command), ...(item.spends ?? [])],

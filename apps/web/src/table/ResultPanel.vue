@@ -76,7 +76,7 @@ function guard(event: MouseEvent) {
       :who="who"
     />
     <button
-      v-if="store.last"
+      v-if="store.last?.kind.startsWith('test.')"
       type="button"
       class="link"
       :disabled="!store.online"

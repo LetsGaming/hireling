@@ -49,12 +49,14 @@ function undo(event: string) {
   store.send({ type: "undo", event }, { done: "Undone.", short: "Undo" });
 }
 
+const SAVED = "Saved to use again.";
+/** What became of each save, by enemy. After a failure the button stays for another try. */
 const saved = ref<Record<string, string>>({});
 
 async function save(npc: string) {
   try {
     await tableApi.saveAsset({ npc });
-    saved.value = { ...saved.value, [npc]: "Saved to use again." };
+    saved.value = { ...saved.value, [npc]: SAVED };
   } catch (error) {
     saved.value = { ...saved.value, [npc]: words(error) };
   }
@@ -126,7 +128,7 @@ function remove(note: Note) {
           {{ saved[row.npc] }}
         </p>
         <button
-          v-else
+          v-if="saved[row.npc] !== SAVED"
           type="button"
           class="link"
           :disabled="!store.online"

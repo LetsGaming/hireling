@@ -46,7 +46,7 @@ async function join() {
 <template>
   <AppScreen
     title="Join a table"
-    subtitle="The room code is on your GM's screen."
+    subtitle="Ask whoever started the campaign for the room code."
   >
     <template #back>
       <RouterLink

@@ -72,7 +72,7 @@ export const tableApi = {
 };
 
 const REASONS: Record<string, string> = {
-  "not-found": "Nothing was found under that code.",
+  "not-found": "That is not here, or not for this phone.",
   taken: "Another phone holds this seat.",
   "wrong-pin": "Wrong PIN. Each failure makes the next wait longer.",
   locked: "Too many wrong PINs. Wait a while, then try again.",
