@@ -25,7 +25,7 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
         to: "/leave/free",
         icon: "people",
         label: "Leave the GM seat",
-        hint: "The person who started the campaign can take it again.",
+        hint: "Whoever started the campaign can take it again, or anyone with a new GM code.",
       }
     : {
         to: "/leave/free",

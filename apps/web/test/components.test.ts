@@ -251,6 +251,13 @@ describe("a block of options", () => {
     const block = mount(ChoiceBlock, {
       props: { heading: "Aims", choices: choices.map((choice) => ({ ...choice, kept: false })), choose: 1 },
     });
-    expect(block.text()).toContain("Keep at least 1.");
+    expect(block.text()).toContain("Choose at least 1.");
+  });
+
+  test("with room for one, choosing another lets go of the first", async () => {
+    const block = mount(ChoiceBlock, { props: { heading: "Aims", choices, choose: 1, most: 1, note: "Choose one." } });
+    expect(block.text()).toContain("Choose one.");
+    await block.findAll("input[type=radio]")[1]?.setValue(true);
+    expect(block.emitted("change")).toEqual([[[{ text: "One", kept: false }, { text: "Two", kept: true }]]]);
   });
 });

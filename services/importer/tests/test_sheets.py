@@ -97,13 +97,16 @@ def test_owner_only_blocks_are_background_wherever_they_sit(characters) -> None:
 def test_a_block_listed_to_choose_from_comes_as_options_none_kept_yet(parsed) -> None:
     profile = load_sheet_profile("synthetic")
     chosen = profile.model_copy(
-        update={"sheet": profile.sheet.model_copy(update={"choose": [Choose(heading="Objectives", min=1)]})}
+        update={
+            "sheet": profile.sheet.model_copy(update={"choose": [Choose(heading="Objectives", min=1, max=1)]})
+        }
     )
     definition = Definition.model_validate(SHEET_DEFINITION)
     sheets = [character(sheet, definition) for sheet in read_sheets(SHEETS.read_bytes(), chosen)]
     block = {b.heading: b for b in sheets[1].data.background}["Objectives"]
     assert block.text == ""
     assert block.choose == 1
+    assert block.most == 1
     assert [(c.text, c.kept) for c in block.choices or []] == [
         ("Relight the seventh beacon.", False),
         ("Find the old keeper.", False),

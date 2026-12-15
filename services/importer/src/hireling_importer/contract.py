@@ -92,6 +92,10 @@ class BackgroundBlock(Contract):
     """Options to choose from. `text` holds the kept ones."""
     choose: int | None = None
     """How many of the options have to be kept at least."""
+    most: int | None = None
+    """How many of the options may be kept, without a limit when absent."""
+    note: str | None = None
+    """What the sheet says about choosing."""
 
 
 class CharacterData(Contract):

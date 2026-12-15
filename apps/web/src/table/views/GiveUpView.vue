@@ -30,7 +30,7 @@ async function leave() {
 <template>
   <TableScreen
     :title="mine ? `Free ${mine.name}?` : 'Leave the GM seat?'"
-    :subtitle="mine ? 'The sheet stays in the campaign.' : 'The person who started the campaign can take it again.'"
+    :subtitle="mine ? 'The sheet stays in the campaign.' : 'Whoever started the campaign can take it again, or anyone with a new GM code.'"
   >
     <p v-if="unsent">
       {{ unsent }} {{ unsent === 1 ? "change on this phone is" : "changes on this phone are" }} not sent yet. Leaving

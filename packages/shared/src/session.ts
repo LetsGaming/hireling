@@ -175,6 +175,8 @@ export const Command = Type.Union([
               }),
             ),
             choose: Type.Optional(Type.Integer({ minimum: 0, maximum: 20 })),
+            most: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
+            note: Type.Optional(Type.String({ maxLength: 1000 })),
           },
           closed,
         ),
@@ -263,6 +265,8 @@ export interface BackgroundSection {
   text: string;
   choices?: { text: string; kept: boolean }[];
   choose?: number;
+  most?: number;
+  note?: string;
 }
 
 /** What one viewer knows about a character. Sections that are not shared are absent, not empty. */

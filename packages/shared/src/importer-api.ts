@@ -340,6 +340,10 @@ export interface components {
             choose?: number | null;
             /** Heading */
             heading: string;
+            /** Most */
+            most?: number | null;
+            /** Note */
+            note?: string | null;
             /** Text */
             text: string;
         };

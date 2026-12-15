@@ -235,6 +235,8 @@ const any = computed(
           :heading="part.heading"
           :choices="part.choices"
           :choose="part.choose ?? 0"
+          :most="part.most"
+          :note="part.note"
           :disabled="!store.online"
           @change="(next) => keep(index, next)"
         />

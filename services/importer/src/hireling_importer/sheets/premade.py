@@ -81,6 +81,7 @@ class Pool(Part):
 class Choose(Part):
     heading: str
     min: int = 1
+    max: int | None = None
     """A block of options of which the player keeps at least this many. One option is one paragraph."""
 
 
@@ -373,7 +374,7 @@ def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet
             parsed.background.append((shown, text))
             for pick in rule.choose:
                 if pick.heading.casefold() == shown.casefold():
-                    parsed.choices[shown] = pick.min
+                    parsed.choices[shown] = (pick.min, pick.max)
     listed = [
         name.strip()
         for line in _within(lines, rule.ability_names)

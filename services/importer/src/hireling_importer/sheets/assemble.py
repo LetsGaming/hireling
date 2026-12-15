@@ -67,15 +67,20 @@ def _values(
     return values
 
 
-def _block(heading: str, text: str, choices: dict[str, int]) -> BackgroundBlock:
-    if heading not in choices:
+def _block(heading: str, text: str, choices: dict[str, tuple[int, int | None]]) -> BackgroundBlock:
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    options = [line.removeprefix("• ").strip() for line in lines if line.startswith("• ")]
+    if heading not in choices or not options:
         return BackgroundBlock(heading=heading, text=text)
-    options = [line.removeprefix("• ").strip() for line in text.split("\n") if line.strip()]
+    least, most = choices[heading]
     return BackgroundBlock(
         heading=heading,
         text="",
         choices=[Choice(text=option, kept=False) for option in options],
-        choose=min(choices[heading], len(options)),
+        choose=min(least, len(options)),
+        most=most,
+        # What stands before and between the options is the instruction, not one of them.
+        note="\n".join(line for line in lines if not line.startswith("• ")) or None,
     )
 
 
