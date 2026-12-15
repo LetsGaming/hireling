@@ -114,5 +114,9 @@ async function submit() {
         Sign in
       </button>
     </form>
+    <p class="sub">
+      Forgot the password? On the server, run <code>docker compose exec api node dist/reset-admin.js</code>. It
+      removes the admin and prints a new setup code. Campaigns stay.
+    </p>
   </AdminScreen>
 </template>

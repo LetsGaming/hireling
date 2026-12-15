@@ -97,7 +97,7 @@ async function submit() {
   } finally {
     if (sending.value === controller) sending.value = null;
   }
-  await focusOn(problem.value ? ".documents .problem" : ".documents-notice");
+  await focusOn(problem.value ? ".documents .problem" : notice.value ? ".documents-notice" : ".documents input[type=file]");
 }
 
 async function remove(gone: ReferenceDocument) {

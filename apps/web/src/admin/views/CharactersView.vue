@@ -52,14 +52,6 @@ const unmatched = (character: Character) => character.matches.filter((match) => 
 const matched = (character: Character) => character.matches.length - unmatched(character).length;
 const key = (character: number, match: { kind: string; index: number }) => `${character}-${match.kind}-${match.index}`;
 
-/** The picker comes back empty, so the file read before must not stay chosen behind it. */
-function startOver() {
-  // The reading is not kept on the server for another try.
-  if (read.value) void adminApi.dropSheets(read.value.id).catch(() => undefined);
-  read.value = null;
-  file.value = null;
-}
-
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
   problem.value = "";
@@ -84,6 +76,15 @@ async function upload() {
     busy.value = false;
   }
   await focusOn(problem.value ? ".problem" : "[data-found]");
+}
+
+/** The picker comes back empty, so the file read before must not stay chosen behind it. */
+async function startOver() {
+  // The reading is not kept on the server for another try.
+  if (read.value) void adminApi.dropSheets(read.value.id).catch(() => undefined);
+  read.value = null;
+  file.value = null;
+  await focusOn("input[name=file]");
 }
 
 async function commit() {

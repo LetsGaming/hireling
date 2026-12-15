@@ -143,6 +143,14 @@ const steps = computed<Step[]>(() => {
     },
   ];
 });
+const FILTER_FROM = 10;
+const words = ref("");
+const shown = computed(() => {
+  const wanted = words.value.trim().toLowerCase();
+  return wanted
+    ? campaigns.value.filter((c) => c.name.toLowerCase().includes(wanted) || c.roomCode.toLowerCase().includes(wanted))
+    : campaigns.value;
+});
 const next = computed(() => steps.value.findIndex((step) => !step.done && !step.optional));
 const summary = (campaign: CampaignDetail) => {
   const count = campaign.seats.filter((seat) => seat.kind === "player").length;
@@ -183,9 +191,27 @@ const summary = (campaign: CampaignDetail) => {
         <h2 id="campaigns">
           Campaigns
         </h2>
+        <label
+          v-if="campaigns.length > FILTER_FROM"
+          class="field"
+        >
+          Find a campaign by name or room code
+          <input
+            v-model="words"
+            type="search"
+            name="find-campaign"
+            autocomplete="off"
+          >
+        </label>
+        <p
+          v-if="!shown.length"
+          role="status"
+        >
+          No campaign matches.
+        </p>
         <ul>
           <li
-            v-for="campaign in campaigns"
+            v-for="campaign in shown"
             :key="campaign.id"
           >
             <ChoiceLink

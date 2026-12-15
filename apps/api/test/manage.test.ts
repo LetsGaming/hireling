@@ -24,7 +24,7 @@ beforeEach(async () => {
   admin = `hireling_admin=${(await auth.claim((await auth.issueSetupCode()) ?? "", "correct horse battery"))?.session}`;
 });
 
-const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: object, cookie = admin) =>
+const call = (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: object, cookie = admin) =>
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
 async function campaign() {
@@ -147,4 +147,13 @@ test("the admin makes a code with which another phone takes the GM seat", async 
   const { code } = (await call("POST", `/api/admin/campaigns/${id}/gm-code`)).json() as { code: string };
   const phone = `hireling_table=${(await call("POST", "/api/join", { roomCode })).cookies.find((c) => c.name === "hireling_table")?.value}`;
   expect((await call("POST", "/api/table/claim", { playerName: "n", gm: true, code }, phone)).statusCode).toBe(204);
+});
+
+test("the admin renames a campaign", async () => {
+  const { id } = await campaign();
+  expect((await call("PUT", `/api/admin/campaigns/${id}/name`, { name: "  Embers  " })).statusCode).toBe(204);
+  expect((await call("GET", `/api/admin/campaigns/${id}`)).json()).toMatchObject({ name: "Embers" });
+  expect((await call("PUT", `/api/admin/campaigns/${id}/name`, { name: "   " })).statusCode).toBe(400);
+  const gone = "00000000-0000-4000-8000-000000000000";
+  expect((await call("PUT", `/api/admin/campaigns/${gone}/name`, { name: "x" })).statusCode).toBe(404);
 });

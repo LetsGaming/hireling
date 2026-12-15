@@ -122,6 +122,29 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
     },
   );
 
+  app.put<{ Params: { id: string }; Body: { name: string } }>(
+    "/api/admin/campaigns/:id/name",
+    {
+      preHandler: guard,
+      schema: {
+        ...byId,
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name"],
+          properties: { name: { type: "string", minLength: 1, maxLength: 60 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const name = request.body.name.trim();
+      if (!name) return reply.code(400).send({ error: "Give the campaign a name." });
+      const done = await db.query("UPDATE campaigns SET name = $2 WHERE id = $1 RETURNING 1", [request.params.id, name]);
+      if (!done.rows.length) return reply.code(404).send({ error: "Not found." });
+      return reply.code(204).send();
+    },
+  );
+
   app.post<{ Params: { id: string }; Body: { character: string } }>(
     "/api/admin/campaigns/:id/pin-reset",
     {

@@ -60,6 +60,11 @@ async function add() {
   }
 }
 
+async function ask(next: string | null, back = "") {
+  asking.value = next;
+  await focusOn(next ? "[data-confirm-delete]" : `[data-delete="${back}"]`);
+}
+
 async function remove(profile: Profile) {
   clear();
   busy.value = true;
@@ -68,6 +73,7 @@ async function remove(profile: Profile) {
     notice.value = `${profile.name} is deleted.`;
     asking.value = null;
     emit("removed");
+    await focusOn(".book-profiles [role=status]");
   } catch (error) {
     await fail(error);
   } finally {
@@ -93,6 +99,7 @@ async function remove(profile: Profile) {
     <p
       v-if="notice"
       role="status"
+      tabindex="-1"
     >
       <AppIcon name="ok" /> {{ notice }}
     </p>
@@ -114,6 +121,7 @@ async function remove(profile: Profile) {
             type="button"
             class="btn destructive"
             :disabled="busy"
+            data-confirm-delete
             @click="remove(profile)"
           >
             <AppIcon name="no" />Yes, delete it
@@ -121,7 +129,7 @@ async function remove(profile: Profile) {
           <button
             type="button"
             class="btn line"
-            @click="asking = null"
+            @click="ask(null, profile.id)"
           >
             Keep it
           </button>
@@ -130,7 +138,8 @@ async function remove(profile: Profile) {
           v-else
           type="button"
           class="btn destructive"
-          @click="asking = profile.id"
+          :data-delete="profile.id"
+          @click="ask(profile.id)"
         >
           Delete<span class="sr">{{ ` ${profile.name}` }}</span>
         </button>
