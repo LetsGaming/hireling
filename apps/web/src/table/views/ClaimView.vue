@@ -279,7 +279,7 @@ const subtitle = computed(() => {
                 v-model="pin"
                 class="claim-pin"
                 label="PIN, if you want one"
-                hint="6 characters or more. It keeps others from reading the private parts."
+                hint="6 characters or more. Without one, whoever takes this character later reads your private notes."
                 autocomplete="new-password"
                 :problem="problemOf('pin')"
               />
@@ -415,7 +415,7 @@ const subtitle = computed(() => {
         <PinField
           v-model="pin"
           label="PIN, if you want one"
-          hint="6 characters or more. It keeps others from taking the character."
+          hint="6 characters or more. Without one, whoever takes this character later reads your private notes."
           autocomplete="new-password"
           :problem="problemOf('pin')"
         />

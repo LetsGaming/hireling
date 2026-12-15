@@ -13,6 +13,12 @@ import { people } from "../sheet";
 
 const store = useSession();
 const others = computed(() => people(store.view));
+/** No PIN keeps the next holder of this seat away from what is written here. */
+const unguarded = computed(() =>
+  store.view?.me.kind === "gm"
+    ? store.lobby?.gmPin === false
+    : store.lobby?.characters.find((c) => c.mine)?.pin === false,
+);
 const route = useRoute();
 /** A question carried over from a search that found nothing. */
 const text = ref(String(route.query["note"] ?? ""));
@@ -134,6 +140,12 @@ function add() {
           :people="others"
           legend="Who can see the new note?"
         />
+        <p
+          v-if="unguarded && audience !== 'party'"
+          class="sub"
+        >
+          No PIN is set, so whoever takes this seat later reads your notes.
+        </p>
         <div class="add-note">
           <label class="field">
             Add a note
