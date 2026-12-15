@@ -198,6 +198,23 @@ test("an own score without a value is not stored as 0", async ({ browser }) => {
   await expect(wren.page.getByRole("spinbutton", { name: "Luck" })).toHaveCount(0, { timeout: 1000 });
 });
 
+test("a change made offline survives the loss of localStorage", async ({ browser }) => {
+  const { wren } = await table(browser);
+  await wren.page.goto("/play");
+  await synced(wren.page);
+  await wren.context.setOffline(true);
+  await hurt(wren.page).click();
+  await expect.poll(() => wren.page.evaluate(() => localStorage.getItem("hireling.unsent"))).not.toBeNull();
+  // As after the app was killed before the browser wrote localStorage to disk.
+  await wren.page.evaluate(() => localStorage.removeItem("hireling.unsent"));
+  await wren.page.close();
+  await wren.context.setOffline(false);
+  const again = await wren.context.newPage();
+  await again.goto("/play");
+  await synced(again);
+  await expect(again.getByText(/1 of 8 lost|1\/8/).first()).toBeVisible();
+});
+
 test("joining the same campaign again keeps unsent changes", async ({ browser }) => {
   test.fail(true, "open defect");
   const { roomCode, wren } = await table(browser);

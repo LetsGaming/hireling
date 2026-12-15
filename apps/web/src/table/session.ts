@@ -1,5 +1,6 @@
 import { tableApi } from "./api";
 import { clearDrafts } from "./build/drafts";
+import { durable } from "./durable";
 import { createSessionStore, LOOKED_UP, type SessionStore, type SocketLike } from "./store";
 
 let store: SessionStore | undefined;
@@ -12,7 +13,7 @@ export function useSession(): SessionStore {
         const scheme = location.protocol === "https:" ? "wss" : "ws";
         return new WebSocket(`${scheme}://${location.host}/api/table/socket`) as SocketLike;
       },
-      storage: localStorage,
+      storage: durable,
       load: { lobby: tableApi.lobby, definition: tableApi.definition },
     });
     window.addEventListener("online", () => created.wake());
@@ -32,7 +33,7 @@ export function resetSession(): void {
   if (store) store.reset();
   else {
     localStorage.removeItem("hireling.cache");
-    localStorage.removeItem("hireling.unsent");
+    durable.removeItem("hireling.unsent");
     localStorage.removeItem(LOOKED_UP);
   }
 }
