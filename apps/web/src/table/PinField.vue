@@ -23,7 +23,7 @@ const wrong = useId();
         maxlength="20"
         autocapitalize="off"
         spellcheck="false"
-        :autocomplete="autocomplete"
+        :autocomplete="autocomplete === 'new-password' ? 'one-time-code' : autocomplete"
         :aria-invalid="problem ? true : undefined"
         :aria-describedby="problem ? wrong : undefined"
       >

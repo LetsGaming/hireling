@@ -192,6 +192,7 @@ function remove(held: ConditionInstance) {
           class="add-icon"
           :size="18"
         />
+        <span class="add-what">Add condition</span>
         <span class="add-why">needs a connection</span>
       </template>
     </button>
@@ -319,6 +320,9 @@ function remove(held: ConditionInstance) {
 }
 .chips .chip:disabled .remove {
   visibility: hidden;
+}
+.add-what {
+  font-weight: 700;
 }
 .add-why {
   max-width: 6.5rem;

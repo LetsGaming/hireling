@@ -17,6 +17,7 @@ const hasPin = computed(() =>
   gm.value ? (store.lobby?.gmPin ?? false) : (store.lobby?.characters.find((c) => c.mine)?.pin ?? false),
 );
 const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
+const secure = window.isSecureContext;
 const someOnly = computed(() => Array.isArray(mine.value?.sharing?.["intro"]));
 
 const current = ref("");
@@ -105,6 +106,12 @@ async function setPin() {
         @change="showIntro(($event.target as HTMLInputElement).checked)"
       >
     </label>
+    <p
+      v-if="!secure"
+      class="sub"
+    >
+      This page is open over plain HTTP, so it cannot work offline or be installed. Open it over HTTPS for that.
+    </p>
     <label class="field gap">
       Colours
       <select v-model="device.theme">
