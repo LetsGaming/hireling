@@ -5,7 +5,7 @@ import type { SessionStore } from "./store";
 
 export function changePool(store: SessionStore, target: Target, row: PoolListItem, delta: number): void {
   if (!delta) return;
-  // On a pool of damage a plus is a wound, which a bare "+1" reads the wrong way round.
+  // On a pool of damage a plus means more damage taken, which a bare "+1" reads the wrong way round.
   const change = row.role === "harm" ? (delta < 0 ? "heal " : "hurt ") : delta < 0 ? "−" : "+";
   const short = `${row.label} ${change}${Math.abs(delta)}`;
   store.send({ type: "pool.change", target, pool: row.id, delta }, { done: poolDone(row, row.value + delta), short });

@@ -324,6 +324,11 @@ function remove(held: ConditionInstance) {
 .add-what {
   font-weight: 700;
 }
+.add-what,
+.add-why {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .add-why {
   max-width: 6.5rem;
   line-height: 1.15;
