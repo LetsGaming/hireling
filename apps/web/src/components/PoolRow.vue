@@ -331,7 +331,7 @@ a.pool-title {
   background: currentColor;
 }
 /* A short phone has to fit every pool above the dock: the boxes share a line with the steps. */
-@media (max-height: 44em) and (min-width: 20em) {
+@media (max-height: 60em) and (min-width: 20em) {
   .pool {
     padding-top: 0;
     display: grid;

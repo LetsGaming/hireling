@@ -205,6 +205,13 @@ const party = computed(() =>
   flex: 1;
   text-align: center;
 }
+/* The reason it cannot be used is its label, so the label keeps full contrast. */
+.sheet-actions > .btn.primary:disabled {
+  opacity: 1;
+  background: var(--paper-sunken);
+  border-color: var(--rule-strong);
+  color: var(--ink);
+}
 .title-link {
   position: relative;
   z-index: 1;
@@ -217,12 +224,13 @@ const party = computed(() =>
   margin-block: -7px;
   color: inherit;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .title-link .icon {
   flex: none;
 }
 .title-name {
+  flex: 0 1 auto;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -320,6 +328,10 @@ const party = computed(() =>
     grid-area: 2 / 1;
     justify-content: center;
     padding: 0 4px;
+    min-width: 0;
+    line-height: 1.15;
+    overflow-wrap: normal;
+    word-break: keep-all;
   }
   .known-slot {
     grid-area: 2 / 2;

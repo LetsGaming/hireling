@@ -68,7 +68,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/play",
     scenario: { offline: true },
     act: async (page) => {
-      await expect(page.getByText("Offline.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Offline. No reminders.", { exact: true })).toBeVisible();
       await click(page, /Hurt.*Vigour/);
       await expect(page.getByText("Offline. 1 change waiting.")).toBeVisible();
     },
@@ -178,7 +178,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/play",
     scenario: { offline: true },
     act: async (page) => {
-      await expect(page.getByText("Offline.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Offline. No reminders.", { exact: true })).toBeVisible();
     },
   },
   "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare test") },

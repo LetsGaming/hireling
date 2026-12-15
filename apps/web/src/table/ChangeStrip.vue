@@ -36,7 +36,13 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
   if (store.status === "offline") {
     const count = store.waiting;
     const waiting = count ? ` ${count} ${count === 1 ? "change" : "changes"} waiting.` : "";
-    return { message: `Offline.${waiting}`, tone: "plain", icon: "offline", actions: open };
+    const silent = store.view?.abilityRules.some((rule) => rule.setting !== "off") ? " No reminders." : "";
+    return {
+      message: `Offline.${waiting}${silent}`,
+      tone: "plain",
+      icon: "offline",
+      actions: count ? [...open, UNDO] : open,
+    };
   }
   if (reminders) {
     const message = `${reminders} ${reminders === 1 ? "reminder" : "reminders"} waiting.`;
@@ -46,7 +52,7 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
     const read: StripAction = { id: "read", label: "Read" };
     return { message: "Revealed to you.", tone: "ink", icon: "note", actions: store.last ? [read, UNDO] : [read] };
   }
-  if (store.notice) return { message: store.notice, tone: "ok", icon: "ok", actions: [] };
+  if (store.notice) return { message: store.notice, tone: "ok", icon: "ok", actions: store.last ? [UNDO] : [] };
   const heard = store.heard;
   if (heard) {
     const pool = store.definition?.pools.find((p) => p.id === heard.pool)?.label ?? "A pool";

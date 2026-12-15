@@ -103,7 +103,7 @@ function place({ id, name, chosen }: { id: string | null; name: string; chosen: 
 }
 .zone-others {
   font-weight: 400;
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 .zone-options .zone-option[aria-pressed="true"] {
   border-color: var(--ink);
