@@ -70,6 +70,13 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
     warnings: character.warnings,
   });
 
+  // A reading nobody confirmed holds private parts of sheets: an hour later it is gone.
+  const purge = setInterval(() => {
+    void db.query("DELETE FROM sheet_imports WHERE created_at < now() - interval '1 hour'").catch(() => undefined);
+  }, 10 * 60 * 1000);
+  purge.unref();
+  app.addHook("onClose", async () => clearInterval(purge));
+
   app.get("/api/admin/sheet-profiles", { preHandler: guard }, () => importer.sheetProfiles());
 
   app.post<{ Params: { id: string } }>(

@@ -1,4 +1,4 @@
-import { type Command, MAX_ZONES, type SystemDefinition, type Target } from "@hireling/shared";
+import { type Command, MAX_ZONES, type ShareAudience, type SystemDefinition, type Target } from "@hireling/shared";
 import type { Viewer } from "./project.js";
 import { crossed, readsOthers, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
@@ -16,18 +16,22 @@ export class CommandError extends Error {
 export interface Rules {
   definition: SystemDefinition;
   hasGm: boolean;
+  /** The seats of the campaign, to which something may be addressed. */
+  seats?: ReadonlySet<string>;
 }
 
 const fail = (reason: CommandError["reason"]): never => {
   throw new CommandError(reason);
 };
 
+const MAX_ENTRIES = 200;
+
 /** Checks that the sender may do this, and resolves it into events with all ids chosen. */
 export function resolve(
   command: Exclude<Command, { type: "undo" }>,
   viewer: Viewer,
   state: SessionState,
-  { definition, hasGm }: Rules,
+  { definition, hasGm, seats }: Rules,
   newId: () => string = () => crypto.randomUUID(),
 ): SessionEvent[] {
   const gm = viewer.kind === "gm";
@@ -52,9 +56,15 @@ export function resolve(
 
   const poolScope = (id: string) => definition.pools.find((pool) => pool.id === id)?.scope;
 
+  /** Text addressed to nobody at the table would be accepted and reach no one. */
   function factAudience(to: string[]): string[] {
+    if (seats && to.some((seat) => !seats.has(seat))) fail("not-found");
     return [...new Set(to)];
   }
+  const reaches = <T extends ShareAudience>(audience: T): T => {
+    if (Array.isArray(audience)) factAudience(audience);
+    return audience;
+  };
 
   /** A character whose sheet the sender may change: their own, or any for the GM. */
   function editable(id: string) {
@@ -236,6 +246,9 @@ export function resolve(
       editable(command.character);
       const known = command.kind === "item" ? definition.items : definition.abilities;
       if (command.ref !== undefined && !known.some((e) => e.id === command.ref)) fail("not-found");
+      const held = editable(command.character).data[command.kind === "item" ? "items" : "abilities"];
+      // Far above any real sheet, and it keeps one player from growing what everyone is sent.
+      if (held.length >= MAX_ENTRIES) fail("out-of-bounds");
       return [
         {
           type: "entry-added",
@@ -458,12 +471,12 @@ export function resolve(
 
     case "note.add":
       return [
-        { type: "note-added", id: newId(), author: viewer.seat, text: command.text, audience: command.audience },
+        { type: "note-added", id: newId(), author: viewer.seat, text: command.text, audience: reaches(command.audience) },
       ];
 
     case "note.share":
       note(command.note);
-      return [{ type: "note-shared", note: command.note, audience: command.audience }];
+      return [{ type: "note-shared", note: command.note, audience: reaches(command.audience) }];
 
     case "note.remove":
       note(command.note);
@@ -472,7 +485,7 @@ export function resolve(
     case "share.set": {
       const own = Object.entries(state.characters).find(([, c]) => c.seat === viewer.seat);
       if (!own) return fail("not-found");
-      return [{ type: "sharing-set", character: own[0], section: command.section, audience: command.audience }];
+      return [{ type: "sharing-set", character: own[0], section: command.section, audience: reaches(command.audience) }];
     }
   }
 }

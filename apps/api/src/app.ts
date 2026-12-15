@@ -6,6 +6,7 @@ import { createAdminAuth } from "./auth/admin.js";
 import { registerAdminRoutes, requireAdmin } from "./auth/routes.js";
 import { registerCharacterRoutes, registerPortraitRoute } from "./characters/routes.js";
 import type { Db } from "./db/db.js";
+import { sameOrigin } from "./input.js";
 import { registerChannel } from "./session/channel.js";
 import { createSessions } from "./session/service.js";
 import { registerTableRoutes, TABLE_COOKIE } from "./table/routes.js";
@@ -32,6 +33,17 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
   const app = Fastify({ trustProxy: trustedProxies.length > 0 ? trustedProxies : false });
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+  // A page of another port or host must not be able to act with this phone's cookies.
+  app.addHook("onRequest", async (request, reply) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return undefined;
+    if (sameOrigin(request.headers.origin, request.host)) return undefined;
+    return reply.code(403).send({ error: "This request came from another site." });
+  });
+  // Answers carry private parts of sheets and notes: no cache on the way keeps them.
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (request.url.startsWith("/api/") && !reply.hasHeader("cache-control")) reply.header("cache-control", "no-store");
+    return payload;
+  });
 
   app.get("/api/health", async () => {
     await db.query("SELECT 1");

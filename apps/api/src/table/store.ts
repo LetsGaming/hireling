@@ -170,7 +170,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   /** Checks a PIN, counting failures on the seat so it cannot be guessed. */
-  async function checkPin(seatId: string, pin: string | undefined): Promise<void> {
+  /** `holder`: the phone that sits there, whom a stranger's wrong guesses must not lock out. */
+  async function checkPin(seatId: string, pin: string | undefined, holder = false): Promise<void> {
     const outcome = await db.transaction(async (tx) => {
       const { rows } = await tx.query<{ pin_hash: string | null; failed_count: number; locked_until: Date | null }>(
         "SELECT pin_hash, failed_count, locked_until FROM seats WHERE id = $1 FOR UPDATE",
@@ -178,7 +179,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       );
       const seat = rows[0];
       if (!seat?.pin_hash) return "ok" as const;
-      if (seat.locked_until && seat.locked_until > now()) return "locked" as const;
+      if (!holder && seat.locked_until && seat.locked_until > now()) return "locked" as const;
       const right = pin !== undefined && (await verifyPassword(pin, seat.pin_hash));
       const failed = right ? 0 : Number(seat.failed_count) + 1;
       await tx.query("UPDATE seats SET failed_count = $2, locked_until = $3 WHERE id = $1", [
@@ -553,7 +554,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const seatId = device.seatId;
       if (!seatId) throw new TableError("not-allowed");
       // Counts failures and locks like any other PIN check. Passes when no PIN is set yet.
-      await checkPin(seatId, current);
+      const holds = await db.query("SELECT 1 FROM devices WHERE token_hash = $1 AND seat_id = $2", [device.tokenHash, seatId]);
+      await checkPin(seatId, current, holds.rows.length > 0);
       const hash = await hashPassword(pin);
       // Only while this device still holds the seat: it may have been taken over meanwhile.
       const written = await db.query(

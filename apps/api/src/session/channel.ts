@@ -4,6 +4,7 @@ import { Ajv } from "ajv";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { CommandError } from "./commands.js";
 import type { Viewer } from "./project.js";
+import { sameOrigin, unstorable } from "../input.js";
 import type { Sessions } from "./service.js";
 
 export interface Member {
@@ -26,21 +27,15 @@ const isCommand = new Ajv({ strict: false }).compile(Command);
 const isId = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
-function sameOrigin(request: FastifyRequest): boolean {
-  const origin = request.headers.origin;
-  // Only browsers send Origin, and only browsers can be tricked into sending cookies.
-  if (origin === undefined) return true;
-  try {
-    return new URL(origin).host === request.host;
-  } catch {
-    return false;
-  }
-}
-
 export async function registerChannel(app: FastifyInstance, { sessions, member }: ChannelOptions): Promise<void> {
   // The largest valid command, every background section full of escaped characters, has to fit.
   // Compression is off on purpose: compressed secrets next to chosen text can leak through sizes.
   await app.register(websocket, { options: { maxPayload: 512 * 1024, perMessageDeflate: false } });
+
+  const recent = new Map<string, number>();
+  const window = setInterval(() => recent.clear(), 10_000);
+  window.unref();
+  app.addHook("onClose", async () => clearInterval(window));
 
   app.get("/api/table/socket", { websocket: true }, async (socket, request) => {
     // Cleanup is registered before anything is awaited: a socket can close at any moment.
@@ -51,7 +46,7 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
       for (const cleanup of cleanups.splice(0)) cleanup();
     });
 
-    const who = sameOrigin(request) ? await member(request) : null;
+    const who = sameOrigin(request.headers.origin, request.host) ? await member(request) : null;
     if (!who) {
       socket.close(4401, "not seated");
       return;
@@ -90,10 +85,7 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
       });
       sending = sending.catch((error: unknown) => request.log.error(error));
     };
-
-    let recent = 0;
     let alive = true;
-    const window = setInterval(() => (recent = 0), 10_000);
     const heartbeat = setInterval(() => {
       if (!alive) return socket.terminate();
       alive = false;
@@ -106,7 +98,10 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
     socket.on("pong", () => (alive = true));
 
     async function handle(data: Buffer): Promise<void> {
-      if (++recent > MAX_PER_TEN_SECONDS) return socket.close(4429, "too many messages");
+      // Counted for the seat: opening more sockets gains nothing.
+      const sent = (recent.get(seated.viewer.seat) ?? 0) + 1;
+      recent.set(seated.viewer.seat, sent);
+      if (sent > MAX_PER_TEN_SECONDS) return socket.close(4429, "too many messages");
       const message: unknown = JSON.parse(data.toString());
       if (typeof message !== "object" || message === null) return socket.close(4400, "bad message");
       const { type, id, command } = message as { type?: unknown; id?: unknown; command?: unknown };
@@ -115,7 +110,7 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
       if (type !== "command" || !isId(id)) return socket.close(4400, "bad message");
 
       const refuse = (reason: string): void => socket.send(JSON.stringify({ type: "refused", id, reason }));
-      if (!isCommand(command)) return refuse("invalid");
+      if (!isCommand(command) || unstorable(command)) return refuse("invalid");
       if (!(await stillSeated())) return;
       try {
         const { events } = await sessions.command(seated.sessionId, id, seated.viewer, command as Command);

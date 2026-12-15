@@ -223,7 +223,11 @@ export function createSessions(db: Db) {
         if (command.type === "undo") {
           outcome = await undo(session, sessionId, commandId, viewer, command.event);
         } else {
+          const seats = await db.query<{ id: string }>("SELECT id FROM seats WHERE campaign_id = $1", [
+            session.campaignId,
+          ]);
           const events = resolve(command, viewer, session.state, {
+            seats: new Set(seats.rows.map((row) => row.id)),
             definition: session.definition,
             hasGm: await hasGm(session.campaignId),
           });

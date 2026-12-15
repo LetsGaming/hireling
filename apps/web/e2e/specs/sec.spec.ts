@@ -312,7 +312,6 @@ test("a stand-in cannot lock the owner out with a PIN", async () => {
 });
 
 test("a stranger's wrong guesses do not stop the holder changing the PIN", async () => {
-  test.fail(true, "one failure counter for everybody");
   const { actor, id } = await player("Holder", a, { pin: PINS.wren });
   for (const pin of ["000000", "000001", "000002"]) {
     await call(base, await joined(), "POST", "/api/table/claim", { playerName: "x", character: id, pin });
@@ -321,12 +320,10 @@ test("a stranger's wrong guesses do not stop the holder changing the PIN", async
 });
 
 test("a NUL in a room code is refused as bad input", async () => {
-  test.fail(true, "500 with the database's message");
   expect(await status(newActor(), "POST", "/api/join", { roomCode: "AB\u0000CD" })).toBe(400);
 });
 
 test("another origin cannot end a seat", async () => {
-  test.fail(true, "REST writes do not check the Origin");
   const { actor } = await player("Victim");
   const reply = await fetch(`${base}/api/table/leave`, {
     method: "POST",
@@ -337,7 +334,6 @@ test("another origin cannot end a seat", async () => {
 });
 
 test("a fact for an id that is no seat is refused", async () => {
-  test.fail(true, "unknown readers are accepted and stored");
   const gm = await connect(base, a.gm!);
   const reply = await answer(gm.send({ type: "fact.add", text: "for nobody", to: [a.characters.wren] }));
   gm.close();
