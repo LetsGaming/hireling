@@ -130,8 +130,8 @@ const steps = computed<Step[]>(() => {
       optional: true,
       text: players.value
         ? `${plural(players.value, "character")} taken by players.`
-        : "Players create their own. You can import filled-in sheets.",
-      actions: any && imports.value ? [{ label: "Import sheets", to: { name: "characters" } }] : [],
+        : "Players create their own. You can also import their filled-in character sheets (PDF).",
+      actions: any && imports.value ? [{ label: "Import character sheets", to: { name: "characters" } }] : [],
     },
     {
       title: "Play",

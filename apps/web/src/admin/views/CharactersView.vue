@@ -114,6 +114,15 @@ async function commit() {
   }
   await focusOn(problem.value ? ".problem" : "[data-added]");
 }
+
+/** A key such as "pools.corruption" shown as words. */
+function fieldName(field: string): string {
+  const words = (field.split(".").at(-1) ?? field).replace(/[-_]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const warningText = (message: string): string =>
+  message === "No maximum on the sheet." ? "the sheet shows no maximum, so it is tracked without boxes." : message;
 </script>
 
 <template>
@@ -230,7 +239,11 @@ async function commit() {
         data-found
       >
         {{ read.characters.length }} {{ read.characters.length === 1 ? "character" : "characters" }} found. Nothing is
-        added until you say so.
+        added until you press "Add to the campaign" at the bottom.
+      </p>
+      <p class="sub">
+        Names the book knows are linked to its rules. A name it does not know stays plain text on the character, which
+        suits things like a blanket. Where a list is offered, you can pick the rule entry that fits.
       </p>
       <fieldset
         v-for="character in read.characters"
@@ -247,7 +260,7 @@ async function commit() {
               v-for="(warning, at) in character.warnings"
               :key="at"
             >
-              {{ warning.field }}: {{ warning.message }}
+              {{ fieldName(warning.field) }}: {{ warningText(warning.message) }}
             </li>
           </ul>
           <p
@@ -262,7 +275,7 @@ async function commit() {
             :key="key(character.index, match)"
             class="field"
           >
-            {{ match.label }} ({{ match.kind }}){{ match.suggestions.length ? "" : ": kept as free text" }}
+            {{ match.label }} ({{ match.kind }}): not found in the book{{ match.suggestions.length ? ". Link it to a rule entry?" : ", kept as plain text" }}
             <select
               v-if="match.suggestions.length"
               :name="`match-${key(character.index, match)}`"
@@ -270,7 +283,7 @@ async function commit() {
               @change="picked[key(character.index, match)] = ($event.target as HTMLSelectElement).value"
             >
               <option value="">
-                Keep as free text
+                No, keep as plain text
               </option>
               <option
                 v-for="suggestion in match.suggestions"
