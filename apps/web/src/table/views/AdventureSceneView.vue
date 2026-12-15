@@ -279,6 +279,8 @@ async function openScene() {
   align-self: flex-start;
   gap: 4px;
   min-height: 3rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .book-text {
   white-space: pre-line;
