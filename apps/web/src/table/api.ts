@@ -55,6 +55,8 @@ export const tableApi = {
   lobby: () => request<Lobby>("GET", "/api/table"),
   definition: () => request<PublicDefinition>("GET", "/api/table/definition"),
   claim: (json: Claim) => request("POST", "/api/table/claim", { json }),
+  removePortrait: (character: string) =>
+    request("DELETE", `/api/table/characters/${encodeURIComponent(character)}/portrait`),
   portrait: (character: string, file: File) => {
     const form = new FormData();
     form.append("file", file);

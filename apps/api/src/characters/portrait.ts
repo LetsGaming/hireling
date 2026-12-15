@@ -61,4 +61,25 @@ export async function registerPortraitUpload(app: FastifyInstance, { db, session
       return { portrait };
     },
   );
+
+  app.delete<{ Params: { character: string } }>(
+    "/api/table/characters/:character/portrait",
+    { schema: { params: { type: "object", properties: { character: { type: "string", format: "uuid" } } } } },
+    async (request, reply) => {
+      const who = await member(request);
+      if (!who) return reply.code(401).send({ error: "Choose a character first." });
+      const { character } = request.params;
+      const view = await sessions.view(who.sessionId, who.viewer);
+      const found = view.characters.find((c) => c.id === character);
+      if (!found || (!found.mine && who.viewer.kind !== "gm")) return reply.code(404).send({ error: "Not found." });
+      await sessions.system(who.sessionId, [{ type: "portrait-set", character, portrait: "" }]);
+      const before = found.portrait?.split("/").at(-1);
+      const old = await db.query<{ path: string }>(
+        "DELETE FROM files WHERE id::text = $1 AND campaign_id = $2 AND kind = 'portrait' RETURNING path",
+        [before ?? "", who.campaignId],
+      );
+      if (old.rows[0]) await unlink(old.rows[0].path).catch(() => undefined);
+      return reply.code(204).send();
+    },
+  );
 }

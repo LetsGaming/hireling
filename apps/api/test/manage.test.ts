@@ -90,6 +90,14 @@ test("a player gives their own character a picture, and only a picture", async (
   expect((await view()).characters[0].portrait).toBe(portrait);
   await send(png);
   expect(await readdir(dataDir)).toHaveLength(1);
+  const removed = await withFiles.inject({
+    method: "DELETE",
+    url: `/api/table/characters/${(await view()).characters[0].id}/portrait`,
+    headers: { cookie: table },
+  });
+  expect(removed.statusCode).toBe(204);
+  expect((await view()).characters[0].portrait).toBeUndefined();
+  expect(await readdir(dataDir)).toHaveLength(0);
   await withFiles.close();
 });
 
