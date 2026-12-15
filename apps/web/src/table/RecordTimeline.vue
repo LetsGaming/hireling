@@ -116,6 +116,16 @@ function remove(note: Note) {
           :name="row.signed.icon"
           :size="16"
         />{{ row.signed.tag }}</span>
+        <button
+          v-if="row.undo !== undefined && undoing !== row.key"
+          type="button"
+          class="link entry-undo"
+          :disabled="!store.online"
+          data-undo
+          @click="askUndo(row.key)"
+        >
+          Undo<span class="sr">{{ `: ${row.text}` }}</span>
+        </button>
       </div>
       <template v-if="row.npc">
         <p
@@ -161,16 +171,6 @@ function remove(note: Note) {
             Keep it
           </button>
         </div>
-        <button
-          v-else
-          type="button"
-          class="link"
-          :disabled="!store.online"
-          data-undo
-          @click="askUndo(row.key)"
-        >
-          Undo<span class="sr">{{ `: ${row.text}` }}</span>
-        </button>
       </template>
       <RouterLink
         v-if="row.signed && !row.signed.note.waiting"
@@ -246,7 +246,8 @@ function remove(note: Note) {
   flex: 1 1 10rem;
   min-width: 0;
 }
-.entry-time {
+.entry-time,
+.entry-undo {
   flex: none;
 }
 .entries .details > :not(summary) {

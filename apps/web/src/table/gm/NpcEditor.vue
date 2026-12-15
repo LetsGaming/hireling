@@ -77,7 +77,20 @@ function remove() {
 </script>
 
 <template>
-  <div class="npc-edit">
+  <section
+    class="npc-edit"
+    :aria-label="`Edit ${npc.label}`"
+  >
+    <div class="npc-edit-head">
+      <h4>{{ npc.label }}</h4>
+      <button
+        type="button"
+        class="btn line"
+        @click="emit('done')"
+      >
+        Close<span class="sr">{{ ` ${npc.label}` }}</span>
+      </button>
+    </div>
     <button
       type="button"
       class="btn line npc-save"
@@ -194,7 +207,7 @@ function remove() {
     >
       Remove
     </button>
-  </div>
+  </section>
 </template>
 
 <style>
@@ -205,7 +218,18 @@ function remove() {
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-2) 0;
+  padding: var(--space-3);
+  margin: var(--space-2) 0;
+  background: var(--paper-raised);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-sheet);
+}
+.npc-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
 }
 .npc-edit [role="alert"]:empty,
 .npc-saved:empty {

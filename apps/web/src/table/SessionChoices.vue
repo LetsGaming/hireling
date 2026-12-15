@@ -95,6 +95,7 @@ function choose(id: string) {
 .session-choices {
   display: flex;
   flex-direction: column;
+  max-width: 28rem;
   gap: var(--space-3);
   padding-block: var(--space-3);
   overflow-wrap: anywhere;

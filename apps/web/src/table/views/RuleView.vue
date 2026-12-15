@@ -233,7 +233,7 @@ async function toggle() {
         </button>
         <button
           type="button"
-          class="btn primary"
+          class="btn line"
           :disabled="offline"
           @click="router.push(`${rulePath(entry.id)}/edit`)"
         >

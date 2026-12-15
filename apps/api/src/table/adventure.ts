@@ -69,6 +69,9 @@ function setUp(
   // Facts outlive a removed scene, so one already prepared is not written twice.
   const written = new Set(Object.values(state.facts).map((fact) => fact.text));
   for (const fact of scene.facts) {
+    // The book's own Tests and Threats sections are already the scene's tests and threats.
+    const heading = fact.title.trim().toLowerCase();
+    if ((heading === "tests" && scene.tests.length) || (heading === "threats" && scene.npcs.length)) continue;
     const text = [fact.title.trim(), fact.text.trim()].filter(Boolean).join(": ").slice(0, MAX_FACT);
     if (!text || written.has(text)) continue;
     written.add(text);

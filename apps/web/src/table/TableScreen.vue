@@ -74,9 +74,14 @@ const items = computed<NavItem[]>(() => [
   { id: "journal", label: "Journal", href: "/journal", icon: "log" },
 ]);
 
+/** A second tap on a button that has just taken the person here lands on the navigation under it. */
+const arrivedAt = Date.now();
+const SETTLE_MS = 400;
+
 function go(id: string, event: MouseEvent) {
   if (event.ctrlKey || event.metaKey) return;
   event.preventDefault();
+  if (Date.now() - arrivedAt < SETTLE_MS) return;
   void router.push(items.value.find((item) => item.id === id)?.href ?? "/play");
 }
 

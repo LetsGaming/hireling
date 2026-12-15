@@ -84,6 +84,23 @@ async function save() {
   }
 }
 
+/** Puts a saved enemy on the table as it was saved, hidden from the players. */
+function addToScene(asset: Asset) {
+  const [first, ...rest] = Object.entries(asset.pools ?? {}).map(([id, max]) => ({ id, max }));
+  const done = `${asset.name} added`;
+  store.send(
+    {
+      type: "npc.add",
+      label: asset.name,
+      count: 1,
+      listed: false,
+      ...(first ? { pool: first } : {}),
+      ...(rest.length ? { extra: rest } : {}),
+    },
+    { done, short: done },
+  );
+}
+
 const removing = ref("");
 const list = useTemplateRef<HTMLElement>("list");
 const gone = useTemplateRef<HTMLElement>("gone");
@@ -207,9 +224,18 @@ async function remove(asset: Asset) {
             <span v-if="asset.note">{{ asset.note }}</span>
           </span>
           <button
+            v-if="gm && asset.kind === 'enemy'"
+            type="button"
+            class="btn line"
+            :disabled="!store.online"
+            @click="addToScene(asset)"
+          >
+            Add to the scene<span class="sr">{{ `: ${asset.name}` }}</span>
+          </button>
+          <button
             v-if="removing !== asset.id"
             type="button"
-            class="btn destructive"
+            class="link"
             :disabled="!store.online"
             :data-remove="asset.id"
             @click="ask(asset.id!)"

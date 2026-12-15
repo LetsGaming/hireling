@@ -377,6 +377,31 @@ onUnmounted(() => {
   min-width: 3rem;
   padding: 0 var(--space-3);
 }
+.npc .chip.edit[aria-expanded="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+/* Shared columns: name, edit, pool. The name takes what the boxes leave. */
+@media (min-width: 40.01em) {
+  .npcs > ul {
+    display: grid;
+    grid-template-columns: minmax(10rem, 1fr) auto auto;
+    column-gap: var(--space-2);
+  }
+  .npc {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .npc > .chips,
+  .npc > .npc-edit {
+    grid-column: 1 / -1;
+  }
+  .npc-pool {
+    justify-self: end;
+  }
+}
 .npc.down .npc-name {
   color: var(--soot);
   text-decoration: line-through;
