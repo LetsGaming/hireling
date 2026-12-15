@@ -10,17 +10,17 @@ const emit = defineEmits<{ done: [] }>();
 const store = useSession();
 
 const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
-const held = computed(() => Object.keys(npc.pools ?? {})[0]);
 const picked = ref("");
 const pool = computed(
   () =>
-    pools.value.find((p) => p.id === (picked.value || held.value)) ??
+    pools.value.find((p) => p.id === picked.value) ??
     pools.value.find((p) => p.role === "harm") ??
     pools.value[0],
 );
+const held = computed(() => npc.pools?.[pool.value?.id ?? ""]);
 
 const name = ref(npc.label);
-const max = ref<number | string>(npc.pools?.[held.value ?? ""]?.max ?? "");
+const max = ref<number | string>(held.value?.max ?? "");
 const problem = ref("");
 
 function rename() {
@@ -30,6 +30,11 @@ function rename() {
   if (label === npc.label) return;
   const done = `${npc.label} renamed to ${label}`;
   if (store.send({ type: "npc.rename", npc: npc.id, label }, { done, short: done })) emit("done");
+}
+
+function pick(event: Event) {
+  picked.value = (event.target as HTMLSelectElement).value;
+  max.value = held.value?.max ?? "";
 }
 
 function setPool() {
@@ -124,13 +129,13 @@ function remove() {
       @submit.prevent="setPool"
     >
       <label
-        v-if="!held && pools.length > 1"
+        v-if="pools.length > 1"
         class="field"
       >
         Pool
         <select
           :value="pool.id"
-          @change="picked = ($event.target as HTMLSelectElement).value"
+          @change="pick"
         >
           <option
             v-for="item in pools"

@@ -23,7 +23,7 @@ const chosen = computed(() => npcs.value.filter((npc) => selected.value.includes
 
 /** Damage is counted on the harm pool an entity has in this system. */
 const harm = computed(() => store.definition?.pools.find((p) => p.scope === "entity" && p.role === "harm"));
-const poolOf = (npc: NpcView) => Object.entries(npc.pools ?? {})[0];
+const harmOf = (npc: NpcView) => (harm.value ? npc.pools?.[harm.value.id] : undefined);
 const poolLabel = (id: string) => store.definition?.pools.find((p) => p.id === id)?.label ?? id;
 
 function damage() {
@@ -36,7 +36,7 @@ function damage() {
       type: "damage.log",
       against: npc.label,
       npc: npc.id,
-      pool: poolOf(npc)?.[0] ?? pool.id,
+      pool: pool.id,
       amount: hit.value,
     })),
     { done: `${hit.value} damage on ${on}`, short: `${hit.value} damage on ${on}` },
@@ -44,9 +44,9 @@ function damage() {
 }
 
 function heal() {
+  const id = harm.value?.id;
   const commands = chosen.value.flatMap((npc): Command[] => {
-    const [id, value] = poolOf(npc) ?? [];
-    const delta = -Math.min(hit.value, value?.value ?? 0);
+    const delta = -Math.min(hit.value, harmOf(npc)?.value ?? 0);
     return id && delta ? [{ type: "pool.change", target: { kind: "npc", id: npc.id }, pool: id, delta }] : [];
   });
   if (commands.length) {
@@ -54,19 +54,19 @@ function heal() {
   }
 }
 
-function change(npc: NpcView, delta: number) {
-  const [id, value] = poolOf(npc) ?? [];
-  if (!id || !value || !delta) return;
+function change(npc: NpcView, id: string, delta: number) {
+  const value = npc.pools?.[id];
+  if (!value || !delta) return;
   store.send(
     { type: "pool.change", target: { kind: "npc", id: npc.id }, pool: id, delta },
     { done: `${npc.label} now ${value.value + delta} of ${value.max}`, short: npc.label },
   );
 }
 
-function correct(npc: NpcView, event: MouseEvent) {
+function correct(npc: NpcView, id: string, event: MouseEvent) {
   const box = (event.target as Element).closest<HTMLElement>("[data-box]");
-  const value = poolOf(npc)?.[1].value ?? 0;
-  change(npc, deltaFor(value, box ? Number(box.dataset["box"]) : undefined));
+  const value = npc.pools?.[id]?.value ?? 0;
+  change(npc, id, deltaFor(value, box ? Number(box.dataset["box"]) : undefined));
 }
 
 function down(npc: NpcView, value: boolean) {
@@ -204,7 +204,7 @@ onUnmounted(() => {
               class="track"
               tabindex="-1"
               :disabled="!store.online"
-              @click="correct(npc, $event)"
+              @click="correct(npc, id, $event)"
             >
               <span
                 class="boxes"
@@ -226,7 +226,7 @@ onUnmounted(() => {
             type="button"
             class="step-btn square"
             :disabled="!store.online || pool.value <= 0"
-            @click="change(npc, -1)"
+            @click="change(npc, id, -1)"
           >
             <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
           </button>
@@ -234,7 +234,7 @@ onUnmounted(() => {
             type="button"
             class="step-btn square"
             :disabled="!store.online || pool.value >= pool.max"
-            @click="change(npc, 1)"
+            @click="change(npc, id, 1)"
           >
             <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
           </button>

@@ -121,7 +121,6 @@ test("one hit on several enemies is one change to undo, and players see listed n
 });
 
 test("the second pool's plus changes the second pool", async ({ browser }) => {
-  test.fail();
   const { gm } = await table(browser);
   await send(gm.page, enemy("Mage", { extra: [{ id: "spell-slots", max: 3 }] }));
   await row(gm.page, "Mage").getByRole("button", { name: "Mage: one more" }).nth(1).click();
@@ -129,7 +128,6 @@ test("the second pool's plus changes the second pool", async ({ browser }) => {
 });
 
 test("damage fills the harm pool, not the first one", async ({ browser }) => {
-  test.fail();
   const { gm } = await table(browser);
   await send(gm.page, enemy("Swap", { pool: { id: "spell-slots", max: 4 }, extra: [{ id: "hit-points", max: 8 }] }));
   await tick(gm.page, "Swap").check();
