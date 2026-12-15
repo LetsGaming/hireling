@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError } from "../api";
+import { lost } from "../kept";
+import { focusOn } from "../focus";
 
 const MIN_PASSWORD = 10;
 const router = useRouter();
@@ -13,6 +15,13 @@ const repeat = ref("");
 const problem = ref("");
 const refused = ref(false);
 const busy = ref(false);
+const hasAdmin = ref(false);
+onMounted(async () => {
+  hasAdmin.value = await adminApi.state().then(
+    (state) => state.hasAdmin,
+    () => false,
+  );
+});
 
 function invalid(): string {
   if (!code.value.trim()) return "Enter the setup code.";
@@ -23,15 +32,18 @@ function invalid(): string {
 async function submit() {
   refused.value = false;
   problem.value = invalid();
-  if (problem.value) return;
+  if (problem.value) return focusOn(".problem");
   busy.value = true;
   try {
     await adminApi.setup(code.value.trim(), password.value);
+    problem.value = await lost();
+    if (problem.value) return;
     await router.push({ name: "admin" });
   } catch (error) {
     const status = error instanceof ApiError ? error.status : 0;
     refused.value = status === 403;
     problem.value = status === 429 ? "Too many attempts. Wait a minute, then try again." : (error as Error).message;
+    await focusOn(".problem");
   } finally {
     busy.value = false;
   }
@@ -40,7 +52,7 @@ async function submit() {
 
 <template>
   <AdminScreen
-    title="Set up this instance"
+    title="Set up this server"
     :back="null"
     subtitle="Create the one admin password."
   >
@@ -86,7 +98,7 @@ async function submit() {
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
         <RouterLink
-          v-if="refused"
+          v-if="refused && hasAdmin"
           class="link"
           :to="{ name: 'sign-in' }"
         >

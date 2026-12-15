@@ -7,6 +7,8 @@ const app = "http://localhost:4316";
 export default defineConfig({
   testDir: "layout",
   forbidOnly: !!process.env.CI,
+  // Every check opens its own page on a mocked server, so they can be split across workers and shards by test.
+  fullyParallel: true,
   // The mocked server answers requests; a service worker would answer some of them first.
   use: { serviceWorkers: "block", ...(channel ? { channel } : {}) },
   // The screens are checked in the build that ships: the gallery's bundle orders its styles differently.

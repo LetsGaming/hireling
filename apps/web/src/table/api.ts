@@ -15,15 +15,15 @@ export interface Claim {
 
 /** The shape `GET /api/table/journal` answers with. */
 export interface JournalEntry {
-  position: number;
+  id: string;
   at: string;
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal";
   who?: string;
   ref?: string;
   text?: string;
   amount?: number;
-  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
+  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
   npc?: string;
   by?: string;
   undo?: true;
@@ -39,6 +39,10 @@ export interface Asset {
   /** Pool maxima, sent to the GM only. */
   pools?: Record<string, number>;
   note?: string;
+  /** The player who saved it. */
+  by?: string;
+  /** The viewer saved it. */
+  mine?: true;
   fromBook?: true;
 }
 
@@ -55,6 +59,8 @@ export const tableApi = {
   lobby: () => request<Lobby>("GET", "/api/table"),
   definition: () => request<PublicDefinition>("GET", "/api/table/definition"),
   claim: (json: Claim) => request("POST", "/api/table/claim", { json }),
+  removePortrait: (character: string) =>
+    request("DELETE", `/api/table/characters/${encodeURIComponent(character)}/portrait`),
   portrait: (character: string, file: File) => {
     const form = new FormData();
     form.append("file", file);
@@ -65,26 +71,30 @@ export const tableApi = {
   leave: () => request("POST", "/api/table/leave", { json: {} }),
   journal: () => request<JournalEntry[]>("GET", "/api/table/journal"),
   handover: () => request<{ code: string }>("POST", "/api/table/gm/handover", { json: {} }),
-  assets: (q = "") => request<Asset[]>("GET", `/api/table/assets${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  /** `saved` leaves out the statblocks of the rulebook. */
+  assets: (q = "", saved = false) => {
+    const query = new URLSearchParams({ ...(q ? { q } : {}), ...(saved ? { saved: "true" } : {}) }).toString();
+    return request<Asset[]>("GET", `/api/table/assets${query ? `?${query}` : ""}`);
+  },
   saveAsset: (json: { npc: string; name?: string } | { kind: Asset["kind"]; name: string; note?: string }) =>
     request<{ id: string }>("POST", "/api/table/assets", { json }),
   removeAsset: (id: string) => request("DELETE", `/api/table/assets/${encodeURIComponent(id)}`),
 };
 
 const REASONS: Record<string, string> = {
-  "not-found": "Nothing was found under that code.",
+  "not-found": "That is not here, or not for this phone.",
   taken: "Another phone holds this seat.",
   "wrong-pin": "Wrong PIN. Each failure makes the next wait longer.",
   locked: "Too many wrong PINs. Wait a while, then try again.",
-  "not-allowed": "That is not allowed from this phone.",
-  invalid: "The server did not accept that.",
+  "not-allowed": "This phone is not allowed to do that. Ask the GM.",
+  invalid: "Check what you entered and try again.",
 };
 
 export const reasonOf = (error: unknown): string => (error instanceof ApiError ? error.message : "");
 
 /** Says what went wrong in words. */
 export function words(error: unknown): string {
-  if (!(error instanceof ApiError)) return "Something went wrong.";
+  if (!(error instanceof ApiError)) return "That did not work. Try again.";
   if (error.status === 0) return "The server does not answer. Check the network, then try again.";
   if (error.status === 429 && !(error.message in REASONS)) return "Too many attempts. Wait a minute, then try again.";
   return REASONS[error.message] ?? error.message;

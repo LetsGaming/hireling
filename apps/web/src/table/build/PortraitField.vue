@@ -11,6 +11,16 @@ const { character, label } = defineProps<{ character: CharacterView; label: stri
 const message = ref("");
 const picture = computed(() => ownPicture(character.portrait));
 
+async function remove() {
+  message.value = "Removing the picture.";
+  try {
+    await tableApi.removePortrait(character.id);
+    message.value = "Picture removed.";
+  } catch (error) {
+    message.value = words(error);
+  }
+}
+
 async function upload(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -51,6 +61,14 @@ async function upload(event: Event) {
         @change="upload"
       >
     </label>
+    <button
+      v-if="picture"
+      type="button"
+      class="link"
+      @click="remove"
+    >
+      Remove the picture
+    </button>
     <p role="status">
       {{ message }}
     </p>

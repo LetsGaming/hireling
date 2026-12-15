@@ -76,16 +76,17 @@ function guard(event: MouseEvent) {
       :who="who"
     />
     <button
-      v-if="store.last"
+      v-if="store.last?.kind.startsWith('test.')"
       type="button"
       class="link"
       :disabled="!store.online"
+      :aria-label="`Undo: ${store.last.label}`"
       @click="store.undo()"
     >
       <AppIcon
         name="undo"
         :size="18"
-      />Undo<span class="sr">: {{ store.last.label }}</span>
+      />Undo: {{ store.last.label }}
     </button>
   </section>
 </template>

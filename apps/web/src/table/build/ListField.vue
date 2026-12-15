@@ -25,10 +25,8 @@ function send(next: string[]): boolean {
 }
 
 function add() {
-  const fresh = typed.value
-    .split(",")
-    .map((word) => word.trim())
-    .filter((word) => word && !words.value.includes(word));
+  const typedWords = typed.value.split(",").map((word) => word.trim());
+  const fresh = [...new Set(typedWords)].filter((word) => word && !words.value.includes(word));
   if (!fresh.length || send([...words.value, ...fresh].slice(0, MAX_WORDS))) typed.value = "";
 }
 useStepCommit(add);

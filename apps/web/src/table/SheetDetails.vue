@@ -24,6 +24,8 @@ interface Row {
   value?: string | number | undefined;
   rule?: string | undefined;
   text?: string | undefined;
+  /** What the ability's reminders say, which is what it does at the table. */
+  reminders?: string[];
 }
 
 const scores = (
@@ -38,6 +40,13 @@ const scores = (
   ...(character.own ?? []).filter((e) => e.kind === kind).map(({ id, label, value }) => ({ key: id, label, value })),
 ];
 
+function remindersOf(ability: string): string[] {
+  return (store.view?.abilityRules ?? [])
+    .filter((rule) => rule.character === character.id && rule.ability === ability && rule.setting !== "off")
+    .flatMap((rule) => rule.triggers.map((trigger) => trigger.text))
+    .filter(Boolean);
+}
+
 /** What is looked up most during play comes first. */
 const groups = computed(() =>
   [
@@ -49,7 +58,13 @@ const groups = computed(() =>
     {
       title: "Abilities",
       rows: (character.abilities ?? []).map(
-        (a): Row => ({ key: a.id, label: a.label, rule: entryOf(store.definition?.abilities, a.id), text: a.text }),
+        (a): Row => ({
+          key: a.id,
+          label: a.label,
+          rule: entryOf(store.definition?.abilities, a.id),
+          text: a.text,
+          reminders: remindersOf(a.id),
+        }),
       ),
     },
     {
@@ -116,10 +131,17 @@ const any = computed(
             v-bind="row.rule ? { to: rulePath(row.rule) } : {}"
           >
             <span class="sheet-row-name">{{ row.label }}</span>
-            <span class="sheet-row-value">{{ row.value }}<AppIcon
+            <span
+              class="sheet-row-value"
+              :class="{ numeral: typeof row.value === 'number' }"
+            >{{ row.value }}<AppIcon
               v-if="row.rule"
               name="go"
               :size="14"
+            /><span
+              v-else-if="typeof row.value === 'number'"
+              class="sheet-row-gap"
+              aria-hidden="true"
             /></span>
           </component>
           <p
@@ -127,6 +149,13 @@ const any = computed(
             class="written"
           >
             {{ row.text }}
+          </p>
+          <p
+            v-for="(line, at) in row.reminders"
+            :key="at"
+            class="written"
+          >
+            {{ line }}
           </p>
         </li>
       </ul>
@@ -216,8 +245,8 @@ const any = computed(
   cursor: pointer;
 }
 .details :is(h2, h3, h4) {
-  margin: var(--space-4) 0 var(--space-1);
-  font-size: 1.25rem;
+  margin: var(--space-8) 0 var(--space-1);
+  font: var(--text-heading);
 }
 .details.open > :is(h2, h3, h4):first-child {
   margin-top: 0;
@@ -241,7 +270,7 @@ const any = computed(
   text-decoration: none;
 }
 .sheet-row-name {
-  font-size: 1.1875rem;
+  font-size: 1.0625rem;
   min-width: 0;
   font-weight: 700;
   overflow-wrap: break-word;
@@ -253,6 +282,14 @@ const any = computed(
   margin-left: auto;
   color: var(--soot);
   text-align: right;
+}
+.sheet-row-gap {
+  flex: none;
+  width: 14px;
+}
+.sheet-row-value.numeral {
+  color: var(--ink);
+  font: 700 1.75rem/1 var(--font-serif);
 }
 .sheet-line > .written {
   padding-bottom: var(--space-2);
@@ -276,7 +313,7 @@ const any = computed(
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 0 var(--space-3);
+  gap: 0 0.25em;
   margin: 0 0 0 auto;
 }
 .card-word:not(:last-child)::after {

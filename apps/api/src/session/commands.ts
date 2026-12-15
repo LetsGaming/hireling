@@ -1,4 +1,4 @@
-import { type Command, MAX_ZONES, type SystemDefinition, type Target } from "@hireling/shared";
+import { type Command, MAX_ZONES, type ShareAudience, type SystemDefinition, type Target } from "@hireling/shared";
 import type { Viewer } from "./project.js";
 import { crossed, readsOthers, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
@@ -16,18 +16,22 @@ export class CommandError extends Error {
 export interface Rules {
   definition: SystemDefinition;
   hasGm: boolean;
+  /** The seats of the campaign, to which something may be addressed. */
+  seats?: ReadonlySet<string>;
 }
 
 const fail = (reason: CommandError["reason"]): never => {
   throw new CommandError(reason);
 };
 
+const MAX_ENTRIES = 200;
+
 /** Checks that the sender may do this, and resolves it into events with all ids chosen. */
 export function resolve(
   command: Exclude<Command, { type: "undo" }>,
   viewer: Viewer,
   state: SessionState,
-  { definition, hasGm }: Rules,
+  { definition, hasGm, seats }: Rules,
   newId: () => string = () => crypto.randomUUID(),
 ): SessionEvent[] {
   const gm = viewer.kind === "gm";
@@ -52,9 +56,15 @@ export function resolve(
 
   const poolScope = (id: string) => definition.pools.find((pool) => pool.id === id)?.scope;
 
+  /** Text addressed to nobody at the table would be accepted and reach no one. */
   function factAudience(to: string[]): string[] {
+    if (seats && to.some((seat) => !seats.has(seat))) fail("not-found");
     return [...new Set(to)];
   }
+  const reaches = <T extends ShareAudience>(audience: T): T => {
+    if (Array.isArray(audience)) factAudience(audience);
+    return audience;
+  };
 
   /** A character whose sheet the sender may change: their own, or any for the GM. */
   function editable(id: string) {
@@ -116,10 +126,19 @@ export function resolve(
       gmOnly();
       const given = [...(command.pool ? [command.pool] : []), ...(command.extra ?? [])];
       if (given.some((pool) => poolScope(pool.id) !== "entity")) fail("not-found");
+      // A second group of one name counts on, so that no two at the table are called the same.
+      const taken = Object.values(state.npcs)
+        .filter((npc) => npc.scene === state.scene)
+        .map((npc) => {
+          if (npc.label === command.label) return 1;
+          const tail = npc.label.startsWith(`${command.label} `) ? npc.label.slice(command.label.length + 1) : "";
+          return /^\d+$/.test(tail) ? Number(tail) : 0;
+        });
+      const last = Math.max(0, ...taken);
       return Array.from({ length: command.count }, (_, index) => ({
         type: "npc-added",
         id: newId(),
-        label: command.count === 1 ? command.label : `${command.label} ${index + 1}`,
+        label: command.count === 1 && last === 0 ? command.label : `${command.label} ${last + index + 1}`,
         listed: command.listed,
         pools: Object.fromEntries(given.map((pool) => [pool.id, { value: 0, max: pool.max }])),
       }));
@@ -131,7 +150,8 @@ export function resolve(
       if (!gm && hasGm) fail("not-allowed");
       if (command.type === "scene.add") {
         const { name, notes } = command;
-        return [{ type: "scene-added", id: newId(), name, ...(notes !== undefined ? { notes } : {}) }];
+        const table = gm ? {} : { table: true as const };
+        return [{ type: "scene-added", id: newId(), name, ...table, ...(notes !== undefined ? { notes } : {}) }];
       }
       if (!own(state.scenes, command.scene)) fail("not-found");
       return [{ type: "scene-opened", scene: command.scene }];
@@ -142,12 +162,20 @@ export function resolve(
       if (!gm && hasGm) fail("not-allowed");
       if (!own(state.scenes, command.scene)) fail("not-found");
       return command.type === "scene.rename"
-        ? [{ type: "scene-renamed", scene: command.scene, name: command.name }]
+        ? [
+            {
+              type: "scene-renamed",
+              scene: command.scene,
+              name: command.name,
+              ...(command.notes !== undefined ? { notes: command.notes } : {}),
+            },
+          ]
         : [{ type: "scene-removed", scene: command.scene }];
     }
 
     case "zone.add":
     case "zone.remove":
+    case "zone.rename":
     case "zone.link": {
       if (!gm && hasGm) fail("not-allowed");
       const scene = own(state.scenes, command.scene) ?? fail("not-found");
@@ -158,6 +186,7 @@ export function resolve(
       const { scene: id, zone } = command;
       if (!own(scene.zones, zone)) fail("not-found");
       if (command.type === "zone.remove") return [{ type: "zone-removed", scene: id, zone }];
+      if (command.type === "zone.rename") return [{ type: "zone-renamed", scene: id, zone, name: command.name }];
       if (!own(scene.zones, command.other)) fail("not-found");
       if (command.other === zone) fail("invalid");
       return [{ type: "zone-linked", scene: id, zone, other: command.other, next: command.next }];
@@ -222,10 +251,30 @@ export function resolve(
       if (!own(state.facts, command.fact)) fail("not-found");
       return [{ type: "fact-revealed", fact: command.fact, to: factAudience(command.to) }];
 
+    case "fact.edit":
+    case "fact.remove": {
+      gmOnly();
+      const fact = own(state.facts, command.fact) ?? fail("not-found");
+      // What a player has been told cannot be taken back.
+      if (fact.to.length) fail("not-allowed");
+      return [
+        command.type === "fact.edit"
+          ? { type: "fact-edited", fact: command.fact, text: command.text }
+          : { type: "fact-removed", fact: command.fact },
+      ];
+    }
+
     case "entry.add": {
       editable(command.character);
       const known = command.kind === "item" ? definition.items : definition.abilities;
       if (command.ref !== undefined && !known.some((e) => e.id === command.ref)) fail("not-found");
+      const held = editable(command.character).data[command.kind === "item" ? "items" : "abilities"];
+      // A second tap before the sheet came back would put a rulebook ability there twice.
+      if (command.kind !== "item" && command.ref !== undefined && held.some((entry) => entry.id === command.ref)) {
+        fail("invalid");
+      }
+      // Far above any real sheet, and it keeps one player from growing what everyone is sent.
+      if (held.length >= MAX_ENTRIES) fail("out-of-bounds");
       return [
         {
           type: "entry-added",
@@ -448,12 +497,12 @@ export function resolve(
 
     case "note.add":
       return [
-        { type: "note-added", id: newId(), author: viewer.seat, text: command.text, audience: command.audience },
+        { type: "note-added", id: newId(), author: viewer.seat, text: command.text, audience: reaches(command.audience) },
       ];
 
     case "note.share":
       note(command.note);
-      return [{ type: "note-shared", note: command.note, audience: command.audience }];
+      return [{ type: "note-shared", note: command.note, audience: reaches(command.audience) }];
 
     case "note.remove":
       note(command.note);
@@ -462,7 +511,7 @@ export function resolve(
     case "share.set": {
       const own = Object.entries(state.characters).find(([, c]) => c.seat === viewer.seat);
       if (!own) return fail("not-found");
-      return [{ type: "sharing-set", character: own[0], section: command.section, audience: command.audience }];
+      return [{ type: "sharing-set", character: own[0], section: command.section, audience: reaches(command.audience) }];
     }
   }
 }

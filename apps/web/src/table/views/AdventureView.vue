@@ -15,11 +15,11 @@ const { adventure, problem, load } = useAdventure();
 
 const items = computed(() =>
   (adventure.value?.scenes ?? []).map((scene, index) => {
-    const found = setUp(index, store.view?.scenes ?? []);
+    const found = setUp(index, adventure.value?.scenes[index], store.view?.scenes ?? []);
     return {
       id: String(index),
       label: sceneName(scene),
-      hint: found ? (found.current ? "Running" : "Set up") : `Page ${scene.page}`,
+      hint: `${found ? (found.current ? "Running" : "Set up") : "Not set up"}, page ${scene.page}`,
       ...(found ? { icon: "ok" as const } : {}),
       href: `/adventure/${index}`,
     };
@@ -51,8 +51,14 @@ function go(id: string, event: MouseEvent) {
       </RouterLink>
     </template>
 
+    <p
+      v-if="adventure && !adventure.scenes.length"
+      class="sub"
+    >
+      This adventure has no scenes.
+    </p>
     <RuledList
-      v-if="adventure"
+      v-else-if="adventure"
       :items="items"
       @select="go"
     />

@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from hireling_importer.segment import segment
+from hireling_importer.segment import Entry, merge_twins, segment
 
 
 @pytest.fixture(scope="module")
@@ -81,3 +81,33 @@ def test_tables_hang_on_their_section_and_leave_the_prose(entries) -> None:
     assert [len(table.rows) for table in ranged.tables] == [3]
     assert ranged.text == ""
     assert [table.title for table in one(entries, "ARMOUR").tables] == ["ARMOUR", "HEAVY ARMOUR"]
+
+
+def _entry(id_: str, title: str, parent: str | None = None, text: str = "") -> Entry:
+    return Entry(id_, title, 1, "gm", 5, 5, 3, parent=parent, paragraphs=[text] if text else [])
+
+
+def test_a_heading_and_its_one_twin_below_are_one_entry() -> None:
+    entries = [_entry("a", "Aboleth"), _entry("b", "Aboleth", "a", "Statblock text."), _entry("c", "Other")]
+
+    merged = merge_twins(entries)
+
+    assert [(e.id, e.parent) for e in merged] == [("b", None), ("c", None)]
+
+
+def test_a_line_that_starts_with_a_field_name_starts_a_paragraph() -> None:
+    from hireling_importer.pdf import Line, Span
+    from hireling_importer.segment import Prose, Words
+
+    def line(top: float, *parts: tuple[str, str]) -> Line:
+        spans = tuple(Span(text, font, 9, 0, (0, top, 50, top + 10), 1) for font, text in parts)
+        return Line(spans, (0, top, 50, top + 10))
+
+    prose, paragraphs = Prose([], Words(), field_fonts=["Bold"]), []
+    for item in (
+        line(0, ("Bold", "Senses"), ("Body", " dark")),
+        line(10, ("Body", "vision")),
+        line(20, ("Bold", "Languages"), ("Body", " none")),
+    ):
+        prose.add(paragraphs, item)
+    assert paragraphs == ["Senses dark vision", "Languages none"]

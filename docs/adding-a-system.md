@@ -7,7 +7,7 @@ A system is one game: its attributes, pools, tests, abilities and rules. It is s
 
 ## Install a definition file
 
-Sign in at `/admin`, select **Try without a book**, then **Install a definition file**. A file with the same `system.id` as an installed system becomes its next version. Running campaigns keep their version until you select **Take the new version** on the campaign's admin page.
+Sign in at `/admin`, select **Try without a book**, then **Install a definition file**. A file with the same `system.id` as an installed system becomes its next version. Running campaigns keep their version until you select **Update to the new version** on the campaign's admin page.
 
 A small complete example:
 
@@ -83,7 +83,7 @@ The file is at most 10 MB. Lists hold at most 1000 entries. `ruleEntries`, `enti
 
 The importer reads only books that have a profile. The PDF needs a text layer; scanned pages do not work. To add a book, [write a profile](writing-a-profile.md) first.
 
-1. Sign in at `/admin` and select **Upload a rulebook**.
+1. Sign in at `/admin` and select **Add a rulebook**.
 2. Choose the **Book profile** and the file (at most 150 MB), then **Upload and read**.
 3. Review the entries. Check those marked for checking, and accept, edit or skip them.
 4. Select **Finish**. The result is saved as a new version of the system.

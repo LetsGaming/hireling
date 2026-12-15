@@ -3,11 +3,12 @@ import { apply, emptyState, own, type SessionEvent, type SessionState } from "./
 import type { Viewer } from "./project.js";
 
 export interface JournalEntry {
-  position: number;
+  /** Names the event this line came from; one event may give several lines. */
+  id: string;
   at: string;
   /** The number of the session it happened in. */
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal";
   /** Who it happened to, by name. Absent for the table as a whole. */
   who?: string;
   /** A pool, condition or test category id, for the screen to name. */
@@ -15,7 +16,7 @@ export interface JournalEntry {
   text?: string;
   /** A pool change, or damage done. */
   amount?: number;
-  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped";
+  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
   /** The enemy that left the table. The GM's lines only. */
   npc?: string;
   /** Who did it, by character name, when that is not the one it happened to. */
@@ -25,13 +26,14 @@ export interface JournalEntry {
 }
 
 export interface Recorded {
+  id: string;
   position: number;
   at: string;
   actor: string | null;
   payload: unknown;
 }
 
-type Line = Omit<JournalEntry, "position" | "at" | "session" | "by" | "undo">;
+type Line = Omit<JournalEntry, "id" | "at" | "session" | "by" | "undo">;
 
 export interface May {
   /** Notes the viewer can read now: one taken back or removed is gone from the journal too. */
@@ -52,7 +54,7 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const state = emptyState();
   const gm = viewer.kind === "gm";
   const entries: JournalEntry[] = [];
-  for (const { position, at, actor, payload } of events) {
+  for (const { id, at, actor, payload } of events) {
     const event = payload as SessionEvent;
     // Read before applying: a removed condition is named by what was there.
     const lines = read(event, state, viewer, gm, may);
@@ -62,13 +64,13 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
       // A note is signed where it is shown, and a change to one's own sheet needs no name.
       const by = line.kind !== "note" && author !== line.who ? author : undefined;
       entries.push({
-        position,
+        id,
         at,
         session: state.session.number,
         ...line,
         ...(by !== undefined ? { by } : {}),
         // Undoing a note would remove it for good; its author does that where it is shown.
-        ...(line.kind !== "note" && may.undo(actor, event.type) ? { undo: true as const } : {}),
+        ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(actor, event.type) ? { undo: true as const } : {}),
       });
     }
   }
@@ -141,6 +143,16 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
             .filter(([, npc]) => npc.scene === event.scene)
             .map(([id, npc]) => ({ kind: "npc", what: "removed", text: npc.label, npc: id }))
         : [];
+    case "scene-added":
+      return gm ? [{ kind: "scene", what: "added", text: event.name }] : [];
+    case "scene-opened": {
+      const scene = own(state.scenes, event.scene);
+      return gm && scene ? [{ kind: "scene", what: "opened", text: scene.name }] : [];
+    }
+    case "fact-revealed": {
+      const fact = own(state.facts, event.fact);
+      return gm && fact ? [{ kind: "reveal", text: fact.text }] : [];
+    }
     case "note-added":
       return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];
     default:

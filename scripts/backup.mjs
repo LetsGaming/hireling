@@ -3,7 +3,7 @@
 //   node scripts/backup.mjs restore <file> [--force] [compose options]
 // Compose options: -p <project>, -f <compose file>, --env-file <file>, --project-directory <dir>.
 import { spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdtempSync, openSync, renameSync, rmSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -29,10 +29,13 @@ const globals = [
 
 class Failure extends Error {}
 
-/** `input` and `output` are file paths that the command reads from and writes to. */
-function compose(args, { input, output } = {}) {
+/**
+ * `input` and `output` are file paths that the command reads from and writes to.
+ * `shown` sends what the command says to the terminal, where it cannot end up in a result.
+ */
+function compose(args, { input, output, shown } = {}) {
   const stdin = input ? openSync(input, "r") : "ignore";
-  const stdout = output ? openSync(output, "w", 0o600) : "pipe";
+  const stdout = output ? openSync(output, "w", 0o600) : shown ? 2 : "pipe";
   try {
     const result = spawnSync("docker", ["compose", ...globals, ...args], {
       stdio: [stdin, stdout, "inherit"],
@@ -43,9 +46,26 @@ function compose(args, { input, output } = {}) {
     return result.stdout?.trim() ?? "";
   } finally {
     if (typeof stdin === "number") closeSync(stdin);
-    if (typeof stdout === "number") closeSync(stdout);
+    if (output) closeSync(stdout);
   }
 }
+
+function startsWith(file, magic) {
+  const handle = openSync(file, "r");
+  try {
+    const head = Buffer.alloc(magic.length);
+    readSync(handle, head, 0, magic.length, 0);
+    return head.equals(Buffer.from(magic));
+  } finally {
+    closeSync(handle);
+  }
+}
+
+function expectFormat(file, magic, what) {
+  if (!startsWith(file, magic)) throw new Failure(`${what} is not in the expected format. Nothing was changed.`);
+}
+const GZIP = [0x1f, 0x8b];
+const DUMP = [..."PGDMP"].map((letter) => letter.charCodeAt(0));
 
 /** A one-off container of the api service: it has the books volume at /data and the user that owns it. */
 const inApi = (script, files) =>
@@ -60,6 +80,8 @@ function quietly(work, check = () => {}) {
   const before = running();
   const writers = ["api", "web"].filter((service) => before.includes(service));
   compose(["up", "-d", "--no-recreate", "--wait", "postgres"]);
+  // A one-off run would build or pull a missing image first and write that log into its output.
+  compose(["up", "--no-start", "--no-deps", "--no-recreate", "api"], { shown: true });
   const stopDatabase = () => {
     if (!before.includes("postgres")) compose(["stop", "postgres"]);
   };
@@ -92,10 +114,12 @@ function backup(temp) {
   quietly(({ restart }) => {
     try {
       inPostgres('pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"', { output: dump });
+      expectFormat(dump, DUMP, "The database dump");
       inApi("cd /tmp && cat > db.dump && ln -s /data books && tar -czhf - db.dump books", {
         input: dump,
         output: partial,
       });
+      expectFormat(partial, GZIP, "The archive");
       renameSync(partial, target);
     } finally {
       rmSync(partial, { force: true });
@@ -121,16 +145,33 @@ function holdsData() {
 function restore(temp) {
   if (!archive) throw new Failure("Name the archive to restore.");
   if (!existsSync(archive)) throw new Failure(`${archive} does not exist.`);
+  expectFormat(archive, GZIP, archive);
   const dump = join(temp, "db.dump");
   quietly(({ restart, wasRunning }) => {
     try {
+      // An archive without books would leave none: found out before anything is removed.
+      inApi("tar -tzf - | grep -q '^books'", { input: archive });
       // Reads the whole archive and loads the database beside the old one before anything is removed.
       inApi("cd /tmp && tar -xzf - db.dump && cat db.dump", { input: archive, output: dump });
+      expectFormat(dump, DUMP, "The database dump in the archive");
       inPostgres(
         'dropdb --if-exists --force -U "$POSTGRES_USER" restoring && createdb -U "$POSTGRES_USER" restoring ' +
           '&& pg_restore --exit-on-error -U "$POSTGRES_USER" -d restoring',
         { input: dump },
       );
+      // The database is migrated forwards only: a newer one would leave an instance that does not start.
+      const written = inPostgres('psql -U "$POSTGRES_USER" -d restoring -Atc "SELECT max(id) FROM schema_migrations"');
+      const known = inApi(
+        'node -e \'import("./dist/db/migrations.js").then((m) => console.log(Math.max(...m.MIGRATIONS.map((x) => x.id))))\'',
+      );
+      if (!Number.isFinite(Number(written)) || !Number.isFinite(Number(known)) || written === "" || known === "") {
+        inPostgres('dropdb -U "$POSTGRES_USER" restoring');
+        throw new Failure("The version of the archive or of this release could not be read. Nothing was changed.");
+      }
+      if (Number(written) > Number(known)) {
+        inPostgres('dropdb -U "$POSTGRES_USER" restoring');
+        throw new Failure("The archive was made by a newer release than this one. Upgrade first. Nothing was changed.");
+      }
       inApi("find /data -mindepth 1 -delete && tar -xzf - -C /data --strip-components=1 books", { input: archive });
       inPostgres(
         'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres ' +

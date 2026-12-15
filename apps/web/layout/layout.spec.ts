@@ -20,10 +20,13 @@ for (const size of SIZES) {
     await open(page, VIEWS.screen, size);
     const button = page.locator(".step-btn").first();
     const trigger = page.getByRole("button", { name: "Open" });
-    // Scrolling to the trigger first keeps the click itself from scrolling the page.
+    // Scrolling to the trigger first keeps the click itself from scrolling the page. A trigger
+    // that sticks to the bottom is in sight wherever the page is, so it is pressed where it is.
     await trigger.scrollIntoViewIfNeeded();
     const before = await button.boundingBox();
-    await trigger.click();
+    const at = await trigger.boundingBox();
+    if (!at) throw new Error("the trigger has no box");
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
     await expect(page.locator(".over")).toBeVisible();
     expect(await button.boundingBox()).toEqual(before);
   });

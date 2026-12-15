@@ -12,6 +12,8 @@ const RECENT_TESTS = 20;
 
 export interface Table {
   hasGm: boolean;
+  /** A GM seat exists, so there may be things only a GM was meant to read. */
+  gmSecrets: boolean;
   /** Shared pools players may see. Anything not listed is the GM's. */
   partyPools: ReadonlySet<string>;
   definition: SystemDefinition;
@@ -21,7 +23,11 @@ export interface Table {
  * The only way session data reaches a client. It builds each view from nothing, naming what is
  * included, so a new field stays hidden until someone decides who may see it.
  */
-export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools, definition }: Table): SessionView {
+export function project(
+  state: SessionState,
+  viewer: Viewer,
+  { hasGm, gmSecrets, partyPools, definition }: Table,
+): SessionView {
   const gm = viewer.kind === "gm";
   return {
     me: { seat: viewer.seat, kind: viewer.kind },
@@ -74,13 +80,16 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
       .map(([id, npc]) => npcView(id, npc, gm)),
     scenes:
       gm || !hasGm
-        ? Object.entries(state.scenes).map(([id, { name, notes, source }]) => ({
-            id,
-            name,
-            current: id === state.scene,
-            ...(notes !== undefined ? { notes } : {}),
-            ...(source !== undefined ? { source } : {}),
-          }))
+        ? Object.entries(state.scenes)
+            // While a GM seat exists, players get the running scene and their own, never the GM's others.
+            .filter(([id, scene]) => gm || !gmSecrets || scene.table || id === state.scene)
+            .map(([id, { name, notes, source, table }]) => ({
+              id,
+              name,
+              current: id === state.scene,
+              ...(notes !== undefined && (gm || !gmSecrets || table) ? { notes } : {}),
+              ...(source !== undefined && (gm || !gmSecrets) ? { source } : {}),
+            }))
         : [],
     zones: zones(state, gm || !hasGm),
     sharedPools: Object.fromEntries(
@@ -97,7 +106,7 @@ export function project(state: SessionState, viewer: Viewer, { hasGm, partyPools
           return name === undefined && !mine ? [] : [[pool, { by: name ?? "GM", mine }] as const];
         }),
     ),
-    tally: tally(state, viewer, hasGm),
+    tally: tally(state, viewer, gmSecrets),
     facts: Object.entries(state.facts)
       .filter(([, fact]) => gm || fact.to.includes(viewer.seat))
       .map(([id, fact]) => ({ id, text: fact.text, ...(gm ? { to: [...fact.to] } : {}) })),

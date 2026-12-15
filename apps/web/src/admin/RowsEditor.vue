@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, ref } from "vue";
+import { inject, ref, nextTick } from "vue";
 import { focusOn } from "./focus";
 import { type Column, type Row, type Shape, TARGETS } from "./shapes";
 
@@ -30,6 +30,8 @@ async function add() {
   // A choice starts on its first value, so a new row never shows an empty box.
   const row = Object.fromEntries(shape.columns.map((c) => [c.key, c.choices?.[0]?.[0] ?? ""]));
   rows.value = [...rows.value, row];
+  // The new rows come back through the parent, a tick later.
+  await nextTick();
   await focusOn(`[data-row="${rows.value.length - 1}"] :is(input, select)`, root.value);
 }
 

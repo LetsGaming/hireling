@@ -3,8 +3,12 @@ import { mkdir, open, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { MultipartFile } from "@fastify/multipart";
+import type { FastifyRequest } from "fastify";
 
 export const MAX_UPLOAD_BYTES = 150 * 1024 * 1024;
+
+/** The sender has gone, so nothing may be stored for them: they were told it was cancelled. */
+export const abandoned = (request: FastifyRequest): boolean => request.raw.socket.destroyed === true;
 
 export type Received<T> = { ok: true; value: T } | { ok: false; status: number; error: string };
 

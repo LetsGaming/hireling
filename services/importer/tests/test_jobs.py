@@ -1,11 +1,13 @@
+import threading
 import time
 
+import pymupdf
 import pytest
 from conftest import BOOK
 from fastapi.testclient import TestClient
 
 from hireling_importer import app as service
-from hireling_importer import jobs
+from hireling_importer import isolation, jobs
 
 
 @pytest.fixture
@@ -69,7 +71,10 @@ def test_rejects_a_request_over_the_limit_before_reading_it(client, monkeypatch)
 def test_a_broken_pdf_fails_the_job_without_quoting_it(client) -> None:
     job = finished(client, upload(client, b"%PDF-1.7 nothing here").json()["id"])
     assert job["status"] == "failed"
-    assert job["error"] == "The book could not be read with this profile."
+    assert (
+        job["error"] == "The book could not be read with this profile. The file is damaged. "
+        "Save a fresh copy of the PDF and upload it again."
+    )
 
 
 def test_an_interrupted_job_is_failed_after_a_restart(tmp_path) -> None:
@@ -91,3 +96,24 @@ def test_unknown_profiles_jobs_and_editions(client) -> None:
 def test_lists_profiles_without_the_test_profile(client) -> None:
     listed = [profile["id"] for profile in client.get("/profiles").json()]
     assert listed and "synthetic" not in listed
+
+
+def test_deleting_a_job_stops_its_reader(tmp_path) -> None:
+    stop = threading.Event()
+    threading.Timer(0.5, stop.set).start()
+    started = time.monotonic()
+
+    with pytest.raises(TimeoutError):
+        isolation.run_isolated(time.sleep, 60, stop=stop)
+    assert time.monotonic() - started < 30
+
+
+@pytest.mark.parametrize(("locked", "reason"), [(True, "password"), (False, "no readable text")])
+def test_says_why_an_unusable_file_cannot_be_read(client, locked, reason) -> None:
+    document = pymupdf.open()
+    document.new_page()
+    options = {"encryption": pymupdf.PDF_ENCRYPT_AES_256, "user_pw": "secret"} if locked else {}
+    job = finished(client, upload(client, document.tobytes(**options)).json()["id"])
+
+    assert job["status"] == "failed"
+    assert reason in job["error"]

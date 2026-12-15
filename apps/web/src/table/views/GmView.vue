@@ -30,6 +30,8 @@ const roomy = useMedia("(min-width: 53.75em) and (min-height: 40em)");
 /** What the condition panel adds to. */
 const adding = ref<Target[] | null>(null);
 const declaring = ref(false);
+/** While enemies are ticked, their bar above the dock is the action. */
+const ticked = ref(0);
 
 const characters = computed(() =>
   (store.view?.characters ?? []).map((character) => ({
@@ -61,11 +63,12 @@ const shared = computed(() =>
 );
 
 /** Decided once, when the table is first known, and the GM's from then on. */
+const nobody = computed(() => !characters.value.some((c) => c.player));
 const qrOpen = ref<boolean | null>(null);
 watch(
   () => Boolean(store.view && store.lobby),
   (known) => {
-    if (known && qrOpen.value === null) qrOpen.value = !characters.value.some((c) => c.player);
+    if (known && qrOpen.value === null) qrOpen.value = nobody.value;
   },
   { immediate: true },
 );
@@ -106,7 +109,7 @@ const subtitle = computed(() => {
       <a
         v-for="part in parts"
         :key="part.id"
-        class="btn line"
+        class="link"
         :href="`#${part.id}`"
         @click.prevent="jumpTo(part.id)"
       >
@@ -114,7 +117,7 @@ const subtitle = computed(() => {
       </a>
       <RouterLink
         v-if="roomy"
-        class="btn line"
+        class="link"
         to="/session"
       >
         <AppIcon
@@ -123,6 +126,10 @@ const subtitle = computed(() => {
         />{{ sessionAction[store.view?.session.status ?? "open"] }}
       </RouterLink>
     </nav>
+    <div
+      id="join-first"
+      class="gm-first"
+    />
     <div class="gm-grid">
       <div class="gm-column">
         <section
@@ -140,11 +147,15 @@ const subtitle = computed(() => {
             <span
               v-if="!store.online"
               class="sub"
-            >Changes need a connection</span>
+            >Changes need a connection.</span>
             <GmSeal />
           </div>
-          <NpcRoster @condition="(targets) => (adding = targets)" />
+          <NpcRoster
+            @condition="(targets) => (adding = targets)"
+            @ticked="(count) => (ticked = count)"
+          />
           <RouterLink
+            v-if="roomy"
             class="btn line"
             to="/enemies/add"
           >
@@ -175,6 +186,8 @@ const subtitle = computed(() => {
           <!-- Below the enemies, so that a short phone still opens on them. -->
           <ZonesPanel />
         </section>
+      </div>
+      <div class="gm-column">
         <section
           class="gm-panel"
           aria-labelledby="party"
@@ -210,6 +223,7 @@ const subtitle = computed(() => {
               <PoolBlock
                 :rows="rows"
                 :target="target"
+                :who="character.name"
               />
               <ConditionChips
                 :conditions="character.conditions ?? []"
@@ -225,8 +239,6 @@ const subtitle = computed(() => {
             </li>
           </ul>
         </section>
-      </div>
-      <div class="gm-column">
         <section
           v-if="store.definition?.testCategories.length"
           class="gm-panel"
@@ -244,12 +256,24 @@ const subtitle = computed(() => {
             :disabled="!store.online || !characters.length"
             @click="declaring = true"
           >
-            {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
+            Declare a test
           </button>
+          <p
+            v-if="!store.online"
+            class="sub"
+          >
+            Declaring a test needs a connection.
+          </p>
+          <p
+            v-else-if="!characters.length"
+            class="sub"
+          >
+            Nobody has a character yet.
+          </p>
           <TestList />
         </section>
         <section
-          class="gm-panel"
+          class="gm-panel setup"
           aria-labelledby="shared"
         >
           <h2
@@ -264,7 +288,7 @@ const subtitle = computed(() => {
           />
         </section>
         <section
-          class="gm-panel"
+          class="gm-panel setup"
           aria-labelledby="reveal"
         >
           <h2
@@ -275,57 +299,64 @@ const subtitle = computed(() => {
           </h2>
           <RevealPanel />
         </section>
-        <section
-          class="gm-panel"
-          aria-labelledby="table"
+        <!-- While nobody has joined, the code is what the GM needs first. -->
+        <Teleport
+          to="#join-first"
+          defer
+          :disabled="!nobody"
         >
-          <h2
-            id="table"
-            tabindex="-1"
+          <section
+            class="gm-panel setup"
+            aria-labelledby="table"
           >
-            Table
-          </h2>
-          <ul class="table-list">
-            <li
-              v-for="{ character, player } in characters"
-              :key="character.id"
+            <h2
+              id="table"
+              tabindex="-1"
             >
-              <span>{{ character.name }}</span>
-              <span
-                class="tag"
-                :class="player ? 'tone-ink' : 'tone-plain'"
-              ><AppIcon
-                :name="player ? 'ok' : 'paper'"
-                :size="16"
-              />{{ player ? "On a phone" : "Not on a phone" }}</span>
-            </li>
-          </ul>
-          <details
-            v-if="store.lobby"
-            class="details qr"
-            :open="qrOpen === true"
-            @toggle="qrOpen = ($event.target as HTMLDetailsElement).open"
-          >
-            <summary>Join by QR code</summary>
-            <JoinCode :code="store.lobby.campaign.roomCode" />
-          </details>
-        </section>
+              Table
+            </h2>
+            <ul class="table-list">
+              <li
+                v-for="{ character, player } in characters"
+                :key="character.id"
+              >
+                <span>{{ character.name }}</span>
+                <span
+                  class="tag"
+                  :class="player ? 'tone-ink' : 'tone-plain'"
+                ><AppIcon
+                  :name="player ? 'ok' : 'paper'"
+                  :size="16"
+                />{{ player ? "On a phone" : "Not on a phone" }}</span>
+              </li>
+            </ul>
+            <details
+              v-if="store.lobby"
+              class="details qr"
+              :open="qrOpen === true"
+              @toggle="qrOpen = ($event.target as HTMLDetailsElement).open"
+            >
+              <summary>Join by QR code</summary>
+              <JoinCode :code="store.lobby.campaign.roomCode" />
+            </details>
+          </section>
+        </Teleport>
       </div>
     </div>
 
-    <!-- Without a dock, the wide screen keeps this beside the jump links. -->
+    <!-- Pausing or ending the session is in the menu; the wide screen keeps it beside the jump links. -->
     <template
-      v-if="!roomy"
+      v-if="!roomy && !ticked"
       #action
     >
       <RouterLink
         class="btn line"
-        to="/session"
+        to="/enemies/add"
       >
         <AppIcon
-          name="clock"
+          name="plus"
           :size="18"
-        />{{ sessionAction[store.view?.session.status ?? "open"] }}
+        />Add enemies
       </RouterLink>
     </template>
 
@@ -354,13 +385,16 @@ const subtitle = computed(() => {
   align-items: start;
   gap: var(--space-4);
   padding-block: var(--space-4);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 @media (min-width: 53.75em) {
   .gm-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
     gap: var(--space-6);
   }
+}
+.gm-first:not(:empty) {
+  padding-top: var(--space-4);
 }
 .gm-panel h2,
 #enemies {
@@ -369,13 +403,15 @@ const subtitle = computed(() => {
 .gm-jump {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rule);
 }
-.gm-jump .btn {
-  flex: 1 1 auto;
-  min-height: 3rem;
+.gm-jump .link {
+  flex: none;
   padding-inline: var(--space-3);
+  white-space: nowrap;
 }
 .table-list li {
   display: flex;
@@ -400,6 +436,12 @@ const subtitle = computed(() => {
   background: var(--paper-raised);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sheet);
+}
+.gm-panel.setup {
+  padding-inline: 0;
+  background: none;
+  border-width: 1px 0 0;
+  border-radius: 0;
 }
 .gm-head {
   display: flex;

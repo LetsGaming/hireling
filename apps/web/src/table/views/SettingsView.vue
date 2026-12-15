@@ -4,7 +4,7 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import SourceLink from "../../components/SourceLink.vue";
 import TableScreen from "../TableScreen.vue";
-import { tableApi, words } from "../api";
+import { reasonOf, tableApi, words } from "../api";
 import { canKeepAwake, device } from "../device";
 import { useSession } from "../session";
 
@@ -13,8 +13,12 @@ const store = useSession();
 
 const gm = computed(() => store.view?.me.kind === "gm");
 const mine = computed(() => store.view?.characters.find((c) => c.mine));
-const hasPin = computed(() => store.lobby?.characters.find((c) => c.mine)?.pin ?? false);
+const hasPin = computed(() =>
+  gm.value ? (store.lobby?.gmPin ?? false) : (store.lobby?.characters.find((c) => c.mine)?.pin ?? false),
+);
 const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
+const secure = window.isSecureContext;
+const someOnly = computed(() => Array.isArray(mine.value?.sharing?.["intro"]));
 
 const current = ref("");
 const pin = ref("");
@@ -44,7 +48,10 @@ async function setPin() {
     message.value = "PIN set.";
     store.reload();
   } catch (error) {
-    message.value = words(error);
+    message.value =
+      reasonOf(error) === "not-allowed"
+        ? "Only the phone that first took this character can set its PIN. The GM or the admin can reset that."
+        : words(error);
   } finally {
     busy.value = false;
   }
@@ -54,7 +61,7 @@ async function setPin() {
 <template>
   <TableScreen
     title="Settings"
-    :subtitle="mine ? `This phone, ${mine.name}` : 'This device'"
+    :subtitle="mine ? `This phone, ${mine.name}` : 'This phone'"
     :anchor-bottom="false"
   >
     <template #back>
@@ -85,7 +92,11 @@ async function setPin() {
       class="setting"
     >
       <span><b>Show my introduction</b><br><span class="sub">{{
-        store.online ? "Others see it on your character card." : "Changing this needs a connection."
+        !store.online
+          ? "Changing this needs a connection."
+          : someOnly
+            ? "Only chosen players see it now. Ticking this box off and on shares it with everyone."
+            : "Others see it on your character card."
       }}</span></span>
       <input
         type="checkbox"
@@ -95,6 +106,12 @@ async function setPin() {
         @change="showIntro(($event.target as HTMLInputElement).checked)"
       >
     </label>
+    <p
+      v-if="!secure"
+      class="sub"
+    >
+      This page is open over plain HTTP, so it cannot work offline or be installed. Open it over HTTPS for that.
+    </p>
     <label class="field gap">
       Colours
       <select v-model="device.theme">
@@ -104,8 +121,11 @@ async function setPin() {
       </select>
     </label>
 
+    <h2 class="gap">
+      PIN
+    </h2>
     <form
-      class="form gap"
+      class="form"
       novalidate
       @submit.prevent="setPin"
     >
@@ -155,7 +175,7 @@ async function setPin() {
     </form>
 
     <RouterLink
-      class="btn line gap"
+      class="btn destructive leave"
       to="/leave"
     >
       Leave
@@ -180,5 +200,8 @@ async function setPin() {
 }
 .gap {
   margin-top: var(--space-4);
+}
+.leave {
+  margin-block: var(--space-8) var(--space-4);
 }
 </style>

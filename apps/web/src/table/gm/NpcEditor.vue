@@ -10,17 +10,17 @@ const emit = defineEmits<{ done: [] }>();
 const store = useSession();
 
 const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
-const held = computed(() => Object.keys(npc.pools ?? {})[0]);
 const picked = ref("");
 const pool = computed(
   () =>
-    pools.value.find((p) => p.id === (picked.value || held.value)) ??
+    pools.value.find((p) => p.id === picked.value) ??
     pools.value.find((p) => p.role === "harm") ??
     pools.value[0],
 );
+const held = computed(() => npc.pools?.[pool.value?.id ?? ""]);
 
 const name = ref(npc.label);
-const max = ref<number | string>(npc.pools?.[held.value ?? ""]?.max ?? "");
+const max = ref<number | string>(held.value?.max ?? "");
 const problem = ref("");
 
 function rename() {
@@ -30,6 +30,11 @@ function rename() {
   if (label === npc.label) return;
   const done = `${npc.label} renamed to ${label}`;
   if (store.send({ type: "npc.rename", npc: npc.id, label }, { done, short: done })) emit("done");
+}
+
+function pick(event: Event) {
+  picked.value = (event.target as HTMLSelectElement).value;
+  max.value = held.value?.max ?? "";
 }
 
 function setPool() {
@@ -77,14 +82,27 @@ function remove() {
 </script>
 
 <template>
-  <div class="npc-edit">
+  <section
+    class="npc-edit"
+    :aria-label="`Edit ${npc.label}`"
+  >
+    <div class="npc-edit-head">
+      <h4>{{ npc.label }}</h4>
+      <button
+        type="button"
+        class="btn line"
+        @click="emit('done')"
+      >
+        Close<span class="sr">{{ ` ${npc.label}` }}</span>
+      </button>
+    </div>
     <button
       type="button"
       class="btn line npc-save"
       :disabled="!store.online || saving || Boolean(saved)"
       @click="save"
     >
-      Save to use again
+      {{ saved ? "Saved to use again" : "Save to use again" }}
     </button>
     <p
       role="status"
@@ -124,13 +142,13 @@ function remove() {
       @submit.prevent="setPool"
     >
       <label
-        v-if="!held && pools.length > 1"
+        v-if="pools.length > 1"
         class="field"
       >
         Pool
         <select
           :value="pool.id"
-          @change="picked = ($event.target as HTMLSelectElement).value"
+          @change="pick"
         >
           <option
             v-for="item in pools"
@@ -194,7 +212,7 @@ function remove() {
     >
       Remove
     </button>
-  </div>
+  </section>
 </template>
 
 <style>
@@ -205,7 +223,18 @@ function remove() {
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-2) 0;
+  padding: var(--space-3);
+  margin: var(--space-2) 0;
+  background: var(--paper-raised);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-sheet);
+}
+.npc-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
 }
 .npc-edit [role="alert"]:empty,
 .npc-saved:empty {

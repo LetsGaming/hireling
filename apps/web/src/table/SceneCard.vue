@@ -24,12 +24,13 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
       <button
         v-if="current?.notes"
         type="button"
-        class="chip"
+        class="link"
+        :aria-pressed="open === current.id"
         :aria-expanded="open === current.id"
         :aria-controls="open === current.id ? panel : undefined"
         @click="open = open === current.id ? '' : current.id"
       >
-        Your notes
+        {{ store.view?.hasGm === false ? "Scene notes" : "Your notes" }}
       </button>
     </div>
     <p
@@ -43,8 +44,8 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
       v-if="!current"
       class="sub"
     >
-      A scene is the place or moment you play now. It keeps its own enemies. Change the scene and this one is kept as it
-      is.
+      A scene is the place or moment you play now.
+      {{ store.view?.hasGm ? "It keeps its own enemies. " : "" }}Change the scene and this one is kept as it is.
     </p>
     <p
       v-if="unplaced"
@@ -56,13 +57,13 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
     <div class="scene-actions">
       <RouterLink
         v-if="scenes.length"
-        class="btn line"
+        class="link"
         to="/scenes"
       >
         Change scene
       </RouterLink>
       <RouterLink
-        class="btn line"
+        class="link"
         to="/scenes/new"
       >
         New scene
@@ -77,7 +78,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .scene-title {
   display: flex;
@@ -88,20 +89,20 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
   flex: 1;
   min-width: 0;
 }
-.scene-title .chip {
+.scene-title .link {
   flex: none;
-  min-height: 3rem;
-  padding: 0 var(--space-3);
+}
+.scene-title .link[aria-expanded="true"] {
+  font-weight: 700;
 }
 .scene-notes {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--gm, var(--rule-strong));
   white-space: pre-line;
 }
 .scene-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.scene-actions .btn {
-  flex: 1 1 8rem;
+  gap: 0 var(--space-3);
 }
 </style>

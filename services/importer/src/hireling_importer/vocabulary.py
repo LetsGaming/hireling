@@ -133,6 +133,10 @@ def _members(
     return members
 
 
+class MissingRule(Exception):
+    """A pool was found that the profile gives no rule for."""
+
+
 def _pool(rule: PoolRule) -> dict:
     record = {"scope": rule.scope, "role": rule.role, "valueWord": rule.value_word, "min": rule.min}
     if rule.mark:
@@ -171,6 +175,8 @@ def vocabulary(document: Document, entries: list[Entry], profile: Profile) -> li
                     continue
                 record["attribute"] = attribute
             elif anchor.list == "pools":
+                if label not in profile.pool_rules:
+                    raise MissingRule
                 record |= _pool(profile.pool_rules[label])
                 reasons.append("pool settings come from the profile")
                 if "maxFrom" in record:

@@ -6,6 +6,7 @@ import LicenceNotice from "../../components/LicenceNotice.vue";
 import JoinCode from "../../table/JoinCode.vue";
 import JoinSteps from "../../table/JoinSteps.vue";
 import AdminScreen from "../AdminScreen.vue";
+import CopyButton from "../../components/CopyButton.vue";
 import AdventurePart from "../AdventurePart.vue";
 import DocumentsPart from "../DocumentsPart.vue";
 import ProblemNote from "../ProblemNote.vue";
@@ -26,6 +27,7 @@ const gmCode = ref("");
 /** The character whose PIN is about to be reset. */
 const resetting = ref<string | null>(null);
 const deleting = ref(false);
+const asking = ref(false);
 const typed = ref("");
 /** The character about to be deleted. */
 const erasing = ref<string | null>(null);
@@ -35,6 +37,8 @@ const players = computed(() => campaign.value?.seats.filter((seat) => seat.kind 
 const gm = computed(() => campaign.value?.seats.find((seat) => seat.kind === "gm"));
 const characterName = (id: string | null) => campaign.value?.characters.find((item) => item.id === id)?.name;
 /** The player, with the character where its name is known. */
+/** The player who sits on a character, whose seat goes with it. */
+const playerOf = (character: string) => players.value.find((seat) => seat.character === character)?.player;
 const who = (seat: { character: string | null; player: string }) => {
   const character = characterName(seat.character);
   return character ? `${seat.player} (${character})` : seat.player;
@@ -42,6 +46,7 @@ const who = (seat: { character: string | null; player: string }) => {
 const confirmed = computed(() => typed.value.trim() === campaign.value?.name.trim());
 
 async function load() {
+  problem.value = "";
   try {
     campaign.value = await adminApi.campaign(id);
   } catch (error) {
@@ -58,21 +63,49 @@ async function act(work: () => Promise<void>) {
   try {
     await work();
   } catch (error) {
-    problem.value = explain(error);
+    if (error instanceof ApiError && error.status === 404) {
+      campaign.value = null;
+      missing.value = true;
+    } else problem.value = explain(error);
   } finally {
     busy.value = false;
   }
-  await focusOn(problem.value ? ".problem" : ".notice");
+  await focusOn(problem.value || missing.value ? ".problem" : ".notice");
 }
+
+const newName = ref("");
+
+async function renaming(value: boolean) {
+  newName.value = value ? (campaign.value?.name ?? "") : "";
+  asking.value = value;
+  await focusOn(value ? "input[name=campaign-name]" : "[data-rename]");
+}
+
+const rename = () =>
+  act(async () => {
+    const name = newName.value.trim();
+    if (!name) throw new Error("Give the campaign a name.");
+    await adminApi.renameCampaign(id, name);
+    campaign.value = await adminApi.campaign(id);
+    asking.value = false;
+    notice.value = "The campaign is renamed.";
+  });
 
 const makeGmCode = () =>
   act(async () => {
     gmCode.value = (await adminApi.gmCode(id)).code;
-  });
+  }).then(() => (gmCode.value ? focusOn("[data-gm-code]") : undefined));
+
+const updating = ref(false);
+async function askUpdate(value: boolean) {
+  updating.value = value;
+  await focusOn(value ? "[data-keep-version]" : "[data-update]");
+}
 
 const update = () =>
   act(async () => {
     await adminApi.updateCampaign(id);
+    updating.value = false;
     campaign.value = await adminApi.campaign(id);
     notice.value = "The campaign now uses the newest version of the rulebook.";
   });
@@ -136,6 +169,7 @@ async function remove() {
   <AdminScreen
     :title="campaign?.name ?? 'Campaign'"
     :subtitle="campaign ? `Rulebook: ${campaign.system}` : undefined"
+    wide
     sign-out
   >
     <p
@@ -148,7 +182,7 @@ async function remove() {
       </template>
     </p>
     <ProblemNote v-if="missing">
-      <p>There is no such campaign.</p>
+      <p>There is no such campaign. It may have been deleted.</p>
     </ProblemNote>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
@@ -162,9 +196,12 @@ async function remove() {
       </button>
     </ProblemNote>
     <p v-if="!campaign && !missing && !problem">
-      Reading the campaign.
+      Loading.
     </p>
-    <template v-if="campaign">
+    <div
+      v-if="campaign"
+      class="campaign-sections"
+    >
       <section class="part">
         <h2>Room code</h2>
         <JoinCode :code="campaign.roomCode" />
@@ -175,13 +212,39 @@ async function remove() {
         <h2>Rulebook</h2>
         <template v-if="campaign.version < campaign.latest">
           <p>A newer version of {{ campaign.system }} is saved. This campaign still uses the older one.</p>
+          <template v-if="updating">
+            <p id="update-warning">
+              The table changes to the newest rulebook at once, also in the middle of a game. There is no way back.
+            </p>
+            <div class="actions">
+              <button
+                type="button"
+                class="btn primary"
+                :disabled="busy"
+                @click="update"
+              >
+                Yes, update
+              </button>
+              <button
+                type="button"
+                class="btn line"
+                data-keep-version
+                aria-describedby="update-warning"
+                @click="askUpdate(false)"
+              >
+                Keep the current one
+              </button>
+            </div>
+          </template>
           <button
+            v-else
             type="button"
             class="btn primary"
+            data-update
             :disabled="busy"
-            @click="update"
+            @click="askUpdate(true)"
           >
-            Take the new version
+            Update to the new version
           </button>
         </template>
         <p v-else>
@@ -207,6 +270,9 @@ async function remove() {
         </template>
         <template v-else-if="campaign.setting.known">
           <p>Players can read the setting chapter.</p>
+          <p v-if="!campaign.setting.book">
+            Closing it also takes the whole book from them: there is no copy without those pages.
+          </p>
           <button
             type="button"
             class="btn line"
@@ -230,10 +296,20 @@ async function remove() {
         <p v-else>
           No GM. A GM is optional.
         </p>
-        <p v-if="gmCode">
+        <p
+          v-if="gmCode"
+          data-gm-code
+          role="status"
+          tabindex="-1"
+        >
           On the new phone: join with the room code, pick "Take the GM seat with a code" and type
           <b class="gm-code">{{ gmCode }}</b>. It works once, for 30 minutes.
         </p>
+        <CopyButton
+          v-if="gmCode"
+          :text="gmCode"
+          label="Copy the code"
+        />
         <button
           type="button"
           class="btn line"
@@ -252,7 +328,7 @@ async function remove() {
           >
             <span class="player">
               <b>{{ seat.player }}</b>
-              <span v-if="characterName(seat.character)">{{ characterName(seat.character) }}</span>
+              <span v-if="characterName(seat.character)">plays {{ characterName(seat.character) }}</span>
               <span class="tag"><AppIcon
                 :name="seat.pin ? 'lock' : 'dot'"
                 :size="16"
@@ -263,7 +339,9 @@ async function remove() {
                 v-if="resetting === seat.character"
                 class="part"
               >
-                <p>Reset the PIN of {{ who(seat) }}? Anyone with the room code can then take the character.</p>
+                <p id="reset-warning">
+                  Reset the PIN of {{ who(seat) }}? Anyone with the room code can then take the character.
+                </p>
                 <div class="actions">
                   <button
                     type="button"
@@ -271,12 +349,13 @@ async function remove() {
                     :disabled="busy"
                     @click="reset(seat.character, seat.player)"
                   >
-                    Yes, reset it
+                    Reset PIN
                   </button>
                   <button
                     type="button"
                     class="btn line"
                     data-safe
+                    aria-describedby="reset-warning"
                     @click="askReset(null)"
                   >
                     Keep the PIN
@@ -318,9 +397,12 @@ async function remove() {
               v-if="erasing === character.id"
               class="part erase"
             >
-              <p>
-                {{ character.name }} is removed with the sheet and what the record of play says about it. This cannot be
-                undone.
+              <p id="erase-warning">
+                {{ character.name }} is deleted with the sheet and what the record of play says about it.
+                <template v-if="playerOf(character.id)">
+                  {{ playerOf(character.id) }} loses the seat and the notes only they could read.
+                </template>
+                This cannot be undone.
               </p>
               <label class="field">
                 Type {{ character.name }} to confirm
@@ -345,6 +427,7 @@ async function remove() {
                   type="button"
                   class="btn line"
                   data-keep-character
+                  aria-describedby="erase-warning"
                   @click="askErase(null)"
                 >
                   Keep it
@@ -354,11 +437,11 @@ async function remove() {
             <button
               v-else
               type="button"
-              class="btn destructive"
+              class="link harm"
               :data-erase="character.id"
               @click="askErase(character.id)"
             >
-              Delete<span class="sr">{{ ` ${character.name}` }}</span>
+              <AppIcon name="no" />Delete<span class="sr">{{ ` ${character.name}` }}</span>
             </button>
           </li>
         </ul>
@@ -370,9 +453,50 @@ async function remove() {
 
       <section class="part">
         <h2>More</h2>
+        <form
+          v-if="asking"
+          class="form"
+          novalidate
+          @submit.prevent="rename"
+        >
+          <label class="field">
+            New name
+            <input
+              v-model="newName"
+              name="campaign-name"
+              maxlength="60"
+              autocomplete="off"
+            >
+          </label>
+          <div class="actions">
+            <button
+              type="submit"
+              class="btn primary"
+              :disabled="busy"
+            >
+              Save the name
+            </button>
+            <button
+              type="button"
+              class="btn line"
+              @click="renaming(false)"
+            >
+              Keep the old name
+            </button>
+          </div>
+        </form>
+        <button
+          v-else
+          type="button"
+          class="btn line"
+          data-rename
+          @click="renaming(true)"
+        >
+          Rename this campaign
+        </button>
         <RouterLink
           class="btn line"
-          :to="{ name: 'characters' }"
+          :to="{ name: 'characters', query: { campaign: id } }"
         >
           Import character sheets
         </RouterLink>
@@ -382,12 +506,17 @@ async function remove() {
         >
           Invite someone to start their own campaign
         </RouterLink>
+      </section>
+
+      <section class="part danger">
+        <h2>Delete</h2>
         <div
           v-if="deleting"
           class="part"
         >
-          <p>
-            "{{ campaign.name }}" is removed with all its characters, sessions and notes. The rulebook stays.
+          <p id="delete-warning">
+            "{{ campaign.name }}" is deleted with all its characters, sessions and notes. The rulebook stays.
+            This cannot be undone.
           </p>
           <label class="field">
             Type {{ campaign.name }} to confirm
@@ -412,6 +541,7 @@ async function remove() {
               type="button"
               class="btn line"
               data-keep
+              aria-describedby="delete-warning"
               @click="askDelete(false)"
             >
               Keep it
@@ -428,7 +558,7 @@ async function remove() {
           Delete this campaign
         </button>
       </section>
-    </template>
+    </div>
   </AdminScreen>
 </template>
 
@@ -444,6 +574,32 @@ async function remove() {
   align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
+}
+.campaign-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.campaign-sections > .part {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+.campaign-sections > .danger {
+  border-top-color: var(--harm);
+}
+@media (min-width: 60em) {
+  .campaign-sections > .danger {
+    grid-column: 1 / -1;
+  }
+}
+/* In em, so that enlarged text falls back to one column. */
+@media (min-width: 60em) {
+  .campaign-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-6) var(--space-6);
+  }
 }
 .players {
   width: 100%;

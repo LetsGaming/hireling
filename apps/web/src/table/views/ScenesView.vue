@@ -5,6 +5,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
 import { homeOf, mayRun } from "../running";
 import TableScreen from "../TableScreen.vue";
+import ZonesPanel from "../ZonesPanel.vue";
 import { useSession } from "../session";
 
 const store = useSession();
@@ -25,19 +26,25 @@ function open(scene: { id: string; name: string }) {
 const changing = ref("");
 const removing = ref("");
 const name = ref("");
+const notes = ref("");
 const list = useTemplateRef<HTMLElement>("list");
 
-function change(scene: { id: string; name: string }) {
+function change(scene: { id: string; name: string; notes?: string }) {
   changing.value = changing.value === scene.id ? "" : scene.id;
   removing.value = "";
   name.value = scene.name;
+  notes.value = scene.notes ?? "";
 }
 
-function rename(scene: { id: string; name: string }) {
+function rename(scene: { id: string; name: string; notes?: string }) {
   const next = name.value.trim();
-  if (!next || next === scene.name) return;
-  const done = `Scene renamed to ${next}`;
-  if (store.send({ type: "scene.rename", scene: scene.id, name: next }, { done, short: done })) changing.value = "";
+  const text = notes.value.trim();
+  const same = next === scene.name;
+  const notesSame = text === (scene.notes ?? "");
+  if (!next || (same && notesSame)) return;
+  const done = same ? `Notes of ${next} changed` : `Scene renamed to ${next}`;
+  const command = { type: "scene.rename" as const, scene: scene.id, name: next, ...(notesSame ? {} : { notes: text }) };
+  if (store.send(command, { done, short: done })) changing.value = "";
 }
 
 /** The buttons swap places, so the focus is put on the harmless one. */
@@ -77,11 +84,11 @@ function remove(scene: { id: string; name: string }) {
       v-if="!may"
       class="table-notice"
     >
-      Scenes are the GM's.
+      Only the GM manages scenes.
     </p>
     <template v-else>
       <p class="table-notice">
-        A scene is a place or moment: a fight, a conversation, a room. It keeps its own enemies.
+        A scene is a place or moment: a fight, a conversation, a room.{{ store.view?.hasGm ? " It keeps its own enemies." : "" }}
       </p>
       <p
         v-if="!store.online"
@@ -119,9 +126,10 @@ function remove(scene: { id: string; name: string }) {
               type="button"
               class="btn line"
               :disabled="!store.online"
+              :aria-label="`Use this scene: ${scene.name}`"
               @click="open(scene)"
             >
-              Run it<span class="sr">{{ `: ${scene.name}` }}</span>
+              Use this scene
             </button>
             <button
               type="button"
@@ -129,7 +137,7 @@ function remove(scene: { id: string; name: string }) {
               :aria-expanded="changing === scene.id"
               @click="change(scene)"
             >
-              Rename or remove<span class="sr">{{ ` ${scene.name}` }}</span>
+              Edit<span class="sr">{{ ` ${scene.name}` }}</span>
             </button>
           </div>
           <div
@@ -148,12 +156,21 @@ function remove(scene: { id: string; name: string }) {
                   maxlength="120"
                 >
               </label>
+              <label class="field">
+                Notes
+                <textarea
+                  v-model="notes"
+                  name="scene-notes"
+                  rows="3"
+                  maxlength="2000"
+                />
+              </label>
               <button
                 type="submit"
                 class="btn line"
                 :disabled="!store.online || !name.trim()"
               >
-                Rename
+                Save
               </button>
             </form>
             <div
@@ -192,6 +209,7 @@ function remove(scene: { id: string; name: string }) {
           </div>
         </li>
       </ul>
+      <ZonesPanel v-if="!gm" />
     </template>
 
     <template
@@ -242,6 +260,6 @@ function remove(scene: { id: string; name: string }) {
   width: 100%;
 }
 .scene-rename .field {
-  flex: 1 1 10rem;
+  flex: 1 1 100%;
 }
 </style>

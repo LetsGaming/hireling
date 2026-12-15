@@ -15,13 +15,14 @@ PROFILE_DIR = Path(__file__).parent / "profiles"
 def _compiles(pattern: str) -> str:
     try:
         re.compile(pattern)
-    except re.error as error:
+    except (re.error, OverflowError, ValueError) as error:
         raise ValueError(f"not a regular expression: {error}") from error
     return pattern
 
 
 Regex = Annotated[str, AfterValidator(_compiles)]
-PageRange = tuple[Annotated[int, Field(ge=1)], Annotated[int, Field(ge=1)]]
+_Page = Annotated[int, Field(ge=1, le=10_000)]
+PageRange = tuple[_Page, _Page]
 
 
 class Section(BaseModel):
@@ -57,6 +58,7 @@ class Layout(Section):
     boxes: Boxes = Boxes()
     furniture: list[Style] = []
     bullet_fonts: list[str] = []
+    field_fonts: list[str] = Field([], description="Fonts of a field name that starts a line of its own.")
 
 
 class Chapter(Section):
@@ -164,6 +166,10 @@ class Statblock(Section):
 
 class Templates(Section):
     ability: Ability | None = None
+    power: Ability | None = Field(
+        None, description="Entries of powers a character can use, read as abilities."
+    )
+    item: Ability | None = Field(None, description="Entries of described gear, read as items.")
     preset: Preset | None = None
     statblock: Statblock | None = None
 
@@ -198,8 +204,9 @@ class Glossary(Section):
 
 
 class Profile(Section):
-    id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
-    name: str
+    # Both go into addresses, lists and buttons.
+    id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=100)
+    name: str = Field(max_length=100, pattern=r"\S")
     test: bool = Field(False, description="For the test suite; not offered for import.")
     attribution: str | None = Field(
         None,
@@ -212,6 +219,10 @@ class Profile(Section):
     box_headings: list[Style] = []
     bookmark_min_size: float
     chapters: list[Chapter] = Field(min_length=1)
+    chapters_named: bool = Field(
+        False,
+        description="Each chapter's title is printed where it opens. A file where most are not is refused.",
+    )
     player_pages: list[tuple[int, int]] = Field(
         [], description="PDF page ranges outside the chapters that the player edition may show."
     )
@@ -309,15 +320,15 @@ def parse_profile(content: bytes) -> Profile:
     except yaml.MarkedYAMLError as error:
         line = f" in line {error.problem_mark.line + 1}" if error.problem_mark else ""
         raise ProfileError([f"Not valid YAML{line}: {error.problem}."]) from None
-    except (yaml.YAMLError, RecursionError) as error:
-        reason = "it is nested too deeply" if isinstance(error, RecursionError) else str(error)
-        raise ProfileError([f"Not valid YAML: {reason}."]) from None
     except ValidationError as error:
         problems = [
             f"{'.'.join(str(part) for part in fault['loc']) or 'profile'}: {fault['msg']}"[:200]
             for fault in error.errors()[:_MAX_PROBLEMS]
         ]
         raise ProfileError(problems) from None
+    except (yaml.YAMLError, RecursionError, ValueError, OverflowError) as error:
+        reason = "it is nested too deeply" if isinstance(error, RecursionError) else str(error)
+        raise ProfileError([f"Not valid YAML: {reason}."]) from None
     if any(known.id == profile.id for known in shipped_profiles(include_tests=True)):
         raise ProfileError([f"id: {profile.id} is the id of a built-in profile. Choose another."])
     return profile

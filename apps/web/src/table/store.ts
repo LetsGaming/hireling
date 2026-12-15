@@ -31,6 +31,8 @@ interface Item extends Label {
   action: string;
   /** Made without a connection. */
   offline?: boolean;
+  /** Left this phone, so that the server may have it even when no answer came. */
+  sent?: boolean;
   /** Pools the server moves for a command that does not name them. */
   spends?: string[];
 }
@@ -44,8 +46,10 @@ const FINAL = new Set(["not-found", "not-allowed", "invalid"]);
 
 export interface LastChange {
   action: string;
+  /** The type of the command, so that a panel can tell its own change from another. */
+  kind: string;
   label: string;
-  positions: number[];
+  events: string[];
   /** "<character or npc id>:<pool id>" of every pool the change moved. */
   pools: string[];
 }
@@ -99,6 +103,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     notice: "",
     /** What somebody else just did to something shared. */
     heard: null as { pool: string; value: number; by: string } | null,
+    /** What somebody else changed that is not named above, for a screen reader. */
+    told: "",
     /** Said once everything on its way has arrived. */
     closing: "",
     /** Something was revealed that has not been opened yet. */
@@ -127,6 +133,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   let heardTimer: ReturnType<typeof setTimeout> | undefined;
   /** Changes made offline that this connection still has to deliver. */
   let flushing = new Set<string>();
+  /** The seat that was lost was the GM's. */
+  let wasGm = false;
+  /** The view that answers a change of this phone can arrive after its confirmation. */
+  let ownUntil = 0;
   let flushed = 0;
 
   const view = computed<ShownView | null>(() => {
@@ -232,6 +242,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       last: null,
       notice: "",
       heard: null,
+      told: "",
       closing: "",
       unread: false,
       reading: false,
@@ -254,6 +265,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   function unseat(): void {
     const unsent = state.queue.length + state.failed.length;
+    wasGm = state.base?.me.kind === "gm";
     close();
     stopped = true;
     forget();
@@ -263,14 +275,14 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   type ServerMessage =
     | { type: "view"; view: SessionView }
-    | { type: "ack"; id: string; positions: number[] }
+    | { type: "ack"; id: string; events: string[] }
     | { type: "refused"; id: string; reason: string }
     | { type: "pong" };
 
   function receive(message: ServerMessage): void {
     awaiting = false;
     if (message.type === "view") arrived(message.view);
-    else if (message.type === "ack") acked(message.id, message.positions);
+    else if (message.type === "ack") acked(message.id, message.events);
     else if (message.type === "refused") refused(message.id, message.reason);
   }
 
@@ -303,6 +315,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       flushing = new Set(state.queue.filter((i) => i.offline).map((i) => i.id));
       flushed = 0;
       reload();
+    } else if (before?.revision !== next.revision) {
+      // What was looked up may no longer be readable.
+      storage.removeItem(LOOKED_UP);
+      reload();
     } else if (people(before) !== people(next)) reload();
     cache();
     persist();
@@ -317,12 +333,25 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       clearTimeout(heardTimer);
       heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
     }
+    // With nothing of this phone's on its way, and none lately, a change to the own sheet is somebody else's.
+    if (inflight || state.queue.length || Date.now() < ownUntil) return;
+    const own = (view: SessionView) => view.characters.find((c) => c.seat === view.me.seat);
+    const [was, is] = [own(before), own(next)];
+    const told = Object.entries(is?.pools ?? {}).flatMap(([id, { value }]) => {
+      const label = state.definition?.pools.find((p) => p.id === id)?.label ?? is?.pools[id]?.label ?? "A pool";
+      return was?.pools[id] && was.pools[id].value !== value ? [`${label} now ${value}`] : [];
+    });
+    if (was && is && was.conditions?.length !== is.conditions?.length) told.push("Your conditions changed");
+    if (before.session.status !== next.session.status) told.push(`The session is now ${next.session.status}`);
+    // One sentence for what arrives together, which keeps a screen reader from being talked over.
+    if (told.length) state.told = `${told.join(". ")}.`;
   }
 
   function pump(): void {
     const item = state.queue[0];
     if (!ready || inflight || !item || !socket) return;
     inflight = item.id;
+    item.sent = true;
     socket.send(JSON.stringify({ type: "command", id: item.id, command: item.command }));
   }
 
@@ -337,11 +366,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     if (ok) flushed += 1;
     if (flushing.size === 0 && flushed > 0) {
       state.notice = `Connected again. ${flushed} ${flushed === 1 ? "change" : "changes"} sent.`;
-      state.last = null;
     }
   }
 
-  function acked(id: string, positions: number[]): void {
+  function acked(id: string, events: string[]): void {
     const item = take(id);
     if (!item) return;
     state.settling.push(item);
@@ -349,7 +377,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     settleTimer = setTimeout(() => (state.settling = []), SETTLE_MS);
     if (item.command.type === "undo") {
       // Taken back from a list, the change this phone would still offer to undo may be that one.
-      if (state.last?.positions.includes(item.command.position)) state.last = null;
+      if (state.last?.events.includes(item.command.event)) state.last = null;
       if (!state.queue.some((i) => i.command.type === "undo")) state.notice = "Undone.";
     } else {
       state.notice = "";
@@ -358,8 +386,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         const earlier = state.last?.action === item.action ? state.last : null;
         state.last = {
           action: item.action,
+          kind: item.command.type,
           label: item.done,
-          positions: [...(earlier?.positions ?? []), ...positions],
+          events: [...(earlier?.events ?? []), ...events],
           pools: [...(earlier?.pools ?? []), ...movedPools(item.command), ...(item.spends ?? [])],
         };
       } else state.last = null;
@@ -411,8 +440,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     const id = newId();
     const spends = spentBy(command);
     const extra = { ...(offline ? { offline } : {}), ...(spends ? { spends } : {}) };
+    ownUntil = Date.now() + 3000;
     state.queue.push({ id, command, action: action ?? id, ...label, ...extra });
     state.heard = null;
+    state.told = "";
     state.notice = "";
     state.closing = "";
     persist();
@@ -460,11 +491,23 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     get waiting() {
       return state.queue.length;
     },
+    /** A confirmation belongs to the screen it was made on. */
+    leftScreen(): void {
+      if (state.notice === "Undone.") state.notice = "";
+    },
+
     get last() {
-      return state.last;
+      const last = state.last;
+      return last && state.queue.some((item) => item.action === last.action) ? null : last;
     },
     get notice() {
       return state.notice;
+    },
+    get lostGmSeat() {
+      return wasGm;
+    },
+    get told() {
+      return state.told;
     },
     get heard() {
       return state.heard;
@@ -573,12 +616,21 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     },
 
     undo(): void {
+      if (state.status !== "synced") {
+        // Offline, the last change still waiting is taken off the queue instead.
+        const action = state.queue.at(-1)?.action;
+        if (!action || state.queue.some((item) => item.action === action && item.sent)) return;
+        state.queue = state.queue.filter((item) => item.action !== action);
+        persist();
+        return;
+      }
       const last = state.last;
-      if (!last || state.status !== "synced") return;
+      // While part of one tap is still on its way, an undo would take back only what arrived.
+      if (!last || state.status !== "synced" || state.queue.some((item) => item.action === last.action)) return;
       state.last = null;
       const action = newId();
-      for (const position of [...last.positions].reverse()) {
-        enqueue({ type: "undo", position }, { done: "Undone.", short: "Undo" }, action);
+      for (const event of [...last.events].reverse()) {
+        enqueue({ type: "undo", event }, { done: "Undone.", short: "Undo" }, action);
       }
     },
 

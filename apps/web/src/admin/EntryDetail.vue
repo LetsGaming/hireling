@@ -24,7 +24,7 @@ const HEADED = new Set(["id", "title", "label", "audience", "setting"]);
 /** Shown as links to the sections they name. */
 const LINKED = new Set(["parent", "ruleEntry"]);
 
-const { jobId, entry, busy, problem, gmPending, playerEdition, save, entries, links, openHere } = defineProps<{
+const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere } = defineProps<{
   entries: ReviewEntry[];
   links: Links;
   /** How many entries of this section and below it are still pending. */
@@ -35,6 +35,7 @@ const { jobId, entry, busy, problem, gmPending, playerEdition, save, entries, li
   entry: ReviewEntry;
   busy: boolean;
   problem: string;
+  lapsed: boolean;
   /** How many GM-only entries of the whole draft are still pending. */
   gmPending: number;
   save: (body: Record<string, unknown>) => Promise<boolean>;
@@ -45,6 +46,7 @@ const emit = defineEmits<{
   leave: [];
   accept: [];
   skip: [];
+  pending: [];
   back: [];
   go: [index: number];
   acceptSection: [];
@@ -142,6 +144,12 @@ defineExpose({
 
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <a
+        v-if="lapsed"
+        class="link"
+        href="/admin/sign-in"
+        target="_blank"
+      >Sign in in a new tab</a>
     </ProblemNote>
 
     <div
@@ -162,7 +170,7 @@ defineExpose({
           :disabled="busy"
           @click="emit('acceptUnopened')"
         >
-          Yes, accept {{ gmPending }} unopened
+          Accept {{ gmPending }} unopened
         </button>
         <button
           type="button"
@@ -227,6 +235,15 @@ defineExpose({
           Skip
         </button>
         <button
+          v-if="entry.status !== 'pending'"
+          type="button"
+          class="btn line"
+          :disabled="busy"
+          @click="emit('pending')"
+        >
+          Back to pending
+        </button>
+        <button
           type="button"
           class="btn line"
           :disabled="busy"
@@ -237,7 +254,7 @@ defineExpose({
         </button>
       </div>
       <p v-if="entry.reason">
-        Why to check: {{ entry.reason }}
+        Reason: {{ entry.reason }}
       </p>
       <BookLink
         v-if="entry.page"
@@ -420,6 +437,10 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.detail-entry textarea {
+  field-sizing: content;
+  min-height: 3lh;
 }
 .detail-entry [aria-invalid="true"] {
   border-color: var(--ink);

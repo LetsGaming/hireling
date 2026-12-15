@@ -97,14 +97,14 @@ function view(seat: "player" | "gm"): SessionView {
 
 const at = "2026-03-02T19:30:00.000Z";
 const JOURNAL = [
-  { position: 1, at, session: 1, kind: "session", what: "ended" },
-  { position: 2, at, session: 3, kind: "session", what: "started" },
-  { position: 3, at, session: 3, kind: "condition", who: LONG, text: WORDS, what: "added" },
-  { position: 4, at, session: 3, kind: "pool", who: LONG, ref: "vigour", amount: -2, by: LONG, undo: true },
-  { position: 8, at, session: 3, kind: "npc", text: LONG, what: "removed", npc: "gone", undo: true },
-  { position: 5, at, session: 3, kind: "test", who: LONG, ref: "saving-throw", what: "failed" },
-  { position: 6, at, session: 3, kind: "note", text: WORDS },
-  { position: 7, at, session: 2, kind: "damage", text: "Toll keeper", amount: 3 },
+  { id: "e1", at, session: 1, kind: "session", what: "ended" },
+  { id: "e2", at, session: 3, kind: "session", what: "started" },
+  { id: "e3", at, session: 3, kind: "condition", who: LONG, text: WORDS, what: "added" },
+  { id: "e4", at, session: 3, kind: "pool", who: LONG, ref: "vigour", amount: -2, by: LONG, undo: true },
+  { id: "e8", at, session: 3, kind: "npc", text: LONG, what: "removed", npc: "gone", undo: true },
+  { id: "e5", at, session: 3, kind: "test", who: LONG, ref: "saving-throw", what: "failed" },
+  { id: "e6", at, session: 3, kind: "note", text: WORDS },
+  { id: "e7", at, session: 2, kind: "damage", text: "Toll keeper", amount: 3 },
 ];
 
 const SCENES = [
@@ -172,6 +172,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
             mine: null,
             owner: true,
             hasGm: gmTaken,
+            gmPin: false,
             characters: [
               {
                 id: "wren",
@@ -237,7 +238,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
         JSON.stringify(
           refuse
             ? { type: "refused", id: message.id, reason: "out-of-bounds" }
-            : { type: "ack", id: message.id, positions: [++position] },
+            : { type: "ack", id: message.id, events: [`e${++position}`] },
         ),
       );
     });

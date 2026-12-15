@@ -119,6 +119,7 @@ export function lobby(over: Partial<Lobby> = {}): Lobby {
     campaign: { name: "Demo campaign", roomCode: "ABC234" },
     owner: false,
     hasGm: true,
+    gmPin: false,
     mine: "seat-wren",
     characters: [
       { id: "wren", name: "Wren Aldous", fields: { calling: "Lamp Warden" }, intro: "Keeps the vigil.", heldBy: "Ana", pin: false, mine: true },

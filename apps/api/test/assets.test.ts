@@ -83,6 +83,22 @@ test("a player saves a noted name without numbers, and removes only what players
   expect((await call("DELETE", `/api/table/assets/${mine[0]?.id}`, undefined, player)).statusCode).toBe(204);
 });
 
+test("a player removes only a name they saved, and names show who saved them", async () => {
+  const other = cookieOf(await call("POST", "/api/join", { roomCode: (await call("GET", "/api/table")).json().campaign.roomCode }, ""));
+  await call("POST", "/api/table/claim", { playerName: "q", newCharacter: { name: "Bryn", pools: { "hit-points": 8 } } }, other);
+  const { id } = (await call("POST", "/api/table/assets", { kind: "item", name: "Rope" }, other)).json() as { id: string };
+  expect((await call("GET", "/api/table/assets?saved=true", undefined, player)).json()).toMatchObject([{ name: "Rope", by: "q" }]);
+  expect((await call("GET", "/api/table/assets?saved=true", undefined, other)).json()).toMatchObject([{ name: "Rope", mine: true }]);
+  expect((await call("DELETE", `/api/table/assets/${id}`, undefined, player)).statusCode).toBe(404);
+  expect((await call("DELETE", `/api/table/assets/${id}`)).statusCode).toBe(204);
+});
+
+test("the saved list can leave out the book's statblocks", async () => {
+  const name = definition.entities[0]?.label as string;
+  const part = encodeURIComponent(name.slice(0, 4));
+  expect((await call("GET", `/api/table/assets?q=${part}&saved=true`)).json()).toEqual([]);
+});
+
 test("the GM finds the book's statblocks by part of a name, players do not", async () => {
   const name = definition.entities[0]?.label as string;
   const part = encodeURIComponent(name.slice(0, 4));
@@ -90,4 +106,13 @@ test("the GM finds the book's statblocks by part of a name, players do not", asy
     expect.objectContaining({ name, fromBook: true }),
   );
   expect((await call("GET", `/api/table/assets?q=${part}`, undefined, player)).json()).toEqual([]);
+});
+
+test("saving the same name again does not let its new author remove the earlier author's version", async () => {
+  const other = cookieOf(await call("POST", "/api/join", { roomCode: (await call("GET", "/api/table")).json().campaign.roomCode }, ""));
+  await call("POST", "/api/table/claim", { playerName: "q", newCharacter: { name: "Bryn", pools: { "hit-points": 8 } } }, other);
+  await call("POST", "/api/table/assets", { kind: "item", name: "Rope" }, player);
+  const { id } = (await call("POST", "/api/table/assets", { kind: "item", name: "rope" }, other)).json() as { id: string };
+  expect((await call("DELETE", `/api/table/assets/${id}`, undefined, other)).statusCode).toBe(204);
+  expect((await call("GET", "/api/table/assets?saved=true", undefined, player)).json()).toMatchObject([{ name: "Rope", mine: true }]);
 });

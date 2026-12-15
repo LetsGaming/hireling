@@ -35,6 +35,7 @@ const emit = defineEmits<{ pick: [] }>();
 
 const title = useId();
 const about = useId();
+const stateId = useId();
 
 /** Every field except the name may be missing; a missing one leaves no row. */
 const rows = computed(() =>
@@ -64,7 +65,7 @@ const open = ref(false);
       name="character"
       :checked="checked"
       :aria-labelledby="title"
-      :aria-describedby="about"
+      :aria-describedby="`${about} ${stateId}`"
       @change="emit('pick')"
     >
     <img
@@ -90,12 +91,17 @@ const open = ref(false);
           :class="{ clamped: long && !open }"
         >{{ intro }}</span>
       </span>
-      <span class="tag tone-plain"><AppIcon
+      <span
+        v-if="!checked"
+        :id="stateId"
+        class="tag tone-plain"
+      ><AppIcon
         :name="icon"
         :size="16"
       />{{ state }}</span>
       <span
         v-if="checked"
+        :id="stateId"
         class="tag tone-ink"
       ><AppIcon
         name="ok"
@@ -143,7 +149,7 @@ label.card {
   border-style: dashed;
 }
 .card.checked {
-  border-color: var(--ink);
+  border-color: var(--lantern);
   border-width: 3px;
 }
 .card:has(input:focus-visible) {

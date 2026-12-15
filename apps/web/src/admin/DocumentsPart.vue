@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAskWhileSending } from "./sending";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
@@ -38,8 +39,9 @@ const offered = computed(() => {
 async function load() {
   problem.value = "";
   try {
-    profiles.value = await adminApi.referenceProfiles();
+    // What is stored is listed and can be deleted even while the importer, which has the profiles, is down.
     documents.value = await adminApi.documents(campaign);
+    profiles.value = await adminApi.referenceProfiles();
   } catch (error) {
     problem.value = explain(error);
   }
@@ -95,7 +97,7 @@ async function submit() {
   } finally {
     if (sending.value === controller) sending.value = null;
   }
-  await focusOn(problem.value ? ".documents .problem" : ".documents-notice");
+  await focusOn(problem.value ? ".documents .problem" : notice.value ? ".documents-notice" : ".documents input[type=file]");
 }
 
 async function remove(gone: ReferenceDocument) {
@@ -119,6 +121,7 @@ function cancel() {
   sending.value = null;
 }
 
+useAskWhileSending(() => sending.value !== null);
 onMounted(load);
 onUnmounted(cancel);
 </script>
@@ -128,7 +131,6 @@ onUnmounted(cancel);
     <h2>Setting books and rule variants</h2>
     <p>
       A setting book adds entries that only the GM can open. A rule variant changes the wording of rules for everybody.
-      Only counts are shown here, never a name or a line of the text.
     </p>
     <p
       class="documents-notice"
@@ -151,7 +153,7 @@ onUnmounted(cancel);
       </button>
     </ProblemNote>
     <p v-if="documents === undefined && !problem">
-      Reading the documents.
+      Loading.
     </p>
     <ul
       v-if="documents?.length"
@@ -176,7 +178,7 @@ onUnmounted(cancel);
             :disabled="deleting"
             @click="remove(item)"
           >
-            <AppIcon name="no" />Yes, delete it
+            <AppIcon name="no" />Delete document
           </button>
           <button
             type="button"
@@ -201,11 +203,11 @@ onUnmounted(cancel);
           </button>
           <button
             type="button"
-            class="btn destructive"
+            class="link harm"
             :data-document="`delete-${item.id}`"
             @click="ask({ what: 'delete', document: item })"
           >
-            Delete<span class="sr">{{ ` ${item.name}` }}</span>
+            <AppIcon name="no" />Delete<span class="sr">{{ ` ${item.name}` }}</span>
           </button>
         </div>
       </li>

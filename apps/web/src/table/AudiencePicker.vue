@@ -17,17 +17,17 @@ const name = useId();
 const choosing = ref(false);
 watch(
   () => modelValue,
-  () => (choosing.value = false),
+  (next) => {
+    if (next !== "owner") choosing.value = false;
+  },
 );
 const chosen = computed(() => (Array.isArray(modelValue) ? modelValue : []));
 const mode = computed(() => (choosing.value || Array.isArray(modelValue) ? "some" : modelValue));
 
 function pick(next: "owner" | "party" | "some") {
-  if (next === "some") choosing.value = true;
-  else {
-    choosing.value = false;
-    emit("update:modelValue", next);
-  }
+  choosing.value = next === "some";
+  // Nobody is ticked yet, so whatever was shared before must end now.
+  emit("update:modelValue", next === "some" ? "owner" : next);
 }
 
 function toggle(seat: string, on: boolean) {

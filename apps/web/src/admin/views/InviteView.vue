@@ -46,7 +46,6 @@ async function make() {
 <template>
   <AdminScreen
     title="Invite code"
-    subtitle="For one person, one campaign"
     sign-out
   >
     <p>

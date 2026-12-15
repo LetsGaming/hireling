@@ -8,6 +8,7 @@ import ProblemNote from "../ProblemNote.vue";
 import RemoveImport from "../RemoveImport.vue";
 import { adminApi, ApiError, type Job, type Step } from "../api";
 import { plural } from "../entries";
+import { clock } from "../format";
 import { useExplain } from "../explain";
 
 const POLL_MS = 1500;
@@ -25,6 +26,7 @@ const router = useRouter();
 const job = ref<Job | null>(null);
 const problem = ref("");
 const missing = ref(false);
+const checkedAt = ref("");
 let timer: ReturnType<typeof setTimeout> | undefined;
 let gone = false;
 
@@ -45,6 +47,7 @@ async function check() {
   clearTimeout(timer);
   try {
     job.value = await adminApi.job(id);
+    checkedAt.value = clock(new Date());
     problem.value = "";
     if (running.value) again(POLL_MS);
   } catch (error) {
@@ -72,6 +75,7 @@ onUnmounted(() => {
 <template>
   <AdminScreen
     title="Reading the book"
+    :subtitle="job?.fileName ?? undefined"
     :back="{ to: { name: 'import' }, label: 'Back to upload' }"
     sign-out
   >
@@ -85,7 +89,7 @@ onUnmounted(() => {
       <p>There is no such import.</p>
     </ProblemNote>
     <p v-else-if="!job && !problem">
-      Asking for the progress.
+      Loading.
     </p>
     <ol
       v-if="job?.steps.length"
@@ -105,12 +109,29 @@ onUnmounted(() => {
         />{{ STATES[step.state].word }}</span>
       </li>
     </ol>
-    <p v-if="running">
-      You can leave this page and come back. Leaving does not stop the import.
+    <p v-if="job?.status === 'queued'">
+      Another book is being read first.
     </p>
-    <ProblemNote v-if="job?.status === 'failed'">
-      <p>The import failed. {{ job.error }}</p>
-    </ProblemNote>
+    <p v-if="running">
+      You can leave this page. The import keeps going.
+    </p>
+    <p
+      v-if="running && checkedAt"
+      class="sub"
+    >
+      Last checked {{ checkedAt }}.
+    </p>
+    <template v-if="job?.status === 'failed'">
+      <ProblemNote>
+        <p>The import failed. {{ job.error }}</p>
+      </ProblemNote>
+      <RouterLink
+        class="btn primary"
+        :to="{ name: 'import' }"
+      >
+        Upload another file
+      </RouterLink>
+    </template>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
       <button

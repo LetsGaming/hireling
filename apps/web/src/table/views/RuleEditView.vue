@@ -218,7 +218,7 @@ const remove = () =>
           <textarea
             v-model="text"
             name="text"
-            rows="8"
+            :rows="Math.min(30, Math.max(8, Math.ceil(text.length / 45)))"
             maxlength="20000"
             :aria-invalid="invalid === 'text'"
             :aria-describedby="invalid === 'text' ? 'text-problem' : undefined"
@@ -249,7 +249,7 @@ const remove = () =>
             >
             <span>Everyone</span>
           </label>
-          <label>
+          <label v-if="store.view?.hasGm !== false">
             <input
               v-model="audience"
               type="radio"

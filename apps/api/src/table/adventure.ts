@@ -8,7 +8,7 @@ import { byTitle, named, type Titled } from "../lookup/mentions.js";
 import type { Viewer } from "../session/project.js";
 import type { Sessions } from "../session/service.js";
 import type { SessionEvent, SessionState } from "../session/state.js";
-import { MAX_UPLOAD_BYTES, readingPdf } from "./upload.js";
+import { abandoned, MAX_UPLOAD_BYTES, readingPdf } from "./upload.js";
 
 type Adventure = ImporterApi["schemas"]["Adventure"];
 
@@ -43,13 +43,15 @@ function setUp(
   state: SessionState,
   definition: SystemDefinition,
 ): SessionEvent[] {
-  const there = Object.entries(state.scenes).find(([, held]) => held.source === source);
+  const name = scene.title.trim().slice(0, MAX_NAME) || `Page ${scene.page}`;
+  // The title too: a replaced adventure has other scenes at the same places.
+  const own = `${source}:${name}`;
+  const there = Object.entries(state.scenes).find(([, held]) => held.source === own || held.source === source);
   if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0] }];
 
-  const name = scene.title.trim().slice(0, MAX_NAME) || `Page ${scene.page}`;
   const notes = scene.text.trim().slice(0, MAX_FACT);
   const events: SessionEvent[] = [
-    { type: "scene-added", id: crypto.randomUUID(), name, source, ...(notes ? { notes } : {}) },
+    { type: "scene-added", id: crypto.randomUUID(), name, source: own, ...(notes ? { notes } : {}) },
   ];
   for (const npc of scene.npcs) {
     const label = npc.name.trim().slice(0, MAX_NAME);
@@ -69,6 +71,9 @@ function setUp(
   // Facts outlive a removed scene, so one already prepared is not written twice.
   const written = new Set(Object.values(state.facts).map((fact) => fact.text));
   for (const fact of scene.facts) {
+    // The book's own Tests and Threats sections are already the scene's tests and threats.
+    const heading = fact.title.trim().toLowerCase();
+    if ((heading === "tests" && scene.tests.length) || (heading === "threats" && scene.npcs.length)) continue;
     const text = [fact.title.trim(), fact.text.trim()].filter(Boolean).join(": ").slice(0, MAX_FACT);
     if (!text || written.has(text)) continue;
     written.add(text);
@@ -116,6 +121,7 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
       }
       const received = await readingPdf(upload, dataDir, (path) => importer.adventure(path, String(profile.value)));
       if (!received.ok) return reply.code(received.status).send({ error: received.error });
+      if (abandoned(request)) return reply;
       await db.query(
         `INSERT INTO adventures (campaign_id, body) VALUES ($1, $2::jsonb)
          ON CONFLICT (campaign_id) DO UPDATE SET body = excluded.body`,

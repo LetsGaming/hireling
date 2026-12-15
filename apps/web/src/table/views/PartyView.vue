@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import type { CharacterView } from "@hireling/shared";
 import { computed, ref } from "vue";
-import { useRouter } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import RoleIcon from "../../components/RoleIcon.vue";
 import DamageLog from "../DamageLog.vue";
-import SceneCard from "../SceneCard.vue";
-import ZonesPanel from "../ZonesPanel.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
+import JoinCode from "../JoinCode.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
 import { playerName, poolItems, sectionLabel } from "../sheet";
@@ -40,14 +39,21 @@ function mate(character: CharacterView) {
     ...rows.map((row) => row.label),
     ...(["attributes", "abilities", "items", "background"] as const)
       .filter((section) => character[section] !== undefined)
-      .map((section) => sectionLabel(store.definition, section).toLowerCase()),
+      .flatMap((section) =>
+        section === "attributes" && store.definition?.skills.length
+          ? ["attributes", "skills"]
+          : [sectionLabel(store.definition, section).toLowerCase()],
+      ),
   ];
   const player = playerName(store.lobby, character.id);
   return {
     character,
     rows,
-    sub: `${player ? `${player}. ` : "Not on a phone. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
-    shared: shared.length > 0,
+    // The GM receives everything, so what arrived says nothing about what is shared.
+    sub: gm.value
+      ? (player ?? "Not on a phone")
+      : `${player ? `${player}. ` : "Not on a phone. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
+    shared: !gm.value && shared.length > 0,
   };
 }
 const mates = computed(() => (store.view?.characters ?? []).filter((c) => !c.mine).map(mate));
@@ -62,14 +68,34 @@ const sharing = computed(() => {
   return own.length ? `You share ${list(own)}.` : "You share nothing beyond your card.";
 });
 
+const scene = computed(() => store.view?.scenes.find((s) => s.current));
+
+/** As on the character cards: a longer introduction starts cut to a few lines. */
+const LONG_INTRO = 90;
+const isLong = (intro: string) => intro.length > LONG_INTRO || intro.split("\n").length > 3;
+const opened = ref(new Set<string>());
+const toggle = (id: string) => {
+  const next = new Set(opened.value);
+  if (!next.delete(id)) next.add(id);
+  opened.value = next;
+};
+
 const logging = ref(false);
 const tally = computed(() => store.view?.tally ?? []);
-const inScene = computed(() => list((store.view?.npcs ?? []).map((npc) => npc.label)));
+/** By name, with a count: thirty numbered enemies would push everything else off the screen. */
+const inScene = computed(() => {
+  const counts = new Map<string, number>();
+  for (const npc of store.view?.npcs ?? []) {
+    const name = npc.label.replace(/ \d+$/, "");
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return list([...counts].map(([name, count]) => (count > 1 ? `${count} × ${name}` : name)));
+});
 const canLog = computed(() => store.definition?.pools.some((p) => p.scope === "entity" && p.role === "harm"));
 
 const subtitle = computed(() => {
   const all = store.lobby?.characters ?? [];
-  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} are on a phone now.` : undefined;
+  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} on phones` : undefined;
 });
 </script>
 
@@ -82,17 +108,22 @@ const subtitle = computed(() => {
   >
     <PoolBlock
       v-if="party.length"
+      class="party-pool"
       :rows="party"
       :target="{ kind: 'shared' }"
     />
-    <section
+    <p
       v-if="store.view && !store.view.hasGm"
-      class="section"
-      aria-labelledby="scene"
+      class="scene-line"
     >
-      <SceneCard />
-      <ZonesPanel />
-    </section>
+      <span>{{ scene ? `Scene: ${scene.name}` : "No scene yet" }}</span>
+      <RouterLink
+        class="link"
+        to="/scenes"
+      >
+        Scenes
+      </RouterLink>
+    </p>
     <section
       v-if="!gm"
       class="section dealt"
@@ -102,18 +133,17 @@ const subtitle = computed(() => {
         {{ store.view?.hasGm ? "Damage you dealt" : "Damage the party dealt" }}
       </h2>
       <p
-        v-if="inScene"
+        v-if="inScene || !tally.length"
         class="sub"
       >
-        In the scene: {{ inScene }}.
+        <template v-if="inScene">
+          In the scene: {{ inScene }}.
+        </template>
+        <template v-if="!tally.length">
+          Nothing logged yet.
+        </template>
       </p>
-      <p
-        v-if="!tally.length"
-        class="sub"
-      >
-        Nothing logged yet.
-      </p>
-      <ul v-else>
+      <ul v-if="tally.length">
         <li
           v-for="entry in tally"
           :key="entry.against"
@@ -136,6 +166,16 @@ const subtitle = computed(() => {
       >
         Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
       </p>
+      <details
+        v-if="store.lobby"
+        class="details invite"
+      >
+        <summary>Invite someone</summary>
+        <p class="sub">
+          They join with room code {{ store.lobby.campaign.roomCode }}.
+        </p>
+        <JoinCode :code="store.lobby.campaign.roomCode" />
+      </details>
       <ul class="mates">
         <li
           v-for="{ character, rows, sub, shared } in mates"
@@ -172,12 +212,25 @@ const subtitle = computed(() => {
               :size="16"
             />Private</span>
           </div>
-          <p
-            v-if="character.intro"
-            class="sub"
-          >
-            {{ character.intro }}
-          </p>
+          <template v-if="character.intro && !character.background">
+            <p
+              :id="`intro-${character.id}`"
+              class="sub intro"
+              :class="{ clamped: isLong(character.intro) && !opened.has(character.id) }"
+            >
+              {{ character.intro }}
+            </p>
+            <button
+              v-if="isLong(character.intro)"
+              type="button"
+              class="link"
+              :aria-controls="`intro-${character.id}`"
+              :aria-expanded="opened.has(character.id)"
+              @click="toggle(character.id)"
+            >
+              {{ opened.has(character.id) ? "Show less" : "Show more" }}<span class="sr">{{ ` of ${character.name}` }}</span>
+            </button>
+          </template>
           <SheetDetails
             :level="4"
             :character="character"
@@ -205,7 +258,7 @@ const subtitle = computed(() => {
           :disabled="!store.online"
           @click="logging = true"
         >
-          {{ store.online ? "Log damage" : "Log damage: needs a connection" }}
+          {{ store.online ? "Log damage" : "Logging damage needs a connection." }}
         </button>
         <button
           type="button"
@@ -248,6 +301,18 @@ const subtitle = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+.party-pool {
+  padding-top: var(--space-3);
+}
+.scene-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-3);
+  font-weight: 700;
 }
 .tone-role-harm {
   color: var(--harm);

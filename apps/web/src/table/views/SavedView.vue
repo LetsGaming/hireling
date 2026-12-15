@@ -26,10 +26,10 @@ let asked = 0;
 async function load() {
   const turn = ++asked;
   try {
-    const answer = await tableApi.assets(query.value.trim());
+    const answer = await tableApi.assets(query.value.trim(), true);
     if (turn !== asked) return;
     full.value = answer.length >= MAX_ASSETS;
-    found.value = answer.filter((asset) => !asset.fromBook);
+    found.value = answer;
     problem.value = "";
   } catch (error) {
     if (turn === asked) problem.value = words(error);
@@ -83,6 +83,25 @@ async function save() {
     busy.value = false;
   }
 }
+
+/** Puts a saved enemy on the table as it was saved, hidden from the players. */
+function addToScene(asset: Asset) {
+  const [first, ...rest] = Object.entries(asset.pools ?? {}).map(([id, max]) => ({ id, max }));
+  const done = `${asset.name} added`;
+  store.send(
+    {
+      type: "npc.add",
+      label: asset.name,
+      count: 1,
+      listed: false,
+      ...(first ? { pool: first } : {}),
+      ...(rest.length ? { extra: rest } : {}),
+    },
+    { done, short: done },
+  );
+}
+/** A player removes only what they saved; names saved before authors were kept stay open to all. */
+const mayRemove = (asset: Asset) => gm.value || asset.mine === true || asset.by === undefined;
 
 const removing = ref("");
 const list = useTemplateRef<HTMLElement>("list");
@@ -204,12 +223,25 @@ async function remove(asset: Asset) {
           <span class="saved-name">
             <b>{{ asset.name }}</b>
             <span class="sub">{{ [asset.kind === "enemy" ? "Enemy" : "Item", maximaOf(asset, store.definition)].filter(Boolean).join(". ") }}</span>
+            <span
+              v-if="asset.by"
+              class="sub"
+            >Saved by {{ asset.mine ? "you" : asset.by }}</span>
             <span v-if="asset.note">{{ asset.note }}</span>
           </span>
           <button
-            v-if="removing !== asset.id"
+            v-if="gm && asset.kind === 'enemy'"
             type="button"
-            class="btn destructive"
+            class="btn line"
+            :disabled="!store.online"
+            @click="addToScene(asset)"
+          >
+            Add to the scene<span class="sr">{{ `: ${asset.name}` }}</span>
+          </button>
+          <button
+            v-if="removing !== asset.id && mayRemove(asset)"
+            type="button"
+            class="link"
             :disabled="!store.online"
             :data-remove="asset.id"
             @click="ask(asset.id!)"
@@ -223,7 +255,10 @@ async function remove(asset: Asset) {
           role="group"
           :aria-label="`Remove ${asset.name}?`"
         >
-          <p>Remove {{ asset.name }} from the saved names? It cannot be brought back. What is already on the table stays.</p>
+          <p>
+            Remove {{ asset.name }}{{ asset.by && !asset.mine ? `, saved by ${asset.by},` : "" }} from the saved names for
+            everyone? It cannot be brought back. What is already on the table stays.
+          </p>
           <button
             type="button"
             class="btn destructive"
@@ -245,14 +280,14 @@ async function remove(asset: Asset) {
     </ul>
 
     <h2 class="saved-head">
-      Note a new name
+      Add a name
     </h2>
     <blockquote
       v-if="source"
       class="saved-source"
     >
       <p class="sub">
-        From {{ source.mine ? "your" : "a shared" }} note{{ copied ? "" : ", not copied because the party does not read it" }}
+        From {{ source.mine ? "your" : "a shared" }} note{{ copied || !source.mine ? "" : ", not copied because the party does not read it" }}
       </p>
       <p>{{ source.text }}</p>
     </blockquote>

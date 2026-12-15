@@ -7,7 +7,7 @@ import type { SystemDefinition } from "./definition.js";
 const closed = { additionalProperties: false } as const;
 const Id = Type.String({ minLength: 1, maxLength: 80 });
 const Text = Type.String({ minLength: 1, maxLength: 2000 });
-const Short = Type.String({ minLength: 1, maxLength: 120 });
+const Short = Type.String({ minLength: 1, maxLength: 120, pattern: "\\S" });
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
 /** How many zones one scene may have. */
@@ -63,13 +63,18 @@ export const Command = Type.Union([
   Type.Object({ type: Type.Literal("npc.remove"), npc: Id }, closed),
   /** Gives an enemy that is taking damage something to track it in. */
   Type.Object({ type: Type.Literal("npc.pool"), npc: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
-  Type.Object({ type: Type.Literal("scene.rename"), scene: Id, name: Short }, closed),
+  /** `notes` replaces the notes of the scene; an empty text clears them. */
+  Type.Object(
+    { type: Type.Literal("scene.rename"), scene: Id, name: Short, notes: Type.Optional(Type.String({ maxLength: 2000 })) },
+    closed,
+  ),
   /** Takes the enemies in it away too. */
   Type.Object({ type: Type.Literal("scene.remove"), scene: Id }, closed),
   Type.Object({ type: Type.Literal("npc.down"), npc: Id, down: Type.Boolean() }, closed),
   /** Parts of a scene that say who is near whom. A scene has none until one is added. */
   Type.Object({ type: Type.Literal("zone.add"), scene: Id, name: Short }, closed),
   Type.Object({ type: Type.Literal("zone.remove"), scene: Id, zone: Id }, closed),
+  Type.Object({ type: Type.Literal("zone.rename"), scene: Id, zone: Id, name: Short }, closed),
   /** Whether two zones are next to each other. */
   Type.Object({ type: Type.Literal("zone.link"), scene: Id, zone: Id, other: Id, next: Type.Boolean() }, closed),
   /** Where a character is in the current scene; `null` for nowhere said. */
@@ -80,6 +85,9 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("fact.add"), text: Text, to: Type.Array(Id, { maxItems: 20 }) }, closed),
   Type.Object({ type: Type.Literal("fact.reveal"), fact: Id, to: Type.Array(Id, { minItems: 1, maxItems: 20 }) }, closed),
+  /** Only a fact nobody knows yet can be changed or removed. */
+  Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: Text }, closed),
+  Type.Object({ type: Type.Literal("fact.remove"), fact: Id }, closed),
   Type.Object({ type: Type.Literal("note.add"), text: Text, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.share"), note: Id, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.remove"), note: Id }, closed),
@@ -106,7 +114,7 @@ export const Command = Type.Union([
     closed,
   ),
   Type.Object({ type: Type.Literal("pool.max"), character: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
-  Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Integer({ minimum: 0, maximum: 999 }) }, closed),
+  Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]) }, closed),
   /** Nothing is rolled: this only says that a test is being made, so reminders can appear. */
   Type.Object(
     {
@@ -196,7 +204,7 @@ export const Command = Type.Union([
   /** Starts the next one. `reset` names the pools a person confirmed, out of the view's `resets`. */
   Type.Object({ type: Type.Literal("session.start"), reset: Type.Array(Id, { maxItems: 40, uniqueItems: true }) }, closed),
   Type.Object({ type: Type.Literal("pool.remove"), character: Id, pool: Id }, closed),
-  Type.Object({ type: Type.Literal("undo"), position: Type.Integer({ minimum: 1 }) }, closed),
+  Type.Object({ type: Type.Literal("undo"), event: Id }, closed),
 ]);
 
 export type Command = Static<typeof Command>;
@@ -345,6 +353,8 @@ export interface SessionView {
   sharedPools: Record<string, PoolValue>;
   /** Who last changed each shared pool the viewer sees, by character name or "GM". */
   sharedChanges: Record<string, { by: string; mine: boolean }>;
+  /** Grows when the rules of the table changed, so that a phone reads them again. */
+  revision?: number;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];
   facts: { id: string; text: string; to?: string[] }[];
@@ -379,6 +389,8 @@ export interface Lobby {
   /** This device started the campaign, so it may take the GM seat. */
   owner: boolean;
   hasGm: boolean;
+  /** A PIN locks the GM seat. */
+  gmPin: boolean;
   /** The seat this device holds. */
   mine: string | null;
   characters: {
@@ -389,6 +401,8 @@ export interface Lobby {
     intro?: string;
     /** The player's name, while a device holds the seat. */
     heldBy: string | null;
+    /** Somebody has played it before, so a new PIN cannot be set at the claim. */
+    played?: true;
     pin: boolean;
     mine?: boolean;
   }[];

@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, open, rm } from "node:fs/promises";
+import { mkdir, open, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -8,6 +8,7 @@ import multipart from "@fastify/multipart";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
 import { playerBook } from "../lookup/setting.js";
+import { abandoned } from "../table/upload.js";
 import { type Importer, ImporterError, ProfileRejectedError } from "./client.js";
 import { createReviewStore, isListName, type ListName, SeedRefusedError, UnknownEntryError } from "./review.js";
 
@@ -32,6 +33,7 @@ interface JobRow {
   steps: unknown;
   file_name: string | null;
   player_path: string | null;
+  saved: boolean;
 }
 
 const ENUM = (...values: string[]) => ({ type: "string", enum: values }) as const;
@@ -81,9 +83,10 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       return reply.code(422).send({ error: "The accepted entries do not fit together.", problems: error.problems });
     }
     if (error instanceof BookInUseError) {
-      const who = error.campaigns === 1 ? "A campaign plays" : `${error.campaigns} campaigns play`;
+      const one = error.campaigns.length === 1;
+      const who = one ? "A campaign plays" : `${error.campaigns.length} campaigns play`;
       return reply.code(409).send({
-        error: `${who} with the rulebook saved from this book, so it cannot be removed. Delete ${error.campaigns === 1 ? "that campaign" : "those campaigns"} first.`,
+        error: `${who} with the rulebook saved from this book (${error.campaigns.join(", ")}), so it cannot be removed. Delete ${one ? "that campaign" : "those campaigns"} first.`,
       });
     }
     if (error instanceof ImporterError) return reply.code(502).send({ error: error.message });
@@ -92,7 +95,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   app.get("/api/admin/import/profiles", async () => {
     const own = await db.query<{ id: string; name: string }>("SELECT id, name FROM book_profiles ORDER BY name, id");
-    return [...(await importer.profiles()), ...own.rows.map((row) => ({ ...row, own: true }))];
+    // The stored ones are listed, and can be deleted, while the importer is down.
+    const shipped = await importer.profiles().catch((error: unknown) => {
+      if (!(error instanceof ImporterError) || own.rows.length === 0) throw error;
+      return [];
+    });
+    return [...shipped, ...own.rows.map((row) => ({ ...row, own: true }))];
   });
 
   /** Another profile of the same id takes the place of the stored one, as while one is being written. */
@@ -108,6 +116,16 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     if (size > MAX_PROFILE) return reply.code(413).send({ error: "A profile is at most 64 KB." });
     const content = Buffer.concat(parts);
     const { id, name } = await importer.checkProfile(content);
+    // A rulebook is filed under its profile's id: it must not take the place of another system.
+    const other = await db.query(
+      `SELECT 1 FROM systems WHERE id = $1 AND NOT EXISTS (
+         SELECT 1 FROM seeds s JOIN import_jobs j ON j.id = s.job_id WHERE s.system_id = $1 AND j.profile = $1)`,
+      [id],
+    );
+    if (other.rows.length > 0) {
+      const error = `A system "${id}" is installed that was not read with this profile. Give the profile another id.`;
+      return reply.code(409).send({ error });
+    }
     await db.query(
       `INSERT INTO book_profiles (id, name, content) VALUES ($1, $2, $3)
        ON CONFLICT (id) DO UPDATE SET name = excluded.name, content = excluded.content`,
@@ -137,18 +155,30 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
         done(null, chunk);
       },
     });
-    await pipeline(upload.file, tee, createWriteStream(path));
+    try {
+      await pipeline(upload.file, tee, createWriteStream(path));
+    } catch (error) {
+      // Cut off half way: no import will ever name this file.
+      await rm(path, { force: true });
+      throw error;
+    }
 
     const problem = upload.file.truncated ? 413 : (await isPdf(path)) ? null : 415;
     if (problem) {
       await rm(path, { force: true });
-      return reply.code(problem).send({ error: "Upload a PDF of at most 150 MB." });
+      const error = problem === 413 ? "The file is too large. The limit is 150 MB." : "This file is not a PDF.";
+      return reply.code(problem).send({ error });
     }
     try {
       const own = await db.query<{ content: string }>("SELECT content FROM book_profiles WHERE id = $1", [
         String(profile.value),
       ]);
       const job = await importer.createJob(path, String(profile.value), own.rows[0]?.content);
+      if (abandoned(request)) {
+        await importer.remove(job.id).catch(() => undefined);
+        await rm(path, { force: true });
+        return reply;
+      }
       await db.query(
         `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps, file_name)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -161,7 +191,13 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     }
   });
 
-  app.get("/api/admin/imports", async () => {
+  app.get("/api/admin/imports", async (request) => {
+    const unfinished = await db.query<{ id: string }>("SELECT id FROM import_jobs WHERE status IN ('queued', 'running')");
+    for (const { id } of unfinished.rows) {
+      const row = await jobRow(id);
+      // The list is worth showing while the importer is down.
+      if (row) await refresh(row).catch((error: unknown) => request.log.warn(error, "an import could not be asked about"));
+    }
     const { rows } = await db.query(
       `SELECT id, profile, status, file_name AS "fileName", created_at AS "createdAt",
          EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved
@@ -173,15 +209,37 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
   /** Cancels or removes an import with its files and every rulebook saved from it. */
   app.delete<{ Params: { id: string } }>("/api/admin/imports/:id", async (request, reply) => {
     const row = await removeBook(db, request.params.id);
-    // The importer may already have forgotten the job; its copy is not the record.
-    await importer.remove(row.importer_job_id).catch((error: unknown) => {
-      if (!(error instanceof ImporterError)) throw error;
-    });
+    // Our files first: with the row gone, nothing else could ever find them.
     for (const file of [row.path, row.player_path, row.player_path_no_setting]) {
       if (file) await rm(file, { force: true });
     }
+    // The importer may be down, or have forgotten the job; its copy is not the record.
+    await importer.remove(row.importer_job_id).catch((error: unknown) => {
+      request.log.warn(error, "the importer kept its copy of a removed import");
+    });
     return reply.code(204).send();
   });
+
+  /** An upload cut off by a restart leaves a book no row names, and nothing could delete it. */
+  app.addHook("onReady", async () => {
+    const kept = new Set((await db.query<{ id: string }>("SELECT id::text AS id FROM import_jobs")).rows.map((row) => row.id));
+    for (const file of await readdir(dataDir).catch(() => [])) {
+      const id = /^([0-9a-f-]{36})(\.players(-without-setting)?)?\.pdf$/.exec(file)?.[1];
+      if (id && !kept.has(id)) await rm(join(dataDir, file), { force: true });
+    }
+  });
+
+  // The ids of GM entries are made from their names. Unopened, an entry goes by a key that tells nothing.
+  const secret = randomBytes(32);
+  const keyOf = (job: string, list: ListName, id: string): string =>
+    `~${createHmac("sha256", secret).update(`${job}/${list}/${id}`).digest("base64url").slice(0, 22)}`;
+  const entryId = async (job: string, list: ListName, given: string): Promise<string> => {
+    if (!given.startsWith("~")) return given;
+    const all = await review.entries(job, { list, revealGm: true });
+    const found = all.find((item) => keyOf(job, list, item.id) === given);
+    if (!found) throw new UnknownEntryError(given);
+    return found.id;
+  };
 
   app.get<{ Params: { id: string; list: string; entry: string }; Querystring: { revealGm?: boolean } }>(
     "/api/admin/imports/:id/entries/:list/:entry",
@@ -190,24 +248,47 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       const { id, list, entry } = request.params;
       const [found] = await review.entries(id, {
         list: listName(list),
-        id: entry,
+        id: await entryId(id, listName(list), entry),
         revealGm: request.query.revealGm === true,
       });
       if (!found) throw new UnknownEntryError(entry);
-      return found;
+      // Under the name it was asked for, so that the screen still knows its row.
+      return { ...found, id: entry };
     },
   );
 
-  app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
+  const jobRow = async (id: string): Promise<JobRow | undefined> => {
     const { rows } = await db.query<JobRow>(
-      `SELECT id, profile, importer_job_id, status, error, steps, file_name, player_path
+      `SELECT id, profile, importer_job_id, status, error, steps, file_name, player_path,
+         EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved
        FROM import_jobs WHERE id::text = $1`,
-      [request.params.id],
+      [id],
     );
-    const row = rows[0];
-    if (!row) throw new UnknownEntryError(request.params.id);
+    return rows[0];
+  };
+
+  /** Takes over what the importer says about an import that was not finished when last asked. */
+  const refreshing = new Set<string>();
+  async function refresh(row: JobRow): Promise<void> {
+    // Two askers at once would each store the draft, and the second would wipe the first's decisions.
+    if (refreshing.has(row.id)) return;
     if (row.status === "queued" || row.status === "running") {
-      const job = await importer.job(row.importer_job_id);
+      refreshing.add(row.id);
+      try {
+        await refreshOnce(row);
+      } finally {
+        refreshing.delete(row.id);
+      }
+    }
+  }
+
+  async function refreshOnce(row: JobRow): Promise<void> {
+    {
+      // A restored backup can name a job the importer never had.
+      const job = await importer.job(row.importer_job_id).catch((error: unknown) => {
+        if (!(error instanceof ImporterError) || error.status !== 404) throw error;
+        return { status: "failed" as const, error: "This import was interrupted. Remove it and upload the book again.", steps: row.steps };
+      });
       // The draft is stored before the job is reported as done.
       if (job.status === "done") {
         const edition = join(dataDir, `${row.id}.players.pdf`);
@@ -230,9 +311,15 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       ]);
       Object.assign(row, { status: job.status, error: job.error ?? null, steps: job.steps });
     }
+  }
+
+  app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
+    const row = await jobRow(request.params.id);
+    if (!row) throw new UnknownEntryError(request.params.id);
+    await refresh(row);
     const counts = row.status === "done" ? await review.counts(row.id) : null;
     const { id, profile, status, error, steps, file_name: fileName } = row;
-    return { id, profile, status, error, steps, counts, fileName, playerEdition: row.player_path !== null };
+    return { id, profile, status, error, steps, counts, fileName, playerEdition: row.player_path !== null, saved: row.saved };
   });
 
   // For the reviewer to check an entry against its page. Admin only: the full file holds the GM
@@ -271,12 +358,15 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
         },
       },
     },
-    (request) => {
+    async (request) => {
       const { list, ...filter } = request.query;
-      return review.entries(request.params.id, {
+      const found = await review.entries(request.params.id, {
         ...(filter as Parameters<typeof review.entries>[1]),
         ...(list ? { list: listName(list) } : {}),
       });
+      return found.map((item) =>
+        item.body === null ? { ...item, id: keyOf(request.params.id, item.list, item.id) } : item,
+      );
     },
   );
 
@@ -285,7 +375,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     { schema: { body: { type: "object" } } },
     async (request, reply) => {
       const { id, list, entry } = request.params;
-      await review.edit(id, listName(list), entry, request.body);
+      const blank = ["label", "title", "name"].some((key) => {
+        const value = request.body[key];
+        return typeof value === "string" && !value.trim();
+      });
+      if (blank) return reply.code(400).send({ error: "An entry needs a name." });
+      await review.edit(id, listName(list), await entryId(id, listName(list), entry), request.body);
       return reply.code(204).send();
     },
   );
@@ -304,7 +399,7 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     },
     async (request, reply) => {
       const { id, list, entry } = request.params;
-      await review.setStatus(id, listName(list), entry, request.body.status);
+      await review.setStatus(id, listName(list), await entryId(id, listName(list), entry), request.body.status);
       return reply.code(204).send();
     },
   );
@@ -332,7 +427,7 @@ interface RemovedImport {
 }
 
 class BookInUseError extends Error {
-  constructor(readonly campaigns: number) {
+  constructor(readonly campaigns: string[]) {
     super("The book is in use.");
   }
 }
@@ -348,12 +443,14 @@ function removeBook(db: Db, id: string): Promise<RemovedImport> {
     if (systems.length > 0) {
       // Held until the end, so that no campaign starts on a version about to go.
       await tx.query("SELECT 1 FROM definitions WHERE system_id = ANY($1::text[]) FOR UPDATE", [systems]);
-      const used = await tx.query<{ n: number | string }>(
-        "SELECT count(*) AS n FROM campaigns WHERE system_id = ANY($1::text[])",
-        [systems],
+      // Only the versions saved from this book: a later one, from another book, stays.
+      const used = await tx.query<{ name: string }>(
+        `SELECT c.name FROM campaigns c
+         JOIN seeds s ON s.system_id = c.system_id AND s.version = c.definition_version
+         WHERE s.job_id::text = $1 ORDER BY c.name`,
+        [id],
       );
-      const campaigns = Number(used.rows[0]?.n);
-      if (campaigns > 0) throw new BookInUseError(campaigns);
+      if (used.rows.length > 0) throw new BookInUseError(used.rows.map((row) => row.name));
     }
     const { rows } = await tx.query<RemovedImport & { system_id: string | null }>(
       `DELETE FROM import_jobs WHERE id::text = $1

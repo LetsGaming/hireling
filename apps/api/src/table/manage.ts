@@ -117,6 +117,30 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
         return reply.code(409).send({ error: "Import the rulebook again first: this one does not say which part it is." });
       }
       await db.query("UPDATE campaigns SET setting_closed = $2 WHERE id = $1", [request.params.id, !open]);
+      await sessions.reload(request.params.id);
+      return reply.code(204).send();
+    },
+  );
+
+  app.put<{ Params: { id: string }; Body: { name: string } }>(
+    "/api/admin/campaigns/:id/name",
+    {
+      preHandler: guard,
+      schema: {
+        ...byId,
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["name"],
+          properties: { name: { type: "string", minLength: 1, maxLength: 60 } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const name = request.body.name.trim();
+      if (!name) return reply.code(400).send({ error: "Give the campaign a name." });
+      const done = await db.query("UPDATE campaigns SET name = $2 WHERE id = $1 RETURNING 1", [request.params.id, name]);
+      if (!done.rows.length) return reply.code(404).send({ error: "Not found." });
       return reply.code(204).send();
     },
   );
@@ -132,7 +156,7 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
     },
     async (request, reply) => {
       const reset = await db.query(
-        `UPDATE seats SET pin_hash = NULL, failed_count = 0, locked_until = NULL
+        `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL, holder_failed_count = 0, holder_locked_until = NULL
          WHERE campaign_id = $1 AND character_id = $2 RETURNING 1`,
         [request.params.id, request.body.character],
       );
@@ -159,6 +183,11 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
       if (!rows[0]) return reply.code(404).send({ error: "Not found." });
       const view = await sessions.view(rows[0].id, { seat: "", kind: "gm" });
       const portrait = view.characters.find((c) => c.id === character)?.portrait?.split("/").at(-1);
+      const seat = await db.query<{ id: string }>("SELECT id FROM seats WHERE campaign_id = $1 AND character_id = $2", [
+        id,
+        character,
+      ]);
+      if (seat.rows[0]) await sessions.eraseOwnNotes(rows[0].id, seat.rows[0].id);
       // The seat first, so that no phone is left pointing at a character that is gone.
       await db.query("DELETE FROM seats WHERE campaign_id = $1 AND character_id = $2", [id, character]);
       if (!(await sessions.erase(rows[0].id, character))) return reply.code(404).send({ error: "Not found." });

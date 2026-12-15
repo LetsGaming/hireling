@@ -119,7 +119,13 @@ test("lists doubtful entries first and folds GM-only content until asked", async
   const base = await imported();
   const entries = (await call("GET", `${base}/entries`)).json() as { id: string; audience: string; body: unknown }[];
   expect(entries[0]?.id).toBe("frightened");
-  expect(entries.find((e) => e.id === "marsh-wight")).toMatchObject({ audience: "gm", body: null });
+  const hidden = entries.find((e) => e.audience === "gm") as unknown as { id: string; list: string; body: unknown };
+  expect(hidden).toMatchObject({ body: null, id: expect.stringMatching(/^~/) });
+  expect(JSON.stringify(entries)).not.toMatch(/marsh-wight/);
+  // The stand-in works where the id would: to open the entry and to decide about it.
+  const opened = (await call("GET", `${base}/entries/${hidden.list}/${hidden.id}?revealGm=true`)).json();
+  expect(opened).toMatchObject({ id: hidden.id, body: expect.any(Object) });
+  expect((await call("POST", `${base}/entries/${hidden.list}/${hidden.id}/status`, { status: "skipped" })).statusCode).toBe(204);
   const revealed = (await call("GET", `${base}/entries?list=entities&revealGm=true`)).json();
   expect(revealed[0].body.label).toBe("Marsh Wight");
 });
@@ -159,6 +165,24 @@ test("places a badly shaped entry and its field", async () => {
   await call("PUT", `${base}/entries/attributes/nerve`, { label: "Nerve", short: 3 });
   await call("POST", `${base}/accept-high`);
   expect((await refusal(base)).problems).toContainEqual({ code: "shape", list: "attributes", id: "nerve", field: "short" });
+});
+
+test("review decisions survive a second import of the same system", async () => {
+  const first = await imported();
+  await call("POST", `${first}/accept-high`);
+  await call("POST", `${first}/entries/ruleEntries/frightened/status`, { status: "skipped" });
+  const changed = structuredClone(draft);
+  const [skill] = (changed.definition as unknown as { skills: { id: string; label: string }[] }).skills;
+  if (skill) skill.label = `${skill.label} (reread)`;
+  importer.draft = async () => changed;
+
+  const second = await imported();
+  const entries = (await call("GET", `${second}/entries`)).json() as { id: string; status: string }[];
+  const status = (id: string) => entries.find((entry) => entry.id === id)?.status;
+  expect(status("frightened")).toBe("skipped");
+  expect(status("saving-throw-rule")).toBe("accepted");
+  // What the reader made different this time has not been approved by anyone.
+  expect(status(skill?.id ?? "")).toBe("pending");
 });
 
 test("a manual edit survives a second import of the same system", async () => {
@@ -218,7 +242,9 @@ test("a hidden entry carries no page, reason or body and no kind filter finds it
   const base = await imported();
   await call("PUT", `${base}/entries/ruleEntries/frightened`, { ...fragment.ruleEntries[0], audience: "gm" });
   const all = (await call("GET", `${base}/entries`)).json() as Record<string, unknown>[];
-  expect(all.find((e) => e["id"] === "frightened")).toMatchObject({ reason: null, page: null, body: null });
+  const hidden = all.find((e) => e["list"] === "ruleEntries" && e["audience"] === "gm");
+  expect(hidden).toMatchObject({ reason: null, page: null, body: null });
+  expect(hidden?.["id"]).not.toBe("frightened");
   const listed = async (query: string) =>
     ((await call("GET", `${base}/entries?${query}`)).json() as { id: string }[]).map((e) => e.id);
   expect(await listed("list=ruleEntries")).toEqual(["saving-throw-rule"]);
@@ -381,4 +407,27 @@ test("only the admin reaches the profiles", async () => {
   ] as const) {
     expect((await app.inject({ method, url })).statusCode).toBe(401);
   }
+});
+
+test("removes the files of an import even while the importer is down", async () => {
+  const base = await imported();
+  expect(await readdir(dataDir)).not.toEqual([]);
+  importer.remove = async () => {
+    throw new TypeError("fetch failed");
+  };
+  expect((await call("DELETE", base)).statusCode).toBe(204);
+  expect(await readdir(dataDir)).toEqual([]);
+});
+
+test("refuses a profile that would file a book under a system read from elsewhere", async () => {
+  await createSystemStore(db).save(fragment);
+  importer.checkProfile = async () => ({ id: fragment.system.id, name: "Home rules" });
+  const body = '--p\r\nContent-Disposition: form-data; name="file"; filename="p.yaml"\r\n\r\nid: x\r\n--p--\r\n';
+  const answer = await app.inject({
+    method: "POST",
+    url: "/api/admin/import/profiles",
+    headers: { cookie, "content-type": "multipart/form-data; boundary=p" },
+    payload: body,
+  });
+  expect(answer.statusCode).toBe(409);
 });

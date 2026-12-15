@@ -8,6 +8,7 @@ import AppScreen from "../../components/AppScreen.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
 import CharacterCard from "../CharacterCard.vue";
 import NameField from "../NameField.vue";
+import { focusOn } from "../../admin/focus";
 import PinField from "../PinField.vue";
 import { type Claim, reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
@@ -53,6 +54,7 @@ const subject = computed(() => String(route.query["c"] ?? ""));
 const character = computed(() => lobby.value?.characters.find((c) => c.id === subject.value));
 
 async function load() {
+  problem.value = "";
   try {
     [lobby.value, definition.value] = await Promise.all([tableApi.lobby(), tableApi.definition()]);
   } catch (error) {
@@ -61,11 +63,18 @@ async function load() {
   }
 }
 onMounted(load);
+/** An address naming a step or a character that does not exist leads back to the list. */
+watch([lobby, step, subject], () => {
+  if (!lobby.value || step.value === "list" || step.value === "new") return;
+  const known = subject.value === GM || lobby.value.characters.some((c) => c.id === subject.value);
+  if (!known || (step.value !== "pin" && step.value !== "takeover")) void router.replace("/claim");
+});
 watch(step, () => {
   problem.value = "";
   wrong.value = null;
   pin.value = "";
 });
+watch([picked, step], () => (switching.value = null));
 watch(picked, async () => {
   pin.value = "";
   wrong.value = null;
@@ -75,8 +84,8 @@ watch(picked, async () => {
 });
 
 const SHORT_PIN = "A PIN has 6 characters or more.";
-/** Nobody holds it and no PIN locks it, so whoever takes it may set one. */
-const unclaimed = (item: Lobby["characters"][number]) => !item.mine && !item.heldBy && !item.pin;
+/** Nobody holds it, nobody has played it and no PIN locks it, so whoever takes it may set one. */
+const unclaimed = (item: Lobby["characters"][number]) => !item.mine && !item.heldBy && !item.pin && !item.played;
 
 const stateOf = (item: Lobby["characters"][number]) => {
   if (item.mine) return "On this phone";
@@ -94,8 +103,43 @@ const chosen = computed(() => {
   return found.heldBy ? `Take over ${found.name}` : `Play ${found.name}`;
 });
 
-async function claim(what: Omit<Claim, "playerName">) {
+/** A claim that gives up the character this phone holds, waiting to be confirmed. */
+const switching = ref<{ claim: Omit<Claim, "playerName">; warning: string } | null>(null);
+
+function unsent(): number {
+  try {
+    const kept = JSON.parse(localStorage.getItem("hireling.unsent") ?? "null") as { queue?: []; failed?: [] } | null;
+    return (kept?.queue?.length ?? 0) + (kept?.failed?.length ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+/** What would be lost or opened by leaving the character held now; nothing when there is none. */
+function cost(what: Omit<Claim, "playerName">): string {
+  const held = lobby.value?.mine ? lobby.value.characters.find((c) => c.mine) : undefined;
+  // A phone with a seat and no character of its own holds the GM seat.
+  const gmSeat = Boolean(lobby.value?.mine) && !held;
+  if ((!held && !gmSeat) || (held && what.character === held.id) || (gmSeat && what.gm)) return "";
+  const lost = unsent();
+  return [
+    held ? `This phone holds ${held.name} and gives that character up.` : "This phone holds the GM seat and gives it up.",
+    lost ? `${lost} unsent ${lost === 1 ? "change is" : "changes are"} lost.` : "",
+    what.gm && !lobby.value?.hasGm ? "As GM it shows the enemies, the GM's rules and the adventure." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+async function claim(what: Omit<Claim, "playerName">, agreed = false) {
   if (!player.value.trim()) return refuse("player", "Enter your name.");
+  const warning = agreed ? "" : cost(what);
+  if (warning) {
+    switching.value = { claim: what, warning };
+    await focusOn("[data-switch]");
+    return;
+  }
+  switching.value = null;
   busy.value = true;
   problem.value = "";
   try {
@@ -111,9 +155,13 @@ async function claim(what: Omit<Claim, "playerName">) {
     } else if (reasonOf(error) === "not-allowed" && what.code) {
       void refuse("code", "That code does not work. It works once and for a short time: ask the GM for a new one.");
     } else if (reasonOf(error) === "invalid" && what.pin && what.character) {
-      // The list cannot tell a character nobody has played from one that was left without a PIN.
       void refuse("pin", "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.");
-    } else problem.value = words(error);
+    } else {
+      // The card may have changed since the list was read: somebody took it, or gave it a PIN.
+      await load();
+      if ((reasonOf(error) === "wrong-pin" || reasonOf(error) === "locked") && what.pin) void refuse("pin", words(error));
+      else problem.value = words(error);
+    }
   } finally {
     busy.value = false;
   }
@@ -121,7 +169,7 @@ async function claim(what: Omit<Claim, "playerName">) {
 
 async function choose() {
   if (picked.value === NEW) return router.push({ query: { step: NEW } });
-  if (picked.value === GM) return claim({ gm: true });
+  if (picked.value === GM) return claimGm();
   if (picked.value === CODE) {
     const typed = code.value.trim();
     return typed ? claim({ gm: true, code: typed }) : refuse("code", "Enter the code.");
@@ -132,6 +180,11 @@ async function choose() {
   if (found.heldBy) return router.push({ query: { step: "takeover", c: found.id } });
   if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
   return claim({ character: found.id, ...(pin.value ? { pin: pin.value } : {}) });
+}
+
+function claimGm(takeOver = false) {
+  if (lobby.value?.gmPin && !pin.value) return refuse("pin", "Enter the PIN.");
+  return claim({ gm: true, ...(pin.value ? { pin: pin.value } : {}), ...(takeOver ? { takeOver } : {}) });
 }
 
 function create() {
@@ -146,7 +199,7 @@ function create() {
 }
 
 const takeOver = () =>
-  claim(subject.value === GM ? { gm: true, takeOver: true } : { character: subject.value, takeOver: true });
+  subject.value === GM ? claimGm(true) : claim({ character: subject.value, takeOver: true });
 
 function withPin() {
   if (!pin.value) return refuse("pin", "Enter the PIN.");
@@ -178,6 +231,7 @@ const subtitle = computed(() => {
       <RouterLink
         class="iconlink"
         :to="step === 'list' ? '/' : '/claim'"
+        aria-current-value="false"
       >
         <AppIcon
           name="back"
@@ -205,7 +259,7 @@ const subtitle = computed(() => {
         v-if="!lobby && !problem"
         role="status"
       >
-        Reading the table.
+        Loading the table.
       </p>
 
       <template v-else-if="lobby && step === 'list'">
@@ -243,13 +297,15 @@ const subtitle = computed(() => {
                 v-model="pin"
                 class="claim-pin"
                 label="PIN, if you want one"
-                hint="6 characters or more. It keeps others from reading the private parts."
+                hint="6 characters or more."
+                why="Without a PIN, whoever takes this character later reads your private notes."
                 autocomplete="new-password"
                 :problem="problemOf('pin')"
               />
               <RouterLink
                 v-if="item.pin && !item.mine"
                 class="link"
+                aria-current-value="false"
                 :to="{ query: { step: 'pin', c: item.id } }"
               >
                 This is mine, enter PIN<span class="sr">{{ ` for ${item.name}` }}</span>
@@ -285,6 +341,14 @@ const subtitle = computed(() => {
                   class="tone-gm"
                 />Run the game as GM
               </label>
+              <PinField
+                v-if="picked === GM && lobby.gmPin"
+                v-model="pin"
+                class="claim-pin"
+                label="PIN"
+                autocomplete="current-password"
+                :problem="problemOf('pin')"
+              />
             </li>
             <li v-if="lobby.hasGm">
               <label
@@ -334,6 +398,7 @@ const subtitle = computed(() => {
 
       <form
         v-else-if="lobby && step === 'new'"
+        id="new-form"
         class="form"
         novalidate
         @submit.prevent="create"
@@ -371,17 +436,11 @@ const subtitle = computed(() => {
         <PinField
           v-model="pin"
           label="PIN, if you want one"
-          hint="6 characters or more. It keeps others from taking the character."
+          hint="6 characters or more."
+          why="Without a PIN, whoever takes this character later reads your private notes."
           autocomplete="new-password"
           :problem="problemOf('pin')"
         />
-        <button
-          type="submit"
-          class="btn primary"
-          :disabled="busy"
-        >
-          Create character
-        </button>
       </form>
 
       <form
@@ -417,22 +476,53 @@ const subtitle = computed(() => {
           autocomplete="nickname"
           :problem="problemOf('player')"
         />
+        <PinField
+          v-if="subject === GM && lobby.gmPin"
+          v-model="pin"
+          label="PIN"
+          autocomplete="current-password"
+          :problem="problemOf('pin')"
+        />
         <p>The phone that holds it now is signed out of it.</p>
       </template>
     </div>
 
+    <ProblemNote
+      v-if="switching"
+      data-switch
+      tabindex="-1"
+    >
+      <p>{{ switching.warning }}</p>
+      <button
+        type="button"
+        class="btn destructive"
+        :disabled="busy"
+        @click="claim(switching.claim, true)"
+      >
+        {{ "gm" in switching.claim ? "Take the GM seat here" : "Take this character here" }}
+      </button>
+      <button
+        type="button"
+        class="btn line"
+        @click="switching = null"
+      >
+        {{ "gm" in switching.claim ? "Keep my seat" : "Keep my character" }}
+      </button>
+    </ProblemNote>
+
     <template #dock>
-      <ScreenDock v-if="lobby && step !== 'new'">
+      <ScreenDock v-if="lobby">
         <button
-          v-if="step === 'list' && !picked"
-          type="button"
+          v-if="step === 'new'"
+          type="submit"
+          form="new-form"
           class="btn primary"
-          @click="router.push({ query: { step: NEW } })"
+          :disabled="busy"
         >
-          <AppIcon name="plus" />New blank character
+          Create character
         </button>
         <button
-          v-else-if="step === 'list'"
+          v-else-if="step === 'list' && picked"
           type="button"
           class="btn primary"
           :disabled="busy"
@@ -483,6 +573,10 @@ const subtitle = computed(() => {
 }
 .cards li > .link {
   width: 100%;
+}
+/* The link and Show more belong to the card above them, not to the next one. */
+.cards li:has(> .link) {
+  padding-bottom: var(--space-3);
 }
 .claim-pin,
 .claim-code {

@@ -99,7 +99,7 @@ describe("the admin checklist", () => {
     routes["GET /api/admin/campaigns"] = { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] };
     const again = await open("/admin");
     expect(again.app.get('.campaigns a[href="/admin/campaigns/c1"]').text()).toContain("2 players, no GM");
-    expect(next(again.app).get("h2").text()).toBe("Play");
+    expect(again.app.find(".todo .is-next").exists()).toBe(false);
   });
 
   test("has a way to the start page from every admin screen", async () => {
@@ -136,10 +136,11 @@ describe("managing a campaign", () => {
     await click(app, "Reset PIN of Ana (Wren)");
     expect(app.text()).toContain("Reset the PIN of Ana (Wren)?");
     expect(calls.some((c) => c.key.includes("pin-reset"))).toBe(false);
-    await click(app, "Yes, reset it");
+    await click(app, "Reset PIN");
     expect(JSON.parse(String(calls.find((c) => c.key.includes("pin-reset"))?.body))).toEqual({ character: "wren" });
     expect(app.text()).toContain("Ana has no PIN now.");
-    await click(app, "Take the new version");
+    await click(app, "Update to the new version");
+    await click(app, "Yes, update");
     expect(calls.some((c) => c.key === "POST /api/admin/campaigns/c1/update")).toBe(true);
   });
 
@@ -167,10 +168,10 @@ describe("the start page", () => {
   test("offers to continue to a phone that joined and took no seat", async () => {
     routes["GET /api/systems"] = { body: [{ id: "emberdeep", name: "Emberdeep" }] };
     routes["GET /api/table"] = {
-      body: { campaign: { name: "The causeway", roomCode: "ABC234" }, owner: false, hasGm: false, mine: null, characters: [] },
+      body: { campaign: { name: "The causeway", roomCode: "ABC234" }, owner: false, hasGm: false, gmPin: false, mine: null, characters: [] },
     };
     const { app } = await open("/");
-    expect(app.get('a[href="/claim"]').text()).toContain("Continue: choose your seat");
+    expect(app.get('a[href="/claim"]').text()).toContain("Continue: choose your character");
     expect(app.find('a[href="/campaigns/new"]').exists()).toBe(true);
   });
 });

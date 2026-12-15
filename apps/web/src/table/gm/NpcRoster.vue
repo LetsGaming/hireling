@@ -5,11 +5,12 @@ import AppIcon from "../../components/AppIcon.vue";
 import { MAX_BOXES } from "../../components/boxes";
 import AmountPicker from "../AmountPicker.vue";
 import NpcEditor from "./NpcEditor.vue";
+import { jumpTo } from "../focus";
 import { deltaFor } from "../pools";
 import { useSession } from "../session";
 import { conditionName } from "../sheet";
 
-const emit = defineEmits<{ condition: [targets: Target[]] }>();
+const emit = defineEmits<{ condition: [targets: Target[]]; ticked: [count: number] }>();
 const store = useSession();
 
 const npcs = computed(() => store.view?.npcs ?? []);
@@ -20,15 +21,19 @@ const hit = ref(1);
 const picker = useTemplateRef<InstanceType<typeof AmountPicker>>("picker");
 
 const chosen = computed(() => npcs.value.filter((npc) => selected.value.includes(npc.id)));
+watch(() => chosen.value.length, (count) => emit("ticked", count), { immediate: true });
 
 /** Damage is counted on the harm pool an entity has in this system. */
 const harm = computed(() => store.definition?.pools.find((p) => p.scope === "entity" && p.role === "harm"));
-const poolOf = (npc: NpcView) => Object.entries(npc.pools ?? {})[0];
+const harmOf = (npc: NpcView) => (harm.value ? npc.pools?.[harm.value.id] : undefined);
 const poolLabel = (id: string) => store.definition?.pools.find((p) => p.id === id)?.label ?? id;
+
+/** An enemy without a pool has only the total of what was logged against it. */
+const damageOn = (label: string) => store.view?.tally.find((entry) => entry.against === label)?.total ?? 0;
 
 function damage() {
   const pool = harm.value;
-  if (!pool || !chosen.value.length) return;
+  if (!pool || !chosen.value.length || !hit.value || !store.online) return;
   const count = chosen.value.length;
   const on = count === 1 ? (chosen.value[0]?.label ?? "") : String(count);
   store.sendAll(
@@ -36,7 +41,7 @@ function damage() {
       type: "damage.log",
       against: npc.label,
       npc: npc.id,
-      pool: poolOf(npc)?.[0] ?? pool.id,
+      pool: pool.id,
       amount: hit.value,
     })),
     { done: `${hit.value} damage on ${on}`, short: `${hit.value} damage on ${on}` },
@@ -44,9 +49,9 @@ function damage() {
 }
 
 function heal() {
+  const id = harm.value?.id;
   const commands = chosen.value.flatMap((npc): Command[] => {
-    const [id, value] = poolOf(npc) ?? [];
-    const delta = -Math.min(hit.value, value?.value ?? 0);
+    const delta = -Math.min(hit.value, harmOf(npc)?.value ?? 0);
     return id && delta ? [{ type: "pool.change", target: { kind: "npc", id: npc.id }, pool: id, delta }] : [];
   });
   if (commands.length) {
@@ -54,19 +59,19 @@ function heal() {
   }
 }
 
-function change(npc: NpcView, delta: number) {
-  const [id, value] = poolOf(npc) ?? [];
-  if (!id || !value || !delta) return;
+function change(npc: NpcView, id: string, delta: number) {
+  const value = npc.pools?.[id];
+  if (!value || !delta) return;
   store.send(
     { type: "pool.change", target: { kind: "npc", id: npc.id }, pool: id, delta },
     { done: `${npc.label} now ${value.value + delta} of ${value.max}`, short: npc.label },
   );
 }
 
-function correct(npc: NpcView, event: MouseEvent) {
+function correct(npc: NpcView, id: string, event: MouseEvent) {
   const box = (event.target as Element).closest<HTMLElement>("[data-box]");
-  const value = poolOf(npc)?.[1].value ?? 0;
-  change(npc, deltaFor(value, box ? Number(box.dataset["box"]) : undefined));
+  const value = npc.pools?.[id]?.value ?? 0;
+  change(npc, id, deltaFor(value, box ? Number(box.dataset["box"]) : undefined));
 }
 
 function down(npc: NpcView, value: boolean) {
@@ -99,7 +104,8 @@ function keys(event: KeyboardEvent) {
 }
 
 function undoKey(event: KeyboardEvent) {
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName);
+  const target = event.target as HTMLInputElement;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "checkbox";
   if (typing || event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
   event.preventDefault();
   store.undo();
@@ -204,7 +210,7 @@ onUnmounted(() => {
               class="track"
               tabindex="-1"
               :disabled="!store.online"
-              @click="correct(npc, $event)"
+              @click="correct(npc, id, $event)"
             >
               <span
                 class="boxes"
@@ -220,30 +226,41 @@ onUnmounted(() => {
               </span>
               <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
             </button>
-            <span class="count">{{ pool.value }}/{{ pool.max }}<span class="sr">{{ ` ${poolLabel(id)}` }}</span></span>
+            <span class="count">{{ pool.value }}/{{ pool.max }}</span>
+            <span
+              v-if="Object.keys(npc.pools ?? {}).length > 1"
+              class="npc-pool-name"
+            >{{ poolLabel(id) }}</span>
           </span>
-          <button
-            type="button"
-            class="step-btn square"
-            :disabled="!store.online || pool.value <= 0"
-            @click="change(npc, -1)"
-          >
-            <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
-          </button>
-          <button
-            type="button"
-            class="step-btn square"
-            :disabled="!store.online || pool.value >= pool.max"
-            @click="change(npc, 1)"
-          >
-            <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
-          </button>
+          <span class="npc-steps"><button
+                                    type="button"
+                                    class="step-btn square"
+                                    :disabled="!store.online || pool.value <= 0"
+                                    @click="change(npc, id, -1)"
+                                  >
+                                    <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
+                                  </button>
+            <button
+              type="button"
+              class="step-btn square"
+              :disabled="!store.online || pool.value >= pool.max"
+              @click="change(npc, id, 1)"
+            >
+              <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
+            </button></span>
         </div>
+        <p
+          v-if="!Object.keys(npc.pools ?? {}).length && damageOn(npc.label)"
+          class="sub npc-damage"
+        >
+          Damage: {{ damageOn(npc.label) }}
+        </p>
         <div class="chips">
           <button
             type="button"
             class="chip"
             :aria-pressed="npc.listed"
+            :aria-label="`${npc.listed ? 'Players see it' : 'GM only'}: ${npc.label}`"
             :disabled="!store.online"
             @click="list(npc)"
           >
@@ -251,7 +268,7 @@ onUnmounted(() => {
               :name="npc.listed ? 'people' : 'gm'"
               :size="16"
               :class="{ 'tone-gm': !npc.listed }"
-            />{{ npc.listed ? "Players see it" : "Hidden" }}<span class="sr">{{ `: ${npc.label}` }}</span>
+            />{{ npc.listed ? "Players see it" : "GM only" }}
           </button>
           <button
             v-for="held in npc.conditions"
@@ -303,6 +320,13 @@ onUnmounted(() => {
       </li>
     </ul>
 
+    <a
+      v-if="npcs.length > 8"
+      class="link"
+      href="#enemies"
+      @click.prevent="jumpTo('enemies')"
+    >Back to the top of the enemies</a>
+
     <div
       v-if="chosen.length"
       ref="bar"
@@ -312,13 +336,14 @@ onUnmounted(() => {
       <AmountPicker
         ref="picker"
         v-model="hit"
+        keys
         label="Damage to each"
       />
       <button
         type="button"
         class="btn primary"
         aria-keyshortcuts="Enter"
-        :disabled="!store.online || !harm"
+        :disabled="!store.online || !harm || !hit"
         @click="damage"
       >
         Log {{ hit }} damage on {{ chosen.length }}
@@ -326,7 +351,7 @@ onUnmounted(() => {
       <button
         type="button"
         class="btn line"
-        :disabled="!store.online"
+        :disabled="!store.online || !hit"
         @click="heal"
       >
         Heal {{ hit }} on {{ chosen.length }}
@@ -377,12 +402,32 @@ onUnmounted(() => {
   min-width: 3rem;
   padding: 0 var(--space-3);
 }
+.npc .chip.edit[aria-expanded="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+/* Shared columns: name, edit, pool, conditions. The name takes what the boxes leave. */
+@media (min-width: 40.01em) {
+  .npcs > ul {
+    display: grid;
+    grid-template-columns: minmax(10rem, 1fr) auto auto auto;
+    column-gap: var(--space-2);
+  }
+  .npc {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .npc > .npc-edit {
+    grid-column: 1 / -1;
+  }
+  .npc-pool {
+    justify-self: end;
+  }
+}
 .npc.down .npc-name {
   color: var(--soot);
-  text-decoration: line-through;
-}
-.npc.down .boxes {
-  opacity: 0.55;
 }
 .npc-pool {
   display: flex;
@@ -393,6 +438,16 @@ onUnmounted(() => {
   gap: var(--space-2);
   max-width: 100%;
   margin-left: auto;
+}
+.npc-steps {
+  display: flex;
+  gap: var(--space-2);
+}
+.npc-pool-name {
+  color: var(--role-harm, inherit);
+}
+.npc-damage {
+  flex: 1 1 100%;
 }
 .npc-boxes {
   display: flex;

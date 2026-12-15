@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { Lobby } from "@hireling/shared";
 import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import AppScreen from "../../components/AppScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
 import SourceLink from "../../components/SourceLink.vue";
 import { tableApi } from "../api";
 
+const route = useRoute();
+const lost = computed(() => route.query["missing"] === "1");
 const lobby = ref<Lobby | null>(null);
 /** No network, but this phone holds a copy of a sheet. */
 const cached = ref(false);
@@ -27,7 +30,7 @@ const resume = computed(() => {
   if (cached.value) return { to: "/play", label: "Open your sheet", hint: "The copy kept on this phone" };
   if (!table) return null;
   const campaign = table.campaign.name;
-  if (!table.mine) return { to: "/claim", label: "Continue: choose your seat", hint: campaign };
+  if (!table.mine) return { to: "/claim", label: "Continue: choose your character", hint: campaign };
   const character = table.characters.find((item) => item.mine);
   return character
     ? { to: "/play", label: "Continue", hint: `${character.name} in ${campaign}` }
@@ -38,9 +41,16 @@ const resume = computed(() => {
 <template>
   <AppScreen
     title="Hireling"
-    :subtitle="empty ? 'Nothing is set up yet' : 'Your table companion'"
+    :subtitle="empty ? 'Nothing is set up yet' : undefined"
   >
     <div class="start">
+      <p
+        v-if="lost"
+        role="status"
+        class="sub"
+      >
+        There is no page at that address. Start here.
+      </p>
       <template v-if="empty">
         <p>No rulebook and no campaign yet. The person who runs this server does the setup once.</p>
         <ChoiceLink
@@ -56,7 +66,7 @@ const resume = computed(() => {
         />
       </template>
       <template v-else>
-        <p>Hireling keeps track, reminds and looks things up at your table. The dice stay in your hands.</p>
+        <p>Hireling tracks your character, reminds you of your abilities and looks up rules. It never rolls dice.</p>
         <ChoiceLink
           v-if="resume"
           v-bind="resume"

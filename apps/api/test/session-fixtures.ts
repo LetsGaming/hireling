@@ -12,7 +12,7 @@ export const gm: Viewer = { seat: "seat-gm", kind: "gm" };
 export const wren: Viewer = { seat: "seat-wren", kind: "player" };
 export const osk: Viewer = { seat: "seat-osk", kind: "player" };
 
-export const table: Table = { hasGm: true, partyPools: new Set(["resolve-dice"]), definition };
+export const table: Table = { hasGm: true, gmSecrets: true, partyPools: new Set(["resolve-dice"]), definition };
 
 const character = (name: string, secret: string): CharacterData => ({
   name,
@@ -46,4 +46,5 @@ export function run(state: SessionState, viewer: Viewer, command: Command, hasGm
 }
 
 export const view = (state: SessionState, viewer: Viewer, over: Partial<Table> = {}) =>
-  project(state, viewer, { ...table, ...over });
+  // A table without a GM has nothing only a GM may read, unless a test says the seat is merely empty.
+  project(state, viewer, { ...table, gmSecrets: over.hasGm ?? true, ...over });

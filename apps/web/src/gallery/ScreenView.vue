@@ -35,6 +35,7 @@ function act(action: string) {
     :title="sheet.title"
     :subtitle="sheet.subtitle"
     :announcement="announcement"
+    anchor-bottom
   >
     <template #status>
       <span class="tag tone-ok"><AppIcon
@@ -59,7 +60,7 @@ function act(action: string) {
           type="button"
           class="btn primary"
         >
-          Declare test
+          Declare a test
         </button>
       </ScreenDock>
     </template>

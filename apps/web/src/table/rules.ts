@@ -54,7 +54,7 @@ export const bookLink = (page: number): string => `/api/table/book?page=${page}`
 
 export const paragraphs = (text: string): string[] =>
   text
-    .split(/\n\s*\n/)
+    .split(/\n\s*\n|\n(?=\d{1,2}[.:]\t)/)
     .map((part) => part.trim())
     .filter(Boolean);
 
@@ -99,7 +99,8 @@ export function connections(view: RuleView): { id: string; title: string; hint: 
 
 /** The entry that explains a thing of the definition, found by its id or its name. */
 export function entryOf(list: PublicDefinition["abilities"] | undefined, key: string | undefined): string | undefined {
-  return list?.find((item) => item.id === key || item.label === key)?.ruleEntry;
+  const lower = key?.toLowerCase();
+  return list?.find((item) => item.id === key || item.label.toLowerCase() === lower)?.ruleEntry;
 }
 
 const RECENT = 5;
@@ -107,7 +108,7 @@ const RECENT = 5;
 interface LookedUp {
   /** The seat and play session the list belongs to. */
   key: string;
-  items: { id: string; title: string }[];
+  items: { id: string; title: string; entry?: RuleView }[];
 }
 
 export function lookedUp(key: string): LookedUp["items"] {
@@ -119,11 +120,20 @@ export function lookedUp(key: string): LookedUp["items"] {
   }
 }
 
-const keep = (key: string, items: LookedUp["items"]) =>
-  localStorage.setItem(LOOKED_UP, JSON.stringify({ key, items }));
+function keep(key: string, items: LookedUp["items"]): void {
+  try {
+    localStorage.setItem(LOOKED_UP, JSON.stringify({ key, items }));
+  } catch {
+    // A full store only costs the offline copy.
+  }
+}
 
-export function noteLookedUp(key: string, id: string, title: string): void {
-  keep(key, [{ id, title }, ...lookedUp(key).filter((item) => item.id !== id)].slice(0, RECENT));
+/** The entry as it was read, kept so that it can be read again without a connection. */
+export const cachedRule = (key: string, id: string): RuleView | undefined =>
+  lookedUp(key).find((item) => item.id === id)?.entry;
+
+export function noteLookedUp(key: string, id: string, title: string, entry?: RuleView): void {
+  keep(key, [{ id, title, ...(entry ? { entry } : {}) }, ...lookedUp(key).filter((item) => item.id !== id)].slice(0, RECENT));
 }
 
 export function forgetLookedUp(key: string, id: string): void {

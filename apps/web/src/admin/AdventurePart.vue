@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAskWhileSending } from "./sending";
 import { onMounted, onUnmounted, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
@@ -26,12 +27,13 @@ const percent = ref(0);
 async function load() {
   problem.value = "";
   try {
-    profiles.value = await adminApi.adventureProfiles();
-    profile.value = profiles.value[0]?.id ?? "";
+    // What is stored is shown and can be deleted even while the importer, which has the profiles, is down.
     counts.value = await adminApi.adventure(campaign).catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     });
+    profiles.value = await adminApi.adventureProfiles();
+    profile.value = profiles.value[0]?.id ?? "";
   } catch (error) {
     problem.value = explain(error);
   }
@@ -75,7 +77,7 @@ async function submit() {
   } finally {
     if (sending.value === controller) sending.value = null;
   }
-  await focusOn(problem.value ? ".adventure .problem" : ".adventure-notice");
+  await focusOn(problem.value ? ".adventure .problem" : notice.value ? ".adventure-notice" : ".adventure input[name=adventure]");
 }
 
 async function remove() {
@@ -99,6 +101,7 @@ function cancel() {
   sending.value = null;
 }
 
+useAskWhileSending(() => sending.value !== null);
 onMounted(load);
 onUnmounted(cancel);
 </script>
@@ -107,7 +110,7 @@ onUnmounted(cancel);
   <section class="part adventure">
     <h2>Adventure</h2>
     <p>
-      Only counts are shown here, never a name or a line of the text, so you can upload it even if you play in it.
+      Only counts are shown here, never a name or a line of the text.
     </p>
     <p class="adventure-warning">
       <AppIcon name="warn" />
@@ -134,7 +137,7 @@ onUnmounted(cancel);
       </button>
     </ProblemNote>
     <p v-if="counts === undefined && !problem">
-      Reading the adventure.
+      Loading.
     </p>
     <dl
       v-if="counts"
@@ -147,9 +150,18 @@ onUnmounted(cancel);
     </dl>
 
     <template v-if="counts !== undefined">
-      <p v-if="(counts === null || asking === 'replace') && !profiles.length">
-        The importer has no adventure profile. Add one to the importer, then reload this page.
-      </p>
+      <div v-if="(counts === null || asking === 'replace') && !profiles.length">
+        <p>The importer has no adventure profile. Add one to the importer, then reload this page.</p>
+        <button
+          v-if="counts"
+          type="button"
+          class="btn line"
+          data-keep-adventure
+          @click="ask(null)"
+        >
+          Keep the current one
+        </button>
+      </div>
       <form
         v-else-if="counts === null || asking === 'replace'"
         class="form adventure-form"
@@ -241,7 +253,7 @@ onUnmounted(cancel);
             :disabled="deleting"
             @click="remove"
           >
-            <AppIcon name="no" />Yes, delete it
+            <AppIcon name="no" />Delete adventure
           </button>
           <button
             type="button"

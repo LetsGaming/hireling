@@ -1,10 +1,12 @@
+import type { Sessions } from "../session/service.js";
 import multipart, { type MultipartFile } from "@fastify/multipart";
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
 import { type Importer, ImporterError } from "../imports/client.js";
-import { MAX_UPLOAD_BYTES, readingPdf } from "./upload.js";
+import { abandoned, MAX_UPLOAD_BYTES, readingPdf } from "./upload.js";
 
 export interface DocumentOptions {
+  sessions: Sessions;
   db: Db;
   importer: Importer;
   dataDir: string;
@@ -43,7 +45,7 @@ async function sent(request: FastifyRequest, reply: FastifyReply): Promise<Sent 
  * answer holds the name the admin gave it and a count, never anything read from the file.
  */
 export async function registerDocumentRoutes(app: FastifyInstance, options: DocumentOptions): Promise<void> {
-  const { db, importer, dataDir, guard } = options;
+  const { db, sessions, importer, dataDir, guard } = options;
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 4 } });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ImporterError) {
@@ -78,11 +80,13 @@ export async function registerDocumentRoutes(app: FastifyInstance, options: Docu
       const received = await readingPdf(form.upload, dataDir, (path) => importer.reference(path, form.profile));
       if (!received.ok) return reply.code(received.status).send({ error: received.error });
       const { kind, sections } = received.value;
+      if (abandoned(request)) return reply;
       const id = crypto.randomUUID();
       await db.query(
         "INSERT INTO reference_documents (id, campaign_id, kind, name, sections) VALUES ($1, $2, $3, $4, $5::jsonb)",
         [id, request.params.id, kind, form.name, JSON.stringify(sections)],
       );
+      await sessions.reload(request.params.id);
       return reply.code(201).send({ id, kind, name: form.name, sections: sections.length });
     },
   );
@@ -106,11 +110,13 @@ export async function registerDocumentRoutes(app: FastifyInstance, options: Docu
       const { kind, sections } = received.value;
       // Otherwise a setting book could turn into rules that every player reads.
       if (kind !== held.kind) return reply.code(409).send({ error: "This profile is for another kind of document." });
+      if (abandoned(request)) return reply;
       await db.query("UPDATE reference_documents SET name = $2, sections = $3::jsonb WHERE id = $1", [
         document,
         form.name,
         JSON.stringify(sections),
       ]);
+      await sessions.reload(id);
       return { id: document, kind, name: form.name, sections: sections.length };
     },
   );
@@ -123,6 +129,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, options: Docu
         request.params.document,
         request.params.id,
       ]);
+      if (gone.rows.length) await sessions.reload(request.params.id);
       return reply.code(gone.rows.length ? 204 : 404).send();
     },
   );

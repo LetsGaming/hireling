@@ -96,8 +96,8 @@ function rulebook(): Step {
   return {
     title,
     done: false,
-    text: "Upload the PDF you own. Only the books listed on the upload page are supported. It stays on this server.",
-    actions: [{ label: "Upload a rulebook", to: add }, without],
+    text: "Upload the PDF you own. Only the books listed on the upload page are supported.",
+    actions: [{ label: "Add a rulebook", to: add }, without],
   };
 }
 
@@ -135,13 +135,21 @@ const steps = computed<Step[]>(() => {
     },
     {
       title: "Play",
-      done: false,
+      done: players.value > 0,
       text: "Players join with the room code of the campaign.",
       actions: newest
         ? [{ label: `Room code and QR for ${newest.name}`, to: { name: "campaign", params: { id: newest.id } } }]
         : [],
     },
   ];
+});
+const FILTER_FROM = 10;
+const words = ref("");
+const shown = computed(() => {
+  const wanted = words.value.trim().toLowerCase();
+  return wanted
+    ? campaigns.value.filter((c) => c.name.toLowerCase().includes(wanted) || c.roomCode.toLowerCase().includes(wanted))
+    : campaigns.value;
 });
 const next = computed(() => steps.value.findIndex((step) => !step.done && !step.optional));
 const summary = (campaign: CampaignDetail) => {
@@ -154,7 +162,7 @@ const summary = (campaign: CampaignDetail) => {
 <template>
   <AdminScreen
     title="Admin"
-    subtitle="This server, not a campaign"
+    subtitle="Server settings"
     :back="null"
     sign-out
   >
@@ -172,9 +180,48 @@ const summary = (campaign: CampaignDetail) => {
       v-else-if="!loaded"
       role="status"
     >
-      Looking at where things stand.
+      Loading.
     </p>
     <template v-if="loaded">
+      <section
+        v-if="campaigns.length"
+        aria-labelledby="campaigns"
+        class="campaigns"
+      >
+        <h2 id="campaigns">
+          Your campaigns
+        </h2>
+        <label
+          v-if="campaigns.length > FILTER_FROM"
+          class="field"
+        >
+          Find a campaign by name or room code
+          <input
+            v-model="words"
+            type="search"
+            name="find-campaign"
+            autocomplete="off"
+          >
+        </label>
+        <p
+          v-if="!shown.length"
+          role="status"
+        >
+          No campaign matches.
+        </p>
+        <ul>
+          <li
+            v-for="campaign in shown"
+            :key="campaign.id"
+          >
+            <ChoiceLink
+              :to="{ name: 'campaign', params: { id: campaign.id } }"
+              :label="campaign.name"
+              :hint="summary(campaign)"
+            />
+          </li>
+        </ul>
+      </section>
       <ol class="todo">
         <li
           v-for="(step, index) in steps"
@@ -192,7 +239,10 @@ const summary = (campaign: CampaignDetail) => {
           <div class="todo-body">
             <h2>{{ step.title }}</h2>
             <p>
-              <b v-if="step.done">Done.</b>
+              <span
+                v-if="step.done"
+                class="sr"
+              >Done. </span>
               <b v-else-if="index === next">Do this next.</b>
               {{ step.text }}
             </p>
@@ -224,27 +274,6 @@ const summary = (campaign: CampaignDetail) => {
         </li>
       </ol>
       <p><b>A GM is optional.</b> One person alone can play with a sheet, the rules and a journal.</p>
-      <section
-        v-if="campaigns.length"
-        aria-labelledby="campaigns"
-        class="campaigns"
-      >
-        <h2 id="campaigns">
-          Campaigns
-        </h2>
-        <ul>
-          <li
-            v-for="campaign in campaigns"
-            :key="campaign.id"
-          >
-            <ChoiceLink
-              :to="{ name: 'campaign', params: { id: campaign.id } }"
-              :label="campaign.name"
-              :hint="summary(campaign)"
-            />
-          </li>
-        </ul>
-      </section>
     </template>
   </AdminScreen>
 </template>
@@ -289,6 +318,10 @@ const summary = (campaign: CampaignDetail) => {
 }
 .todo-body .link {
   padding: 0;
+}
+.campaigns {
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--rule-strong);
 }
 .campaigns,
 .campaigns ul {

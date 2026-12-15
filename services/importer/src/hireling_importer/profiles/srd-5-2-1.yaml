@@ -11,6 +11,7 @@ layout:
   right: 560
   furniture:
     - { font: GillSans, size: 11 }
+  field_fonts: [Optima-Bold]
 headings:
   - { font: GillSans-SemiBold, size: 26, level: 1 }
   - { font: GillSans-SemiBold, size: 18, level: 2 }
@@ -22,6 +23,7 @@ box_headings:
 bookmark_min_size: 11
 # The legal page with the attribution.
 player_pages: [[1, 1]]
+chapters_named: true
 chapters:
   - { number: 1, title: Playing the Game, pages: [5, 18], audience: player }
   - { number: 2, title: Character Creation, pages: [19, 27], audience: player }

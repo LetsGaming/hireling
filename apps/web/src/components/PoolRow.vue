@@ -14,6 +14,7 @@ const {
   mark = undefined,
   valueWord,
   scopeLabel = undefined,
+  who = undefined,
   thresholds = [],
   note = undefined,
   href = undefined,
@@ -30,12 +31,15 @@ const emit = defineEmits<{
 
 const atMin = computed(() => locked || value <= min);
 const atMax = computed(() => locked || (max !== undefined && value >= max));
+const of = computed(() => (who ? ` for ${who}` : ""));
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+/** A limit the pool cannot pass would only read as trouble that is not there. */
+const reachable = computed(() => thresholds.filter((t) => max === undefined || t.above < max));
 /** A limit still ahead is named as one; once crossed, the note under the row says so. */
 const word = computed(() =>
-  [valueWord, ...thresholds.filter((t) => value <= t.above).map((t) => `limit ${t.above}: ${lower(t.label)}`)].join(", "),
+  [valueWord, ...reachable.value.filter((t) => value <= t.above).map((t) => `limit ${t.above}: ${lower(t.label)}`)].join(", "),
 );
-const limits = computed(() => new Set(thresholds.map((threshold) => threshold.above)));
+const limits = computed(() => new Set(reachable.value.map((threshold) => threshold.above)));
 
 function pick(event: MouseEvent) {
   const box = (event.target as Element).closest<HTMLElement>("[data-box]");
@@ -89,17 +93,19 @@ function pick(event: MouseEvent) {
           type="button"
           class="step-btn"
           :disabled="atMin"
+          :aria-label="`Heal ${label} by one${of}`"
           @click="emit('step', -1)"
         >
-          <AppIcon name="minus" />Heal<span class="sr">{{ ` ${label} by one` }}</span>
+          <AppIcon name="minus" />Heal
         </button>
         <button
           type="button"
           class="step-btn"
           :disabled="atMax"
+          :aria-label="`Hurt: ${label} by one${of}`"
           @click="emit('step', 1)"
         >
-          <AppIcon name="plus" />Hurt<span class="sr">{{ `: ${label} by one` }}</span>
+          <AppIcon name="plus" />Hurt
         </button>
       </template>
       <template v-else>
@@ -109,7 +115,7 @@ function pick(event: MouseEvent) {
           :disabled="atMin"
           @click="emit('step', -1)"
         >
-          <AppIcon name="minus" /><span class="sr">{{ `${label}: one less` }}</span>
+          <AppIcon name="minus" /><span class="sr">{{ `${label}: one less${of}` }}</span>
         </button>
         <button
           type="button"
@@ -117,7 +123,7 @@ function pick(event: MouseEvent) {
           :disabled="atMax"
           @click="emit('step', 1)"
         >
-          <AppIcon name="plus" /><span class="sr">{{ `${label}: one more` }}</span>
+          <AppIcon name="plus" /><span class="sr">{{ `${label}: one more${of}` }}</span>
         </button>
       </template>
     </div>
@@ -126,6 +132,7 @@ function pick(event: MouseEvent) {
       v-if="max !== undefined && max <= MAX_BOXES"
       type="button"
       class="track"
+      aria-hidden="true"
       tabindex="-1"
       :disabled="locked"
       @click="pick"
@@ -197,7 +204,7 @@ function pick(event: MouseEvent) {
 a.pool-title {
   position: relative;
   z-index: 1;
-  min-height: 2.75rem;
+  min-height: 3rem;
   min-width: 2.75rem;
   padding-block: 10px;
   margin: -4px 0 -16px;
@@ -205,6 +212,8 @@ a.pool-title {
   text-decoration: none;
 }
 .pool-scope {
+  flex: none;
+  white-space: nowrap;
   font-weight: 400;
 }
 .pool-value {
@@ -331,7 +340,7 @@ a.pool-title {
   background: currentColor;
 }
 /* A short phone has to fit every pool above the dock: the boxes share a line with the steps. */
-@media (max-height: 44em) and (min-width: 20em) {
+@media (max-height: 60em) and (min-width: 20em) {
   .pool {
     padding-top: 0;
     display: grid;

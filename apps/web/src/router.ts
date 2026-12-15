@@ -1,3 +1,4 @@
+import { nextTick } from "vue";
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
@@ -44,7 +45,8 @@ import StartView from "./table/views/StartView.vue";
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const router = createRouter({
     history,
-    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+    // A change of the query alone, like picking an entry of a list, keeps the place on the page.
+    scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
     routes: [
       { path: "/", name: "home", component: StartView, meta: { title: "Start" } },
       { path: "/join", component: JoinView, meta: { title: "Join a table" } },
@@ -78,15 +80,15 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/admin", name: "admin", component: AdminHomeView, meta: { gate: "admin", title: "Admin" } },
       { path: "/admin/invite", name: "invite", component: InviteView, meta: { gate: "admin", title: "Invite code" } },
       { path: "/admin/campaigns/:id", name: "campaign", component: CampaignView, props: true, meta: { gate: "admin", title: "Manage a campaign" } },
-      { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup", title: "Set up this instance" } },
+      { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup", title: "Set up this server" } },
       { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in", title: "Admin sign-in" } },
       { path: "/admin/unreachable", name: "unreachable", component: UnreachableView, meta: { title: "Server not reachable" } },
       { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin", title: "Add a rulebook" } },
-      { path: "/admin/systems", name: "systems", component: SystemsView, meta: { gate: "admin", title: "Add without a book" } },
+      { path: "/admin/systems", name: "systems", component: SystemsView, meta: { gate: "admin", title: "Try without a book" } },
       { path: "/admin/characters", name: "characters", component: CharactersView, meta: { gate: "admin", title: "Import character sheets" } },
       { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin", title: "Reading the book" } },
       { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the book" } },
-      { path: "/:rest(.*)*", redirect: "/" },
+      { path: "/:rest(.*)*", redirect: { path: "/", query: { missing: "1" } } },
     ],
   });
 
@@ -110,7 +112,27 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
 
   router.afterEach((to) => {
     // The server-side render in the tests has no document.
-    if (typeof document !== "undefined") document.title = `${String(to.meta["title"])} | Hireling`;
+    if (typeof document === "undefined") return;
+    document.title = `${String(to.meta["title"])} | Hireling`;
+    // The heading names the rule, session or campaign shown, which the address-bound title cannot.
+    void nextTick(() => {
+      const heading = document.querySelector("h1")?.textContent?.replace(/\s+/g, " ").trim();
+      if (heading && router.currentRoute.value === to) document.title = `${heading} | Hireling`;
+    });
+  });
+
+  // A new screen starts at its heading, unless it put the focus somewhere itself. Not on the first load.
+
+  router.afterEach((to, from) => {
+
+    if (to.path === from.path || from.matched.length === 0) return;
+
+    void nextTick(() => {
+
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus();
+
+    });
+
   });
 
   return router;

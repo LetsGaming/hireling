@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import { useDraft } from "../build/drafts";
 import AudiencePicker from "../AudiencePicker.vue";
 import { jumpTo } from "../focus";
 import { dayOf, useJournal } from "../journal";
@@ -13,10 +14,21 @@ import { people } from "../sheet";
 
 const store = useSession();
 const others = computed(() => people(store.view));
+/** No PIN keeps the next holder of this seat away from what is written here. */
+const unguarded = computed(() =>
+  store.view?.me.kind === "gm"
+    ? store.lobby?.gmPin === false
+    : store.lobby?.characters.find((c) => c.mine)?.pin === false,
+);
 const route = useRoute();
+/** Kept while the screen is left, so that a half written note is still there on return. */
+const text = useDraft("journal note");
 /** A question carried over from a search that found nothing. */
-const text = ref(String(route.query["note"] ?? ""));
+if (typeof route.query["note"] === "string" && route.query["note"]) text.value = route.query["note"];
 const audience = ref<ShareAudience>("owner");
+/** The audience is asked for once a note is being written. */
+const writing = ref(false);
+const query = ref("");
 
 const { lines, problem, read, load } = useJournal();
 const number = computed(() => store.view?.session.number ?? 1);
@@ -29,6 +41,10 @@ const past = computed(() =>
     return { session, date: at ? dayOf(at) : "" };
   }),
 );
+const found = computed(() => {
+  const words = query.value.trim().toLowerCase();
+  return words ? lines.value.filter((line) => line.text.toLowerCase().includes(words)).reverse() : [];
+});
 const state = computed(() => ({ open: "", paused: ", paused", ended: ", ended" })[store.view?.session.status ?? "open"]);
 
 function add() {
@@ -41,6 +57,27 @@ function add() {
   if (!sent) return;
   text.value = "";
   audience.value = "owner";
+  writing.value = false;
+}
+
+/** The audience appears above the field, which must not slip out of sight when it does. */
+async function open(event: FocusEvent) {
+  if (writing.value) return;
+  writing.value = true;
+  await nextTick();
+  if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest" });
+}
+
+/** Safari does not focus a radio button or a button that is tapped, so a tap in the form ends in no focus at all. */
+let pressing = false;
+const press = (down: boolean) => {
+  pressing = down;
+};
+
+function leave(event: FocusEvent) {
+  const form = event.currentTarget as HTMLElement;
+  if (pressing) return;
+  if (!text.value.trim() && audience.value === "owner" && !form.contains(event.relatedTarget as Node | null)) writing.value = false;
 }
 </script>
 
@@ -86,20 +123,47 @@ function add() {
         @click.prevent="jumpTo('past')"
       >Past sessions</a>
     </div>
-    <h2 class="journal-head">
-      Session {{ number }}{{ state }}
-    </h2>
-    <p
-      v-if="!current.length"
-      class="table-notice sub"
-    >
-      Nothing recorded yet. A new note is only yours until you share it.
-    </p>
-    <RecordTimeline
-      :lines="current"
-      editable
-    />
-    <template v-if="past.length">
+    <label class="field journal-search">
+      Search the journal
+      <input
+        v-model="query"
+        type="search"
+        maxlength="100"
+        enterkeyhint="search"
+      >
+    </label>
+    <template v-if="query.trim()">
+      <h2 class="journal-head">
+        Found in all sessions
+      </h2>
+      <p
+        v-if="!found.length"
+        class="table-notice sub"
+        role="status"
+      >
+        Nothing found.
+      </p>
+      <RecordTimeline
+        :lines="found"
+        editable
+      />
+    </template>
+    <template v-else>
+      <h2 class="journal-head">
+        Session {{ number }}{{ state }}
+      </h2>
+      <p
+        v-if="!current.length"
+        class="table-notice sub"
+      >
+        Nothing recorded yet. A new note is only yours until you share it.
+      </p>
+      <RecordTimeline
+        :lines="current"
+        editable
+      />
+    </template>
+    <template v-if="past.length && !query.trim()">
       <h2
         id="past"
         class="journal-head"
@@ -128,12 +192,24 @@ function add() {
       <form
         class="compose"
         @submit.prevent="add"
+        @focusin="open"
+        @focusout="leave"
+        @pointerdown="press(true)"
+        @pointerup="press(false)"
+        @pointercancel="press(false)"
       >
         <AudiencePicker
+          v-if="writing || text || audience !== 'owner'"
           v-model="audience"
           :people="others"
           legend="Who can see the new note?"
         />
+        <p
+          v-if="unguarded && audience !== 'party'"
+          class="sub"
+        >
+          No PIN is set, so whoever takes {{ store.view?.me.kind === "gm" ? "this seat" : "this character" }} later reads your notes.
+        </p>
         <div class="add-note">
           <label class="field">
             Add a note
@@ -157,6 +233,9 @@ function add() {
 <style>
 .journal-head {
   padding-top: var(--space-3);
+}
+.journal-search {
+  padding-top: var(--space-2);
 }
 .journal-links {
   display: flex;
@@ -189,10 +268,17 @@ html:has(.compose) {
   scroll-padding-bottom: 22rem;
 }
 /* The composer is tall: on a short screen or with enlarged text it goes back into the page. */
-@media (max-height: 37em) {
+@media (max-height: 45em) {
   .screen-foot:has(.compose) {
     position: static;
   }
+  html:has(.compose) {
+    scroll-padding-bottom: 0;
+  }
+}
+/* A status line that sticks to the bottom would lie over the composer. */
+.dock:has(.compose) > .dock-status {
+  position: static;
 }
 .add-note {
   display: flex;

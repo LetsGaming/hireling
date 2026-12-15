@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CharacterView, Command, PublicDefinition } from "@hireling/shared";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { useSession } from "../session";
 import { useDraft, useStepCommit } from "./drafts";
 import ReadRule from "./ReadRule.vue";
@@ -22,16 +22,22 @@ const own = computed(() =>
 const MAX = 999;
 const name = useDraft(`${character.id} pool`);
 const most = useDraft(`${character.id} pool max`);
+const refused = ref("");
+watch(name, () => (refused.value = ""));
 function add() {
   const label = name.value.trim();
   const max = Number(String(most.value).trim());
-  if (!label || !Number.isInteger(max) || max < 1 || max > MAX) return;
+  refused.value = "";
+  if (!label && !String(most.value).trim()) return;
+  if (!label) refused.value = "Give the pool a name.";
+  else if (!Number.isInteger(max) || max < 1 || max > MAX) refused.value = `A maximum is 1 to ${MAX}.`;
+  if (refused.value) return;
   const command = { type: "pool.add", character: character.id, label, max } as const;
   if (store.send(command, { done: `${label} added`, short: label })) name.value = most.value = "";
 }
 useStepCommit(add);
 
-function setMax(pool: Pool, max: number): boolean {
+function setMax(pool: Pick<Pool, "id" | "label" | "role" | "start">, max: number): boolean {
   if (!store.online) return false;
   const before = held.value[pool.id];
   const commands: Command[] = [{ type: "pool.max", character: character.id, pool: pool.id, max }];
@@ -94,9 +100,13 @@ function remove(pool: { id: string; label: string }) {
       class="pool-setting"
       :data-pool="pool.id"
     >
-      <p class="own-pool">
-        <b>{{ pool.label }}</b>, maximum {{ pool.max }}
-      </p>
+      <SavedField
+        :label="`${pool.label}, maximum`"
+        kind="number"
+        :min="1"
+        :value="String(pool.max)"
+        :save="(value) => setMax({ id: pool.id, label: pool.label, role: 'own' }, Number(value))"
+      />
       <button
         type="button"
         class="link"
@@ -134,6 +144,13 @@ function remove(pool: { id: string; label: string }) {
     >
       Add pool
     </button>
+    <p
+      v-if="refused"
+      class="field-problem"
+      role="alert"
+    >
+      {{ refused }}
+    </p>
   </form>
 </template>
 
@@ -145,10 +162,6 @@ function remove(pool: { id: string; label: string }) {
   gap: var(--space-2);
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
-}
-.own-pool {
-  flex: 1 1 9rem;
-  align-self: center;
 }
 .add-row .own-max {
   flex: 0 1 6rem;

@@ -166,6 +166,13 @@ function add() {
     >
       {{ filled }}
     </p>
+    <label class="check wide-field">
+      <input
+        v-model="listed"
+        type="checkbox"
+        class="tick"
+      >Players see the name
+    </label>
     <label class="field">
       How many
       <input
@@ -198,6 +205,7 @@ function add() {
       class="field"
     >
       {{ pool.label }}, maximum
+      <span class="hint">Leave empty for no boxes.</span>
       <input
         v-model="max"
         name="npc-max"
@@ -223,7 +231,8 @@ function add() {
       >
     </label>
     <label class="field wide-field">
-      Their leader's name, if they have one
+      Leader (optional)
+      <span class="hint">Their name, if they have one.</span>
       <input
         v-model="leader"
         name="npc-leader"
@@ -245,13 +254,6 @@ function add() {
         max="999"
         :placeholder="String(max)"
       >
-    </label>
-    <label class="check wide-field">
-      <input
-        v-model="listed"
-        type="checkbox"
-        class="tick"
-      >Players see the name
     </label>
     <p
       class="wide-field"

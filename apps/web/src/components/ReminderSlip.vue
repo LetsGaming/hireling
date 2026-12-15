@@ -129,7 +129,7 @@ function read(event: MouseEvent) {
   gap: var(--space-2);
 }
 .slip-head h2 {
-  flex: 1 1 8rem;
+  flex: 1 1 0;
   min-width: 0;
 }
 .slip .link {

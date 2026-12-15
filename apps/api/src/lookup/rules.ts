@@ -62,7 +62,7 @@ export interface RuleView extends RuleHit {
 }
 
 const MAX_HITS = 30;
-const MAX_ROOTS = 200;
+const MAX_ROOTS = 2000;
 
 /** The definition's entries as one campaign has them. The definition itself is never changed. */
 export function layered(entries: LayeredEntry[], overrides: Override[]): LayeredEntry[] {

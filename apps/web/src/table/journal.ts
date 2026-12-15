@@ -15,7 +15,7 @@ export interface Line {
   text: string;
   note?: Note;
   /** The position this viewer may take back. */
-  undo?: number;
+  undo?: string;
   /** An enemy that left the table, which can still be saved. */
   npc?: string;
 }
@@ -40,7 +40,9 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         // A pool a sheet added for itself is named only on that sheet.
         const label =
           named(definition?.pools) ?? view?.characters.map((c) => c.pools[ref]?.label).find(Boolean) ?? "A pool";
-        return `${label} ${signed(entry.amount ?? 0)}`;
+        const amount = entry.amount ?? 0;
+        const harm = definition?.pools.find((p) => p.id === ref)?.role === "harm";
+        return `${label} ${harm ? `${amount < 0 ? "heal" : "hurt"} ${Math.abs(amount)}` : signed(amount)}`;
       }
       case "condition":
         return `${entry.text ?? named(definition?.conditions) ?? "A condition"} ${entry.what}`;
@@ -52,6 +54,10 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return entry.text ?? "";
       case "npc":
         return `${entry.text} left the table`;
+      case "scene":
+        return `Scene ${entry.what}: ${entry.text}`;
+      case "reveal":
+        return `Revealed: ${entry.text}`;
     }
   };
   const said = entry.kind === "note" || !entry.who ? body() : `${entry.who}: ${body()}`;
@@ -93,9 +99,9 @@ export function useJournal() {
     if (!view) return [];
     const left = [...view.notes];
     const recorded = (entries.value ?? []).flatMap((entry): Line[] => {
-      const base = { key: `${entry.position}:${entry.kind}:${entry.who ?? ""}`, session: entry.session, at: entry.at };
+      const base = { key: `${entry.id}:${entry.kind}:${entry.who ?? ""}`, session: entry.session, at: entry.at };
       if (entry.kind !== "note") {
-        const more = { ...(entry.undo ? { undo: entry.position } : {}), ...(entry.npc ? { npc: entry.npc } : {}) };
+        const more = { ...(entry.undo ? { undo: entry.id } : {}), ...(entry.npc ? { npc: entry.npc } : {}) };
         return [{ ...base, ...more, key: `${base.key}:${entry.npc ?? ""}`, text: sentence(entry, store.definition, view) }];
       }
       // The record names no note, so the two are paired by their words, in the order written.

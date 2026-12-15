@@ -1,20 +1,25 @@
 // @vitest-environment happy-dom
+import type { ReminderView } from "@hireling/shared";
 import { mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { h, nextTick } from "vue";
 import AppScreen from "../src/components/AppScreen.vue";
+import AudiencePicker from "../src/table/AudiencePicker.vue";
 import BottomNav from "../src/components/BottomNav.vue";
 import ChoiceList from "../src/components/ChoiceList.vue";
 import GmSeal from "../src/components/GmSeal.vue";
 import PoolList from "../src/components/PoolList.vue";
 import PoolRow from "../src/components/PoolRow.vue";
 import ReminderSlip from "../src/components/ReminderSlip.vue";
+import { slipFor } from "../src/table/reminders.ts";
+import { definition, playerView } from "./table-data.ts";
 import RoleIcon from "../src/components/RoleIcon.vue";
 import RuledList from "../src/components/RuledList.vue";
 import StatusStrip from "../src/components/StatusStrip.vue";
 
-/** The text content, which is the accessible name of these controls: their icons are hidden. */
-const names = (wrapper: VueWrapper) => wrapper.findAll("button").map((button) => button.text());
+/** The accessible name of these controls: their label, else their text, as their icons are hidden. */
+const names = (wrapper: VueWrapper) =>
+  wrapper.findAll("button").map((button) => button.attributes("aria-label") ?? button.text());
 const disabled = (wrapper: VueWrapper) => wrapper.findAll("button").map((b) => b.element.disabled);
 
 const harm = { label: "Grit", value: 2, max: 6, role: "harm", valueWord: "lost" } as const;
@@ -196,5 +201,28 @@ describe("the phone's colours", () => {
     device.theme = "light";
     await nextTick();
     expect(colour()).toBe("#f0f0f0");
+  });
+});
+
+describe("audience picker", () => {
+  test("choosing people shares with nobody until one is ticked", async () => {
+    const picker = mount(AudiencePicker, {
+      props: { modelValue: "party", legend: "Who reads it", people: [{ seat: "s1", name: "Osk" }] },
+    });
+    await picker.findAll("input[type=radio]")[2]?.setValue();
+    expect(picker.emitted("update:modelValue")).toEqual([["owner"]]);
+    await picker.setProps({ modelValue: "owner" });
+    expect(picker.find("input[type=checkbox]").exists()).toBe(true);
+  });
+});
+
+describe("slipFor", () => {
+  const view = playerView();
+  const reminder = (text: string) =>
+    ({ id: "r", ability: "Bless", text, range: { distance: 10, unit: "m" }, type: "cta" }) as unknown as ReminderView;
+
+  test("asks about the range once when the text names the distance", () => {
+    expect(slipFor(reminder("Add 1d4 within 10 m."), view, definition, true).text).toBe("Add 1d4 within 10 m. In range?");
+    expect(slipFor(reminder("Add 1d4."), view, definition, true).text).toBe("Add 1d4. Within 10 m?");
   });
 });

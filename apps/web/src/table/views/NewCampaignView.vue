@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import { adminApi } from "../../admin/api";
 import AppIcon from "../../components/AppIcon.vue";
 import LicenceNotice from "../../components/LicenceNotice.vue";
 import AppScreen from "../../components/AppScreen.vue";
+import ScreenDock from "../../components/ScreenDock.vue";
 import JoinCode from "../JoinCode.vue";
 import JoinSteps from "../JoinSteps.vue";
 import { reasonOf, tableApi, words } from "../api";
@@ -18,7 +19,8 @@ const WAYS = [
 ] as const;
 
 const router = useRouter();
-const fromAdmin = useRoute().query["from"] === "admin";
+const route = useRoute();
+const fromAdmin = route.query["from"] === "admin";
 /** Only decides what is offered first; a campaign can gain or lose a GM at any time. */
 const way = ref<(typeof WAYS)[number]["id"]>("alone");
 const systems = ref<{ id: string; name: string; attribution?: string }[] | null>(null);
@@ -29,8 +31,27 @@ const notice = computed(() => systems.value?.find((item) => item.id === system.v
 const invite = ref("");
 const problem = ref("");
 const busy = ref(false);
+/** What is wrong with one field, said beside it. */
+const wrong = ref<{ field: "invite" | "campaign"; text: string } | null>(null);
+const wrongId = useId();
+const form = useTemplateRef<HTMLElement>("form");
+const problemOf = (field: "invite" | "campaign") => (wrong.value?.field === field ? wrong.value.text : undefined);
+watch([name, invite], () => (wrong.value = null));
+
+async function refuse(field: "invite" | "campaign", text: string) {
+  wrong.value = { field, text };
+  await nextTick();
+  form.value?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus({ preventScroll: true });
+}
+
 /** Set once the campaign exists. */
 const roomCode = ref("");
+// The form is replaced by the result: the heading says so to a screen reader and starts the new part.
+watch(roomCode, async (code) => {
+  if (!code) return;
+  await nextTick();
+  document.querySelector<HTMLElement>(".created h2")?.focus();
+});
 
 async function load() {
   problem.value = "";
@@ -48,10 +69,11 @@ onMounted(load);
 /** This phone can hold one seat: a new campaign takes the old one's place. */
 const held = ref(false);
 onMounted(async () => {
-  held.value = await tableApi.lobby().then(
-    () => true,
-    () => false,
-  );
+  const lobby = await tableApi.lobby().catch(() => null);
+  held.value = lobby !== null;
+  // The ready screen has an address, so Back and a reload come to it again while this phone is at that table.
+  const ready = route.query["ready"];
+  if (typeof ready === "string" && lobby?.campaign.roomCode === ready) roomCode.value = ready;
 });
 
 const seats = computed(() => {
@@ -61,12 +83,9 @@ const seats = computed(() => {
 });
 
 async function create() {
-  problem.value = !name.value.trim()
-    ? "Name the campaign."
-    : !signedIn.value && !invite.value.trim()
-      ? "Enter your invite code."
-      : "";
-  if (problem.value) return;
+  problem.value = "";
+  if (!name.value.trim()) return refuse("campaign", "Name the campaign.");
+  if (!signedIn.value && !invite.value.trim()) return refuse("invite", "Enter your invite code.");
   busy.value = true;
   try {
     const created = await tableApi.createCampaign({
@@ -76,8 +95,10 @@ async function create() {
     });
     resetSession();
     roomCode.value = created.roomCode;
+    await router.replace({ query: { ...route.query, ready: created.roomCode } });
   } catch (error) {
-    problem.value = reasonOf(error) === "not-allowed" ? "The invite code is wrong or already used." : words(error);
+    if (reasonOf(error) === "not-allowed") void refuse("invite", "The invite code is wrong or already used.");
+    else problem.value = words(error);
     busy.value = false;
   }
 }
@@ -105,9 +126,13 @@ async function create() {
         v-if="roomCode"
         class="created"
       >
-        <h2>The campaign is ready</h2>
-        <h3>Next: your character</h3>
-        <p>Build one step by step. A GM is optional.</p>
+        <h2
+          class="created-title"
+          tabindex="-1"
+        >
+          Campaign ready
+        </h2>
+        <h3>Your character</h3>
         <button
           v-for="(seat, at) in seats"
           :key="seat.to"
@@ -118,8 +143,8 @@ async function create() {
         >
           {{ seat.label }}
         </button>
-        <h3>Later: bring others in</h3>
-        <p>They join with this room code. It is also on the Party and GM screens.</p>
+        <h3>Invite players</h3>
+        <p>They join with this room code.</p>
         <JoinCode :code="roomCode" />
         <JoinSteps />
         <RouterLink
@@ -144,7 +169,7 @@ async function create() {
         v-else-if="!systems"
         role="status"
       >
-        Reading the rulebooks.
+        Loading the rulebooks.
       </p>
       <div
         v-else-if="!systems.length"
@@ -160,6 +185,8 @@ async function create() {
       </div>
       <form
         v-else
+        id="campaign-form"
+        ref="form"
         class="form"
         novalidate
         @submit.prevent="create"
@@ -183,17 +210,37 @@ async function create() {
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
+            :aria-invalid="problemOf('invite') ? true : undefined"
+            :aria-describedby="problemOf('invite') ? `${wrongId}-invite` : undefined"
           >
           <span class="hint">From whoever runs this server. Each works once.</span>
         </label>
+        <p
+          v-if="problemOf('invite')"
+          :id="`${wrongId}-invite`"
+          class="field-problem"
+          role="alert"
+        >
+          {{ problemOf("invite") }}
+        </p>
         <label class="field">
           Campaign name
           <input
             v-model="name"
             name="campaign"
             maxlength="60"
+            :aria-invalid="problemOf('campaign') ? true : undefined"
+            :aria-describedby="problemOf('campaign') ? `${wrongId}-campaign` : undefined"
           >
         </label>
+        <p
+          v-if="problemOf('campaign')"
+          :id="`${wrongId}-campaign`"
+          class="field-problem"
+          role="alert"
+        >
+          {{ problemOf("campaign") }}
+        </p>
         <label class="field">
           Rulebook
           <select v-model="system">
@@ -221,21 +268,29 @@ async function create() {
           </label>
         </fieldset>
         <p class="sub">
-          A GM is optional. Alone or without one you get the sheet, the rules and the journal. A GM adds scenes,
-          enemies and hidden notes, and can join later.
+          A GM is optional. A GM adds scenes, enemies and hidden notes, and can join later.
         </p>
         <ProblemNote v-if="problem">
           <p>{{ problem }}</p>
         </ProblemNote>
+      </form>
+    </div>
+
+    <template
+      v-if="!roomCode && systems?.length"
+      #dock
+    >
+      <ScreenDock>
         <button
           type="submit"
+          form="campaign-form"
           class="btn primary"
           :disabled="busy"
         >
           Start the campaign
         </button>
-      </form>
-    </div>
+      </ScreenDock>
+    </template>
   </AppScreen>
 </template>
 
@@ -243,6 +298,9 @@ async function create() {
 .create {
   padding-block: var(--space-4);
   overflow-wrap: anywhere;
+}
+.created-title {
+  font: var(--text-title);
 }
 .created {
   display: flex;

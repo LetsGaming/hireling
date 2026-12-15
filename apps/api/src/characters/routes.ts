@@ -12,6 +12,7 @@ import { createSystemStore } from "../systems/store.js";
 
 type SheetCharacter = ImporterApi["schemas"]["SheetCharacter"];
 
+import { abandoned } from "../table/upload.js";
 const MAX_BYTES = 50 * 1024 * 1024;
 const PORTRAIT = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/;
 
@@ -69,13 +70,30 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
     warnings: character.warnings,
   });
 
+  // A reading nobody confirmed holds private parts of sheets: an hour later it is gone.
+  const purge = setInterval(() => {
+    void db.query("DELETE FROM sheet_imports WHERE created_at < now() - interval '1 hour'").catch(() => undefined);
+  }, 10 * 60 * 1000);
+  purge.unref();
+  app.addHook("onClose", async () => clearInterval(purge));
+
+  /** Start over or leaving: a reading nobody confirmed holds private parts of sheets. */
+  app.delete<{ Params: { id: string } }>(
+    "/api/admin/character-imports/:id",
+    { preHandler: guard },
+    async (request, reply) => {
+      await db.query("DELETE FROM sheet_imports WHERE id::text = $1", [request.params.id]);
+      return reply.code(204).send();
+    },
+  );
+
   app.get("/api/admin/sheet-profiles", { preHandler: guard }, () => importer.sheetProfiles());
 
   app.post<{ Params: { id: string } }>(
     "/api/admin/campaigns/:id/characters/import",
     { preHandler: guard },
     async (request, reply) => {
-      const { definition } = await campaign(request.params.id);
+      const { session, definition } = await campaign(request.params.id);
       const upload = await request.file();
       const profile = upload?.fields["profile"];
       if (!upload || !profile || Array.isArray(profile) || profile.type !== "field") {
@@ -87,6 +105,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
         await pipeline(upload.file, createWriteStream(path));
         if (upload.file.truncated) return reply.code(413).send({ error: "The file is too large." });
         const parsed = await importer.sheets(path, definition, String(profile.value));
+        if (abandoned(request)) return reply;
         const id = crypto.randomUUID();
         // A read that was never confirmed holds private parts of sheets: it does not stay.
         await db.query("DELETE FROM sheet_imports WHERE created_at < now() - interval '1 hour' OR campaign_id = $1", [
@@ -97,7 +116,15 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
           request.params.id,
           JSON.stringify(parsed.characters),
         ]);
-        return { id, characters: parsed.characters.map(summary) };
+        const present = await sessions.view(session, { seat: "", kind: "player" });
+        const names = new Set(present.characters.map((c) => c.name.toLowerCase()));
+        return {
+          id,
+          characters: parsed.characters.map((character, index) => ({
+            ...summary(character, index),
+            exists: names.has(character.data.name.toLowerCase()),
+          })),
+        };
       } finally {
         // The sheets are needed only while being read.
         await rm(path, { force: true });
@@ -148,6 +175,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
       };
       const skipped = new Set(request.body.skip ?? []);
       const added: string[] = [];
+      const events: Parameters<Sessions["system"]>[1] = [];
 
       for (const [position, character] of found.characters.entries()) {
         if (skipped.has(position)) continue;
@@ -159,9 +187,18 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
           if (target) target.id = choice.id;
         }
         await storePortrait(found.campaign_id, data);
-        await sessions.system(session, [{ type: "character-added", id: crypto.randomUUID(), seat: null, data }]);
+        events.push({ type: "character-added", id: crypto.randomUUID(), seat: null, data });
         added.push(data.name);
       }
+      // All of them or none, and the reading stays for another try.
+      await sessions.system(session, events).catch(async (error: unknown) => {
+        await db.query("INSERT INTO sheet_imports (id, campaign_id, characters) VALUES ($1, $2, $3)", [
+          request.params.id,
+          found.campaign_id,
+          JSON.stringify(found.characters),
+        ]);
+        throw error;
+      });
       return { added };
     },
   );

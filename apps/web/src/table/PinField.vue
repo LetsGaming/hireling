@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { ref, useId } from "vue";
 
-const { label, autocomplete, hint = undefined, problem = undefined } = defineProps<{
+const { label, autocomplete, hint = undefined, why = undefined, problem = undefined } = defineProps<{
   label: string;
   autocomplete: "new-password" | "current-password";
   hint?: string;
+  /** What happens without a PIN: kept out of the way until asked for. */
+  why?: string;
   problem?: string | undefined;
 }>();
 const pin = defineModel<string>({ required: true });
@@ -23,7 +25,7 @@ const wrong = useId();
         maxlength="20"
         autocapitalize="off"
         spellcheck="false"
-        :autocomplete="autocomplete"
+        :autocomplete="autocomplete === 'new-password' ? 'one-time-code' : autocomplete"
         :aria-invalid="problem ? true : undefined"
         :aria-describedby="problem ? wrong : undefined"
       >
@@ -40,6 +42,15 @@ const wrong = useId();
     >
       {{ problem }}
     </p>
+    <details
+      v-if="why"
+      class="details"
+    >
+      <summary>Why set a PIN?</summary>
+      <p class="sub">
+        {{ why }}
+      </p>
+    </details>
     <label class="check">
       <input
         v-model="shown"

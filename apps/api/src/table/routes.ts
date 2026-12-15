@@ -1,12 +1,14 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
 import { ADMIN_COOKIE, requireAdmin, secureFor } from "../auth/routes.js";
+import { unstorable } from "../input.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
 
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
-const NAME = { type: "string", minLength: 1, maxLength: 60 } as const;
+/** At least one character that is not a space. */
+const NAME = { type: "string", minLength: 1, maxLength: 60, pattern: "\\S" } as const;
 const body = (required: string[], properties: Record<string, unknown>) => ({
   schema: { body: { type: "object", additionalProperties: false, required, properties } },
 });
@@ -27,6 +29,10 @@ export interface TableRouteOptions {
 }
 
 export function registerTableRoutes(app: FastifyInstance, { tables, auth, secureCookies }: TableRouteOptions): void {
+  app.addHook("preValidation", async (request, reply) => {
+    if (!unstorable(request.body) && !unstorable(request.query)) return undefined;
+    return reply.code(400).send({ error: "The text has a character the server cannot store, such as a control code. Remove it and try again." });
+  });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof TableError) return reply.code(STATUS[error.reason]).send({ error: error.reason });
     throw error;
@@ -73,7 +79,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
 
   app.get<{ Params: { id: string } }>("/api/table/rules/:id", async (request, reply) => {
     const device = await seated(request, reply);
-    return device ? tables.rule(device, request.params.id) : reply;
+    return device ? tables.rule(device, request.params.id, await auth.isSession(request.cookies[ADMIN_COOKIE])) : reply;
   });
 
   app.put<{ Params: { id: string }; Body: Parameters<Tables["overrideRule"]>[3] }>(
@@ -185,7 +191,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
         },
         gm: { type: "boolean" },
         code: { type: "string", maxLength: 20 },
-        pin: { type: "string", minLength: 6, maxLength: 20 },
+        pin: { type: "string", minLength: 6, maxLength: 20, pattern: "\\S" },
         takeOver: { type: "boolean" },
       }),
     },
@@ -203,7 +209,7 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     {
       ...STRICT,
       ...body(["pin"], {
-        pin: { type: "string", minLength: 6, maxLength: 20 },
+        pin: { type: "string", minLength: 6, maxLength: 20, pattern: "\\S" },
         current: { type: "string", maxLength: 20 },
       }),
     },

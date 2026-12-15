@@ -170,10 +170,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   /** Checks a PIN, counting failures on the seat so it cannot be guessed. */
-  async function checkPin(seatId: string, pin: string | undefined): Promise<void> {
+  /** The phone that sits there has a counter of its own: a stranger's wrong guesses do not lock it out. */
+  async function checkPin(seatId: string, pin: string | undefined, holder = false): Promise<void> {
     const outcome = await db.transaction(async (tx) => {
+      const [count, until] = holder ? ["holder_failed_count", "holder_locked_until"] : ["failed_count", "locked_until"];
       const { rows } = await tx.query<{ pin_hash: string | null; failed_count: number; locked_until: Date | null }>(
-        "SELECT pin_hash, failed_count, locked_until FROM seats WHERE id = $1 FOR UPDATE",
+        `SELECT pin_hash, ${count} AS failed_count, ${until} AS locked_until FROM seats WHERE id = $1 FOR UPDATE`,
         [seatId],
       );
       const seat = rows[0];
@@ -181,7 +183,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       if (seat.locked_until && seat.locked_until > now()) return "locked" as const;
       const right = pin !== undefined && (await verifyPassword(pin, seat.pin_hash));
       const failed = right ? 0 : Number(seat.failed_count) + 1;
-      await tx.query("UPDATE seats SET failed_count = $2, locked_until = $3 WHERE id = $1", [
+      await tx.query(`UPDATE seats SET ${count} = $2, ${until} = $3 WHERE id = $1`, [
         seatId,
         failed,
         right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000),
@@ -283,11 +285,14 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return searchRules(entries, query, gm);
     },
 
-    async rule(device: Device, id: string): Promise<RuleView & { book: boolean }> {
+    async rule(device: Device, id: string, admin = false): Promise<RuleView & { book: boolean }> {
       const { gm, entries } = await readableRules(device);
-      const view = ruleView(entries, id, gm);
+      const found = ruleView(entries, id, gm);
       // An entry the viewer may not see is answered like one that does not exist.
-      if (!view) throw new TableError("not-found");
+      if (!found) throw new TableError("not-found");
+      // The admin who edits for a table without a GM needs the audience; it is only ever "player" here.
+      const editor = admin && !gm && !(await db.query("SELECT 1 FROM seats WHERE campaign_id = $1 AND kind = 'gm'", [device.campaignId])).rows.length;
+      const view: RuleView = editor ? { ...found, audience: "player" } : found;
       const book = await playerBook(db, device.campaignId, device.seatId);
       // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
       return { ...view, book: view.audience !== "gm" && book !== null };
@@ -392,7 +397,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     /** The room code admits a device to a campaign. It holds no seat yet. */
     async join(roomCode: string, held?: string): Promise<{ token: string; campaignId: string }> {
       const { rows } = await db.query<{ id: string }>("SELECT id FROM campaigns WHERE room_code = $1", [
-        roomCode.trim().toUpperCase(),
+        roomCode.replace(/[^a-z0-9]/gi, "").toUpperCase(),
       ]);
       if (!rows[0]) throw new TableError("not-found");
       // A phone already known to this campaign stays itself: a new identity would lose what it owns.
@@ -449,7 +454,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return {
         campaign: { name: campaign.rows[0].name, roomCode: campaign.rows[0].room_code },
         owner: await ownedBy(device),
-        hasGm: seats.rows.some((seat) => seat.kind === "gm"),
+        hasGm: seats.rows.some((seat) => seat.kind === "gm" && seat.held),
+        gmPin: seats.rows.some((seat) => seat.kind === "gm" && seat.pin),
         mine: device.seatId,
         characters: view.characters.map(({ id, name, fields, portrait, intro }) => {
           const seat = seats.rows.find((s) => s.character_id === id);
@@ -460,6 +466,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
             ...(portrait ? { portrait } : {}),
             ...(intro ? { intro } : {}),
             heldBy: seat?.held ? seat.display_name : null,
+            ...(seat ? { played: true as const } : {}),
             pin: seat?.pin ?? false,
             ...(seat && seat.id === device.seatId ? { mine: true } : {}),
           };
@@ -506,13 +513,25 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       } else {
         seatId = crypto.randomUUID();
         const pinHash = claim.pin && !claim.gm ? await hashPassword(claim.pin) : null;
-        await db.query(
-          "INSERT INTO seats (id, campaign_id, kind, character_id, display_name, pin_hash) VALUES ($1, $2, $3, $4, $5, $6)",
+        const made = await db.query(
+          `INSERT INTO seats (id, campaign_id, kind, character_id, display_name, pin_hash)
+           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING 1`,
           [seatId, device.campaignId, claim.gm ? "gm" : "player", characterId, playerName, pinHash],
         );
+        // Another phone made this seat in the same moment.
+        if (made.rows.length === 0) throw new TableError("taken");
       }
 
       await db.transaction(async (tx) => {
+        // Two phones may have passed the check above together: the row lock lets one of them through.
+        await tx.query("SELECT 1 FROM seats WHERE id = $1 FOR UPDATE", [seatId]);
+        if (!handed && !claim.takeOver) {
+          const other = await tx.query("SELECT 1 FROM devices WHERE seat_id = $1 AND token_hash <> $2", [
+            seatId,
+            device.tokenHash,
+          ]);
+          if (other.rows.length > 0) throw new TableError("taken");
+        }
         // A code was made for the GM seat as it was held until now: taking it or leaving it ends that.
         await tx.query(
           `DELETE FROM gm_handovers WHERE campaign_id = $1 AND ($2 OR EXISTS (
@@ -522,28 +541,34 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         // One device per seat: whoever held it before is signed out of it.
         await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seatId]);
         await tx.query("UPDATE devices SET seat_id = $2 WHERE token_hash = $1", [device.tokenHash, seatId]);
-        await tx.query("UPDATE seats SET display_name = $2 WHERE id = $1", [seatId, playerName]);
+        await tx.query(
+          "UPDATE seats SET display_name = $2, first_device = CASE WHEN $4 THEN $3 ELSE COALESCE(first_device, $3) END WHERE id = $1",
+          [seatId, playerName, device.tokenHash, handed],
+        );
       });
 
       if (data && characterId) {
         await sessions.system(session, [{ type: "character-added", id: characterId, seat: seatId, data }]);
       } else if (characterId) {
         await sessions.system(session, [{ type: "character-seated", id: characterId, seat: seatId }]);
-      } else {
-        await sessions.refresh(session);
       }
+      await sessions.refresh(session);
     },
 
     async setPin(device: Device, pin: string, current?: string): Promise<void> {
       const seatId = device.seatId;
       if (!seatId) throw new TableError("not-allowed");
       // Counts failures and locks like any other PIN check. Passes when no PIN is set yet.
-      await checkPin(seatId, current);
+      const holds = await db.query("SELECT 1 FROM devices WHERE token_hash = $1 AND seat_id = $2", [device.tokenHash, seatId]);
+      await checkPin(seatId, current, holds.rows.length > 0);
       const hash = await hashPassword(pin);
       // Only while this device still holds the seat: it may have been taken over meanwhile.
       const written = await db.query(
         `UPDATE seats SET pin_hash = $2, failed_count = 0, locked_until = NULL
-         WHERE id = $1 AND EXISTS (SELECT 1 FROM devices WHERE token_hash = $3 AND seat_id = $1) RETURNING 1`,
+         WHERE id = $1 AND EXISTS (SELECT 1 FROM devices WHERE token_hash = $3 AND seat_id = $1)
+           -- A first PIN from a stand-in would lock the owner out.
+           AND (pin_hash IS NOT NULL OR first_device IS NULL OR first_device = $3)
+         RETURNING 1`,
         [seatId, hash, device.tokenHash],
       );
       if (written.rows.length === 0) throw new TableError("not-allowed");
@@ -562,7 +587,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         ).rows.length > 0;
       if (!allowed) throw new TableError("not-allowed");
       const reset = await db.query(
-        `UPDATE seats SET pin_hash = NULL, failed_count = 0, locked_until = NULL
+        `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL, holder_failed_count = 0, holder_locked_until = NULL
          WHERE campaign_id = $1 AND character_id = $2 RETURNING 1`,
         [device.campaignId, character],
       );

@@ -3,7 +3,7 @@ name: Wrath & Glory
 page_offset: 1
 layout:
   bottom: 730
-  right: 553
+  right: 540
   furniture:
     - { font: DemocraticaOT-Bold, size: 14.2 }
   bullet_fonts: [onlyskulls]
@@ -20,6 +20,7 @@ box_headings:
 bookmark_min_size: 10.5
 # Introduction and party sheet. The contents, keyword list and index name GM-only material.
 player_pages: [[7, 16], [375, 375]]
+chapters_named: true
 chapters:
   - { number: 2, title: Character, pages: [17, 42], audience: player }
   - { number: 3, title: Factions, pages: [43, 88], audience: player }
@@ -79,6 +80,10 @@ templates:
     requires: ["XP Cost:", "Effect:"]
     unless: ["Activation:"]
     skip_titles: [Talent Name]
+  power:
+    requires: ["DN:", "Activation:"]
+  item:
+    requires: ["Value:", "Rarity:"]
   preset:
     format: archetype
     entity_type: { id: archetype, label: Archetype }

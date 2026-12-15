@@ -46,7 +46,7 @@ function add() {
       v-if="!may"
       class="table-notice"
     >
-      Scenes are the GM's.
+      Only the GM manages scenes.
     </p>
     <form
       v-else
@@ -63,7 +63,7 @@ function add() {
         >
       </label>
       <label class="field">
-        Your notes
+        {{ store.view?.hasGm === false ? "Scene notes" : "Your notes" }}
         <span class="hint">{{ store.view?.hasGm ? "Only the GM sees these." : "Everyone at the table sees these." }}</span>
         <textarea
           v-model="notes"
@@ -72,6 +72,12 @@ function add() {
           maxlength="2000"
         />
       </label>
+      <p
+        v-if="!name.trim()"
+        class="sub"
+      >
+        Name the scene to use it.
+      </p>
       <p class="sub">
         It becomes the running scene. The one before is kept as it is.
       </p>
@@ -79,7 +85,7 @@ function add() {
         v-if="!store.online"
         class="sub"
       >
-        Starting a scene needs a connection.
+        Creating a scene needs a connection.
       </p>
     </form>
 
@@ -93,7 +99,7 @@ function add() {
         class="btn primary"
         :disabled="!store.online || !name.trim()"
       >
-        Start this scene
+        Use this scene
       </button>
     </template>
   </TableScreen>

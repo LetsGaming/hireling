@@ -19,6 +19,11 @@ pg.types.setTypeParser(pg.types.builtins.INT8, Number);
 
 export function connectPostgres(connectionString: string): Db {
   const pool = new pg.Pool({ connectionString });
+  // A restart or an idle timeout of the server ends connections. Unheard, that error ends the process;
+  // the pool drops the dead connection and opens another for the next query.
+  const lost = (error: Error): void => console.error("database connection lost:", error.message);
+  pool.on("error", () => undefined);
+  pool.on("connect", (client) => client.on("error", lost));
   const wrap = (client: pg.Pool | pg.PoolClient): Tx => ({
     query: async <Row>(sql: string, params: unknown[] = []) => {
       const result = await client.query(sql, params);
@@ -39,7 +44,8 @@ export function connectPostgres(connectionString: string): Db {
         await client.query("COMMIT");
         return result;
       } catch (error) {
-        await client.query("ROLLBACK");
+        // On a dead connection this fails too, and must not hide why the work failed.
+        await client.query("ROLLBACK").catch(() => undefined);
         throw error;
       } finally {
         client.release();

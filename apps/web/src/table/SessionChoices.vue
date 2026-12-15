@@ -36,7 +36,7 @@ const choices = computed<Choice[]>(() => {
   if (status === "ended") {
     return [...run("start", `Start session ${number + 1}`, "Next time. You check the refills first", true), read, ...look, start];
   }
-  return [...run("pause", "Pause", "A break. Nothing changes, nothing is reset"), ...end];
+  return [...run("pause", "Pause", "A break. Nothing is reset, and you can still make changes"), ...end];
 });
 
 function send(command: Command, done: string) {
@@ -95,6 +95,7 @@ function choose(id: string) {
 .session-choices {
   display: flex;
   flex-direction: column;
+  max-width: 28rem;
   gap: var(--space-3);
   padding-block: var(--space-3);
   overflow-wrap: anywhere;

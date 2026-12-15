@@ -4,7 +4,7 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import GmSeal from "../../components/GmSeal.vue";
-import { sceneName, setUp, testIds, tooLong } from "../adventure";
+import { sceneFacts, sceneName, setUp, testIds, tooLong } from "../adventure";
 import RuleRows from "../RuleRows.vue";
 import AdventureStatus from "../AdventureStatus.vue";
 import { tableApi, words } from "../api";
@@ -20,7 +20,8 @@ const { adventure, problem, load } = useAdventure();
 
 const scene = computed(() => adventure.value?.scenes[Number(index)]);
 const name = computed(() => (scene.value ? sceneName(scene.value) : "Scene"));
-const found = computed(() => setUp(Number(index), store.view?.scenes ?? []));
+const facts = computed(() => (scene.value ? sceneFacts(scene.value) : []));
+const found = computed(() => setUp(Number(index), scene.value, store.view?.scenes ?? []));
 
 const threats = computed(() =>
   (scene.value?.npcs ?? []).map((npc) => ({
@@ -113,7 +114,7 @@ async function openScene() {
         v-if="!store.online"
         class="table-notice sub"
       >
-        Changes need a connection.
+        Using a scene or declaring a test needs a connection.
       </p>
       <p
         v-if="failed"
@@ -130,7 +131,7 @@ async function openScene() {
           name="ok"
           :size="16"
         />{{ found.current ? "Already set up and running." : "Already set up." }}</span>
-        <span v-if="!found.current">Opening it switches to it and adds nothing.</span>
+        <span v-if="!found.current">Using it switches to it and adds nothing.</span>
       </p>
 
       <section
@@ -138,8 +139,11 @@ async function openScene() {
         class="section"
       >
         <h2>Tests</h2>
-        <p class="sub">
-          {{ nobody ? "Nobody has a character yet." : "One tap declares it for the whole table." }}
+        <p
+          v-if="nobody || choices.length"
+          class="sub"
+        >
+          {{ nobody ? "Nobody has a character yet." : choices.length ? "One tap declares it for the whole table." : "" }}
         </p>
         <ChoiceList
           :choices="choices"
@@ -201,16 +205,16 @@ async function openScene() {
       </section>
 
       <section
-        v-if="scene.facts.length"
+        v-if="facts.length"
         class="section"
       >
         <h2>Facts</h2>
         <p class="sub">
-          Opening the scene prepares these. Nobody sees one until you reveal it on the table screen.
+          Using the scene prepares these. Nobody sees one until you reveal it on the table screen.
         </p>
         <ul class="scene-parts">
           <li
-            v-for="(fact, at) in scene.facts"
+            v-for="(fact, at) in facts"
             :key="at"
           >
             <h3>{{ fact.title }}</h3>
@@ -252,7 +256,7 @@ async function openScene() {
         :disabled="!store.online || sent"
         @click="openScene"
       >
-        Open this scene
+        Use this scene
       </button>
     </template>
   </TableScreen>
@@ -275,6 +279,8 @@ async function openScene() {
   align-self: flex-start;
   gap: 4px;
   min-height: 3rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .book-text {
   white-space: pre-line;

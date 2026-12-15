@@ -48,6 +48,7 @@ const party = computed(() =>
     :subtitle="character ? tagline(store.definition, character) || undefined : undefined"
     current="sheet"
     home
+    anchor-bottom
   >
     <template
       v-if="character"
@@ -56,8 +57,9 @@ const party = computed(() =>
       <RouterLink
         class="title-link"
         to="/settings"
+        :aria-label="`${character.name}, settings`"
       >
-        <span class="title-name">{{ character.name }}</span><span class="sr">, settings</span>
+        <span class="title-name">{{ character.name }}</span>
         <AppIcon
           name="go"
           :size="16"
@@ -161,7 +163,7 @@ const party = computed(() =>
           :disabled="!store.online"
           @click="declaring = true"
         >
-          {{ store.online ? "Declare test" : "Declare test: needs a connection" }}
+          Declare a test
         </button>
       </div>
     </template>
@@ -199,11 +201,19 @@ const party = computed(() =>
 <style>
 .sheet-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 .sheet-actions > * {
-  flex: 1;
+  flex: 1 1 8rem;
   text-align: center;
+}
+/* A disabled primary keeps its label readable. */
+.sheet-actions > .btn.primary:disabled {
+  opacity: 1;
+  background: var(--paper-sunken);
+  border-color: var(--rule-strong);
+  color: var(--ink);
 }
 .title-link {
   position: relative;
@@ -217,18 +227,25 @@ const party = computed(() =>
   margin-block: -7px;
   color: inherit;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .title-link .icon {
   flex: none;
 }
 .title-name {
+  flex: 0 1 auto;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
   min-width: 0;
+}
+@media (width < 20em) {
+  .title-name {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
 }
 .sheet-strip {
   display: flex;
@@ -263,11 +280,8 @@ const party = computed(() =>
   justify-content: center;
   padding: 0 6px;
 }
-.sheet-strip .add-why {
-  max-width: 4.75rem;
-}
 .sheet-strip .chip.add:disabled {
-  padding: 0 4px;
+  padding: 0 12px;
 }
 .known-slot {
   flex: 0 0 4.75rem;
@@ -280,7 +294,7 @@ const party = computed(() =>
   font-weight: 700;
   line-height: 1.15;
   background: var(--paper-raised);
-  border: 2px solid var(--party);
+  border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
   overflow: hidden;
 }
@@ -320,11 +334,14 @@ const party = computed(() =>
     grid-area: 2 / 1;
     justify-content: center;
     padding: 0 4px;
+    min-width: 0;
+    line-height: 1.15;
+    overflow-wrap: normal;
+    word-break: keep-all;
   }
   .known-slot {
     grid-area: 2 / 2;
   }
-  .sheet-strip .add-why,
   .known {
     font-size: 0.75rem;
   }

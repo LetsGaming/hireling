@@ -18,6 +18,9 @@ const { conditions, target, who = "", strip = false } = defineProps<{
 const emit = defineEmits<{ add: []; list: [] }>();
 const store = useSession();
 
+/** The condition without a rule that is shown in full. */
+const opened = ref("");
+
 const area = useTemplateRef<HTMLElement>("area");
 const more = useTemplateRef<HTMLElement>("more");
 const shown = ref(Infinity);
@@ -109,11 +112,12 @@ function remove(held: ConditionInstance) {
           <RouterLink
             class="chip-read"
             :to="rulePath(ruleOf(held)!)"
+            :aria-label="`${conditionName(store.definition, held)}: read the rule`"
           >
             <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
               name="go"
               :size="14"
-            /><span class="sr">: read the rule</span>
+            />
           </RouterLink>
           <button
             type="button"
@@ -128,23 +132,33 @@ function remove(held: ConditionInstance) {
             /><span class="sr">Remove {{ conditionName(store.definition, held) }}{{ who ? ` from ${who}` : "" }}</span>
           </button>
         </span>
-        <button
+        <!-- A tap on the words reads them in full: only the cross removes. -->
+        <span
           v-else
-          type="button"
-          class="chip"
-          :class="{ unfit: index >= shown }"
-          :disabled="!store.online"
-          @click="remove(held)"
+          class="chip linked"
+          :class="{ unfit: index >= shown, open: opened === held.instance }"
         >
-          <span class="chip-text">{{ conditionName(store.definition, held) }}</span><AppIcon
-            name="no"
-            class="remove"
-            :size="16"
-          /><span
-            v-if="store.online"
-            class="sr"
-          >{{ who ? `: remove from ${who}` : ": remove" }}</span>
-        </button>
+          <button
+            type="button"
+            class="chip-read"
+            :aria-expanded="opened === held.instance"
+            @click="opened = opened === held.instance ? '' : held.instance"
+          >
+            <span class="chip-text">{{ conditionName(store.definition, held) }}</span>
+          </button>
+          <button
+            type="button"
+            class="chip-remove"
+            :disabled="!store.online"
+            @click="remove(held)"
+          >
+            <AppIcon
+              name="no"
+              class="remove"
+              :size="16"
+            /><span class="sr">Remove {{ conditionName(store.definition, held) }}{{ who ? ` from ${who}` : "" }}</span>
+          </button>
+        </span>
       </template>
     </div>
     <button
@@ -154,7 +168,7 @@ function remove(held: ConditionInstance) {
       class="chip more"
       @click="emit('list')"
     >
-      +{{ conditions.length - shown }}<span class="sr"> more conditions</span>
+      {{ conditions.length - shown }} more<span class="sr"> conditions</span>
     </button>
     <button
       type="button"
@@ -173,13 +187,11 @@ function remove(held: ConditionInstance) {
         >condition</span></span>
       </template>
       <template v-else>
-        <span class="sr">{{ who ? `Add a condition to ${who}` : "Add a condition" }}: </span>
         <AppIcon
           name="plus"
-          class="add-icon"
           :size="18"
         />
-        <span class="add-why">needs a connection</span>
+        <span class="sr">Adding a condition{{ who ? ` to ${who}` : "" }} needs a connection.</span>
       </template>
     </button>
   </div>
@@ -190,6 +202,10 @@ function remove(held: ConditionInstance) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+.chips .chip.open .chip-text {
+  overflow: visible;
+  white-space: normal;
 }
 .chips .fit {
   display: contents;
@@ -287,7 +303,7 @@ function remove(held: ConditionInstance) {
   min-width: 3rem;
   max-width: 100%;
   padding: 0 14px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
   background: var(--paper-raised);
@@ -297,33 +313,13 @@ function remove(held: ConditionInstance) {
   border-style: dashed;
 }
 /* Offline the chips still say what applies, so only the way to remove one goes. */
-.chip:disabled {
+.chips .chip:disabled {
   opacity: 1;
 }
-.chip:disabled .remove {
+.chips .chip:disabled .remove {
   visibility: hidden;
 }
-.add-why {
-  max-width: 6.5rem;
-  line-height: 1.15;
-  color: var(--soot);
-}
-.add-icon {
-  display: none;
-}
-/* The narrowest phones have no room for the words beside a condition; the list says them in full. */
-@media (max-width: 22em) {
-  .chips.strip .add.holds .add-icon {
-    display: block;
-    opacity: 0.55;
-  }
-  .chips.strip .add.holds .add-why {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+.chips .chip.add:disabled {
+  padding: 0 12px;
 }
 </style>

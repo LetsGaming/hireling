@@ -66,7 +66,7 @@ async function finish() {
 
 const subtitle = computed(() =>
   character.value
-    ? `${character.value.name}. Step ${at.value + 1} of ${steps.length}. Saved as you go.`
+    ? `${character.value.name}. Saved as you go.`
     : undefined,
 );
 </script>
@@ -81,6 +81,7 @@ const subtitle = computed(() =>
       <RouterLink
         class="iconlink"
         :to="origin.path"
+        @click="commit"
       >
         <AppIcon
           name="back"
@@ -105,10 +106,9 @@ const subtitle = computed(() =>
           :key="item.id"
           type="button"
           :aria-current="index === at ? 'step' : undefined"
-          :aria-label="`Step ${index + 1}: ${item.label}`"
           @click="go(item.id)"
         >
-          {{ index + 1 }}
+          <span class="sr">Step </span>{{ index + 1 }}<span class="sr">:</span> {{ item.label }}
         </button>
       </nav>
       <p
@@ -182,29 +182,24 @@ const subtitle = computed(() =>
 
 <style>
 .build-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  /* Six targets of full size fit a narrow phone only into part of the page margin. */
-  margin-inline: calc(-1 * var(--space-2));
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: var(--space-1);
   padding-top: var(--space-3);
 }
 .build-steps button {
-  flex: 1 1 0;
   min-width: var(--touch-min);
   min-height: 3rem;
-  padding: 0;
+  padding: 0 var(--space-2);
   background: none;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
   font-weight: 700;
 }
 .build-steps button[aria-current="step"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  border-color: var(--rule-strong);
+  border-top: 6px solid var(--ink);
+  color: var(--ink);
 }
 .step-fields {
   display: flex;

@@ -4,6 +4,8 @@ Hireling runs as four containers: `web`, `api`, `importer` and `postgres`. You n
 
 ## Install
 
+There is no release and no published image yet, so install from source (below). Once there is one:
+
 From a release: put the `compose.yaml` and `backup.mjs` of the [release](https://github.com/LetsGaming/hireling/releases) into one folder. Then run:
 
 ```sh
@@ -66,6 +68,14 @@ Sign-in and join attempts are limited to 10 a minute for each client address and
 PROXY_ADDRESSES=192.168.1.10
 ```
 
+A proxy on the same server reaches Hireling through Docker, so its address is not `127.0.0.1` but the gateway of the Compose network. Name that one:
+
+```
+docker network inspect hireling_default -f '{{(index .IPAM.Config 0).Gateway}}'
+```
+
+`hireling` is the Compose project, by default the name of the folder. The address can change when the network is made again, for example after `docker compose down`.
+
 Name every proxy between the clients and Hireling, also a service such as Cloudflare with all its [ranges](https://www.cloudflare.com/ips/). Hireling takes the client address from `X-Forwarded-For`, which each of them must pass on. Name only your own proxies and services: whoever is named can claim any client address.
 
 ### Private network
@@ -107,7 +117,7 @@ The script refuses an instance that holds data. `--force` replaces the whole dat
    From source: `git pull`, then `docker compose up -d --build`.
 3. Read `docker compose logs api`.
 
-The database is migrated when `api` starts. A line that begins with `Incompatible definition` names a stored system that this release no longer accepts. Nothing is changed or deleted. Import or install that system again, then select **Take the new version** on the campaign's admin page.
+The database is migrated when `api` starts. A line that begins with `Incompatible definition` names a stored system that this release no longer accepts. Nothing is changed or deleted. Import or install that system again, then select **Update to the new version** on the campaign's admin page.
 
 To go back to an older release, restore the backup that you made with it. An older release refuses a newer database.
 

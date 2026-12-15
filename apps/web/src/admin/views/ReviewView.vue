@@ -34,6 +34,8 @@ const { id } = defineProps<{ id: string }>();
 const route = useRoute();
 const router = useRouter();
 const explain = useExplain();
+/** The session ended with an edit on screen. Signing in elsewhere keeps it. */
+const lapsed = ref(false);
 
 const entries = ref<ReviewEntry[] | null>(null);
 const playerEdition = ref(false);
@@ -50,6 +52,10 @@ const notice = ref("");
 const asking = ref<"bulk" | "finish" | null>(null);
 const refusal = ref<({ message: string } & ReturnType<typeof explainProblems>) | null>(null);
 /** Set once the accepted entries are saved as the rulebook. */
+const wasSaved = ref(false);
+const startedAs = ref("");
+/** What the last bulk acceptance of a section changed, so that it can be taken back. */
+const undoable = ref<number[]>([]);
 const saved = ref<{ name: string; behind: { id: string; name: string; taken: boolean }[] } | null>(null);
 const pane = ref<HTMLElement>();
 const detail = useTemplateRef("detail");
@@ -108,8 +114,13 @@ const counts = computed(() => {
   for (const entry of entries.value ?? []) tally[entry.status]++;
   return tally;
 });
+const signature = () => (entries.value ?? []).map((e) => `${e.status}${e.edited ? "e" : ""}`).join();
+const changed = computed(() => signature() !== startedAs.value);
 const sure = computed(() => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence === "high"));
 const gmAmong = (list: ReviewEntry[]) => list.filter((e) => e.audience === "gm").length;
+const unsure = computed(
+  () => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence !== "high").length,
+);
 const gmPending = computed(() => gmAmong((entries.value ?? []).filter((e) => e.status === "pending")));
 /** What finishing now would leave out, by kind. GM entries are only counted as a whole. */
 const leftOut = computed(() => {
@@ -126,7 +137,11 @@ const empty = computed(() => {
   return "Nothing would be saved: no entry is accepted.";
 });
 /** Nothing is accepted and nothing is left that finishing could accept. */
-const nothing = computed(() => (counts.value.pending ? "" : empty.value));
+const nothing = computed(() => {
+  if (counts.value.pending) return "";
+  if (wasSaved.value && !changed.value) return "This review is already saved. Change an entry to save a new version.";
+  return empty.value;
+});
 /** What the table loses without the open entries of a kind. */
 const consequences = computed(() => {
   const open = new Set(leftOut.value.map((item) => item.name));
@@ -142,6 +157,7 @@ const following = computed(() => listed.value.find((i) => selected.value !== nul
 
 watch([filters, words], () => (limit.value = CHUNK));
 watch(selected, () => {
+  undoable.value = [];
   revealed.value = null;
   entryProblem.value = "";
 });
@@ -154,7 +170,9 @@ async function load() {
     else {
       playerEdition.value = job.playerEdition;
       fileName.value = job.fileName;
+      wasSaved.value = job.saved;
       entries.value = await adminApi.entries(id);
+      startedAs.value = signature();
     }
   } catch (error) {
     problem.value = explain(error);
@@ -227,11 +245,15 @@ async function leaveForGm() {
 async function act(work: () => Promise<void>): Promise<boolean> {
   busy.value = true;
   entryProblem.value = "";
+  lapsed.value = false;
   try {
     await work();
     return true;
   } catch (error) {
-    entryProblem.value = explain(error);
+    lapsed.value = error instanceof ApiError && error.status === 401 && Boolean(detail.value?.isDirty());
+    entryProblem.value = lapsed.value
+      ? "Your admin session ended. Your edit is still here: sign in, then save again."
+      : explain(error);
     await focusOn(".problem", pane.value);
     return false;
   } finally {
@@ -251,18 +273,26 @@ const open = () =>
     }
   });
 
+/** The pointer is still over the same button when the view moves on to the next entry. */
+const SETTLE_MS = 400;
+let advancedAt = 0;
+
 async function setStatus(status: ReviewStatus) {
+  if (status !== "pending" && Date.now() - advancedAt < SETTLE_MS) return;
   const index = selected.value;
   const entry = index === null ? undefined : entries.value?.[index];
   if (index === null || !entry) return;
   // Found before the change, which can take this entry out of a filtered list.
-  const next = nextAfter(index);
+  const next = status === "pending" ? undefined : nextAfter(index);
   const saved = await act(async () => {
     await adminApi.setStatus(id, entry, status);
     entry.status = status;
   });
   if (!saved || selected.value !== index) return;
-  if (next !== undefined) return select(next);
+  if (next !== undefined) {
+    advancedAt = Date.now();
+    return select(next);
+  }
   await focusOn("h2", pane.value);
   // Shown, and so focusable, only where the toolbar with its Finish is hidden.
   if (!counts.value.pending) await focusOn("[data-all-checked]", pane.value);
@@ -328,6 +358,8 @@ async function saveBook() {
     adminApi.campaignDetails().catch(() => []),
   ]);
   const name = systems.find((system) => system.id === systemId)?.name ?? "The rulebook";
+  wasSaved.value = true;
+  startedAs.value = signature();
   saved.value = {
     name,
     behind: campaigns
@@ -374,12 +406,33 @@ function retry() {
 
 const acceptSection = () =>
   act(async () => {
-    for (const index of openBelow.value) {
+    const done: number[] = [];
+    try {
+      for (const index of openBelow.value) {
+        const entry = entries.value?.[index];
+        if (!entry) continue;
+        await adminApi.setStatus(id, entry, "accepted");
+        entry.status = "accepted";
+        done.push(index);
+      }
+    } finally {
+      undoable.value = done;
+      notice.value = done.length ? `${plural(done.length, "entry", "entries")} accepted.` : "";
+    }
+    await focusOn(".notice");
+  });
+
+const undoSection = () =>
+  act(async () => {
+    const back = undoable.value;
+    undoable.value = [];
+    for (const index of back) {
       const entry = entries.value?.[index];
       if (!entry) continue;
-      await adminApi.setStatus(id, entry, "accepted");
-      entry.status = "accepted";
+      await adminApi.setStatus(id, entry, "pending");
+      entry.status = "pending";
     }
+    notice.value = "";
     await focusOn("h2", pane.value);
   });
 
@@ -464,13 +517,13 @@ onMounted(load);
       </button>
     </ProblemNote>
     <p v-if="!entries && !problem">
-      Reading the draft.
+      Loading.
     </p>
     <template v-if="entries && saved">
       <p>
         {{ saved.name }} is saved with {{ plural(counts.accepted, "entry", "entries") }}.
         <template v-if="counts.pending + counts.skipped">
-          {{ counts.pending + counts.skipped }} were left out.
+          {{ counts.pending + counts.skipped }} {{ counts.pending + counts.skipped === 1 ? "was" : "were" }} left out.
         </template>
         New campaigns use it. A campaign that already runs takes it only when you say so.
       </p>
@@ -494,7 +547,7 @@ onMounted(load);
           :disabled="busy"
           @click="take(campaign)"
         >
-          Take the new version in {{ campaign.name }}
+          Update to the new version<span class="sr"> in </span><span class="btn-hint">{{ campaign.name }}</span>
         </button>
         <ChoiceLink
           to="/campaigns/new?from=admin"
@@ -534,6 +587,13 @@ onMounted(load);
         >
           Check the doubtful ones, then accept the rest.
         </p>
+        <p
+          v-if="wasSaved && !changed"
+          class="instruction"
+          role="status"
+        >
+          <AppIcon name="ok" /> A rulebook is already saved from this review.
+        </p>
         <p class="tally">
           <span class="tag tone-plain"><AppIcon
             name="clock"
@@ -553,6 +613,7 @@ onMounted(load);
           class="actions"
         >
           <button
+            v-if="sure.length || !wasSaved"
             type="button"
             class="btn"
             :class="sure.length ? 'primary' : 'line'"
@@ -611,15 +672,18 @@ onMounted(load);
             >
               {{ line }}
             </p>
+            <p v-if="unsure">
+              {{ unsure }} of the open entries {{ unsure === 1 ? "is" : "are" }} marked To check or worse.
+            </p>
             <p v-if="empty">
-              {{ empty }} Finishing without the open entries is off.
+              {{ empty }} You cannot finish without the open entries.
             </p>
           </template>
           <div class="actions">
             <template v-if="asking === 'finish'">
               <button
                 type="button"
-                class="btn primary"
+                class="btn line"
                 :disabled="busy"
                 @click="finishWithAll"
               >
@@ -641,11 +705,12 @@ onMounted(load);
               :disabled="busy"
               @click="acceptSure"
             >
-              Yes, accept {{ sure.length }}
+              Accept {{ plural(sure.length, "entry", "entries") }}
             </button>
             <button
               type="button"
-              class="btn line"
+              class="btn"
+              :class="asking === 'finish' ? 'primary' : 'line'"
               data-safe
               @click="ask(null)"
             >
@@ -662,6 +727,15 @@ onMounted(load);
       >
         <template v-if="notice">
           <AppIcon name="ok" /> {{ notice }}
+          <button
+            v-if="undoable.length"
+            type="button"
+            class="link"
+            :disabled="busy"
+            @click="undoSection"
+          >
+            Undo
+          </button>
         </template>
       </p>
       <ProblemNote
@@ -680,8 +754,8 @@ onMounted(load);
         <p v-if="refusal.hasGm">
           {{
             counts.skipped
-              ? "Accept the skipped entries again, or ask the GM to finish the review."
-              : "Ask the GM to finish the review."
+              ? "Accept the skipped entries again, or open the GM entry after its warning and correct it here."
+              : "Open the GM entry after its warning and correct it here. It shows what only the GM should read."
           }}
         </p>
         <button
@@ -793,7 +867,10 @@ onMounted(load);
               </select>
             </label>
           </div>
-          <p class="sub">
+          <p
+            class="sub"
+            role="status"
+          >
             {{ plural(listed.length, "entry", "entries") }}{{ searching ? " found" : ", doubtful first" }}
           </p>
           <ul class="entry-list">
@@ -929,6 +1006,7 @@ onMounted(load);
             :entry="current"
             :busy="busy"
             :problem="entryProblem"
+            :lapsed="lapsed"
             :gm-pending="gmPending"
             :save="save"
             :entries="entries"
@@ -939,6 +1017,7 @@ onMounted(load);
             @leave="leaveForGm"
             @accept="setStatus('accepted')"
             @skip="setStatus('skipped')"
+            @pending="setStatus('pending')"
             @back="select(null)"
             @go="(index) => select(index, true)"
             @accept-section="acceptSection"
@@ -977,7 +1056,11 @@ onMounted(load);
 .confirm {
   display: flex;
   flex-direction: column;
+  flex: 1 1 100%;
   gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
 }
 .instruction {
   flex-basis: 100%;
@@ -1014,11 +1097,21 @@ onMounted(load);
 .entry-list li {
   border-bottom: 1px solid var(--rule);
 }
-.what-next,
-.confirm .left-out {
+.what-next {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.what-next .btn-hint {
+  display: block;
+  font-weight: 400;
+}
+.confirm .left-out {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  grid-auto-rows: auto;
+  align-content: start;
+  gap: var(--space-1) var(--space-4);
 }
 .snippet {
   font-weight: 400;

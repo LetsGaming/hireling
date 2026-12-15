@@ -276,6 +276,36 @@ CREATE TABLE book_profiles (
 );
 `,
   },
+  {
+    // Positions count everything that happens, so a phone names an event by this instead.
+    id: 18,
+    sql: `
+ALTER TABLE events ADD COLUMN id uuid NOT NULL DEFAULT gen_random_uuid();
+`,
+  },
+  {
+    // Who first took a seat: only that phone may give it its first PIN.
+    id: 19,
+    sql: `
+ALTER TABLE seats ADD COLUMN first_device text;
+UPDATE seats SET first_device = (SELECT token_hash FROM devices WHERE devices.seat_id = seats.id LIMIT 1);
+`,
+  },
+  {
+    // The holder's own guesses are counted apart, so that others cannot lock them out, nor they guess freely.
+    id: 20,
+    sql: `
+ALTER TABLE seats ADD COLUMN holder_failed_count integer NOT NULL DEFAULT 0;
+ALTER TABLE seats ADD COLUMN holder_locked_until timestamptz;
+`,
+  },
+  {
+    // Who saved a name, so that only they or the GM can remove it.
+    id: 21,
+    sql: `
+ALTER TABLE assets ADD COLUMN seat_id uuid;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

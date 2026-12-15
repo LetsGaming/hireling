@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { useId } from "vue";
+import { computed, provide, useId } from "vue";
+import { modalPanel } from "./modal";
 
 const {
   title,
   subtitle = undefined,
   announcement = "",
   skipLabel = "Go to the new message",
-  anchorBottom = true,
+  anchorBottom = false,
   wide = false,
   modal = false,
   stickyHead = false,
@@ -27,6 +28,16 @@ const {
 }>();
 
 const panel = useId();
+provide(
+  modalPanel,
+  computed(() => modal),
+);
+
+/** The panel is a wrapper; the focus belongs on the panel inside it, which also hears Escape. */
+function toPanel() {
+  const over = document.getElementById(panel);
+  (over?.querySelector<HTMLElement>("[tabindex='-1']") ?? over)?.focus();
+}
 </script>
 
 <template>
@@ -41,9 +52,10 @@ const panel = useId();
       {{ announcement }}
     </p>
     <a
-      v-if="$slots.overlay"
+      v-if="$slots.overlay && !modal"
       class="skip"
       :href="`#${panel}`"
+      @click.prevent="toPanel"
     >{{ skipLabel }}</a>
     <header
       class="screen-head"
@@ -112,6 +124,11 @@ const panel = useId();
   margin: 0 auto;
   background: radial-gradient(120% 55% at 50% 100%, var(--lantern-pool), transparent 70%);
 }
+@media (min-width: 60rem) {
+  .screen {
+    max-width: 40rem;
+  }
+}
 .screen.wide {
   max-width: 80rem;
 }
@@ -139,6 +156,17 @@ html:has(.screen-head.sticky) {
   min-width: 0;
   overflow-wrap: break-word;
 }
+/* Enlarged text: the title gets its own row under Back, so no word is split. */
+@media (max-width: 17em) {
+  .screen-titles {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 64em) {
+  .screen-titles h1 {
+    font-size: 2.5rem;
+  }
+}
 .screen-sub {
   display: flex;
   flex-wrap: wrap;
@@ -148,6 +176,12 @@ html:has(.screen-head.sticky) {
 .screen-subtitle {
   flex: 1 1 5rem;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 /* One width for every status word, so that a change of status never wraps the header anew. */
 .screen-sub > .tag {
@@ -233,6 +267,27 @@ html:has(.screen.loose .over) {
   .screen-foot {
     position: static;
   }
+  .screen-foot,
+  .dockwrap,
+  .dock {
+    display: contents;
+  }
+  /* The foot scrolls with the page, but what happened, with Undo or Retry, stays in sight. */
+  .dock-status {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
+    border-top: 1px solid var(--rule);
+  }
+  .dock-action {
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
+  }
+  html:has(.dock-status) {
+    scroll-padding-bottom: calc(6rem + 30px);
+  }
   .over {
     position: fixed;
     max-height: 75dvh;
@@ -245,9 +300,30 @@ html:has(.screen.loose .over) {
     scroll-padding-bottom: calc(75dvh + 1rem);
   }
 }
-@media (max-height: 19em) {
+/* A zoomed phone is narrow and low at once: a fixed foot would leave a slot for the screen itself. */
+@media (max-height: 19em), (max-width: 16em) and (max-height: 30em) {
   .screen-foot {
     position: static;
+  }
+  .screen-foot,
+  .dockwrap,
+  .dock {
+    display: contents;
+  }
+  .dock-status {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
+    border-top: 1px solid var(--rule);
+  }
+  .dock-action {
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
+  }
+  html:has(.dock-status) {
+    scroll-padding-bottom: calc(6rem + 30px);
   }
   .over {
     position: fixed;

@@ -161,10 +161,10 @@ function remove(index: number, label: string) {
         v-else
         class="field"
       >
-        How many
+        How many, or a note
+        <span class="hint">Shown under the name.</span>
         <input
           v-model="note"
-          inputmode="numeric"
           maxlength="120"
         >
       </label>

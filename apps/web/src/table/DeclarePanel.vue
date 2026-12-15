@@ -108,7 +108,7 @@ function declare(test: string, skill?: string) {
       v-if="!store.online"
       class="sub"
     >
-      Declaring needs a connection.
+      Declaring a test needs a connection.
     </p>
     <fieldset class="picks">
       <legend>Who is testing?</legend>
@@ -160,6 +160,12 @@ function declare(test: string, skill?: string) {
         {{ character.name }}
       </label>
     </fieldset>
+    <p
+      v-if="way === 'chosen' && !chosen.length"
+      class="sub"
+    >
+      Pick at least one player to declare the test.
+    </p>
     <p
       v-if="general.length"
       class="sub"

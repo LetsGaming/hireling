@@ -7,7 +7,7 @@ import RuleMarks from "../RuleMarks.vue";
 import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
-import { bookLink, connections, noteLookedUp, paragraphs, rulePath, rulesApi, type RuleView } from "../rules";
+import { bookLink, cachedRule, connections, noteLookedUp, paragraphs, rulePath, rulesApi, type RuleView } from "../rules";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
@@ -22,13 +22,20 @@ const busy = ref(false);
 const offline = computed(() => store.status === "offline");
 const may = useRuleRights();
 
+const seatKey = computed(() => (store.view ? `${store.view.me.seat}:${store.view.session.number}` : ""));
+
 let latest = 0;
 async function load() {
   const wanted = id.value;
   const turn = ++latest;
   if (entry.value?.id !== wanted) entry.value = null;
   problem.value = "";
-  if (!wanted || offline.value) return;
+  if (!wanted) return;
+  if (offline.value) {
+    const kept = seatKey.value ? cachedRule(seatKey.value, wanted) : undefined;
+    if (kept) entry.value = kept;
+    return;
+  }
   try {
     const found = await rulesApi.entry(wanted);
     if (turn === latest) entry.value = found;
@@ -37,13 +44,13 @@ async function load() {
   }
 }
 watch(id, load, { immediate: true });
+watch(() => store.view?.revision, load);
 watch(offline, (now) => {
   if (!now) void load();
 });
 
-const seatKey = computed(() => (store.view ? `${store.view.me.seat}:${store.view.session.number}` : ""));
 watch([entry, seatKey], ([now, key]) => {
-  if (now && key) noteLookedUp(key, now.id, now.title);
+  if (now && key) noteLookedUp(key, now.id, now.title, now);
 });
 
 // Without words of its own, a section's summary only names the sections listed below it.
@@ -110,7 +117,7 @@ async function toggle() {
       v-if="offline"
       class="table-notice"
     >
-      The rules need a connection. They come back when this phone is online.
+      {{ entry ? "Offline: this is the copy read earlier." : "Reading a rule needs a connection." }}
     </p>
     <div
       v-if="problem"
@@ -131,14 +138,13 @@ async function toggle() {
       class="table-notice sub"
       role="status"
     >
-      Looking it up.
+      Loading the rule.
     </p>
 
     <article
       v-if="entry"
       class="rule-entry"
     >
-      <RuleMarks :entry="entry" />
       <p
         v-if="entry.partOf"
         class="crumb"
@@ -166,6 +172,7 @@ async function toggle() {
       >
         {{ part }}
       </p>
+      <RuleMarks :entry="entry" />
       <details
         v-if="original"
         class="original"
@@ -233,7 +240,7 @@ async function toggle() {
         </button>
         <button
           type="button"
-          class="btn primary"
+          class="btn line"
           :disabled="offline"
           @click="router.push(`${rulePath(entry.id)}/edit`)"
         >

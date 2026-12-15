@@ -31,7 +31,7 @@ export interface Importer {
 
 export class ImporterError extends Error {
   constructor(readonly status: number) {
-    super(`The importer answered ${status}.`);
+    super(status === 0 ? "The importer is not running. Start it, then try again." : `The importer answered ${status}.`);
   }
 }
 
@@ -42,15 +42,24 @@ export class ProfileRejectedError extends Error {
   }
 }
 
+/** A status of 0 means that nothing answered. */
+async function reach(url: URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new ImporterError(0);
+  }
+}
+
 export function httpImporter(baseUrl: string): Importer {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(new URL(path, baseUrl), init);
+    const response = await reach(new URL(path, baseUrl), init);
     if (!response.ok) throw new ImporterError(response.status);
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
 
   async function download(path: string, target: string): Promise<boolean> {
-    const response = await fetch(new URL(path, baseUrl));
+    const response = await reach(new URL(path, baseUrl));
     if (response.status === 404) return false;
     if (!response.ok || !response.body) throw new ImporterError(response.status);
     await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(target));
@@ -84,7 +93,7 @@ export function httpImporter(baseUrl: string): Importer {
     async checkProfile(content) {
       const form = new FormData();
       form.set("file", new Blob([new Uint8Array(content)]), "profile.yaml");
-      const response = await fetch(new URL("/profiles/check", baseUrl), { method: "POST", body: form });
+      const response = await reach(new URL("/profiles/check", baseUrl), { method: "POST", body: form });
       if (response.status === 422) {
         const { detail } = (await response.json()) as { detail: string[] };
         throw new ProfileRejectedError(detail);

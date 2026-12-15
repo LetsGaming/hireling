@@ -182,3 +182,21 @@ test("the GM renames and removes enemies and scenes, and gives an enemy a pool l
   expect(view(state, gm).npcs).toEqual([]);
   expect(() => run(state, wren, { type: "npc.remove", npc: first?.id as string })).toThrow();
 });
+
+test("an emptied GM seat lets players keep scenes without reading what the GM wrote", () => {
+  const state = newGame();
+  run(state, gm, { type: "scene.add", name: "The ferry", notes: "THE-SECRET" });
+  const seen = view(state, wren, { hasGm: false, gmSecrets: true });
+  expect(seen.scenes).toMatchObject([{ name: "The ferry" }]);
+  expect(json(seen)).not.toContain("THE-SECRET");
+});
+
+test("an emptied GM seat shows players the running scene and their own, not the GM's other scenes", () => {
+  const state = newGame();
+  run(state, gm, { type: "scene.add", name: "THE-AMBUSH" });
+  run(state, gm, { type: "scene.add", name: "The ferry" });
+  run(state, wren, { type: "scene.add", name: "Our camp" }, false);
+  run(state, wren, { type: "scene.open", scene: String(Object.keys(state.scenes)[1]) }, false);
+  const seen = view(state, wren, { hasGm: false, gmSecrets: true });
+  expect(seen.scenes.map((scene) => scene.name)).toEqual(["The ferry", "Our camp"]);
+});

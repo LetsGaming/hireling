@@ -36,7 +36,13 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
   if (store.status === "offline") {
     const count = store.waiting;
     const waiting = count ? ` ${count} ${count === 1 ? "change" : "changes"} waiting.` : "";
-    return { message: `Offline.${waiting}`, tone: "plain", icon: "offline", actions: open };
+    const silent = store.view?.abilityRules.some((rule) => rule.setting !== "off") ? " No reminders." : "";
+    return {
+      message: `Offline.${waiting}${silent}`,
+      tone: "plain",
+      icon: "offline",
+      actions: count ? [...open, UNDO] : open,
+    };
   }
   if (reminders) {
     const message = `${reminders} ${reminders === 1 ? "reminder" : "reminders"} waiting.`;
@@ -46,11 +52,13 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
     const read: StripAction = { id: "read", label: "Read" };
     return { message: "Revealed to you.", tone: "ink", icon: "note", actions: store.last ? [read, UNDO] : [read] };
   }
-  if (store.notice) return { message: store.notice, tone: "ok", icon: "ok", actions: [] };
+  // Whatever the line says, what was just done here can still be taken back.
+  const undo = store.last ? [UNDO] : [];
+  if (store.notice) return { message: store.notice, tone: "ok", icon: "ok", actions: undo };
   const heard = store.heard;
   if (heard) {
     const pool = store.definition?.pools.find((p) => p.id === heard.pool)?.label ?? "A pool";
-    return { message: `${pool} now ${heard.value}, by ${heard.by}.`, tone: "plain", icon: "note", actions: [] };
+    return { message: `${pool} now ${heard.value}, by ${heard.by}.`, tone: "plain", icon: "note", actions: undo };
   }
   if (store.last) return { message: store.last.label, tone: "ok", icon: "ok", actions: [UNDO] };
   return { message: "", tone: "plain", actions: [] };
@@ -67,6 +75,12 @@ function act(id: string) {
 </script>
 
 <template>
+  <p
+    class="sr"
+    role="status"
+  >
+    {{ store.told }}
+  </p>
   <StatusStrip
     v-bind="line"
     @action="act"

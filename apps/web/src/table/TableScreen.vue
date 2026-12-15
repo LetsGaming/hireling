@@ -16,13 +16,14 @@ import SidePanel from "./SidePanel.vue";
 import { answer, slipFor } from "./reminders";
 import { peek, peekKey, sessionSince, sessionState } from "./running";
 import { useSession } from "./session";
+import { testName } from "./tests";
 
 const {
   title,
   subtitle = undefined,
   current = undefined,
   wide = false,
-  anchorBottom = true,
+  anchorBottom = false,
   announcement = "",
   stripInHead = false,
   home = false,
@@ -51,6 +52,8 @@ const stopped = computed(() => {
 });
 const covered = computed(() => home && stopped.value !== undefined && peek.key !== peekKey(stopped.value));
 const heading = computed(() => {
+  // A phone without a seat is on no screen of the table, whatever its address says.
+  if (store.status === "unseated") return "Not at the table";
   if (!covered.value || !stopped.value) return title;
   return stopped.value.status === "paused" ? "Paused" : `Session ${stopped.value.number} ended`;
 });
@@ -74,9 +77,15 @@ const items = computed<NavItem[]>(() => [
   { id: "journal", label: "Journal", href: "/journal", icon: "log" },
 ]);
 
+/** A second tap on a button that has just taken the person here lands on the navigation under it. */
+// Only when this screen was reached from another one of the app: opened by its address nothing came before.
+const arrivedAt = history.state?.back ? Date.now() : 0;
+const SETTLE_MS = 400;
+
 function go(id: string, event: MouseEvent) {
   if (event.ctrlKey || event.metaKey) return;
   event.preventDefault();
+  if (Date.now() - arrivedAt < SETTLE_MS) return;
   void router.push(items.value.find((item) => item.id === id)?.href ?? "/play");
 }
 
@@ -98,7 +107,9 @@ const focusMoved = (target: EventTarget | null) => {
   typing.value = target instanceof Element && target.matches("textarea, input:not([type=checkbox], [type=radio])");
 };
 
-const nudge = computed(() => (typing.value ? undefined : store.nudge));
+/** The slip comes up where play happens. Elsewhere the status line counts the reminders and opens them. */
+const atPlay = computed(() => current === "sheet" || current === "table" || current === "party");
+const nudge = computed(() => (typing.value || !atPlay.value ? undefined : store.nudge));
 const slip = computed(() =>
   nudge.value && store.view ? slipFor(nudge.value, store.view, store.definition, store.online) : undefined,
 );
@@ -114,10 +125,23 @@ function readRule(rule: string | undefined) {
 }
 
 const asking = computed(() => !typing.value && store.asking.length > 0);
+const declared = computed(() => {
+  const test = asking.value ? store.asking[0] : undefined;
+  if (!test) return "";
+  const who = store.view?.characters.find((c) => c.id === test.character)?.name;
+  return `${testName(store.definition, test.test, test.skill)} declared${who ? ` for ${who}` : ""}`;
+});
+const said = computed(() => (slip.value ? `Reminder: ${slip.value.title}` : declared.value || announcement));
 const slipLeft = ref(-Infinity);
 watch(slip, (now, before) => {
   if (before && !now) slipLeft.value = performance.now();
 });
+
+watch(
+  () => route.path,
+  () => store.leftScreen(),
+  { immediate: true },
+);
 
 // A GM has no sheet, and a player no GM screen.
 watch(
@@ -134,10 +158,10 @@ watch(
 <template>
   <AppScreen
     :title="heading"
-    :subtitle="covered ? coveredSubtitle : subtitle"
+    :subtitle="store.status === 'unseated' ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
-    :announcement="slip ? `Reminder: ${slip.title}` : announcement"
+    :announcement="said"
     :modal="store.reading || (!covered && Boolean($slots['overlay']))"
     :sticky-head="stripInHead"
     skip-label="Go to the open panel"
@@ -145,7 +169,7 @@ watch(
     @focusout="focusMoved($event.relatedTarget)"
   >
     <template
-      v-if="$slots['title'] && !covered"
+      v-if="$slots['title'] && !covered && store.status !== 'unseated'"
       #title
     >
       <slot name="title" />
@@ -211,8 +235,13 @@ watch(
       v-if="store.status === 'unseated'"
       class="table-notice"
     >
-      <h2>This phone holds no character</h2>
-      <p>It moved to another phone, was left, or this phone never joined.</p>
+      <h2>{{ store.lostGmSeat ? "This phone no longer holds the GM seat" : "This phone holds no character" }}</h2>
+      <p v-if="store.lostGmSeat">
+        It was handed over, or left. The person who started the campaign can take it again.
+      </p>
+      <p v-else>
+        It moved to another phone, was left, or this phone never joined.
+      </p>
       <p v-if="store.dropped">
         {{ store.dropped }} unsent {{ store.dropped === 1 ? "change was" : "changes were" }} dropped with it.
       </p>
@@ -234,7 +263,7 @@ watch(
       class="table-notice sub"
       role="status"
     >
-      {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Reading the table." }}
+      {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Loading the table." }}
     </p>
     <SessionChoices
       v-else-if="covered"
@@ -252,7 +281,7 @@ watch(
         close-label="Close"
         @close="store.read(false)"
       >
-        <ul class="known">
+        <ul class="known-facts">
           <li
             v-for="fact in store.view?.facts"
             :key="fact.id"
@@ -345,7 +374,7 @@ watch(
 .session-banner .link {
   margin-left: auto;
 }
-.known li {
+.known-facts li {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
 }
@@ -362,7 +391,7 @@ watch(
   gap: var(--space-2);
   padding-top: var(--space-4);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .iconlink {
   display: grid;

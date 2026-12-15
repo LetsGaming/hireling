@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { useAskWhileSending } from "../sending";
 import { onMounted, onUnmounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../api";
@@ -10,6 +11,7 @@ import { focusOn } from "../focus";
 const TOO_LARGE = "The file is too large. The limit is 50 MB.";
 
 const explain = useExplain();
+const route = useRoute();
 const campaigns = ref<Campaign[] | null>(null);
 const profiles = ref<Profile[]>([]);
 const campaign = ref("");
@@ -29,16 +31,21 @@ async function load() {
   problem.value = "";
   try {
     [campaigns.value, profiles.value] = await Promise.all([adminApi.campaigns(), adminApi.sheetProfiles()]);
-    campaign.value = campaigns.value[0]?.id ?? "";
+    const from = campaigns.value.find((item) => item.id === route.query["campaign"]);
+    campaign.value = (from ?? campaigns.value[0])?.id ?? "";
     profile.value = profiles.value[0]?.id ?? "";
   } catch (error) {
     // The routes exist only where an importer is configured.
     problem.value =
-      error instanceof ApiError && error.status === 404 ? "This instance has no importer." : explain(error);
+      error instanceof ApiError && error.status === 404 ? "This server has no importer." : explain(error);
   }
 }
+useAskWhileSending(() => busy.value);
 onMounted(load);
-onUnmounted(() => controller.abort());
+onUnmounted(() => {
+  controller.abort();
+  if (read.value) void adminApi.dropSheets(read.value.id).catch(() => undefined);
+});
 
 type Character = SheetImport["characters"][number];
 const unmatched = (character: Character) => character.matches.filter((match) => !match.id);
@@ -69,6 +76,15 @@ async function upload() {
     busy.value = false;
   }
   await focusOn(problem.value ? ".problem" : "[data-found]");
+}
+
+/** The picker comes back empty, so the file read before must not stay chosen behind it. */
+async function startOver() {
+  // The reading is not kept on the server for another try.
+  if (read.value) void adminApi.dropSheets(read.value.id).catch(() => undefined);
+  read.value = null;
+  file.value = null;
+  await focusOn("input[name=file]");
 }
 
 async function commit() {
@@ -103,7 +119,7 @@ async function commit() {
 <template>
   <AdminScreen
     title="Import character sheets"
-    subtitle="Only names are shown here. What is on a sheet stays with its player."
+    subtitle="From filled-in sheets"
     sign-out
   >
     <ProblemNote v-if="problem">
@@ -129,7 +145,7 @@ async function commit() {
       v-if="!campaigns && !problem"
       role="status"
     >
-      Reading the campaigns.
+      Loading.
     </p>
     <div
       v-else-if="campaigns && !campaigns.length"
@@ -186,7 +202,7 @@ async function commit() {
           accept="application/pdf,.pdf"
           @change="choose"
         >
-        <span class="hint">A PDF of at most 50 MB. It is deleted once it has been read.</span>
+        <span class="hint">A PDF of at most 50 MB. It is deleted once it has been read. Only names are shown here.</span>
       </label>
       <p
         v-if="busy"
@@ -222,6 +238,50 @@ async function commit() {
         class="sheet"
       >
         <legend>{{ character.name }}</legend>
+        <p v-if="character.exists">
+          A character of this name is in the campaign already.
+        </p>
+        <template v-if="!skipped.includes(character.index)">
+          <ul v-if="character.warnings.length">
+            <li
+              v-for="(warning, at) in character.warnings"
+              :key="at"
+            >
+              {{ warning.field }}: {{ warning.message }}
+            </li>
+          </ul>
+          <p
+            v-if="matched(character)"
+            class="sub"
+          >
+            {{ matched(character) }} {{ matched(character) === 1 ? "name" : "names" }} matched the rules.
+          </p>
+          <component
+            :is="match.suggestions.length ? 'label' : 'p'"
+            v-for="match in unmatched(character)"
+            :key="key(character.index, match)"
+            class="field"
+          >
+            {{ match.label }} ({{ match.kind }}){{ match.suggestions.length ? "" : ": kept as free text" }}
+            <select
+              v-if="match.suggestions.length"
+              :name="`match-${key(character.index, match)}`"
+              :value="picked[key(character.index, match)] ?? ''"
+              @change="picked[key(character.index, match)] = ($event.target as HTMLSelectElement).value"
+            >
+              <option value="">
+                Keep as free text
+              </option>
+              <option
+                v-for="suggestion in match.suggestions"
+                :key="suggestion.id"
+                :value="suggestion.id"
+              >
+                {{ suggestion.label }}
+              </option>
+            </select>
+          </component>
+        </template>
         <label class="check">
           <input
             v-model="skipped"
@@ -231,42 +291,10 @@ async function commit() {
             :value="character.index"
           >Skip this character
         </label>
-        <template v-if="!skipped.includes(character.index)">
-          <ul v-if="character.warnings.length">
-            <li
-              v-for="(warning, at) in character.warnings"
-              :key="at"
-            >
-              {{ warning.message }}
-            </li>
-          </ul>
-          <p
-            v-if="matched(character)"
-            class="sub"
-          >
-            {{ matched(character) }} {{ matched(character) === 1 ? "name" : "names" }} matched the rules.
-          </p>
-          <label
-            v-for="match in unmatched(character)"
-            :key="key(character.index, match)"
-            class="field"
-          >
-            {{ match.label }} ({{ match.kind }})
-            <select
-              :name="`match-${key(character.index, match)}`"
-              :value="picked[key(character.index, match)] ?? ''"
-              @change="picked[key(character.index, match)] = ($event.target as HTMLSelectElement).value"
-            >
-              <option value="">Keep as free text</option>
-              <option
-                v-for="suggestion in match.suggestions"
-                :key="suggestion.id"
-                :value="suggestion.id"
-              >{{ suggestion.label }}</option>
-            </select>
-          </label>
-        </template>
       </fieldset>
+      <p class="sub">
+        They join {{ campaigns?.find((item) => item.id === campaign)?.name }}.
+      </p>
       <button
         type="submit"
         class="btn primary"
@@ -278,7 +306,7 @@ async function commit() {
         type="button"
         class="btn line"
         :disabled="busy"
-        @click="read = null"
+        @click="startOver"
       >
         Start over
       </button>

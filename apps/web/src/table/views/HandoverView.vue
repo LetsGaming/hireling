@@ -74,31 +74,40 @@ watch(
         {{ code }}
       </p>
       <p class="sub">
-        This screen makes a new code each time you open it. A code from before no longer works.
+        The code works once, for 30 minutes. A new code replaces the old one.
+        <button
+          type="button"
+          class="link"
+          :disabled="busy || !store.online"
+          @click="make"
+        >
+          New code
+        </button>
       </p>
-      <CopyButton
-        :text="code"
-        label="Copy the code"
-      />
+      <div class="handover-copy">
+        <CopyButton
+          :text="code"
+          label="Copy the code"
+        />
+      </div>
       <h2 class="handover-steps-head">
-        What the new GM does
+        Tell the new GM
       </h2>
-      <ol class="handover-steps">
-        <li>Opens Join a table and types the room code <b>{{ store.lobby?.campaign.roomCode }}</b>.</li>
-        <li>Picks "Take the GM seat with a code".</li>
-        <li>Types the code above.</li>
-      </ol>
+      <p class="handover-steps">
+        Open Join a table, enter <b>{{ store.lobby?.campaign.roomCode }}</b>, choose "Take the GM seat with a code", then
+        enter the code above.
+      </p>
       <p class="sub">
-        It works once, for 30 minutes. Your phone loses the GM view when it is used.
+        Your phone loses the GM view when the code is used.
       </p>
     </template>
 
     <template #action>
       <RouterLink
-        class="btn primary"
+        class="btn line"
         to="/gm"
       >
-        Done
+        Back
       </RouterLink>
     </template>
   </TableScreen>
@@ -121,7 +130,12 @@ watch(
   padding-top: var(--space-4);
 }
 .handover-steps {
-  padding-left: 1.5rem;
   overflow-wrap: anywhere;
+}
+.handover-copy .btn {
+  width: 100%;
+  background: var(--lantern);
+  border-color: transparent;
+  color: var(--on-lantern);
 }
 </style>

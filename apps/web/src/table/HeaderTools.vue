@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCloseOnBack } from "../components/close-on-back";
 import { computed, nextTick, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
@@ -29,6 +30,15 @@ function find() {
   void router.push("/rules");
 }
 
+/** As high as the screen at which the navigation is tucked away. */
+const short = () => typeof matchMedia === "function" && matchMedia("(max-height: 600px)").matches;
+const places = computed(() => !open.value || !short() ? [] : [
+  store.view?.me.kind === "gm" ? { to: "/gm", label: "Table" } : { to: "/play", label: "Sheet" },
+  { to: "/rules", label: "Rules" },
+  { to: "/party", label: "Party" },
+  { to: "/journal", label: "Journal" },
+]);
+
 function close(refocus = false) {
   open.value = false;
   if (refocus) void nextTick(() => trigger.value?.focus());
@@ -37,6 +47,10 @@ function close(refocus = false) {
 const outside = (event: Event) => {
   if (!root.value?.contains(event.target as Node)) close();
 };
+useCloseOnBack(
+  () => open.value,
+  () => close(true),
+);
 watch(open, (shown) => {
   if (shown) document.addEventListener("pointerdown", outside);
   else document.removeEventListener("pointerdown", outside);
@@ -94,6 +108,18 @@ function left(event: FocusEvent) {
         :id="list"
         class="menu-list"
       >
+        <!-- A short screen tucks the navigation below the edge: its places are here as well. -->
+        <li
+          v-for="place in places"
+          :key="place.to"
+        >
+          <RouterLink
+            :to="place.to"
+            @click="choose"
+          >
+            {{ place.label }}
+          </RouterLink>
+        </li>
         <li v-if="session">
           <RouterLink
             to="/session"
@@ -111,7 +137,7 @@ function left(event: FocusEvent) {
             @click="choose"
           >
             <AppIcon
-              name="dot"
+              name="settings"
               :size="20"
             />Settings
           </RouterLink>
@@ -122,7 +148,7 @@ function left(event: FocusEvent) {
             @click="choose"
           >
             <AppIcon
-              name="undo"
+              name="exit"
               :size="20"
             />Leave
           </RouterLink>
@@ -174,7 +200,18 @@ function left(event: FocusEvent) {
   max-height: 24px;
 }
 .head-btn span {
-  font-size: min(1rem, max(16px, 4.6vw));
+  font-size: 1rem;
+}
+/* With enlarged text the labels would take the header: the icons stay, the names go to screen readers. */
+@media (width < 20em) {
+  .head-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .menu-list {
   position: absolute;
@@ -184,6 +221,9 @@ function left(event: FocusEvent) {
   width: max-content;
   min-width: min(12rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
+  /* With every section listed, the menu is longer than a short screen. */
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
   background: var(--paper-raised);
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);

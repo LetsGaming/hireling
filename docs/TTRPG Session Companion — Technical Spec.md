@@ -139,6 +139,8 @@ A GM seat is optional: every feature a player uses works when no GM is connected
 
 **Journal.** Each session keeps a timeline of logged events plus notes, each note private or shared with the party.
 
+**Empty GM seat.** A GM seat that nobody holds, because its holder left or handed it over, lets players run sessions and scenes as at a table without a GM. What the GM wrote stays theirs: players see the running scene and any scene they made, not the GM's other scenes, notes or damage totals.
+
 **GM seat.** The campaign creator assigns the GM seat, and it can be filled later. From then on GM-held NPC pools apply to new entities; earlier party tallies stay as player records.
 
 ## Session runtime, sync & positioning
@@ -150,6 +152,7 @@ A session is an append-only event stream; all state derives from it (undo, resum
 - **Pause/resume**: snapshot the stream and reload it next session. On resume the tool offers the system's start-of-session pool resets and a person confirms them.
 - **Offline**: a disconnected phone shows its last projection. Changes to the player's own pools, own notes and own spends are queued and sent on reconnect. Conditions, party pools, declaring tests, reveals and GM actions need a connection. A queued change that fails is shown with Retry and Discard. Reminders do not arrive while offline, and the screen says so.
 - **Correction/undo**: every change shows a line with Undo; the GM can undo any event and gets a view of all tracked pools.
+- Events are named to a phone by an opaque id, never by their position in the log, so that a position counts no hidden work. A command to undo names that id, and the acknowledgement of a command lists the ids it made.
 - **Reminders and locked phones**: an optional "Keep the screen on" setting, and reminders that arrived while the phone was asleep wait in a list. Push notifications are a possible later addition.
 
 **Positioning** is opt-in per room, off by default. When enabled, lightweight zones (named regions, loose adjacency, one tap to set membership) resolve range-gated auras and remove the range question.

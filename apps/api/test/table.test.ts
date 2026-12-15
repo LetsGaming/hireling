@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import type { Command, SessionView } from "@hireling/shared";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import WebSocket from "ws";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
@@ -37,7 +37,7 @@ const tableCookie = (response: { cookies: { name: string; value: string }[] }) =
 
 async function campaign() {
   const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" }, adminCookie);
-  return { owner: tableCookie(created), roomCode: created.json().roomCode as string };
+  return { id: created.json().id as string, owner: tableCookie(created), roomCode: created.json().roomCode as string };
 }
 
 async function join(roomCode: string) {
@@ -51,7 +51,7 @@ const newCharacter = (name: string) => ({ newCharacter: { name, pools: { "hit-po
 async function phone(cookie: string, headers: Record<string, string> = {}) {
   const socket = new WebSocket(`ws://127.0.0.1:${port}/api/table/socket`, { headers: { cookie, ...headers } });
   open.push(socket);
-  const messages: { type: string; view?: SessionView; revision?: number; id?: string; reason?: string; positions?: number[] }[] = [];
+  const messages: { type: string; view?: SessionView; revision?: number; id?: string; reason?: string; events?: string[] }[] = [];
   let closed: number | undefined;
   socket.on("message", (data) => messages.push(JSON.parse(String(data))));
   socket.on("close", (code) => (closed = code));
@@ -94,7 +94,7 @@ test("a phone joins with the room code, names itself and picks", async () => {
   const second = await join(roomCode);
   const lobby = (await app.inject({ url: "/api/table", headers: { cookie: second } })).json();
   expect(lobby.characters).toEqual([
-    { id: expect.any(String), name: "Wren", fields: {}, heldBy: "p", pin: false },
+    { id: expect.any(String), name: "Wren", fields: {}, heldBy: "p", played: true, pin: false },
   ]);
   expect((await app.inject("/api/table")).statusCode).toBe(401);
 });
@@ -114,6 +114,17 @@ test("a held character asks first, and a PIN guards it with a growing lock", asy
   expect(old.closedWith()).toBe(4401);
   for (let i = 0; i < 4; i++) await claim(first, { character, pin: "000000" });
   expect((await claim(first, { character, pin: "123456" })).statusCode).toBe(429);
+});
+
+test("strangers who fail a PIN cannot lock its holder out", async () => {
+  const { roomCode } = await campaign();
+  const holder = await join(roomCode);
+  await claim(holder, { ...newCharacter("Wren"), pin: "123456" });
+  const character = (await app.inject({ url: "/api/table", headers: { cookie: holder } })).json().characters[0].id as string;
+  const stranger = await join(roomCode);
+  for (let i = 0; i < 4; i++) await claim(stranger, { character, pin: "000000" });
+  expect((await claim(stranger, { character, pin: "123456" })).statusCode).toBe(429);
+  expect((await post("/api/table/pin", { pin: "999999", current: "123456" }, holder)).statusCode).toBe(204);
 });
 
 test("only the creator can take the GM seat", async () => {
@@ -145,12 +156,12 @@ test("each phone gets its own view, changes arrive, and hidden activity sends no
   const command = crypto.randomUUID();
   const hurt: Command = { type: "pool.change", target: { kind: "character", id: wrenId }, pool: "hit-points", delta: 2 };
   const first = await wren.send(hurt, command);
-  expect((await wren.send(hurt, command)).positions).toEqual(first.positions);
+  expect((await wren.send(hurt, command)).events).toEqual(first.events);
   await wren.until(() => (wren.view().characters.find((c) => c.mine)?.pools["hit-points"]?.value === 2 ? true : undefined));
   expect(await osk.send(hurt)).toMatchObject({ type: "refused", reason: "not-allowed" });
 
-  expect(await osk.send({ type: "undo", position: first.positions?.[0] as number })).toMatchObject({ reason: "not-found" });
-  expect((await wren.send({ type: "undo", position: first.positions?.[0] as number })).type).toBe("ack");
+  expect(await osk.send({ type: "undo", event: first.events?.[0] as string })).toMatchObject({ reason: "not-found" });
+  expect((await wren.send({ type: "undo", event: first.events?.[0] as string })).type).toBe("ack");
   await wren.until(() => (wren.view().characters.find((c) => c.mine)?.pools["hit-points"]?.value === 0 ? true : undefined));
   expect(JSON.stringify(osk.messages)).not.toContain("THE-SECRET");
 });
@@ -335,7 +346,7 @@ test("a cookie is marked secure only when the request came over HTTPS", async ()
   const { roomCode } = await campaign();
   const plain = await post("/api/join", { roomCode });
   expect(plain.cookies[0]?.secure).toBeFalsy();
-  const unsaid = await app.inject({ method: "POST", url: "/api/join", payload: { roomCode }, headers: { origin: "https://table.example" } });
+  const unsaid = await app.inject({ method: "POST", url: "/api/join", payload: { roomCode }, headers: { origin: "https://table.example", host: "table.example" } });
   expect(unsaid.cookies[0]?.secure).toBe(true);
   const proxied = await buildApp({ db, trustedProxies: ["127.0.0.1"] });
   const secure = await proxied.inject({
@@ -402,7 +413,7 @@ test("a handover code dies when its GM moves to a character", async () => {
 const record = async () => JSON.stringify((await db.query("SELECT type, payload FROM events ORDER BY position")).rows);
 const journalOf = async (cookie: string) =>
   (await app.inject({ url: "/api/table/journal", headers: { cookie } })).json() as {
-    position: number;
+    id: string;
     kind: string;
     by?: string;
     undo?: true;
@@ -424,11 +435,11 @@ test("a removed note's words leave the event log, whether removed or undone", as
 
   expect((await gm.send({ type: "note.remove", note: first }))?.type).toBe("refused");
   expect((await wren.send({ type: "note.remove", note: first }))?.type).toBe("ack");
-  expect((await wren.send({ type: "undo", position: added?.positions?.[0] as number }))?.type).toBe("ack");
+  expect((await wren.send({ type: "undo", event: added?.events?.[0] as string }))?.type).toBe("ack");
 
   // The GM takes back anything at the table, but not what someone else wrote down: that would erase it.
   const kept = await wren.send({ type: "note.add", text: "PRIVATE-WORDS", audience: "owner" });
-  expect((await gm.send({ type: "undo", position: kept?.positions?.[0] as number }))?.type).toBe("refused");
+  expect((await gm.send({ type: "undo", event: kept?.events?.[0] as string }))?.type).toBe("refused");
   expect(await record()).toContain("PRIVATE-WORDS");
 
   const events = await record();
@@ -453,11 +464,11 @@ test("an earlier change is undone from the journal: any by the GM, a player only
   const mine = (await journalOf(player)).filter((line) => line.kind === "pool");
   expect(mine.map((line) => line.undo ?? false)).toEqual([true, false, true]);
   expect(mine.map((line) => line.by)).toEqual([undefined, "GM", undefined]);
-  expect((await wren.send({ type: "undo", position: mine[1]?.position as number }))?.type).toBe("refused");
+  expect((await wren.send({ type: "undo", event: mine[1]?.id as string }))?.type).toBe("refused");
 
   const earliest = (await journalOf(owner)).filter((line) => line.kind === "pool");
   expect(earliest.every((line) => line.undo)).toBe(true);
-  expect((await gm.send({ type: "undo", position: earliest[0]?.position as number }))?.type).toBe("ack");
+  expect((await gm.send({ type: "undo", event: earliest[0]?.id as string }))?.type).toBe("ack");
   await wren.until(() => (wren.view().characters[0]?.pools["hit-points"]?.value === 2 ? true : undefined));
 });
 
@@ -518,4 +529,80 @@ test("a new character may start from a ready-made one the player is allowed to k
     abilities: [{ id: definition.abilities[0]?.id, label: definition.abilities[0]?.label }],
     pools: { "hit-points": { max: 11 } },
   });
+});
+
+test("two phones claiming one character at once do not both get it", async () => {
+  const { roomCode } = await campaign();
+  const first = await join(roomCode);
+  await claim(first, newCharacter("Wren"));
+  const character = (await app.inject({ url: "/api/table", headers: { cookie: first } })).json().characters[0].id as string;
+  await post("/api/table/leave", {}, first);
+  const phones = [await join(roomCode), await join(roomCode)];
+  const answers = await Promise.all(phones.map((cookie) => claim(cookie, { character })));
+  expect(answers.map((answer) => answer.statusCode).sort()).toEqual([204, 409]);
+});
+
+test("a stand-in cannot set the first PIN on somebody else's character", async () => {
+  const { owner, roomCode } = await campaign();
+  const absent = await join(roomCode);
+  await claim(absent, newCharacter("Wren"));
+  const character = (await app.inject({ url: "/api/table", headers: { cookie: absent } })).json().characters[0].id as string;
+  const standIn = await join(roomCode);
+  await claim(standIn, { character, takeOver: true });
+  expect((await post("/api/table/pin", { pin: "111111" }, standIn)).statusCode).toBe(403);
+  // After a reset, whoever takes it next may set one.
+  expect((await post("/api/table/pin/reset", { character }, owner)).statusCode).toBe(204);
+  await claim(standIn, { character });
+  expect((await post("/api/table/pin", { pin: "111111" }, standIn)).statusCode).toBe(204);
+});
+
+test("the holder's own wrong PINs lock only the holder's changes, and strangers' do not", async () => {
+  const { roomCode } = await campaign();
+  const holder = await join(roomCode);
+  await claim(holder, { ...newCharacter("Wren"), pin: "123456" });
+  const change = async (current: string) => (await post("/api/table/pin", { pin: "222222", current }, holder)).statusCode;
+  const statuses = [];
+  for (let i = 0; i < 8; i++) statuses.push(await change("000000"));
+  expect(statuses).toContain(429);
+  expect(await change("123456")).toBe(429);
+});
+
+test("closing one socket does not stop the count of what the others send", async () => {
+  const { roomCode } = await campaign();
+  const [one, two] = [await join(roomCode), await join(roomCode)];
+  await claim(one, newCharacter("Wren"));
+  await claim(two, newCharacter("Osk"));
+  const first = await phone(one);
+  const second = await phone(two);
+  first.raw("not json");
+  await first.until(() => first.closedWith());
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const burst = () => {
+    for (let i = 0; i < 90; i++) second.raw('{"type":"ping"}');
+  };
+  burst();
+  await second.until(() => (second.messages.filter((m) => m.type === "pong").length >= 90 ? true : undefined));
+  vi.setSystemTime(Date.now() + 11_000);
+  burst();
+  await second.until(() => (second.messages.filter((m) => m.type === "pong").length >= 180 ? true : undefined));
+  expect(second.closedWith()).toBeUndefined();
+  vi.useRealTimers();
+});
+
+test("deleting a character erases the notes only its player could read", async () => {
+  const { id, roomCode } = await campaign();
+  const cookie = await join(roomCode);
+  await claim(cookie, newCharacter("Wren"));
+  const wren = await phone(cookie);
+  await wren.send({ type: "note.add", text: "ONLY-MINE", audience: "owner" });
+  await wren.send({ type: "note.add", text: "FOR-THE-TABLE", audience: "party" });
+  const character = wren.view().characters.find((c) => c.mine)?.id as string;
+  const gone = await app.inject({
+    method: "DELETE",
+    url: `/api/admin/campaigns/${id}/characters/${character}`,
+    headers: { cookie: adminCookie },
+  });
+  expect(gone.statusCode).toBe(204);
+  expect(await record()).not.toContain("ONLY-MINE");
+  expect(await record()).toContain("FOR-THE-TABLE");
 });

@@ -42,19 +42,21 @@ async function askUndo(key: string) {
 }
 
 /** One event can fill several lines, and they all go together. */
-const together = (position: number) => lines.filter((line) => line.undo === position);
+const together = (event: string) => lines.filter((line) => line.undo === event);
 
-function undo(position: number) {
+function undo(event: string) {
   undoing.value = "";
-  store.send({ type: "undo", position }, { done: "Undone.", short: "Undo" });
+  store.send({ type: "undo", event }, { done: "Undone.", short: "Undo" });
 }
 
+const SAVED = "Saved to use again.";
+/** What became of each save, by enemy. After a failure the button stays for another try. */
 const saved = ref<Record<string, string>>({});
 
 async function save(npc: string) {
   try {
     await tableApi.saveAsset({ npc });
-    saved.value = { ...saved.value, [npc]: "Saved to use again." };
+    saved.value = { ...saved.value, [npc]: SAVED };
   } catch (error) {
     saved.value = { ...saved.value, [npc]: words(error) };
   }
@@ -116,6 +118,17 @@ function remove(note: Note) {
           :name="row.signed.icon"
           :size="16"
         />{{ row.signed.tag }}</span>
+        <button
+          v-if="row.undo !== undefined && undoing !== row.key"
+          type="button"
+          class="link entry-undo"
+          :disabled="!store.online"
+          data-undo
+          :aria-label="`Undo: ${row.text}`"
+          @click="askUndo(row.key)"
+        >
+          Undo
+        </button>
       </div>
       <template v-if="row.npc">
         <p
@@ -126,13 +139,14 @@ function remove(note: Note) {
           {{ saved[row.npc] }}
         </p>
         <button
-          v-else
+          v-if="saved[row.npc] !== SAVED"
           type="button"
           class="link"
           :disabled="!store.online"
+          :aria-label="`Save to use again: ${row.text}`"
           @click="save(row.npc)"
         >
-          Save to use again<span class="sr">{{ `: ${row.text}` }}</span>
+          Save to use again
         </button>
       </template>
       <template v-if="row.undo !== undefined">
@@ -161,16 +175,6 @@ function remove(note: Note) {
             Keep it
           </button>
         </div>
-        <button
-          v-else
-          type="button"
-          class="link"
-          :disabled="!store.online"
-          data-undo
-          @click="askUndo(row.key)"
-        >
-          Undo<span class="sr">{{ `: ${row.text}` }}</span>
-        </button>
       </template>
       <RouterLink
         v-if="row.signed && !row.signed.note.waiting"
@@ -216,7 +220,7 @@ function remove(note: Note) {
         <button
           v-else
           type="button"
-          class="btn destructive"
+          class="link note-remove"
           @click="ask(row.signed.note.id)"
         >
           Remove note
@@ -246,11 +250,16 @@ function remove(note: Note) {
   flex: 1 1 10rem;
   min-width: 0;
 }
-.entry-time {
+.entry-time,
+.entry-undo {
   flex: none;
 }
 .entries .details > :not(summary) {
   margin-bottom: var(--space-2);
+}
+.entries .details > .note-remove {
+  margin-top: var(--space-6);
+  color: var(--harm);
 }
 .confirm {
   display: flex;

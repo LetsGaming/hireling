@@ -312,7 +312,7 @@ describe("upload", () => {
       await flushPromises();
     };
     await press("Delete");
-    await press("Yes, delete it");
+    await press("Delete profile");
     expect(app.text()).toContain("My Book is deleted.");
     expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("synthetic");
   });
@@ -454,11 +454,11 @@ describe("earlier imports", () => {
     expect(items(app)[1]?.text()).toContain('Remove "rules.pdf"?');
     expect(items(app)[1]?.text()).toContain("review work");
     expect(items(app)[1]?.text()).toContain("A rulebook saved from it is deleted too");
-    expect(button(app, "Yes, remove it").element.disabled).toBe(true);
+    expect(button(app, "Remove import").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules");
-    expect(button(app, "Yes, remove it").element.disabled).toBe(true);
+    expect(button(app, "Remove import").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules.pdf");
-    await click(app, "Yes, remove it");
+    await click(app, "Remove import");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(1);
     expect(items(app)).toHaveLength(1);
   });
@@ -469,7 +469,7 @@ describe("earlier imports", () => {
       routes({ "DELETE /api/admin/imports/j2": { status: 500, body: { error: "Down." } } }),
     );
     await click(app, "Cancel import");
-    await click(app, "Yes, cancel it");
+    await click(app, "Cancel import");
     expect(app.get("[role=alert]").text()).toContain("Down.");
     expect(items(app)).toHaveLength(2);
   });
@@ -480,7 +480,7 @@ describe("earlier imports", () => {
       "GET /api/admin/imports/j2": { body: { ...done, id: "j2", status: "running", counts: null, steps: steps("running") } },
     });
     await click(app, "Cancel import");
-    await click(app, "Yes, cancel it");
+    await click(app, "Cancel import");
     expect(sent("DELETE", "/api/admin/imports/j2")).toHaveLength(1);
     expect(router.currentRoute.value.name).toBe("import");
   });
@@ -683,7 +683,7 @@ describe("review", () => {
     });
     await click(app, "Accept unopened");
     expect(sent("POST", `${base}/accept-gm-unseen`)).toHaveLength(0);
-    await click(app, "Yes, accept 1 unopened");
+    await click(app, "Accept 1 unopened");
     expect(app.text()).toContain("1 GM-only entry accepted unopened");
     expect(rows(app)[0]).toContain("Accepted");
     expect(calls.some((c) => c.search.includes("revealGm"))).toBe(false);
@@ -819,6 +819,7 @@ describe("review", () => {
   });
 
   test("accepts and skips, then moves to the next pending entry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     const { app } = await review("?entry=1", {
       [`POST ${base}/entries/ruleEntries/frightened/status`]: {},
       [`POST ${base}/entries/attributes/might/status`]: {},
@@ -828,8 +829,28 @@ describe("review", () => {
     expect(rows(app)[1]).toContain("Accepted");
     expect(detail(app).get("h2").text()).toBe("Might");
     await click(app, "Skip");
+    expect(sent("POST", `${base}/entries/attributes/might/status`)).toHaveLength(0);
+    vi.advanceTimersByTime(500);
+    await click(app, "Skip");
     expect(json(sent("POST", `${base}/entries/attributes/might/status`)[0])).toEqual({ status: "skipped" });
     expect(rows(app)[2]).toContain("Skipped");
+    vi.useRealTimers();
+  });
+
+  test("puts a decided entry back to pending", async () => {
+    const { app } = await review("?entry=1", {
+      [`POST ${base}/entries/ruleEntries/frightened/status`]: {},
+    });
+    expect(app.text()).not.toContain("Back to pending");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await click(app, "Accept");
+    vi.advanceTimersByTime(500);
+    vi.useRealTimers();
+    await app.get("[data-entry='1']").trigger("click");
+    await flushPromises();
+    await click(app, "Back to pending");
+    expect(json(sent("POST", `${base}/entries/ruleEntries/frightened/status`)[1])).toEqual({ status: "pending" });
+    expect(rows(app)[1]).toContain("Pending");
   });
 
   test("keeps the entry and says so when a status cannot be saved", async () => {
@@ -900,7 +921,7 @@ describe("review", () => {
     });
     await click(app, `Accept ${sure} high-confidence`);
     expect(sent("POST", `${base}/accept-high`)).toHaveLength(0);
-    await click(app, `Yes, accept ${sure}`);
+    await click(app, `Accept ${sure} entries`);
     expect(app.text()).toContain(`${sure} entries accepted`);
     expect(app.text()).toContain(`${sure} accepted`);
     expect(button(app, "Accept 0 high-confidence").element.disabled).toBe(true);
@@ -930,7 +951,7 @@ describe("review", () => {
     const accepted = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
     const { app } = await review("", refused, accepted);
     await click(app, "Finish");
-    expect(app.get("[role=alert]").text()).toContain("Ask the GM to finish the review.");
+    expect(app.get("[role=alert]").text()).toContain("Open the GM entry after its warning and correct it here.");
     expect(app.text()).not.toContain("skipped entries");
     mounted?.unmount();
     const one = accepted.map((e) => (e.id === "warden" ? { ...e, status: "skipped" as const } : e));
@@ -990,7 +1011,7 @@ describe("review", () => {
       "A GM-only entry does not fit with the accepted entries.",
     ]);
     expect(alert.findAll("button")).toHaveLength(4);
-    expect(alert.text()).toContain("Ask the GM to finish the review.");
+    expect(alert.text()).toContain("Open the GM entry after its warning and correct it here.");
     await click(app, "Show Might");
     expect(detail(app).get("h2").text()).toBe("Might");
   });
@@ -1041,7 +1062,7 @@ describe("review", () => {
       entries,
     );
     await click(app, "Finish");
-    await click(app, "Take the new version in The causeway");
+    await click(app, "Update to the new version in The causeway");
     expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
     expect(app.text()).toContain("Now on the new version: The causeway.");
   });
@@ -1246,7 +1267,7 @@ describe("the adventure of a campaign", () => {
     expect(part.findAll("dd").map((d) => d.text())).toEqual(["4", "7", "9", "12"]);
     await click(app, "Delete the adventure");
     expect(sent("DELETE", PATH)).toHaveLength(0);
-    await click(app, "Yes, delete it");
+    await click(app, "Delete adventure");
     expect(sent("DELETE", PATH)).toHaveLength(1);
     expect(part.text()).toContain("The adventure is deleted.");
   });

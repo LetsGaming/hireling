@@ -20,8 +20,8 @@ class FakeSocket implements SocketLike {
   view(view: SessionView = playerView()) {
     this.receive({ type: "view", revision: 1, view });
   }
-  ack(positions = [1], id = this.commands().at(-1)?.id) {
-    this.receive({ type: "ack", id, positions });
+  ack(events = ["e1"], id = this.commands().at(-1)?.id) {
+    this.receive({ type: "ack", id, events });
   }
   drop(code = 1006) {
     this.onclose?.({ code });
@@ -192,13 +192,13 @@ describe("commands", () => {
     const store = start();
     socket().view();
     store.send(hurt(), label);
-    socket().ack([4, 5]);
+    socket().ack(["e4", "e5"]);
     expect(store.last).toMatchObject({ label: label.done, pools: ["wren:vigour"] });
     store.undo();
-    expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", position: 5 });
-    socket().ack([6]);
-    expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", position: 4 });
-    socket().ack([7]);
+    expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", event: "e5" });
+    socket().ack(["e6"]);
+    expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", event: "e4" });
+    socket().ack(["e7"]);
     expect(store.last).toBeNull();
     expect(store.notice).toBe("Undone.");
   });
@@ -222,7 +222,7 @@ describe("commands", () => {
     const store = start();
     socket().view();
     store.send(hurt(), label);
-    socket().ack([1]);
+    socket().ack(["e1"]);
     store.undo();
     socket().receive({ type: "refused", id: socket().commands().at(-1)?.id, reason: "not-found" });
     expect(store.failed).toEqual([]);
@@ -251,6 +251,20 @@ describe("offline", () => {
     expect(mine(store, "spark")).toBe(0);
     expect(store.view?.notes.at(-1)).toMatchObject({ text: "Ask her", waiting: true });
     expect(store.waiting).toBe(3);
+  });
+
+  test("takes the last change still waiting back, and keeps Undo for the last one sent after a reconnect", () => {
+    const store = offline();
+    store.send(hurt(), label);
+    store.send(hurt(), label);
+    expect(mine(store)).toBe(4);
+    store.undo();
+    expect(store.waiting).toBe(1);
+    expect(mine(store)).toBe(3);
+    reconnect();
+    socket().ack();
+    expect(store.notice).toBe("Connected again. 1 change sent.");
+    expect(store.last).not.toBeNull();
   });
 
   test("refuses party pools, conditions, NPCs, reveals, sharing and undo", () => {

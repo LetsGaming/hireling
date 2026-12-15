@@ -13,5 +13,7 @@ export default tseslint.config(
     languageOptions: { parserOptions: { parser: tseslint.parser }, globals: globals.browser },
   },
   { files: ["apps/web/**/*.ts"], languageOptions: { globals: globals.browser } },
+  // The seeded tables are known to hold what the specs reach for.
+  { files: ["apps/web/e2e/specs/**/*.ts"], rules: { "@typescript-eslint/no-non-null-assertion": "off" } },
   { files: ["apps/api/**/*.ts", "scripts/**", "packages/*/scripts/**", "*.js"], languageOptions: { globals: globals.node } },
 );

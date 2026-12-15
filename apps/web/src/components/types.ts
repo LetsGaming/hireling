@@ -11,6 +11,8 @@ export interface PoolThreshold {
 
 export interface PoolRowProps {
   label: string;
+  /** Whose pool it is, named in the buttons where several people's share a screen. */
+  who?: string | undefined;
   value: number;
   min?: number | undefined;
   /** Without a maximum there are no boxes and no upper bound. */

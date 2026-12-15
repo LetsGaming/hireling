@@ -27,9 +27,11 @@ export function slipFor(
   const short = cost ? (me?.pools[cost.pool]?.value ?? 0) < cost.amount : false;
   const spend = cost ? `Spend ${cost.amount} ${pool}` : "";
 
+  const distance = reminder.range ? `${reminder.range.distance} ${reminder.range.unit}` : "";
+  const named = distance !== "" && reminder.text.toLowerCase().includes(distance.toLowerCase());
   const notes = [
     reminder.text,
-    reminder.range ? `Within ${reminder.range.distance} ${reminder.range.unit}?` : "",
+    reminder.range ? (named ? "In range?" : `Within ${distance}?`) : "",
     cost && !short ? `Costs ${cost.amount} ${pool}.` : "",
     short ? `Not enough ${pool} left.` : "",
     online ? "" : "Answering needs a connection.",

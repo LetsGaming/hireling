@@ -2,18 +2,20 @@
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
 from .layout import Block, Box, content_lines, matches, page_flow
 from .pdf import Document, Line, PageContent, read_page
 from .profile import Chapter, Profile
-from .tables import Table, extract_tables
+from .tables import SCORES, Table, extract_tables, table_text
 
 _INDENT = 6
 _PARAGRAPH_GAP = 0.6
 _HEADING_GAP = 0.8
 _BULLET = "- "
+_MIN_TITLE = 5
 
 
 @dataclass
@@ -68,9 +70,20 @@ class Words:
         return head + tail
 
 
+# A numbered step: its number, then a tab.
+_STEP = re.compile(r"\d{1,2}[.:]\t")
+
+
 class Prose:
-    def __init__(self, bullet_fonts: list[str], words: Words, labels: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self,
+        bullet_fonts: list[str],
+        words: Words,
+        labels: tuple[str, ...] = (),
+        field_fonts: Sequence[str] = (),
+    ) -> None:
         self.bullet_fonts = bullet_fonts
+        self.field_fonts = field_fonts
         self.words = words
         self.labels = labels
         self.previous: Line | None = None
@@ -88,6 +101,8 @@ class Prose:
             not paragraphs
             or previous is None
             or bullet
+            or _STEP.match(text)
+            or (line.spans[0].font in self.field_fonts and len(line.spans) > 1)
             or (self.labels and text.startswith(self.labels))
             or self._breaks(previous, line)
         ):
@@ -120,6 +135,26 @@ def continues_heading(heading: tuple[Line, int], line: Line, level: int) -> bool
     )
 
 
+def merge_twins(entries: list[Entry]) -> list[Entry]:
+    """A heading with nothing of its own and one section of the same name below it is one entry."""
+    children: dict[str, list[Entry]] = {}
+    for entry in entries:
+        if entry.parent:
+            children.setdefault(entry.parent, []).append(entry)
+    gone: dict[str, Entry] = {}
+    for entry in entries:
+        below = children.get(entry.id, [])
+        alone = not (entry.paragraphs or entry.tables or entry.sidebars or entry.boxes) and len(below) == 1
+        if alone and normalise(below[0].title) == normalise(entry.title):
+            gone[entry.id] = entry
+    for twin in (below[0] for id_, below in children.items() if id_ in gone and len(below) == 1):
+        parent = gone[twin.parent or ""]
+        twin.parent, twin.level = parent.parent, parent.level
+        twin.bookmarked = twin.bookmarked or parent.bookmarked
+        twin.page = min(twin.page, parent.page)
+    return [entry for entry in entries if entry.id not in gone]
+
+
 class _Segmenter:
     def __init__(self, document: Document, profile: Profile) -> None:
         self.document = document
@@ -142,6 +177,7 @@ class _Segmenter:
                     self.words.learn(line.text)
         for chapter in self.profile.chapters:
             self._chapter(chapter, pages)
+        self.entries = merge_twins(self.entries)
         return self.entries
 
     def _chapter(self, chapter: Chapter, pages: dict[int, PageContent]) -> None:
@@ -165,13 +201,39 @@ class _Segmenter:
                 if isinstance(item, Box):
                     self._box(item)
                 else:
-                    entry = self._open_current()
-                    entry.tables.append(item.payload)
-                    self._touch(entry)
+                    self._table(item.payload)
+
+    def _table(self, table: Table) -> None:
+        entry = self._open_current() if table.kind == SCORES else self._owner(table)
+        if table.kind == SCORES:
+            entry.paragraphs.extend(table_text(table).splitlines())
+            self.prose.previous = None
+        else:
+            entry.tables.append(table)
+        self._touch(entry)
+
+    def _owner(self, table: Table) -> Entry:
+        """A table below a row of columns belongs to the one section on this page that its title names."""
+        title = normalise(table.title or "")
+        named: list[tuple[bool, Entry]] = []
+        if len(title) >= _MIN_TITLE:
+            for entry in self.entries:
+                stem = normalise(re.sub(r"^[\d\u2013\-]+:\s*", "", entry.title))
+                if (
+                    entry.page == self.number
+                    and entry.chapter == self.chapter.number
+                    and len(stem) >= _MIN_TITLE
+                    and (stem.startswith(title) or title.startswith(stem))
+                ):
+                    named.append((stem == title, entry))
+        exact = [entry for same, entry in named if same]
+        found = exact or [entry for _, entry in named]
+        return found[0] if len(found) == 1 else self._open_current()
 
     def _new_prose(self) -> Prose:
         labels = tuple(label for f in self.profile.formats for label in f.labels)
-        return Prose(self.profile.layout.bullet_fonts, self.words, labels)
+        layout = self.profile.layout
+        return Prose(layout.bullet_fonts, self.words, labels, layout.field_fonts)
 
     def _level(self, line: Line) -> tuple[int, bool]:
         """Heading level of a line, or 0, and whether a bookmark names it."""
