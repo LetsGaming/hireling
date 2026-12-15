@@ -1,5 +1,5 @@
 from hireling_importer import tables
-from hireling_importer.tables import extract_tables
+from hireling_importer.tables import _build, table_text, extract_tables
 
 
 def test_ruled_and_zebra_tables_row_for_row(book, profile) -> None:
@@ -46,3 +46,13 @@ def test_no_cell_is_lost_to_a_missing_header(monkeypatch, book, profile) -> None
     grid = [["", "NAME"], ["1", "Sling"]]
     monkeypatch.setattr(tables, "raw_tables", lambda document, number: [((0, 0, 10, 10), grid)])
     assert extract_tables(book, 1, profile)[0].rows == ({"#": "1", "NAME": "Sling"},)
+
+
+def test_a_grid_whose_first_row_repeats_values_keeps_every_cell() -> None:
+    grid = [
+        ["Str 16", "+3", "", "Dex 10", "+3"],
+        ["Int 3", "-4", "", "Wis 3", "-5"],
+    ]
+    table = _build(1, (0, 0, 1, 1), None, grid, [])
+
+    assert table_text(table) == "Str 16 | +3 | Dex 10 | +3\nInt 3 | -4 | Wis 3 | -5"

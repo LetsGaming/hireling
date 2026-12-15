@@ -50,6 +50,11 @@ def _build(
     names = _column_names(grid[0], grid[1:depth])
     # Cells left of the first heading would otherwise have no column to go to.
     names[0] = names[0] or "#"
+    headed = [name for name in names if name]
+    # Columns of one name are no header: the first row is data, and keying by name would drop cells.
+    if len(set(headed)) < len(headed):
+        lines = (" | ".join(value for cell in cells if (value := _clean(cell))) for cells in grid)
+        return Table(page, bbox, title, (), (), tuple(line for line in lines if line))
     rows, notes = [], []
     for cells in grid[depth:]:
         values = [_clean(cell) for cell in cells]
