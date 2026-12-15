@@ -122,7 +122,7 @@ export type SessionEvent =
   | { type: "entry-added"; character: string; kind: "item" | "ability"; label: string; ref: string; self: boolean; note?: string }
   | { type: "entry-removed"; character: string; kind: "item" | "ability"; index: number; label: string }
   | { type: "pool-max-set"; character: string; pool: string; max: number; value?: number }
-  | { type: "attribute-set"; character: string; attribute: string; value: number }
+  | { type: "attribute-set"; character: string; attribute: string; value: number | null }
   | { type: "character-renamed"; character: string; name: string }
   | { type: "field-set"; character: string; field: string; value: string | string[] }
   | { type: "intro-set"; character: string; text: string }
@@ -493,7 +493,9 @@ export function apply(state: SessionState, event: SessionEvent): void {
     }
     case "attribute-set": {
       const attributes = own(state.characters, event.character)?.data.attributes;
-      if (attributes) define(attributes, event.attribute, event.value);
+      if (!attributes) break;
+      if (event.value === null) Reflect.deleteProperty(attributes, event.attribute);
+      else define(attributes, event.attribute, event.value);
       break;
     }
     case "tests-declared":

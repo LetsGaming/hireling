@@ -94,7 +94,7 @@ test("a phone joins with the room code, names itself and picks", async () => {
   const second = await join(roomCode);
   const lobby = (await app.inject({ url: "/api/table", headers: { cookie: second } })).json();
   expect(lobby.characters).toEqual([
-    { id: expect.any(String), name: "Wren", fields: {}, heldBy: "p", pin: false },
+    { id: expect.any(String), name: "Wren", fields: {}, heldBy: "p", played: true, pin: false },
   ]);
   expect((await app.inject("/api/table")).statusCode).toBe(401);
 });

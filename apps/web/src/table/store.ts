@@ -363,7 +363,6 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     if (ok) flushed += 1;
     if (flushing.size === 0 && flushed > 0) {
       state.notice = `Connected again. ${flushed} ${flushed === 1 ? "change" : "changes"} sent.`;
-      state.last = null;
     }
   }
 
@@ -614,6 +613,14 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     },
 
     undo(): void {
+      if (state.status !== "synced") {
+        // Offline, the last change still waiting is taken off the queue instead.
+        const action = state.queue.at(-1)?.action;
+        if (!action) return;
+        state.queue = state.queue.filter((item) => item.action !== action);
+        persist();
+        return;
+      }
       const last = state.last;
       // While part of one tap is still on its way, an undo would take back only what arrived.
       if (!last || state.status !== "synced" || state.queue.some((item) => item.action === last.action)) return;

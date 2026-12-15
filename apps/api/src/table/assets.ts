@@ -13,6 +13,10 @@ export interface Asset {
   /** Pool maxima of an enemy. Never sent to players. */
   pools?: Record<string, number>;
   note?: string;
+  /** The player who saved it, when a player did. */
+  by?: string;
+  /** The viewer saved it. */
+  mine?: true;
   fromBook?: true;
 }
 
@@ -32,33 +36,44 @@ const NAME = { type: "string", minLength: 1, maxLength: 120 } as const;
  */
 export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member, definitionOf }: AssetOptions): void {
   /** The newest version of every saved name the viewer may see. */
-  async function saved(campaignId: string, gm: boolean): Promise<Asset[]> {
+  async function saved(campaignId: string, gm: boolean, seat: string): Promise<Asset[]> {
     const { rows } = await db.query<{
       id: string;
       kind: Asset["kind"];
       name: string;
       version: number;
       body: { pools?: Record<string, number>; note?: string };
+      seat_id: string | null;
+      by: string | null;
     }>(
-      `SELECT DISTINCT ON (kind, lower(name), audience) id, kind, name, version, body FROM assets
-       WHERE campaign_id = $1 AND ($2 OR audience = 'player')
-       ORDER BY kind, lower(name), audience, version DESC`,
+      `SELECT DISTINCT ON (a.kind, lower(a.name), a.audience) a.id, a.kind, a.name, a.version, a.body, a.seat_id,
+              s.display_name AS by
+       FROM assets a LEFT JOIN seats s ON s.id = a.seat_id
+       WHERE a.campaign_id = $1 AND ($2 OR a.audience = 'player')
+       ORDER BY a.kind, lower(a.name), a.audience, a.version DESC`,
       [campaignId, gm],
     );
-    return rows.map(({ id, kind, name, version, body }) => ({
+    return rows.map(({ id, kind, name, version, body, seat_id: author, by }) => ({
       id,
       kind,
       name,
       version: Number(version),
+      ...(by ? { by } : {}),
+      ...(author === seat ? { mine: true as const } : {}),
       // Numbers are the GM's, whatever a stored asset happens to hold.
       ...(gm && body.pools ? { pools: body.pools } : {}),
       ...(body.note !== undefined ? { note: body.note } : {}),
     }));
   }
 
-  app.get<{ Querystring: { q: string } }>(
+  app.get<{ Querystring: { q: string; saved: boolean } }>(
     "/api/table/assets",
-    { schema: { querystring: { type: "object", properties: { q: { ...NAME, minLength: 0, default: "" } } } } },
+    { schema: { querystring: {
+            type: "object",
+            properties: { q: { ...NAME, minLength: 0, default: "" }, saved: { type: "boolean", default: false } },
+          },
+        },
+      },
     async (request, reply) => {
       const who = await member(request);
       if (!who) return reply.code(401).send({ error: "Choose a character first." });
@@ -66,7 +81,7 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
       const asked = request.query.q.trim().toLowerCase();
       // The book's statblocks are the Gamemaster's.
       const statblocks: Asset[] =
-        gm && asked
+        gm && asked && !request.query.saved
           ? (await definitionOf(who.campaignId)).entities.filter((e) => e.audience === "gm").map((entity) => ({
               kind: "enemy",
               name: entity.label,
@@ -77,7 +92,7 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
               fromBook: true,
             }))
           : [];
-      return [...(await saved(who.campaignId, gm)), ...statblocks]
+      return [...(await saved(who.campaignId, gm, who.viewer.seat)), ...statblocks]
         .filter((asset) => asset.name.toLowerCase().includes(asked))
         .sort((a, b) => a.name.localeCompare(b.name))
         .slice(0, MAX_HITS);
@@ -123,10 +138,10 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
       const audience = gm ? "gm" : "player";
       const id = crypto.randomUUID();
       await db.query(
-        `INSERT INTO assets (id, campaign_id, version, kind, name, audience, body)
-         SELECT $1, $2, COALESCE(MAX(version), 0) + 1, $3, $4, $5, $6::jsonb FROM assets
+        `INSERT INTO assets (id, campaign_id, version, kind, name, audience, body, seat_id)
+         SELECT $1, $2, COALESCE(MAX(version), 0) + 1, $3, $4, $5, $6::jsonb, $7 FROM assets
          WHERE campaign_id = $2 AND kind = $3 AND lower(name) = lower($4) AND audience = $5`,
-        [id, who.campaignId, kind, name, audience, JSON.stringify({ pools, note })],
+        [id, who.campaignId, kind, name, audience, JSON.stringify({ pools, note }), gm ? null : who.viewer.seat],
       );
       return reply.code(201).send({ id });
     },
@@ -138,13 +153,15 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
     async (request, reply) => {
       const who = await member(request);
       if (!who) return reply.code(401).send({ error: "Choose a character first." });
-      // Every version of that name goes; a player only removes what players saved.
+      // Every version of that name goes. A player only removes what they saved themselves; a name
+      // saved before authors were kept has none, and stays open to every player.
       const gone = await db.query(
         `DELETE FROM assets a USING assets chosen
-         WHERE chosen.id = $1 AND chosen.campaign_id = $2 AND ($3 OR chosen.audience = 'player')
+         WHERE chosen.id = $1 AND chosen.campaign_id = $2
+           AND ($3 OR (chosen.audience = 'player' AND (chosen.seat_id IS NULL OR chosen.seat_id = $4)))
            AND a.campaign_id = chosen.campaign_id AND a.kind = chosen.kind
            AND lower(a.name) = lower(chosen.name) AND a.audience = chosen.audience RETURNING 1`,
-        [request.params.id, who.campaignId, who.viewer.kind === "gm"],
+        [request.params.id, who.campaignId, who.viewer.kind === "gm", who.viewer.seat],
       );
       return reply.code(gone.rows.length ? 204 : 404).send();
     },

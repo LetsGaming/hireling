@@ -253,6 +253,20 @@ describe("offline", () => {
     expect(store.waiting).toBe(3);
   });
 
+  test("takes the last change still waiting back, and keeps Undo for the last one sent after a reconnect", () => {
+    const store = offline();
+    store.send(hurt(), label);
+    store.send(hurt(), label);
+    expect(mine(store)).toBe(4);
+    store.undo();
+    expect(store.waiting).toBe(1);
+    expect(mine(store)).toBe(3);
+    reconnect();
+    socket().ack();
+    expect(store.notice).toBe("Connected again. 1 change sent.");
+    expect(store.last).not.toBeNull();
+  });
+
   test("refuses party pools, conditions, NPCs, reveals, sharing and undo", () => {
     const store = offline();
     const refused: Command[] = [

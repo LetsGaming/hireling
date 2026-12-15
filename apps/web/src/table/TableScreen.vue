@@ -16,6 +16,7 @@ import SidePanel from "./SidePanel.vue";
 import { answer, slipFor } from "./reminders";
 import { peek, peekKey, sessionSince, sessionState } from "./running";
 import { useSession } from "./session";
+import { testName } from "./tests";
 
 const {
   title,
@@ -123,6 +124,13 @@ function readRule(rule: string | undefined) {
 }
 
 const asking = computed(() => !typing.value && store.asking.length > 0);
+const declared = computed(() => {
+  const test = asking.value ? store.asking[0] : undefined;
+  if (!test) return "";
+  const who = store.view?.characters.find((c) => c.id === test.character)?.name;
+  return `${testName(store.definition, test.test, test.skill)} declared${who ? ` for ${who}` : ""}`;
+});
+const said = computed(() => (slip.value ? `Reminder: ${slip.value.title}` : declared.value || announcement));
 const slipLeft = ref(-Infinity);
 watch(slip, (now, before) => {
   if (before && !now) slipLeft.value = performance.now();
@@ -152,7 +160,7 @@ watch(
     :subtitle="store.status === 'unseated' ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
-    :announcement="slip ? `Reminder: ${slip.title}` : announcement"
+    :announcement="said"
     :modal="store.reading || (!covered && Boolean($slots['overlay']))"
     :sticky-head="stripInHead"
     skip-label="Go to the open panel"

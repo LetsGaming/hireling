@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useId } from "vue";
+import { computed, provide, useId } from "vue";
+import { modalPanel } from "./modal";
 
 const {
   title,
@@ -27,6 +28,16 @@ const {
 }>();
 
 const panel = useId();
+provide(
+  modalPanel,
+  computed(() => modal),
+);
+
+/** The panel is a wrapper; the focus belongs on the panel inside it, which also hears Escape. */
+function toPanel() {
+  const over = document.getElementById(panel);
+  (over?.querySelector<HTMLElement>("[tabindex='-1']") ?? over)?.focus();
+}
 </script>
 
 <template>
@@ -41,9 +52,10 @@ const panel = useId();
       {{ announcement }}
     </p>
     <a
-      v-if="$slots.overlay"
+      v-if="$slots.overlay && !modal"
       class="skip"
       :href="`#${panel}`"
+      @click.prevent="toPanel"
     >{{ skipLabel }}</a>
     <header
       class="screen-head"
@@ -153,6 +165,12 @@ html:has(.screen-head.sticky) {
 .screen-subtitle {
   flex: 1 1 5rem;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 /* One width for every status word, so that a change of status never wraps the header anew. */
 .screen-sub > .tag {
@@ -238,6 +256,24 @@ html:has(.screen.loose .over) {
   .screen-foot {
     position: static;
   }
+  .screen-foot,
+  .dockwrap,
+  .dock {
+    display: contents;
+  }
+  /* The foot scrolls with the page, but what happened, with Undo or Retry, stays in sight. */
+  .dock-status {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
+    border-top: 1px solid var(--rule);
+  }
+  .dock-action {
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
+  }
   .over {
     position: fixed;
     max-height: 75dvh;
@@ -254,6 +290,23 @@ html:has(.screen.loose .over) {
 @media (max-height: 19em), (max-width: 16em) and (max-height: 30em) {
   .screen-foot {
     position: static;
+  }
+  .screen-foot,
+  .dockwrap,
+  .dock {
+    display: contents;
+  }
+  .dock-status {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
+    border-top: 1px solid var(--rule);
+  }
+  .dock-action {
+    padding: 10px var(--space-4);
+    background: var(--paper-raised);
   }
   .over {
     position: fixed;

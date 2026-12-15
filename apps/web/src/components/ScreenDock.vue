@@ -35,7 +35,7 @@
   min-height: 3.25rem;
 }
 /* A short phone has to fit every pool above the dock. */
-@media (max-height: 44em) and (min-width: 20em) {
+@media (max-height: 60em) and (min-width: 20em) {
   .dock {
     gap: var(--space-1);
     padding-block: 6px;

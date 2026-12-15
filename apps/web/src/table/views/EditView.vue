@@ -81,6 +81,7 @@ const subtitle = computed(() =>
       <RouterLink
         class="iconlink"
         :to="origin.path"
+        @click="commit"
       >
         <AppIcon
           name="back"
@@ -105,10 +106,9 @@ const subtitle = computed(() =>
           :key="item.id"
           type="button"
           :aria-current="index === at ? 'step' : undefined"
-          :aria-label="`Step ${index + 1}: ${item.label}`"
           @click="go(item.id)"
         >
-          {{ index + 1 }}
+          <span class="sr">Step </span>{{ index + 1 }}<span class="sr">:</span> {{ item.label }}
         </button>
       </nav>
       <p
@@ -190,10 +190,10 @@ const subtitle = computed(() =>
   padding-top: var(--space-3);
 }
 .build-steps button {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: var(--touch-min);
   min-height: 3rem;
-  padding: 0;
+  padding: 0 var(--space-2);
   background: none;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);

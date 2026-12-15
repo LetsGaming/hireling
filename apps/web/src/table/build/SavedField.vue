@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { onBeforeUnmount, ref, useId, watch } from "vue";
 import { useSession } from "../session";
 import { unsent } from "./unsent";
 
@@ -31,6 +31,9 @@ const store = useSession();
 const key = `${store.view?.me.seat ?? ""} ${location.search} ${label}`;
 const typed = ref<string | number>(unsent.get(key) ?? value);
 let sent = value;
+/** Said beside the field when what was typed cannot be kept. */
+const problem = ref("");
+const wrong = useId();
 
 watch(
   () => value,
@@ -52,10 +55,10 @@ function commit() {
       ? next !== "" && Number.isInteger(number) && number >= min && number <= MAX
       : next !== "" || !required;
   if (!usable) {
+    problem.value = kind === "number" ? `Use a whole number from ${min} to ${MAX}.` : "This cannot be empty.";
     typed.value = sent;
     unsent.delete(key);
-  }
-  else if (save(next)) {
+  } else if (save(next)) {
     sent = next;
     unsent.delete(key);
   } else unsent.set(key, next);
@@ -82,6 +85,9 @@ onBeforeUnmount(commit);
       v-model="typed"
       rows="4"
       :maxlength="maxlength"
+      :aria-invalid="problem ? true : undefined"
+      :aria-describedby="problem ? wrong : undefined"
+      @input="problem = ''"
       @change="commit"
     />
     <input
@@ -92,7 +98,16 @@ onBeforeUnmount(commit);
       :min="kind === 'number' ? min : undefined"
       :max="kind === 'number' ? MAX : undefined"
       :maxlength="maxlength"
+      :aria-invalid="problem ? true : undefined"
+      :aria-describedby="problem ? wrong : undefined"
+      @input="problem = ''"
       @change="commit"
     >
+    <span
+      v-if="problem"
+      :id="wrong"
+      class="field-problem"
+      role="alert"
+    >{{ problem }}</span>
   </label>
 </template>

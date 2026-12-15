@@ -21,10 +21,10 @@ const unguarded = computed(() =>
     : store.lobby?.characters.find((c) => c.mine)?.pin === false,
 );
 const route = useRoute();
-/** A question carried over from a search that found nothing. */
-/** Kept by the page, so that a look at another screen does not lose half a note. */
+/** Kept while the screen is left, so that a half written note is still there on return. */
 const text = useDraft("journal note");
-if (route.query["note"] !== undefined) text.value = String(route.query["note"]);
+/** A question carried over from a search that found nothing. */
+if (typeof route.query["note"] === "string" && route.query["note"]) text.value = route.query["note"];
 const audience = ref<ShareAudience>("owner");
 /** The audience is asked for once a note is being written. */
 const writing = ref(false);

@@ -299,6 +299,13 @@ ALTER TABLE seats ADD COLUMN holder_failed_count integer NOT NULL DEFAULT 0;
 ALTER TABLE seats ADD COLUMN holder_locked_until timestamptz;
 `,
   },
+  {
+    // Who saved a name, so that only they or the GM can remove it.
+    id: 21,
+    sql: `
+ALTER TABLE assets ADD COLUMN seat_id uuid;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

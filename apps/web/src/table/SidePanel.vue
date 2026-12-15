@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, useId } from "vue";
+import { inject, onMounted, onUnmounted, ref, useId } from "vue";
 import { useCloseOnBack } from "../components/close-on-back";
+import { modalPanel } from "../components/modal";
 
 const { title, closeLabel = "Cancel" } = defineProps<{ title: string; closeLabel?: string }>();
 const emit = defineEmits<{ close: [] }>();
+const modal = inject(modalPanel, undefined);
 const heading = useId();
 const root = ref<HTMLElement>();
 useCloseOnBack(
@@ -25,6 +27,8 @@ onUnmounted(() => opener?.focus({ preventScroll: true }));
     ref="root"
     class="panel-body"
     tabindex="-1"
+    :role="modal ? 'dialog' : undefined"
+    :aria-modal="modal ? 'true' : undefined"
     :aria-labelledby="heading"
     @keydown.esc="emit('close')"
   >

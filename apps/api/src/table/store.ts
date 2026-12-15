@@ -285,11 +285,14 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return searchRules(entries, query, gm);
     },
 
-    async rule(device: Device, id: string): Promise<RuleView & { book: boolean }> {
+    async rule(device: Device, id: string, admin = false): Promise<RuleView & { book: boolean }> {
       const { gm, entries } = await readableRules(device);
-      const view = ruleView(entries, id, gm);
+      const found = ruleView(entries, id, gm);
       // An entry the viewer may not see is answered like one that does not exist.
-      if (!view) throw new TableError("not-found");
+      if (!found) throw new TableError("not-found");
+      // The admin who edits for a table without a GM needs the audience; it is only ever "player" here.
+      const editor = admin && !gm && !(await db.query("SELECT 1 FROM seats WHERE campaign_id = $1 AND kind = 'gm'", [device.campaignId])).rows.length;
+      const view: RuleView = editor ? { ...found, audience: "player" } : found;
       const book = await playerBook(db, device.campaignId, device.seatId);
       // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
       return { ...view, book: view.audience !== "gm" && book !== null };
@@ -463,6 +466,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
             ...(portrait ? { portrait } : {}),
             ...(intro ? { intro } : {}),
             heldBy: seat?.held ? seat.display_name : null,
+            ...(seat ? { played: true as const } : {}),
             pin: seat?.pin ?? false,
             ...(seat && seat.id === device.seatId ? { mine: true } : {}),
           };
