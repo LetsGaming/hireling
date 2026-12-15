@@ -2219,3 +2219,24 @@ describe("closing the gaps", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ newCharacter: { name: "Pim", preset: "reed" } });
   });
 });
+
+describe("the copy a phone keeps of the table", () => {
+  const keep = (view: SessionView, at: number) =>
+    localStorage.setItem("hireling.cache", JSON.stringify({ at, view, lobby: lobby(), definition }));
+
+  test("is not shown to a GM who has been away for half a day", async () => {
+    keep(gmView(), Date.now() - 13 * 60 * 60 * 1000);
+    const { app } = await open("/gm");
+    await offline();
+    expect(app.text()).toContain("too old to show");
+    expect(app.text()).not.toContain("WREN-SECRET");
+  });
+
+  test("is shown to a player however old it is", async () => {
+    keep(playerView(), Date.now() - 13 * 60 * 60 * 1000);
+    const { app } = await open("/play");
+    await offline();
+    expect(app.text()).not.toContain("too old to show");
+    expect(app.text()).not.toContain("No copy of this table");
+  });
+});

@@ -59,9 +59,14 @@ const choices = computed(() =>
 );
 const unknown = computed(() => tests.value.filter((t) => !t.ids));
 
+/** The last declaration, so that a second tap on it does not declare the test again. */
+let last = { id: "", at: 0 };
+
 function declare(id: string) {
   const chosen = tests.value.find((t) => t.id === id);
   if (!chosen?.ids) return;
+  if (last.id === id && Date.now() - last.at < 2000) return;
+  last = { id, at: Date.now() };
   store.send(
     { type: "test.declare", who: { table: true }, ...chosen.ids },
     { done: `${chosen.label} declared`, short: chosen.label },

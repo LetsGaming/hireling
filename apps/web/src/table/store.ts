@@ -67,7 +67,12 @@ const CACHE = "hireling.cache";
 const UNSENT = "hireling.unsent";
 export const LOOKED_UP = "hireling.looked-up";
 
+/** A phone that stays away longer than this no longer shows what only the GM may read. */
+const GM_KEPT_MS = 12 * 60 * 60 * 1000;
+
 interface Cache {
+  /** When the server last spoke. */
+  at?: number;
   view: SessionView;
   lobby: Lobby | null;
   definition: PublicDefinition | null;
@@ -118,6 +123,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     asking: [] as string[],
     /** Changes that could not be delivered because the seat was gone. */
     dropped: 0,
+    /** The copy on this phone is too old to show. */
+    stale: false,
   });
 
   let socket: SocketLike | null = null;
@@ -153,9 +160,12 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     else storage.removeItem(UNSENT);
   };
 
+  let seenAt = Date.now();
+
   const cache = (): void => {
     if (!state.base) return;
-    const data: Cache = { view: state.base, lobby: state.lobby, definition: state.definition };
+    if (state.status === "synced") seenAt = Date.now();
+    const data: Cache = { at: seenAt, view: state.base, lobby: state.lobby, definition: state.definition };
     storage.setItem(CACHE, JSON.stringify(data));
   };
 
@@ -306,6 +316,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     // Only what changes while this phone is listening, not what it missed.
     if (ready && before && before.me.seat === next.me.seat) hear(before, next);
     state.base = next;
+    state.stale = false;
     state.settling = [];
     state.status = "synced";
     const people = (v: SessionView | null) => v?.characters.map((c) => `${c.id}:${c.seat}`).join() ?? "";
@@ -452,6 +463,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   }
 
   return {
+    get stale() {
+      return state.stale;
+    },
     get status() {
       return state.status;
     },
@@ -560,9 +574,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         // A copy cached by an earlier version lacks the newer lists.
         const { reminders = [], tests = [], abilityRules = [], resets = [], session = { number: 1, status: "open" } } = cached.view;
         const sharedChanges = cached.view.sharedChanges ?? {};
-        state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
-        state.lobby = cached.lobby;
-        state.definition = cached.definition && complete(cached.definition);
+        seenAt = cached.at ?? Date.now();
+        state.stale = cached.view.me.kind === "gm" && Date.now() - seenAt > GM_KEPT_MS;
+        if (!state.stale) {
+          state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
+          state.lobby = cached.lobby;
+          state.definition = cached.definition && complete(cached.definition);
+        }
         const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
         const own = unsent?.seat === cached.view.me.seat ? unsent : null;
         state.queue = (own?.queue ?? []).map((item) => ({ ...item, offline: true }));
