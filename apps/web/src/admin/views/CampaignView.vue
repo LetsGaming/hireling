@@ -26,6 +26,7 @@ const gmCode = ref("");
 /** The character whose PIN is about to be reset. */
 const resetting = ref<string | null>(null);
 const deleting = ref(false);
+const asking = ref(false);
 const typed = ref("");
 /** The character about to be deleted. */
 const erasing = ref<string | null>(null);
@@ -58,12 +59,33 @@ async function act(work: () => Promise<void>) {
   try {
     await work();
   } catch (error) {
-    problem.value = explain(error);
+    if (error instanceof ApiError && error.status === 404) {
+      campaign.value = null;
+      missing.value = true;
+    } else problem.value = explain(error);
   } finally {
     busy.value = false;
   }
-  await focusOn(problem.value ? ".problem" : ".notice");
+  await focusOn(problem.value || missing.value ? ".problem" : ".notice");
 }
+
+const newName = ref("");
+
+async function renaming(value: boolean) {
+  newName.value = value ? (campaign.value?.name ?? "") : "";
+  asking.value = value;
+  await focusOn(value ? "input[name=campaign-name]" : "[data-rename]");
+}
+
+const rename = () =>
+  act(async () => {
+    const name = newName.value.trim();
+    if (!name) throw new Error("Give the campaign a name.");
+    await adminApi.renameCampaign(id, name);
+    campaign.value = await adminApi.campaign(id);
+    asking.value = false;
+    notice.value = "The campaign is renamed.";
+  });
 
 const makeGmCode = () =>
   act(async () => {
@@ -136,6 +158,7 @@ async function remove() {
   <AdminScreen
     :title="campaign?.name ?? 'Campaign'"
     :subtitle="campaign ? `Rulebook: ${campaign.system}` : undefined"
+    wide
     sign-out
   >
     <p
@@ -148,7 +171,7 @@ async function remove() {
       </template>
     </p>
     <ProblemNote v-if="missing">
-      <p>There is no such campaign.</p>
+      <p>There is no such campaign. It may have been deleted.</p>
     </ProblemNote>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
@@ -164,7 +187,10 @@ async function remove() {
     <p v-if="!campaign && !missing && !problem">
       Reading the campaign.
     </p>
-    <template v-if="campaign">
+    <div
+      v-if="campaign"
+      class="campaign-sections"
+    >
       <section class="part">
         <h2>Room code</h2>
         <JoinCode :code="campaign.roomCode" />
@@ -370,6 +396,47 @@ async function remove() {
 
       <section class="part">
         <h2>More</h2>
+        <form
+          v-if="asking"
+          class="form"
+          novalidate
+          @submit.prevent="rename"
+        >
+          <label class="field">
+            New name
+            <input
+              v-model="newName"
+              name="campaign-name"
+              maxlength="60"
+              autocomplete="off"
+            >
+          </label>
+          <div class="actions">
+            <button
+              type="submit"
+              class="btn primary"
+              :disabled="busy"
+            >
+              Save the name
+            </button>
+            <button
+              type="button"
+              class="btn line"
+              @click="renaming(false)"
+            >
+              Keep the old name
+            </button>
+          </div>
+        </form>
+        <button
+          v-else
+          type="button"
+          class="btn line"
+          data-rename
+          @click="renaming(true)"
+        >
+          Rename this campaign
+        </button>
         <RouterLink
           class="btn line"
           :to="{ name: 'characters' }"
@@ -428,7 +495,7 @@ async function remove() {
           Delete this campaign
         </button>
       </section>
-    </template>
+    </div>
   </AdminScreen>
 </template>
 
@@ -444,6 +511,20 @@ async function remove() {
   align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
+}
+.campaign-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+/* In em, so that enlarged text falls back to one column. */
+@media (min-width: 60em) {
+  .campaign-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-6) var(--space-6);
+  }
 }
 .players {
   width: 100%;
