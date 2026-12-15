@@ -45,6 +45,7 @@ const emit = defineEmits<{
   leave: [];
   accept: [];
   skip: [];
+  pending: [];
   back: [];
   go: [index: number];
   acceptSection: [];
@@ -225,6 +226,15 @@ defineExpose({
           @click="emit('skip')"
         >
           Skip
+        </button>
+        <button
+          v-if="entry.status !== 'pending'"
+          type="button"
+          class="btn line"
+          :disabled="busy"
+          @click="emit('pending')"
+        >
+          Back to pending
         </button>
         <button
           type="button"

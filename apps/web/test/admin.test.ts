@@ -819,6 +819,7 @@ describe("review", () => {
   });
 
   test("accepts and skips, then moves to the next pending entry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     const { app } = await review("?entry=1", {
       [`POST ${base}/entries/ruleEntries/frightened/status`]: {},
       [`POST ${base}/entries/attributes/might/status`]: {},
@@ -828,8 +829,28 @@ describe("review", () => {
     expect(rows(app)[1]).toContain("Accepted");
     expect(detail(app).get("h2").text()).toBe("Might");
     await click(app, "Skip");
+    expect(sent("POST", `${base}/entries/attributes/might/status`)).toHaveLength(0);
+    vi.advanceTimersByTime(500);
+    await click(app, "Skip");
     expect(json(sent("POST", `${base}/entries/attributes/might/status`)[0])).toEqual({ status: "skipped" });
     expect(rows(app)[2]).toContain("Skipped");
+    vi.useRealTimers();
+  });
+
+  test("puts a decided entry back to pending", async () => {
+    const { app } = await review("?entry=1", {
+      [`POST ${base}/entries/ruleEntries/frightened/status`]: {},
+    });
+    expect(app.text()).not.toContain("Back to pending");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await click(app, "Accept");
+    vi.advanceTimersByTime(500);
+    vi.useRealTimers();
+    await app.get("[data-entry='1']").trigger("click");
+    await flushPromises();
+    await click(app, "Back to pending");
+    expect(json(sent("POST", `${base}/entries/ruleEntries/frightened/status`)[1])).toEqual({ status: "pending" });
+    expect(rows(app)[1]).toContain("Pending");
   });
 
   test("keeps the entry and says so when a status cannot be saved", async () => {
