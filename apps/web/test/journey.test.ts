@@ -99,7 +99,7 @@ describe("the admin checklist", () => {
     routes["GET /api/admin/campaigns"] = { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] };
     const again = await open("/admin");
     expect(again.app.get('.campaigns a[href="/admin/campaigns/c1"]').text()).toContain("2 players, no GM");
-    expect(next(again.app).get("h2").text()).toBe("Play");
+    expect(again.app.find(".todo .is-next").exists()).toBe(false);
   });
 
   test("has a way to the start page from every admin screen", async () => {

@@ -135,7 +135,7 @@ const steps = computed<Step[]>(() => {
     },
     {
       title: "Play",
-      done: false,
+      done: players.value > 0,
       text: "Players join with the room code of the campaign.",
       actions: newest
         ? [{ label: `Room code and QR for ${newest.name}`, to: { name: "campaign", params: { id: newest.id } } }]
@@ -175,6 +175,27 @@ const summary = (campaign: CampaignDetail) => {
       Looking at where things stand.
     </p>
     <template v-if="loaded">
+      <section
+        v-if="campaigns.length"
+        aria-labelledby="campaigns"
+        class="campaigns"
+      >
+        <h2 id="campaigns">
+          Campaigns
+        </h2>
+        <ul>
+          <li
+            v-for="campaign in campaigns"
+            :key="campaign.id"
+          >
+            <ChoiceLink
+              :to="{ name: 'campaign', params: { id: campaign.id } }"
+              :label="campaign.name"
+              :hint="summary(campaign)"
+            />
+          </li>
+        </ul>
+      </section>
       <ol class="todo">
         <li
           v-for="(step, index) in steps"
@@ -224,27 +245,6 @@ const summary = (campaign: CampaignDetail) => {
         </li>
       </ol>
       <p><b>A GM is optional.</b> One person alone can play with a sheet, the rules and a journal.</p>
-      <section
-        v-if="campaigns.length"
-        aria-labelledby="campaigns"
-        class="campaigns"
-      >
-        <h2 id="campaigns">
-          Campaigns
-        </h2>
-        <ul>
-          <li
-            v-for="campaign in campaigns"
-            :key="campaign.id"
-          >
-            <ChoiceLink
-              :to="{ name: 'campaign', params: { id: campaign.id } }"
-              :label="campaign.name"
-              :hint="summary(campaign)"
-            />
-          </li>
-        </ul>
-      </section>
     </template>
   </AdminScreen>
 </template>
