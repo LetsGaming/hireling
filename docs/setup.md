@@ -66,6 +66,14 @@ Sign-in and join attempts are limited to 10 a minute for each client address and
 PROXY_ADDRESSES=192.168.1.10
 ```
 
+A proxy on the same server reaches Hireling through Docker, so its address is not `127.0.0.1` but the gateway of the Compose network. Name that one:
+
+```
+docker network inspect hireling_default -f '{{(index .IPAM.Config 0).Gateway}}'
+```
+
+`hireling` is the Compose project, by default the name of the folder. The address can change when the network is made again, for example after `docker compose down`.
+
 Name every proxy between the clients and Hireling, also a service such as Cloudflare with all its [ranges](https://www.cloudflare.com/ips/). Hireling takes the client address from `X-Forwarded-For`, which each of them must pass on. Name only your own proxies and services: whoever is named can claim any client address.
 
 ### Private network

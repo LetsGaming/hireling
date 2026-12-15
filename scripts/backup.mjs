@@ -157,6 +157,15 @@ function restore(temp) {
           '&& pg_restore --exit-on-error -U "$POSTGRES_USER" -d restoring',
         { input: dump },
       );
+      // The database is migrated forwards only: a newer one would leave an instance that does not start.
+      const written = inPostgres('psql -U "$POSTGRES_USER" -d restoring -Atc "SELECT max(id) FROM schema_migrations"');
+      const known = inApi(
+        'node -e \'import("./dist/db/migrations.js").then((m) => console.log(Math.max(...m.MIGRATIONS.map((x) => x.id))))\'',
+      );
+      if (Number(written) > Number(known)) {
+        inPostgres('dropdb -U "$POSTGRES_USER" restoring');
+        throw new Failure("The archive was made by a newer release than this one. Upgrade first. Nothing was changed.");
+      }
       inApi("find /data -mindepth 1 -delete && tar -xzf - -C /data --strip-components=1 books", { input: archive });
       inPostgres(
         'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres ' +
