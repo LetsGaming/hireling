@@ -125,6 +125,26 @@ def continues_heading(heading: tuple[Line, int], line: Line, level: int) -> bool
     )
 
 
+def merge_twins(entries: list[Entry]) -> list[Entry]:
+    """A heading with nothing of its own and one section of the same name below it is one entry."""
+    children: dict[str, list[Entry]] = {}
+    for entry in entries:
+        if entry.parent:
+            children.setdefault(entry.parent, []).append(entry)
+    gone: dict[str, Entry] = {}
+    for entry in entries:
+        below = children.get(entry.id, [])
+        alone = not (entry.paragraphs or entry.tables or entry.sidebars or entry.boxes) and len(below) == 1
+        if alone and normalise(below[0].title) == normalise(entry.title):
+            gone[entry.id] = entry
+    for twin in (below[0] for id_, below in children.items() if id_ in gone and len(below) == 1):
+        parent = gone[twin.parent or ""]
+        twin.parent, twin.level = parent.parent, parent.level
+        twin.bookmarked = twin.bookmarked or parent.bookmarked
+        twin.page = min(twin.page, parent.page)
+    return [entry for entry in entries if entry.id not in gone]
+
+
 class _Segmenter:
     def __init__(self, document: Document, profile: Profile) -> None:
         self.document = document
@@ -147,6 +167,7 @@ class _Segmenter:
                     self.words.learn(line.text)
         for chapter in self.profile.chapters:
             self._chapter(chapter, pages)
+        self.entries = merge_twins(self.entries)
         return self.entries
 
     def _chapter(self, chapter: Chapter, pages: dict[int, PageContent]) -> None:
