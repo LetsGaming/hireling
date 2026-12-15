@@ -4,6 +4,8 @@ Hireling runs as four containers: `web`, `api`, `importer` and `postgres`. You n
 
 ## Install
 
+There is no release and no published image yet, so install from source (below). Once there is one:
+
 From a release: put the `compose.yaml` and `backup.mjs` of the [release](https://github.com/LetsGaming/hireling/releases) into one folder. Then run:
 
 ```sh

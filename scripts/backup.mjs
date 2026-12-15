@@ -149,6 +149,8 @@ function restore(temp) {
   const dump = join(temp, "db.dump");
   quietly(({ restart, wasRunning }) => {
     try {
+      // An archive without books would leave none: found out before anything is removed.
+      inApi("tar -tzf - | grep -q '^books'", { input: archive });
       // Reads the whole archive and loads the database beside the old one before anything is removed.
       inApi("cd /tmp && tar -xzf - db.dump && cat db.dump", { input: archive, output: dump });
       expectFormat(dump, DUMP, "The database dump in the archive");
