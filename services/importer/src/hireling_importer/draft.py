@@ -84,6 +84,17 @@ def _explain(records: list[Found], nodes: list[Node]) -> None:
             item.record["ruleEntry"] = target
 
 
+def _cuts(text: str) -> tuple[str | None, str | None]:
+    """Signs that a text is a piece of another: it starts or stops inside a sentence."""
+    if not text:
+        return None, None
+    last = text.rstrip().rsplit("\n", 1)[-1]
+    return (
+        "starts in the middle of a sentence" if text.lstrip()[0].islower() else None,
+        None if "|" in last or last[-1] in '.!?:)”"’' else "stops without ending its sentence",
+    )
+
+
 def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> Iterator[Found]:
     summary = summaries(entries, profile)
     parents = {e.id: e.parent for e in entries if e.parent}
@@ -110,9 +121,9 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
                 if number := printed(page):
                     record[key] = number
         record["edges"] = [{"type": kind, "to": target} for target, kind in node.edges.items()]
-        confidence, reason = doubts(
-            None if node.bookmarked or not node.pages else "the heading was found by its font only"
-        )
+        # A heading the book's bookmarks do not list is doubtful only where its text looks cut.
+        unlisted = not node.bookmarked and bool(node.pages)
+        confidence, reason = doubts(*(_cuts(node.text) if unlisted else ()))
         if not node.text and node.id not in sectioned:
             confidence, reason = Confidence.low, "a heading without text"
         yield Found("ruleEntries", record, node.pages[0] if node.pages else None, confidence, reason)
@@ -223,8 +234,33 @@ def _check_book(document: Document, profile: Profile) -> None:
         raise WrongBook
 
 
+class LockedBook(Exception):
+    """The file asks for a password."""
+
+
+class NoText(Exception):
+    """The pages are pictures, or the file lost them."""
+
+
+# A page of a rulebook holds far more; fewer on average means there is no text to read.
+_MIN_CHARACTERS_PER_PAGE = 20
+
+
+def _check_readable(document: Document) -> None:
+    if document.needs_pass:
+        raise LockedBook
+    enough = _MIN_CHARACTERS_PER_PAGE * max(document.page_count, 1)
+    found = 0
+    for page in document:
+        found += len(page.get_text().strip())
+        if found >= enough:
+            return
+    raise NoText
+
+
 def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda step: None) -> Draft:
     document = open_pdf(path)
+    _check_readable(document)
     _check_book(document, profile)
     progress("sections")
     entries = segment(document, profile)

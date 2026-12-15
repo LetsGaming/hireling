@@ -17,9 +17,11 @@ from functools import partial
 from pathlib import Path
 from typing import BinaryIO
 
+from pymupdf import FileDataError
+
 from . import player_edition
 from .contract import Draft, Job, JobStatus, Step
-from .draft import STEPS, WrongBook, build_draft
+from .draft import STEPS, LockedBook, NoText, WrongBook, build_draft
 from .isolation import run_isolated
 from .profile import load_profile
 from .vocabulary import MissingRule
@@ -70,6 +72,9 @@ def _read(path: Path) -> str:
 
 # What can be said about a failure without quoting the book.
 _REASONS: tuple[tuple[type[BaseException], str], ...] = (
+    (LockedBook, "It is locked with a password: save a copy without one."),
+    (NoText, "It holds no readable text: it is damaged, or its pages are pictures."),
+    (FileDataError, "The file is damaged."),
     (WrongBook, "It is another book: its chapter titles are not where they should be."),
     (MissingRule, "A pool found in the book has no rule in pool_rules."),
     (IndexError, "The profile names pages the book does not have."),
