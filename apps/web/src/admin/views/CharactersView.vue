@@ -259,13 +259,15 @@ async function commit() {
           >
             {{ matched(character) }} {{ matched(character) === 1 ? "name" : "names" }} matched the rules.
           </p>
-          <label
+          <component
+            :is="match.suggestions.length ? 'label' : 'p'"
             v-for="match in unmatched(character)"
             :key="key(character.index, match)"
             class="field"
           >
-            {{ match.label }} ({{ match.kind }})
+            {{ match.label }} ({{ match.kind }}){{ match.suggestions.length ? "" : ": kept as free text" }}
             <select
+              v-if="match.suggestions.length"
               :name="`match-${key(character.index, match)}`"
               :value="picked[key(character.index, match)] ?? ''"
               @change="picked[key(character.index, match)] = ($event.target as HTMLSelectElement).value"
@@ -277,7 +279,7 @@ async function commit() {
                 :value="suggestion.id"
               >{{ suggestion.label }}</option>
             </select>
-          </label>
+          </component>
         </template>
       </fieldset>
       <p class="sub">

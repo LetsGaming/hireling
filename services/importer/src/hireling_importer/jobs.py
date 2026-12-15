@@ -194,6 +194,11 @@ class Jobs:
         for step in job.steps:
             if step.state == JobStatus.running:
                 step.state = job.status
+        if error and not any(step.state == JobStatus.failed for step in job.steps):
+            # It failed before a step began: the first one still waiting is the one that could not.
+            waiting = next((step for step in job.steps if step.state == JobStatus.queued), None)
+            if waiting:
+                waiting.state = JobStatus.failed
         self._save(job)
 
     def _run(self, job_id: str) -> None:
