@@ -24,7 +24,7 @@ const HEADED = new Set(["id", "title", "label", "audience", "setting"]);
 /** Shown as links to the sections they name. */
 const LINKED = new Set(["parent", "ruleEntry"]);
 
-const { jobId, entry, busy, problem, gmPending, playerEdition, save, entries, links, openHere } = defineProps<{
+const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere } = defineProps<{
   entries: ReviewEntry[];
   links: Links;
   /** How many entries of this section and below it are still pending. */
@@ -35,6 +35,7 @@ const { jobId, entry, busy, problem, gmPending, playerEdition, save, entries, li
   entry: ReviewEntry;
   busy: boolean;
   problem: string;
+  lapsed: boolean;
   /** How many GM-only entries of the whole draft are still pending. */
   gmPending: number;
   save: (body: Record<string, unknown>) => Promise<boolean>;
@@ -142,6 +143,12 @@ defineExpose({
 
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <a
+        v-if="lapsed"
+        class="link"
+        href="/admin/sign-in"
+        target="_blank"
+      >Sign in in a new tab</a>
     </ProblemNote>
 
     <div

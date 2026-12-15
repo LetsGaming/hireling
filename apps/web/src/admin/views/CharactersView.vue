@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../api";
@@ -10,6 +10,7 @@ import { focusOn } from "../focus";
 const TOO_LARGE = "The file is too large. The limit is 50 MB.";
 
 const explain = useExplain();
+const route = useRoute();
 const campaigns = ref<Campaign[] | null>(null);
 const profiles = ref<Profile[]>([]);
 const campaign = ref("");
@@ -29,7 +30,8 @@ async function load() {
   problem.value = "";
   try {
     [campaigns.value, profiles.value] = await Promise.all([adminApi.campaigns(), adminApi.sheetProfiles()]);
-    campaign.value = campaigns.value[0]?.id ?? "";
+    const from = campaigns.value.find((item) => item.id === route.query["campaign"]);
+    campaign.value = (from ?? campaigns.value[0])?.id ?? "";
     profile.value = profiles.value[0]?.id ?? "";
   } catch (error) {
     // The routes exist only where an importer is configured.
@@ -267,6 +269,9 @@ async function commit() {
           </label>
         </template>
       </fieldset>
+      <p class="sub">
+        They join {{ campaigns?.find((item) => item.id === campaign)?.name }}.
+      </p>
       <button
         type="submit"
         class="btn primary"

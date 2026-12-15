@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError } from "../api";
+import { lost } from "../kept";
 
 const MIN_PASSWORD = 10;
 const router = useRouter();
@@ -27,6 +28,8 @@ async function submit() {
   busy.value = true;
   try {
     await adminApi.setup(code.value.trim(), password.value);
+    problem.value = await lost();
+    if (problem.value) return;
     await router.push({ name: "admin" });
   } catch (error) {
     const status = error instanceof ApiError ? error.status : 0;

@@ -94,7 +94,6 @@ test("browser back from an edited entry asks before losing the edit", async ({ p
 });
 
 test("sheet import keeps the campaign the admin came from", async ({ page }) => {
-  test.fail();
   await stub(page, { ...campaignRoutes, ...sheetRoutes });
   await page.goto("/admin/campaigns/older");
   await page.getByRole("link", { name: "Import character sheets" }).click();
@@ -102,7 +101,6 @@ test("sheet import keeps the campaign the admin came from", async ({ page }) => 
 });
 
 test("a lapsed session during an edit is said", async ({ page }) => {
-  test.fail();
   let signedIn = true;
   await stub(
     page,
@@ -118,7 +116,16 @@ test("a lapsed session during an edit is said", async ({ page }) => {
   await editEntry(page);
   await page.locator("[name=label]").fill("Changed");
   await page.getByRole("button", { name: "Save and accept" }).click();
-  await expect(page.getByText(/sign(ed)?.?in|session/i).first()).toBeVisible({ timeout: 3000 });
+  await expect(page.getByRole("link", { name: "Sign in in a new tab" })).toBeVisible({ timeout: 3000 });
+  await expect(page.locator("[name=label]")).toHaveValue("Changed");
+});
+
+test("a sign-in the browser does not keep says why", async ({ page }) => {
+  await stub(page, { "POST /api/admin/login": {} }, () => false);
+  await page.goto("/admin/sign-in");
+  await page.locator("input[name=password]").fill("long enough one");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toContainText("did not keep the sign-in");
 });
 
 test("a name of spaces is refused when the entry is saved", async ({ page }) => {

@@ -34,6 +34,8 @@ const { id } = defineProps<{ id: string }>();
 const route = useRoute();
 const router = useRouter();
 const explain = useExplain();
+/** The session ended with an edit on screen. Signing in elsewhere keeps it. */
+const lapsed = ref(false);
 
 const entries = ref<ReviewEntry[] | null>(null);
 const playerEdition = ref(false);
@@ -227,11 +229,15 @@ async function leaveForGm() {
 async function act(work: () => Promise<void>): Promise<boolean> {
   busy.value = true;
   entryProblem.value = "";
+  lapsed.value = false;
   try {
     await work();
     return true;
   } catch (error) {
-    entryProblem.value = explain(error);
+    lapsed.value = error instanceof ApiError && error.status === 401 && Boolean(detail.value?.isDirty());
+    entryProblem.value = lapsed.value
+      ? "Your admin session ended. Your edit is still here: sign in, then save again."
+      : explain(error);
     await focusOn(".problem", pane.value);
     return false;
   } finally {
@@ -929,6 +935,7 @@ onMounted(load);
             :entry="current"
             :busy="busy"
             :problem="entryProblem"
+            :lapsed="lapsed"
             :gm-pending="gmPending"
             :save="save"
             :entries="entries"

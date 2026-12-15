@@ -372,7 +372,7 @@ async function remove() {
         <h2>More</h2>
         <RouterLink
           class="btn line"
-          :to="{ name: 'characters' }"
+          :to="{ name: 'characters', query: { campaign: id } }"
         >
           Import character sheets
         </RouterLink>

@@ -7,6 +7,7 @@ import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError } from "../api";
 import { plural } from "../entries";
 import { focusOn } from "../focus";
+import { lost } from "../kept";
 import { clock } from "../format";
 import { safeNext } from "../next";
 
@@ -60,6 +61,8 @@ async function submit() {
   busy.value = true;
   try {
     await adminApi.signIn(password.value);
+    problem.value = await lost();
+    if (problem.value) return await focusOn(".problem");
     await router.push(safeNext(route.query["next"]) ?? { name: "admin" });
   } catch (error) {
     locked.value = error instanceof ApiError && error.status === 429;
