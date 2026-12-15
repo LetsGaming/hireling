@@ -254,7 +254,6 @@ test("a handover code works once and the old GM device loses the seat", async ()
 });
 
 test("a closed setting chapter's ability rules stay closed", async () => {
-  test.fail(true, "entry.add accepts the id of a setting ability and returns its triggers");
   const owner = newActor(admin.cookie);
   const created = (await (
     await call(base, owner, "POST", "/api/campaigns", { name: "Sealed", systemId: "sealed" })
@@ -269,6 +268,17 @@ test("a closed setting chapter's ability rules stay closed", async () => {
   socket.close();
   expect(reply).toBe("not-found");
   expect(seen).not.toContain("MARK-SETTING-TRIGGER");
+
+  const setting = (open: boolean) => status(admin, "PUT", `/api/admin/campaigns/${created.id}/setting`, { open });
+  expect(await setting(true)).toBe(204);
+  const reader = await connect(base, actor);
+  await answer(reader.send({ type: "entry.add", character: id, kind: "ability", label: "Rite", ref: "sealed-rite" }));
+  await settle();
+  expect(reader.received.join("")).toContain("MARK-SETTING-TRIGGER");
+  expect(await setting(false)).toBe(204);
+  await settle();
+  expect(reader.received.at(-1)).not.toContain("MARK-SETTING-TRIGGER");
+  reader.close();
 });
 
 test("a player's positions do not count hidden work", async () => {

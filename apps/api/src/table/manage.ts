@@ -117,6 +117,7 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
         return reply.code(409).send({ error: "Import the rulebook again first: this one does not say which part it is." });
       }
       await db.query("UPDATE campaigns SET setting_closed = $2 WHERE id = $1", [request.params.id, !open]);
+      await sessions.reload(request.params.id);
       return reply.code(204).send();
     },
   );

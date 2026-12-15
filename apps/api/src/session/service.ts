@@ -80,6 +80,12 @@ function without(event: SessionEvent, character: string): SessionEvent | null {
   }
 }
 
+/** A closed setting chapter does not exist for the session, so nothing of it can be added or told. */
+function withoutSetting(definition: SystemDefinition): SystemDefinition {
+  const open = <T extends { setting?: true }>(list: T[]) => list.filter((item) => !item.setting);
+  return { ...definition, abilities: open(definition.abilities), items: open(definition.items) };
+}
+
 interface Live {
   state: SessionState;
   definition: SystemDefinition;
@@ -99,8 +105,8 @@ export function createSessions(db: Db) {
   const live = new Map<string, Promise<Live>>();
 
   async function load(sessionId: string): Promise<Live> {
-    const { rows } = await db.query<{ body: SystemDefinition; campaign_id: string }>(
-      `SELECT d.body, c.id AS campaign_id FROM game_sessions s
+    const { rows } = await db.query<{ body: SystemDefinition; campaign_id: string; setting_closed: boolean }>(
+      `SELECT d.body, c.id AS campaign_id, c.setting_closed FROM game_sessions s
        JOIN campaigns c ON c.id = s.campaign_id
        JOIN definitions d ON d.system_id = c.system_id AND d.version = c.definition_version
        WHERE s.id = $1`,
@@ -109,7 +115,7 @@ export function createSessions(db: Db) {
     if (!rows[0]) throw new CommandError("not-found");
     return {
       state: await readState(sessionId),
-      definition: rows[0].body,
+      definition: rows[0].setting_closed ? withoutSetting(rows[0].body) : rows[0].body,
       campaignId: rows[0].campaign_id,
       queue: Promise.resolve(),
       listeners: new Set(),
