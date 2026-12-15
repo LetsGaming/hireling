@@ -115,7 +115,7 @@ async function commit() {
   await focusOn(problem.value ? ".problem" : "[data-added]");
 }
 
-/** A key such as "pools.corruption" shown as words. */
+/** A key such as "pools.some-pool" shown as words. */
 function fieldName(field: string): string {
   const words = (field.split(".").at(-1) ?? field).replace(/[-_]+/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
