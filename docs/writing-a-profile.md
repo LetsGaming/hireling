@@ -86,7 +86,7 @@ A **style** is `{ font, size, color }`. `color` is optional. The size may differ
 
 ### Layout and structure
 
-- `layout`: `bottom` and `right` (required), `top`, `left`, `min_gutter` (smallest space between columns), `furniture` (styles to drop), `bullet_fonts`, `boxes` (`min_width`, `min_height`, `max_width_ratio` of a sidebar frame).
+- `layout`: `bottom` and `right` (required), `top`, `left`, `min_gutter` (smallest space between columns), `furniture` (styles to drop), `bullet_fonts`, `field_fonts` (fonts of a field name that starts a line of its own, as on a statblock), `boxes` (`min_width`, `min_height`, `max_width_ratio` of a sidebar frame).
 - `headings`: styles with a `level`. A heading that the PDF bookmarks name, of at least `bookmark_min_size`, is also a heading.
 - `box_headings`: styles of a sidebar title.
 - `chapters`: `number`, `title`, `pages`, `audience` (`player` or `gm`), optional `setting: true`. Only these pages are read. Ranges are in order and do not overlap. The player edition shows only `player` chapters and `player_pages`.
@@ -117,7 +117,7 @@ Only `player` chapters are used. Keywords come from the glossary, not from an an
 - `quick_reference`: header of a table column that holds a name and a short explanation.
 - `glossary.index`: `pages`, `note_font` (font of an explanation under a term). `glossary.keyword_list`: `pages`, `term` (style of the keyword).
 - `edge_patterns`: `type` (`triggers`, `prerequisite`, `modifies`) and `before`, a pattern for the text before a mention.
-- `templates.ability`: an entry is an ability when its paragraphs start with all of `requires` and none of `unless`. `skip_titles`.
+- `templates.ability`: an entry is an ability when its paragraphs start with all of `requires` and none of `unless`. `skip_titles`. `templates.power` (powers read as abilities) and `templates.item` (described gear read as items) take the same keys.
 - `templates.preset` (ready-made characters): `format` (a `formats` kind), `entity_type` (`id`, `label`), and the labels `ability`, `attributes`, `keywords`. `skip_titles`.
 - `templates.statblock`: `entity_type`, `keywords` (label), `pools` (column header to pool id), `name_banner` (style of the name above the card). A card needs at least three attribute short names as column headers.
 

@@ -58,6 +58,7 @@ class Layout(Section):
     boxes: Boxes = Boxes()
     furniture: list[Style] = []
     bullet_fonts: list[str] = []
+    field_fonts: list[str] = Field([], description="Fonts of a field name that starts a line of its own.")
 
 
 class Chapter(Section):
@@ -165,6 +166,10 @@ class Statblock(Section):
 
 class Templates(Section):
     ability: Ability | None = None
+    power: Ability | None = Field(
+        None, description="Entries of powers a character can use, read as abilities."
+    )
+    item: Ability | None = Field(None, description="Entries of described gear, read as items.")
     preset: Preset | None = None
     statblock: Statblock | None = None
 

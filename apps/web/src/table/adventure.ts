@@ -47,6 +47,15 @@ export const setUp = (
   scene &&
   scenes.find((s) => s.source === `adventure:${index}:${sceneName(scene).slice(0, 120)}` || s.source === `adventure:${index}`);
 
+/** A test of one score is declared as the general test of a single score, which names no score. */
+const scoreTest = (definition: PublicDefinition | null, category: string): string | undefined => {
+  const name = category.replace(/\s*\(.*?\)/g, "").replace(/\s+(tests?|checks?)$/i, "").trim().toLowerCase();
+  const scores = definition?.attributes.flatMap((a) => [a.id, a.label, a.short ?? ""]) ?? [];
+  if (!name || !scores.some((score) => score.toLowerCase() === name)) return undefined;
+  return definition?.testCategories.find((t) => !t.attribute && !t.picksSkill && /^(attribute|ability)\b/i.test(t.label))
+    ?.id;
+};
+
 /** The ids a test is declared with, or null when the rulebook does not have what the book names. */
 export function testIds(
   definition: PublicDefinition | null,
@@ -54,7 +63,7 @@ export function testIds(
 ): { test: string; skill?: string } | null {
   const find = <T extends { id: string; label: string }>(list: T[] | undefined, name: string) =>
     list?.find((e) => e.id === name) ?? list?.find((e) => e.label.toLowerCase() === name.trim().toLowerCase());
-  const test = find(definition?.testCategories, category)?.id;
+  const test = find(definition?.testCategories, category)?.id ?? scoreTest(definition, category);
   if (!test) return null;
   if (skill === undefined) return { test };
   const used = find(definition?.skills, skill)?.id;

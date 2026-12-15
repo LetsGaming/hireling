@@ -1,14 +1,14 @@
 """Entry templates of a book: abilities, cards of ready-made characters and statblocks."""
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
 from .contract import Confidence
 from .found import Found, Ids, display_name, doubts, slug
 from .layout import matches
 from .pdf import Document, Line, read_lines
-from .profile import Profile, Statblock
+from .profile import Ability, Profile, Statblock
 from .segment import Entry
 
 _HEADER_GAP = 2
@@ -28,11 +28,7 @@ class Terms:
     """Slug of the name to id."""
 
 
-def abilities(entries: Iterable[Entry], profile: Profile) -> list[Found]:
-    rule = profile.templates.ability
-    if rule is None:
-        return []
-    found, ids = [], Ids()
+def _matching(entries: Iterable[Entry], rule: Ability) -> Iterator[Entry]:
     skipped = {title.casefold() for title in rule.skip_titles}
     for entry in entries:
         if entry.audience != "player" or entry.title.casefold() in skipped:
@@ -42,10 +38,56 @@ def abilities(entries: Iterable[Entry], profile: Profile) -> list[Found]:
             return any(paragraph.startswith(label) for paragraph in paragraphs)
 
         if all(map(starts, rule.requires)) and not any(map(starts, rule.unless)):
+            yield entry
+
+
+def abilities(entries: Iterable[Entry], profile: Profile) -> list[Found]:
+    entries = list(entries)
+    rules = [rule for rule in (profile.templates.ability, profile.templates.power) if rule]
+    found, ids = [], Ids()
+    taken: set[str] = set()
+    for rule in rules:
+        for entry in _matching(entries, rule):
+            if entry.id in taken:
+                continue
+            taken.add(entry.id)
             label = display_name(entry.title)
             record = {"id": ids.take(label), "label": label, "text": entry.text, "triggers": []}
             found.append(Found("abilities", record, entry.page))
     return found
+
+
+def described_items(entries: Iterable[Entry], profile: Profile, keywords: dict[str, str]) -> list[Found]:
+    """Gear that the book describes in an entry of its own, with its labelled fields as stats."""
+    rule = profile.templates.item
+    if rule is None:
+        return []
+    labels = tuple(label for f in profile.formats for label in f.labels if label.endswith(":"))
+    found = []
+    for entry in _matching(entries, rule):
+        fields = _fields(entry.paragraphs, labels)
+        label = display_name(entry.title)
+        traits = [
+            keywords[slug(part)] for part in fields.pop("Keywords", "").split(",") if slug(part) in keywords
+        ]
+        record = {
+            "id": slug(label),
+            "label": label,
+            "kind": "gear",
+            "traits": list(dict.fromkeys(traits)),
+            "stats": fields,
+        }
+        found.append(Found("items", record, entry.page))
+    return found
+
+
+def _fields(paragraphs: Sequence[str], labels: Sequence[str]) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for paragraph in paragraphs:
+        label = next((label for label in labels if paragraph.startswith(label)), None)
+        if label:
+            fields.setdefault(label.rstrip(":"), paragraph[len(label) :].strip())
+    return fields
 
 
 def _card_fields(groups: Iterable[Sequence[str]], labels: Sequence[str]) -> dict[str, list[str]]:

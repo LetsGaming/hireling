@@ -80,6 +80,10 @@ templates:
     requires: ["XP Cost:", "Effect:"]
     unless: ["Activation:"]
     skip_titles: [Talent Name]
+  power:
+    requires: ["DN:", "Activation:"]
+  item:
+    requires: ["Value:", "Rarity:"]
   preset:
     format: archetype
     entity_type: { id: archetype, label: Archetype }
