@@ -123,12 +123,6 @@ const party = computed(() =>
           :rows="own"
           :target="target"
         />
-        <p
-          v-if="own.length"
-          class="sub pool-hint"
-        >
-          Tap a box to set the exact value.
-        </p>
         <PoolBlock
           v-if="party.length"
           :rows="party"
@@ -141,6 +135,12 @@ const party = computed(() =>
         :character="character.id"
         legend="Where are you?"
       />
+      <p
+        v-if="own.length"
+        class="sub"
+      >
+        Tap a box to set the exact value.
+      </p>
       <p
         v-if="gear"
         class="sub"
