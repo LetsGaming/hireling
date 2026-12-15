@@ -175,6 +175,8 @@ const subtitle = computed(() => {
           <!-- Below the enemies, so that a short phone still opens on them. -->
           <ZonesPanel />
         </section>
+      </div>
+      <div class="gm-column">
         <section
           class="gm-panel"
           aria-labelledby="party"
@@ -225,8 +227,6 @@ const subtitle = computed(() => {
             </li>
           </ul>
         </section>
-      </div>
-      <div class="gm-column">
         <section
           v-if="store.definition?.testCategories.length"
           class="gm-panel"

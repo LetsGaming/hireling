@@ -202,6 +202,7 @@ test("a change made offline survives the loss of localStorage", async ({ browser
   const { wren } = await table(browser);
   await wren.page.goto("/play");
   await synced(wren.page);
+  const before = Number(await hitPoints(wren.page).innerText());
   await wren.context.setOffline(true);
   await hurt(wren.page).click();
   await expect.poll(() => wren.page.evaluate(() => localStorage.getItem("hireling.unsent"))).not.toBeNull();
@@ -212,7 +213,7 @@ test("a change made offline survives the loss of localStorage", async ({ browser
   const again = await wren.context.newPage();
   await again.goto("/play");
   await synced(again);
-  await expect(again.getByText(/1 of 8 lost|1\/8/).first()).toBeVisible();
+  await expect(hitPoints(again)).toHaveText(String(before + 1));
 });
 
 test("joining the same campaign again keeps unsent changes", async ({ browser }) => {

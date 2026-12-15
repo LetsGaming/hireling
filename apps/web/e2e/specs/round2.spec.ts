@@ -11,7 +11,6 @@ test("every service of a source install comes back after a crash or a reboot", (
 });
 
 test("a GM on a laptop sees a character's pools without scrolling", async ({ as }) => {
-  test.fail();
   const page = await as("gm");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/gm");
