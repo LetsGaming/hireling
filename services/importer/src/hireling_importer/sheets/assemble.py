@@ -9,6 +9,7 @@ from ..contract import (
     CharacterAbility,
     CharacterData,
     CharacterItem,
+    Choice,
     FieldWarning,
     NameMatch,
     PoolValue,
@@ -64,6 +65,23 @@ def _values(
         message = f"{unknown} values on the sheet have no entry in the definition."
         warnings.append(FieldWarning(field=list_name, message=message))
     return values
+
+
+def _block(heading: str, text: str, choices: dict[str, tuple[int, int | None]]) -> BackgroundBlock:
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    options = [line.removeprefix("• ").strip() for line in lines if line.startswith("• ")]
+    if heading not in choices or not options:
+        return BackgroundBlock(heading=heading, text=text)
+    least, most = choices[heading]
+    return BackgroundBlock(
+        heading=heading,
+        text="",
+        choices=[Choice(text=option, kept=False) for option in options],
+        choose=min(least, len(options)),
+        most=most,
+        # What stands before and between the options is the instruction, not one of them.
+        note="\n".join(line for line in lines if not line.startswith("• ")) or None,
+    )
 
 
 def _pools(parsed: ParsedSheet, pools: list[Pool], warnings: list[FieldWarning]) -> dict[str, PoolValue]:
@@ -130,7 +148,7 @@ def character(parsed: ParsedSheet, definition: Definition) -> SheetCharacter:
             for found, (_, text) in zip(abilities, parsed.abilities, strict=True)
         ],
         items=[CharacterItem(id=found.id, label=found.label) for found in items],
-        background=[BackgroundBlock(heading=heading, text=text) for heading, text in parsed.background],
+        background=[_block(heading, text, parsed.choices) for heading, text in parsed.background],
         pools=_pools(parsed, definition.pools, warnings),
     )
     return SheetCharacter(

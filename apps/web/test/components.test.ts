@@ -7,6 +7,7 @@ import AppScreen from "../src/components/AppScreen.vue";
 import AudiencePicker from "../src/table/AudiencePicker.vue";
 import BottomNav from "../src/components/BottomNav.vue";
 import ChoiceList from "../src/components/ChoiceList.vue";
+import ChoiceBlock from "../src/table/ChoiceBlock.vue";
 import GmSeal from "../src/components/GmSeal.vue";
 import PoolList from "../src/components/PoolList.vue";
 import PoolRow from "../src/components/PoolRow.vue";
@@ -224,5 +225,39 @@ describe("slipFor", () => {
   test("asks about the range once when the text names the distance", () => {
     expect(slipFor(reminder("Add 1d4 within 10 m."), view, definition, true).text).toBe("Add 1d4 within 10 m. In range?");
     expect(slipFor(reminder("Add 1d4."), view, definition, true).text).toBe("Add 1d4. Within 10 m?");
+  });
+});
+
+describe("a block of options", () => {
+  const choices = [
+    { text: "One", kept: true },
+    { text: "Two", kept: false },
+  ];
+
+  test("keeping one more sends every option with the new mark", async () => {
+    const block = mount(ChoiceBlock, { props: { heading: "Aims", choices, choose: 1 } });
+    await block.findAll("input")[1]?.setValue(true);
+    expect(block.emitted("change")).toEqual([[[{ text: "One", kept: true }, { text: "Two", kept: true }]]]);
+  });
+
+  test("the last option that is kept cannot be let go while one is required", () => {
+    const block = mount(ChoiceBlock, { props: { heading: "Aims", choices, choose: 1 } });
+    const boxes = block.findAll("input");
+    expect(boxes[0]?.attributes("disabled")).toBeDefined();
+    expect(boxes[1]?.attributes("disabled")).toBeUndefined();
+  });
+
+  test("it says when too few are kept", () => {
+    const block = mount(ChoiceBlock, {
+      props: { heading: "Aims", choices: choices.map((choice) => ({ ...choice, kept: false })), choose: 1 },
+    });
+    expect(block.text()).toContain("Choose at least 1.");
+  });
+
+  test("with room for one, choosing another lets go of the first", async () => {
+    const block = mount(ChoiceBlock, { props: { heading: "Aims", choices, choose: 1, most: 1, note: "Choose one." } });
+    expect(block.text()).toContain("Choose one.");
+    await block.findAll("input[type=radio]")[1]?.setValue(true);
+    expect(block.emitted("change")).toEqual([[[{ text: "One", kept: false }, { text: "Two", kept: true }]]]);
   });
 });

@@ -408,7 +408,18 @@ export function resolve(
 
     case "character.background":
       editable(command.character);
-      return [{ type: "background-set", character: command.character, sections: command.sections }];
+      return [
+        {
+          type: "background-set",
+          character: command.character,
+          // The text of a block with options is what is kept of them, so that the two cannot disagree.
+          sections: command.sections.map((section) =>
+            section.choices
+              ? { ...section, text: section.choices.filter((choice) => choice.kept).map((choice) => choice.text).join("\n") }
+              : section,
+          ),
+        },
+      ];
 
     case "skill.set":
       editable(command.character);
@@ -419,9 +430,14 @@ export function resolve(
       const category = definition.testCategories.find((c) => c.id === command.test) ?? fail("not-found");
       if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) fail("not-found");
       // Anyone may declare for anyone, so reminders also work for players without the app.
+      // The whole table is who plays: a character nobody has taken is not at it. A table where
+      // nobody has one yet, such as a GM alone, means all of them.
+      const taken = Object.keys(state.characters).filter((id) => state.characters[id]?.seat);
       const named =
         "table" in command.who
-          ? Object.keys(state.characters)
+          ? taken.length
+            ? taken
+            : Object.keys(state.characters)
           : "characters" in command.who
             ? command.who.characters
             : [command.who.character];

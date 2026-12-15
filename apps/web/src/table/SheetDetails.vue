@@ -3,6 +3,7 @@ import type { CharacterView } from "@hireling/shared";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import ChoiceBlock from "./ChoiceBlock.vue";
 import { entryOf, rulePath } from "./rules";
 import { useSession } from "./session";
 import { ownPicture, skillsOf } from "./sheet";
@@ -17,6 +18,11 @@ const { character, label, level = 3, open = false } = defineProps<{
   level?: number;
 }>();
 const store = useSession();
+
+function keep(index: number, choices: { text: string; kept: boolean }[]) {
+  const sections = (character.background ?? []).map((part, at) => (at === index ? { ...part, choices } : part));
+  store.send({ type: "character.background", character: character.id, sections }, { done: "Choice saved", short: "Choice" });
+}
 
 interface Row {
   key: string;
@@ -96,9 +102,15 @@ const facts = computed(() =>
 const introLabel = computed(
   () => store.definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction",
 );
+/** The part that only repeats the introduction is shown once, as the introduction. */
+const background = computed(() =>
+  (character.background ?? [])
+    .map((part, index) => ({ part, index }))
+    .filter(({ part }) => part.choices || !character.intro || part.text?.replace(/\s+/g, " ").trim() !== character.intro.replace(/\s+/g, " ").trim()),
+);
 const card = computed(() => Boolean(portrait.value) || facts.value.length > 0);
 const any = computed(
-  () => groups.value.length > 0 || card.value || Boolean(character.intro || character.background?.length),
+  () => groups.value.length > 0 || card.value || Boolean(character.intro || background.value.length),
 );
 </script>
 
@@ -210,19 +222,31 @@ const any = computed(
         {{ character.intro }}
       </p>
     </template>
-    <template v-if="character.background?.length">
+    <template v-if="background.length">
       <component :is="`h${level}`">
         Background
       </component>
-      <div
-        v-for="(part, index) in character.background"
+      <template
+        v-for="{ part, index } in background"
         :key="index"
       >
-        <b>{{ part.heading }}</b>
-        <p class="written">
-          {{ part.text }}
-        </p>
-      </div>
+        <ChoiceBlock
+          v-if="part.choices"
+          :heading="part.heading"
+          :choices="part.choices"
+          :choose="part.choose ?? 0"
+          :most="part.most"
+          :note="part.note"
+          :disabled="!store.online"
+          @change="(next) => keep(index, next)"
+        />
+        <div v-else>
+          <b>{{ part.heading }}</b>
+          <p class="written">
+            {{ part.text }}
+          </p>
+        </div>
+      </template>
     </template>
   </component>
   <p v-else-if="open">

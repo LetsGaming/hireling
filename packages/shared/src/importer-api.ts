@@ -334,8 +334,16 @@ export interface components {
         };
         /** BackgroundBlock */
         BackgroundBlock: {
+            /** Choices */
+            choices?: components["schemas"]["Choice"][] | null;
+            /** Choose */
+            choose?: number | null;
             /** Heading */
             heading: string;
+            /** Most */
+            most?: number | null;
+            /** Note */
+            note?: string | null;
             /** Text */
             text: string;
         };
@@ -448,6 +456,13 @@ export interface components {
             id?: string;
             /** Label */
             label: string;
+        };
+        /** Choice */
+        Choice: {
+            /** Kept */
+            kept: boolean;
+            /** Text */
+            text: string;
         };
         /**
          * Confidence

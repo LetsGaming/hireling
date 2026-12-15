@@ -27,6 +27,8 @@ watch(() => chosen.value.length, (count) => emit("ticked", count), { immediate: 
 const harm = computed(() => store.definition?.pools.find((p) => p.scope === "entity" && p.role === "harm"));
 const harmOf = (npc: NpcView) => (harm.value ? npc.pools?.[harm.value.id] : undefined);
 const poolLabel = (id: string) => store.definition?.pools.find((p) => p.id === id)?.label ?? id;
+/** A harm pool counts damage, so more is worse and the buttons say so, as on a character. */
+const isHarm = (id: string) => store.definition?.pools.find((p) => p.id === id)?.role === "harm";
 
 /** An enemy without a pool has only the total of what was logged against it. */
 const damageOn = (label: string) => store.view?.tally.find((entry) => entry.against === label)?.total ?? 0;
@@ -232,22 +234,34 @@ onUnmounted(() => {
               class="npc-pool-name"
             >{{ poolLabel(id) }}</span>
           </span>
-          <span class="npc-steps"><button
-                                    type="button"
-                                    class="step-btn square"
-                                    :disabled="!store.online || pool.value <= 0"
-                                    @click="change(npc, id, -1)"
-                                  >
-                                    <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
-                                  </button>
+          <span class="npc-steps">
             <button
               type="button"
-              class="step-btn square"
+              class="step-btn"
+              :class="{ square: !isHarm(id) }"
+              :disabled="!store.online || pool.value <= 0"
+              :aria-label="isHarm(id) ? `Heal ${poolLabel(id)} by one for ${npc.label}` : undefined"
+              @click="change(npc, id, -1)"
+            >
+              <AppIcon name="minus" /><template v-if="isHarm(id)">Heal</template><span
+                v-else
+                class="sr"
+              >{{ `${npc.label}: one less` }}</span>
+            </button>
+            <button
+              type="button"
+              class="step-btn"
+              :class="{ square: !isHarm(id) }"
               :disabled="!store.online || pool.value >= pool.max"
+              :aria-label="isHarm(id) ? `Hurt: ${poolLabel(id)} by one for ${npc.label}` : undefined"
               @click="change(npc, id, 1)"
             >
-              <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
-            </button></span>
+              <AppIcon name="plus" /><template v-if="isHarm(id)">Hurt</template><span
+                v-else
+                class="sr"
+              >{{ `${npc.label}: one more` }}</span>
+            </button>
+          </span>
         </div>
         <p
           v-if="!Object.keys(npc.pools ?? {}).length && damageOn(npc.label)"

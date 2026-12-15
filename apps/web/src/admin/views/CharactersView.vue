@@ -114,6 +114,15 @@ async function commit() {
   }
   await focusOn(problem.value ? ".problem" : "[data-added]");
 }
+
+/** A key such as "pools.some-pool" shown as words. */
+function fieldName(field: string): string {
+  const words = (field.split(".").at(-1) ?? field).replace(/[-_]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const warningText = (message: string): string =>
+  message === "No maximum on the sheet." ? "the sheet shows no maximum, so it is tracked without boxes." : message;
 </script>
 
 <template>
@@ -133,13 +142,30 @@ async function commit() {
         Try again
       </button>
     </ProblemNote>
-    <p
+    <div
       v-if="added"
-      tabindex="-1"
-      data-added
+      class="form"
     >
-      {{ added.length ? `Added: ${added.join(", ")}. Each player can now claim their character.` : "Nobody was added." }}
-    </p>
+      <p
+        tabindex="-1"
+        data-added
+      >
+        {{ added.length ? `Added: ${added.join(", ")}. Each player can now claim their character.` : "Nobody was added." }}
+      </p>
+      <RouterLink
+        class="btn primary"
+        :to="{ name: 'campaign', params: { id: campaign } }"
+      >
+        View the campaign
+      </RouterLink>
+      <button
+        type="button"
+        class="btn line"
+        @click="added = null"
+      >
+        Import more sheets
+      </button>
+    </div>
 
     <p
       v-if="!campaigns && !problem"
@@ -163,7 +189,7 @@ async function commit() {
       The importer has no sheet layout. Add one to the importer, then reload this page.
     </p>
     <form
-      v-else-if="campaigns && !read"
+      v-else-if="campaigns && !read && !added"
       class="form"
       novalidate
       @submit.prevent="upload"
@@ -230,7 +256,11 @@ async function commit() {
         data-found
       >
         {{ read.characters.length }} {{ read.characters.length === 1 ? "character" : "characters" }} found. Nothing is
-        added until you say so.
+        added until you press "Add to the campaign" at the bottom.
+      </p>
+      <p class="sub">
+        Names the book knows are linked to its rules. A name it does not know stays plain text on the character, which
+        suits things like a blanket. Where a list is offered, you can pick the rule entry that fits.
       </p>
       <fieldset
         v-for="character in read.characters"
@@ -247,7 +277,7 @@ async function commit() {
               v-for="(warning, at) in character.warnings"
               :key="at"
             >
-              {{ warning.field }}: {{ warning.message }}
+              {{ fieldName(warning.field) }}: {{ warningText(warning.message) }}
             </li>
           </ul>
           <p
@@ -262,7 +292,7 @@ async function commit() {
             :key="key(character.index, match)"
             class="field"
           >
-            {{ match.label }} ({{ match.kind }}){{ match.suggestions.length ? "" : ": kept as free text" }}
+            {{ match.label }} ({{ match.kind }}): not found in the book{{ match.suggestions.length ? ". Link it to a rule entry?" : ", kept as plain text" }}
             <select
               v-if="match.suggestions.length"
               :name="`match-${key(character.index, match)}`"
@@ -270,7 +300,7 @@ async function commit() {
               @change="picked[key(character.index, match)] = ($event.target as HTMLSelectElement).value"
             >
               <option value="">
-                Keep as free text
+                No, keep as plain text
               </option>
               <option
                 v-for="suggestion in match.suggestions"

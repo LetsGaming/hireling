@@ -7,7 +7,7 @@ A system is one game: its attributes, pools, tests, abilities and rules. It is s
 
 ## Install a definition file
 
-Sign in at `/admin`, select **Try without a book**, then **Install a definition file**. A file with the same `system.id` as an installed system becomes its next version. Running campaigns keep their version until you select **Update to the new version** on the campaign's admin page.
+Sign in at `/admin`, open `/admin/systems` (the **Try without a book** button on the start page is hidden once a rulebook is saved), then select **Install a definition file**. A file with the same `system.id` as an installed system becomes its next version. Running campaigns keep their version until you select **Update to the new version** on the campaign's admin page.
 
 A small complete example:
 

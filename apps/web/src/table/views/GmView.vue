@@ -212,7 +212,7 @@ const subtitle = computed(() => {
             >
               <h3>{{ character.name }}</h3>
               <p class="sub">
-                {{ player ? `${player}, on a phone` : "Not on a phone" }}
+                {{ player ? `${player}, on a phone` : "Not on a phone yet" }}
               </p>
               <RouterLink
                 class="link"
@@ -327,7 +327,7 @@ const subtitle = computed(() => {
                 ><AppIcon
                   :name="player ? 'ok' : 'paper'"
                   :size="16"
-                />{{ player ? "On a phone" : "Not on a phone" }}</span>
+                />{{ player ? "On a phone" : "Not on a phone yet" }}</span>
               </li>
             </ul>
             <details

@@ -32,7 +32,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "choose a character": {
     url: "/claim",
     scenario: choosing,
-    act: (page) => page.locator("input[type=radio]").first().check(),
+    act: (page) => page.locator(".card:not(.choice-card) input[type=radio]").first().check(),
   },
   "new character": { url: "/claim?step=new", scenario: choosing },
   "take over": { url: "/claim?step=takeover&c=bryn", scenario: choosing },
@@ -68,7 +68,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/play",
     scenario: { offline: true },
     act: async (page) => {
-      await expect(page.getByText("Offline. No reminders.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Offline. No reminders until you are back.", { exact: true })).toBeVisible();
       await click(page, /Hurt.*Vigour/);
       await expect(page.getByText("Offline. 1 change waiting.")).toBeVisible();
     },
@@ -158,7 +158,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   journal: {
     url: "/journal",
     act: async (page) => {
-      await page.getByText("Change or remove").first().click();
+      await page.getByText("Share or remove").first().click();
     },
   },
   settings: { url: "/settings", act: synced },
@@ -178,7 +178,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/play",
     scenario: { offline: true },
     act: async (page) => {
-      await expect(page.getByText("Offline. No reminders.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Offline. No reminders until you are back.", { exact: true })).toBeVisible();
     },
   },
   "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare a test") },

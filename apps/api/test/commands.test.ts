@@ -275,3 +275,34 @@ test("a scene set up from a source is found by it again", () => {
   apply(state, { type: "scene-added", id: "s1", name: "Gate", source: "adventure:0" });
   expect(view(state, gm).scenes).toEqual([expect.objectContaining({ source: "adventure:0" })]);
 });
+
+test("the text of a block with options is what is kept of them, and it stays owner only", () => {
+  const state = newGame();
+  run(state, wren, {
+    type: "character.background",
+    character: "wren",
+    sections: [
+      {
+        heading: "Aims",
+        text: "stale",
+        choose: 1,
+        choices: [
+          { text: "Light the beacon.", kept: true },
+          { text: "Find the keeper.", kept: false },
+          { text: "Keep the bell.", kept: true },
+        ],
+      },
+    ],
+  });
+  expect(view(state, wren).characters[0]?.background).toMatchObject([
+    { heading: "Aims", text: "Light the beacon.\nKeep the bell.", choose: 1 },
+  ]);
+  expect(JSON.stringify(view(state, osk))).not.toContain("Light the beacon");
+});
+
+test("a test for the whole table leaves out a character nobody has taken", () => {
+  const state = newGame();
+  apply(state, { type: "character-added", id: "pre", seat: null, data: state.characters["wren"]?.data as never });
+  const [event] = run(state, wren, { type: "test.declare", who: { table: true }, test: "saving-throw" });
+  expect(event?.type === "tests-declared" && event.tests.map((t) => t.character)).toEqual(["wren", "osk"]);
+});

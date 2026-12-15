@@ -56,6 +56,7 @@ function rulebook(): Step {
   const title = "Rulebook";
   const add = { name: "import" };
   const without = { label: "Try without a book", to: { name: "systems" } };
+  const hasBook = imports.value?.some((item) => item.saved) ?? false;
   const read = imports.value?.find((item) => item.status === "done" && !item.saved);
   const review = read && { label: "Review", to: { name: "review", params: { id: read.id } } };
   if (systems.value.length) {
@@ -65,7 +66,7 @@ function rulebook(): Step {
       done: true,
       text: `${systems.value.join(", ")}, checked and saved.${waiting}`,
       actions: imports.value
-        ? [...(review ? [review] : []), { label: "Add another or review again", to: add }, without]
+        ? [...(review ? [review] : []), { label: "Add another or review again", to: add }, ...(hasBook ? [] : [without])]
         : [without],
     };
   }
@@ -105,6 +106,12 @@ const players = computed(
   () => campaigns.value.flatMap((campaign) => campaign.seats.filter((seat) => seat.kind === "player")).length,
 );
 
+const characters = computed(() => campaigns.value.flatMap((campaign) => campaign.characters).length);
+const waiting = computed(
+  () => campaigns.value.flatMap((campaign) => campaign.characters).filter((character) => !character.claimed).length,
+);
+const gms = computed(() => campaigns.value.filter((campaign) => campaign.seats.some((seat) => seat.kind === "gm")).length);
+
 const steps = computed<Step[]>(() => {
   const [newest] = campaigns.value;
   const any = Boolean(newest);
@@ -115,7 +122,7 @@ const steps = computed<Step[]>(() => {
       title: "Campaign",
       done: any,
       text: any
-        ? `${plural(campaigns.value.length, "campaign")}, listed below.`
+        ? `${plural(campaigns.value.length, "campaign")}, listed above.`
         : "None yet. Start one yourself, or give someone an invite code.",
       actions: usable
         ? [
@@ -125,13 +132,33 @@ const steps = computed<Step[]>(() => {
         : [],
     },
     {
-      title: "Characters",
-      done: players.value > 0,
+      title: "Adventure",
+      done: false,
       optional: true,
-      text: players.value
-        ? `${plural(players.value, "character")} taken by players.`
-        : "Players create their own. You can import filled-in sheets.",
-      actions: any && imports.value ? [{ label: "Import sheets", to: { name: "characters" } }] : [],
+      text: "Optional. Upload an adventure PDF; the GM and the scenes use it.",
+      actions: newest
+        ? [{ label: `Add an adventure to ${newest.name}`, to: { name: "campaign", params: { id: newest.id }, hash: "#adventure" } }]
+        : [],
+    },
+    {
+      title: "Characters",
+      done: characters.value > 0,
+      optional: true,
+      text: characters.value
+        ? `${plural(characters.value, "character")}, ${waiting.value} waiting to be claimed.`
+        : "Players create their own. You can also import their filled-in character sheets (PDF).",
+      actions: any && imports.value ? [{ label: "Import character sheets", to: { name: "characters" } }] : [],
+    },
+    {
+      title: "GM",
+      done: gms.value > 0,
+      optional: true,
+      text: gms.value
+        ? "A GM has taken a seat."
+        : "A GM is optional. Make a GM code when the GM is with you: it works once, for 30 minutes.",
+      actions: newest
+        ? [{ label: `Make a GM code for ${newest.name}`, to: { name: "campaign", params: { id: newest.id }, hash: "#players" } }]
+        : [],
     },
     {
       title: "Play",

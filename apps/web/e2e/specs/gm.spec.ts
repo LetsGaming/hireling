@@ -123,7 +123,7 @@ test("one hit on several enemies is one change to undo, and players see listed n
 test("the second pool's plus changes the second pool", async ({ browser }) => {
   const { gm } = await table(browser);
   await send(gm.page, enemy("Mage", { extra: [{ id: "spell-slots", max: 3 }] }));
-  await row(gm.page, "Mage").getByRole("button", { name: "Mage: one more" }).nth(1).click();
+  await row(gm.page, "Mage").getByRole("button", { name: "Mage: one more" }).click();
   await expect(row(gm.page, "Mage")).toContainText("1/3", { timeout: 3000 });
 });
 

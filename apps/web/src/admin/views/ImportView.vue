@@ -138,7 +138,7 @@ onUnmounted(cancel);
           v-if="file"
           class="chosen"
         >{{ file.name }}, {{ size(file.size) }}</span>
-        <span class="hint">A PDF of at most 150 MB. The book stays on this server.</span>
+        <span class="hint">A PDF of at most 150 MB. The book stays on this server. Adventure and character sheet files are deleted once they have been read. Adventures are added inside a campaign.</span>
       </label>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>

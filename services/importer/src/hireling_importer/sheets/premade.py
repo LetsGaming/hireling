@@ -78,6 +78,13 @@ class Pool(Part):
     optional: bool = False
 
 
+class Choose(Part):
+    heading: str
+    min: int = 1
+    max: int | None = None
+    """A block of options of which the player keeps at least this many. One option is one paragraph."""
+
+
 class Sheet(Part):
     attributes: BBox
     skills: Skills
@@ -91,6 +98,7 @@ class Sheet(Part):
     abilities_heading: str
     entry_size: float
     bullet_fonts: list[str] = []
+    choose: list[Choose] = []
 
 
 class Profile(SheetProfile):
@@ -362,7 +370,11 @@ def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet
         # Anything that is not an ability may be a secret, so it is owner only.
         if body:
             text = "\n".join(_paragraphs(body, words, section.bullets))
-            parsed.background.append((display_name(heading) or "Notes", text))
+            shown = display_name(heading) or "Notes"
+            parsed.background.append((shown, text))
+            for pick in rule.choose:
+                if pick.heading.casefold() == shown.casefold():
+                    parsed.choices[shown] = (pick.min, pick.max)
     listed = [
         name.strip()
         for line in _within(lines, rule.ability_names)

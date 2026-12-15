@@ -44,3 +44,5 @@ class ParsedSheet:
     items: list[str] = field(default_factory=list)
     background: list[tuple[str, str]] = field(default_factory=list)
     """Owner-only heading and text."""
+    choices: dict[str, tuple[int, int | None]] = field(default_factory=dict)
+    """Background headings whose bulleted paragraphs are options, to the least and most that are kept."""

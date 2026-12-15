@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { computed, nextTick, onMounted, ref } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import LicenceNotice from "../../components/LicenceNotice.vue";
 import JoinCode from "../../table/JoinCode.vue";
@@ -17,6 +17,7 @@ import { focusOn } from "../focus";
 const { id } = defineProps<{ id: string }>();
 const explain = useExplain();
 const router = useRouter();
+const route = useRoute();
 const campaign = ref<CampaignDetail | null>(null);
 const missing = ref(false);
 const problem = ref("");
@@ -49,6 +50,8 @@ async function load() {
   problem.value = "";
   try {
     campaign.value = await adminApi.campaign(id);
+    await nextTick();
+    if (route.hash) document.querySelector(route.hash)?.scrollIntoView();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) missing.value = true;
     else problem.value = explain(error);
@@ -251,6 +254,9 @@ async function remove() {
           Uses the newest saved version of {{ campaign.system }}.
         </p>
         <LicenceNotice :text="campaign.attribution ?? undefined" />
+        <p v-if="!campaign.setting.open || campaign.setting.known">
+          The setting chapter is the part of the book about the world and its story.
+        </p>
         <template v-if="!campaign.setting.open">
           <p>
             The setting chapter is closed to players: they cannot search, open or follow links to it. The GM still reads
@@ -288,7 +294,10 @@ async function remove() {
         </p>
       </section>
 
-      <section class="part">
+      <section
+        id="players"
+        class="part"
+      >
         <h2>Players</h2>
         <p v-if="gm">
           GM: {{ gm.player }}
@@ -302,8 +311,8 @@ async function remove() {
           role="status"
           tabindex="-1"
         >
-          On the new phone: join with the room code, pick "Take the GM seat with a code" and type
-          <b class="gm-code">{{ gmCode }}</b>. It works once, for 30 minutes.
+          Works once, for 30 minutes. Make it when the GM is with you. On the GM's phone: join with the room code, pick
+          "Take the GM seat with a code" and type <b class="gm-code">{{ gmCode }}</b>.
         </p>
         <CopyButton
           v-if="gmCode"
@@ -316,7 +325,7 @@ async function remove() {
           :disabled="busy"
           @click="makeGmCode"
         >
-          {{ gm ? "Move the GM seat to another phone" : "Code to take the GM seat" }}
+          {{ gm ? "Move the GM seat to another phone" : "Make a GM code" }}
         </button>
         <p v-if="!players.length">
           No player has picked a character yet.

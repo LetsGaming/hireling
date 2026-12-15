@@ -663,7 +663,7 @@ onMounted(load);
                 {{ item.text }}
               </li>
               <li v-if="gmPending">
-                {{ plural(gmPending, "GM-only entry", "GM-only entries") }}, accepted without opening
+                {{ gmPending }} {{ gmPending === 1 ? "is GM-only. It is" : "are GM-only. They are" }} accepted without being shown to you.
               </li>
             </ul>
             <p

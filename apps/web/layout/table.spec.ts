@@ -277,7 +277,7 @@ test("a short phone shows the PIN field on picking, and what is missing", async 
   await page.setViewportSize({ width: 360, height: 640 });
   await mockTableApi(page, { seat: "none" });
   await page.goto("/claim");
-  await page.locator("input[type=radio]").first().check();
+  await page.locator(".card:not(.choice-card) input[type=radio]").first().check();
   const dock = await page.locator(".dock").boundingBox();
   await expect
     .poll(async () => {

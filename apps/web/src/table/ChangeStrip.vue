@@ -36,7 +36,7 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
   if (store.status === "offline") {
     const count = store.waiting;
     const waiting = count ? ` ${count} ${count === 1 ? "change" : "changes"} waiting.` : "";
-    const silent = store.view?.abilityRules.some((rule) => rule.setting !== "off") ? " No reminders." : "";
+    const silent = store.view?.abilityRules.some((rule) => rule.setting !== "off") ? " No reminders until you are back." : "";
     return {
       message: `Offline.${waiting}${silent}`,
       tone: "plain",

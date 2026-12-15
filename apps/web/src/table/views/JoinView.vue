@@ -51,7 +51,7 @@ async function join() {
     device.playerName = name.value.trim();
     await router.push("/claim");
   } catch (error) {
-    if (reasonOf(error) === "not-found") void refuse("code", words(error));
+    if (reasonOf(error) === "not-found") void refuse("code", "No table has this code. Check the letters with whoever gave it to you.");
     else problem.value = words(error);
     busy.value = false;
   }

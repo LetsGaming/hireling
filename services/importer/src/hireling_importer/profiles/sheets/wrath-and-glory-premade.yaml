@@ -33,5 +33,9 @@ sheet:
     - [940, 0, 1219, 794]
   heading_size: 14
   abilities_heading: "ABILITIES AND TALENTS"
+  choose:
+    - { heading: "Connections", min: 1 }
+    - { heading: "Secrets", min: 1 }
+    - { heading: "Objectives", min: 1, max: 1 }
   entry_size: 8.25
   bullet_fonts: [onlyskulls]

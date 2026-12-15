@@ -98,7 +98,7 @@ const chosen = computed(() => {
   if (picked.value === GM) return "Run the game";
   if (picked.value === CODE) return "Take the GM seat";
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
-  if (!found) return "Pick a character";
+  if (!found) return "Pick a character first";
   if (found.mine) return `Open ${found.name}`;
   return found.heldBy ? `Take over ${found.name}` : `Play ${found.name}`;
 });
@@ -275,6 +275,74 @@ const subtitle = computed(() => {
             Who are you playing?
           </legend>
           <ul class="cards">
+            <li v-if="lobby.owner">
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === GM }"
+              >
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === GM"
+                  @change="picked = GM"
+                >
+                <AppIcon
+                  name="gm"
+                  class="tone-gm"
+                />Run the game as GM
+              </label>
+              <PinField
+                v-if="picked === GM && lobby.gmPin"
+                v-model="pin"
+                class="claim-pin"
+                label="PIN"
+                autocomplete="current-password"
+                :problem="problemOf('pin')"
+              />
+            </li>
+            <li>
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === CODE }"
+              >
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === CODE"
+                  @change="picked = CODE"
+                >
+                <AppIcon
+                  name="gm"
+                  class="tone-gm"
+                />Take the GM seat with a code
+              </label>
+              <div
+                v-if="picked === CODE"
+                class="claim-code"
+              >
+                <label class="field">
+                  GM code
+                  <span class="hint">From the admin of this server or from the GM who has the seat now.</span>
+                  <input
+                    v-model="code"
+                    name="gm-code"
+                    data-field="code"
+                    maxlength="20"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    :aria-invalid="problemOf('code') ? true : undefined"
+                  >
+                </label>
+                <p
+                  v-if="problemOf('code')"
+                  class="field-problem"
+                  role="alert"
+                >
+                  {{ problemOf("code") }}
+                </p>
+              </div>
+            </li>
             <li
               v-for="item in lobby.characters"
               :key="item.id"
@@ -324,73 +392,6 @@ const subtitle = computed(() => {
                 >
                 <AppIcon name="plus" />New blank character
               </label>
-            </li>
-            <li v-if="lobby.owner">
-              <label
-                class="card choice-card"
-                :class="{ checked: picked === GM }"
-              >
-                <input
-                  type="radio"
-                  name="character"
-                  :checked="picked === GM"
-                  @change="picked = GM"
-                >
-                <AppIcon
-                  name="gm"
-                  class="tone-gm"
-                />Run the game as GM
-              </label>
-              <PinField
-                v-if="picked === GM && lobby.gmPin"
-                v-model="pin"
-                class="claim-pin"
-                label="PIN"
-                autocomplete="current-password"
-                :problem="problemOf('pin')"
-              />
-            </li>
-            <li v-if="lobby.hasGm">
-              <label
-                class="card choice-card"
-                :class="{ checked: picked === CODE }"
-              >
-                <input
-                  type="radio"
-                  name="character"
-                  :checked="picked === CODE"
-                  @change="picked = CODE"
-                >
-                <AppIcon
-                  name="gm"
-                  class="tone-gm"
-                />Take the GM seat with a code
-              </label>
-              <div
-                v-if="picked === CODE"
-                class="claim-code"
-              >
-                <label class="field">
-                  Code from the GM
-                  <input
-                    v-model="code"
-                    name="gm-code"
-                    data-field="code"
-                    maxlength="20"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                    :aria-invalid="problemOf('code') ? true : undefined"
-                  >
-                </label>
-                <p
-                  v-if="problemOf('code')"
-                  class="field-problem"
-                  role="alert"
-                >
-                  {{ problemOf("code") }}
-                </p>
-              </div>
             </li>
           </ul>
         </fieldset>
@@ -519,13 +520,13 @@ const subtitle = computed(() => {
           class="btn primary"
           :disabled="busy"
         >
-          Create character
+          Create a character
         </button>
         <button
-          v-else-if="step === 'list' && picked"
+          v-else-if="step === 'list'"
           type="button"
           class="btn primary"
-          :disabled="busy"
+          :disabled="busy || !picked"
           @click="choose"
         >
           {{ chosen }}
@@ -546,7 +547,7 @@ const subtitle = computed(() => {
           :disabled="busy"
           @click="takeOver"
         >
-          Take over
+          {{ subject === GM ? "Take the GM seat over" : "Take this character over" }}
         </button>
       </ScreenDock>
     </template>
