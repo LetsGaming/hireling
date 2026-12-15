@@ -54,6 +54,10 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return entry.text ?? "";
       case "npc":
         return `${entry.text} left the table`;
+      case "scene":
+        return `Scene ${entry.what}: ${entry.text}`;
+      case "reveal":
+        return `Revealed: ${entry.text}`;
     }
   };
   const said = entry.kind === "note" || !entry.who ? body() : `${entry.who}: ${body()}`;

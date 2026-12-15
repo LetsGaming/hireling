@@ -20,8 +20,9 @@ export interface ChannelOptions {
 }
 
 const HEARTBEAT_MS = 15_000;
-// A phone sends a few commands a minute; this only stops a runaway or hostile client.
-const MAX_PER_TEN_SECONDS = 100;
+// A phone sends a few commands a minute, but one hit on 50 enemies is 50 commands and its undo 50 more.
+// This only stops a runaway or hostile client; the byte budget bounds the rest.
+const MAX_PER_TEN_SECONDS = 400;
 const MAX_BYTES_PER_TEN_SECONDS = 1024 * 1024;
 
 const isCommand = new Ajv({ strict: false }).compile(Command);

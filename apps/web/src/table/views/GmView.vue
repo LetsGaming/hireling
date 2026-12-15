@@ -61,11 +61,12 @@ const shared = computed(() =>
 );
 
 /** Decided once, when the table is first known, and the GM's from then on. */
+const nobody = computed(() => !characters.value.some((c) => c.player));
 const qrOpen = ref<boolean | null>(null);
 watch(
   () => Boolean(store.view && store.lobby),
   (known) => {
-    if (known && qrOpen.value === null) qrOpen.value = !characters.value.some((c) => c.player);
+    if (known && qrOpen.value === null) qrOpen.value = nobody.value;
   },
   { immediate: true },
 );
@@ -123,6 +124,10 @@ const subtitle = computed(() => {
         />{{ sessionAction[store.view?.session.status ?? "open"] }}
       </RouterLink>
     </nav>
+    <div
+      id="join-first"
+      class="gm-first"
+    />
     <div class="gm-grid">
       <div class="gm-column">
         <section
@@ -276,57 +281,63 @@ const subtitle = computed(() => {
           </h2>
           <RevealPanel />
         </section>
-        <section
-          class="gm-panel"
-          aria-labelledby="table"
+        <!-- While nobody has joined, the code is what the GM needs first. -->
+        <Teleport
+          to="#join-first"
+          :disabled="!nobody"
         >
-          <h2
-            id="table"
-            tabindex="-1"
+          <section
+            class="gm-panel"
+            aria-labelledby="table"
           >
-            Table
-          </h2>
-          <ul class="table-list">
-            <li
-              v-for="{ character, player } in characters"
-              :key="character.id"
+            <h2
+              id="table"
+              tabindex="-1"
             >
-              <span>{{ character.name }}</span>
-              <span
-                class="tag"
-                :class="player ? 'tone-ink' : 'tone-plain'"
-              ><AppIcon
-                :name="player ? 'ok' : 'paper'"
-                :size="16"
-              />{{ player ? "On a phone" : "Not on a phone" }}</span>
-            </li>
-          </ul>
-          <details
-            v-if="store.lobby"
-            class="details qr"
-            :open="qrOpen === true"
-            @toggle="qrOpen = ($event.target as HTMLDetailsElement).open"
-          >
-            <summary>Join by QR code</summary>
-            <JoinCode :code="store.lobby.campaign.roomCode" />
-          </details>
-        </section>
+              Table
+            </h2>
+            <ul class="table-list">
+              <li
+                v-for="{ character, player } in characters"
+                :key="character.id"
+              >
+                <span>{{ character.name }}</span>
+                <span
+                  class="tag"
+                  :class="player ? 'tone-ink' : 'tone-plain'"
+                ><AppIcon
+                  :name="player ? 'ok' : 'paper'"
+                  :size="16"
+                />{{ player ? "On a phone" : "Not on a phone" }}</span>
+              </li>
+            </ul>
+            <details
+              v-if="store.lobby"
+              class="details qr"
+              :open="qrOpen === true"
+              @toggle="qrOpen = ($event.target as HTMLDetailsElement).open"
+            >
+              <summary>Join by QR code</summary>
+              <JoinCode :code="store.lobby.campaign.roomCode" />
+            </details>
+          </section>
+        </Teleport>
       </div>
     </div>
 
-    <!-- Without a dock, the wide screen keeps this beside the jump links. -->
+    <!-- Pausing or ending the session is in the menu; the wide screen keeps it beside the jump links. -->
     <template
       v-if="!roomy"
       #action
     >
       <RouterLink
         class="btn line"
-        to="/session"
+        to="/enemies/add"
       >
         <AppIcon
-          name="clock"
+          name="plus"
           :size="18"
-        />{{ sessionAction[store.view?.session.status ?? "open"] }}
+        />Add enemies
       </RouterLink>
     </template>
 
@@ -362,6 +373,9 @@ const subtitle = computed(() => {
     grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
     gap: var(--space-6);
   }
+}
+.gm-first:not(:empty) {
+  padding-top: var(--space-4);
 }
 .gm-panel h2,
 #enemies {

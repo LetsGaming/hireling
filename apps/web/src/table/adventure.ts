@@ -24,6 +24,14 @@ const MAX_TEXT = 4000;
 export const tooLong = ({ title, text }: AdventureScene["facts"][number]): boolean =>
   [title.trim(), text.trim()].filter(Boolean).join(": ").length > MAX_TEXT;
 
+/** Book sections that only repeat the scene's tests and threats, which are shown as their own parts. */
+export function sceneFacts({ facts, tests, npcs }: AdventureScene): AdventureScene["facts"] {
+  return facts.filter((fact) => {
+    const heading = fact.title.trim().toLowerCase();
+    return !((heading === "tests" && tests.length) || (heading === "threats" && npcs.length));
+  });
+}
+
 export const sceneName = ({ title, page }: AdventureScene): string => title.trim() || `Page ${page}`;
 
 /** The scene at the table that was set up from the adventure's scene at this place. */

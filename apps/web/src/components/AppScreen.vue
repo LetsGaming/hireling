@@ -112,6 +112,11 @@ const panel = useId();
   margin: 0 auto;
   background: radial-gradient(120% 55% at 50% 100%, var(--lantern-pool), transparent 70%);
 }
+@media (min-width: 60rem) {
+  .screen {
+    max-width: 40rem;
+  }
+}
 .screen.wide {
   max-width: 80rem;
 }

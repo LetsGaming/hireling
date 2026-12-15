@@ -41,8 +41,29 @@ function link(zone: ZoneView, other: ZoneView, next: boolean) {
   store.send({ type: "zone.link", scene: scene.value, zone: zone.id, other: other.id, next }, { done, short: done });
 }
 
+const reworded = ref("");
+const asking = ref("");
+
+function edit(zone: ZoneView) {
+  editing.value = editing.value === zone.id ? "" : zone.id;
+  reworded.value = zone.name;
+  asking.value = "";
+}
+
+function rename(zone: ZoneView) {
+  const value = reworded.value.trim();
+  if (!value || value === zone.name || !scene.value) return;
+  const done = `Zone renamed: ${value}`;
+  store.send({ type: "zone.rename", scene: scene.value, zone: zone.id, name: value }, { done, short: done });
+}
+
+/** A zone nobody stands in goes at once, and the strip's Undo brings it back whole. */
 function remove(zone: ZoneView) {
   if (!scene.value) return;
+  if (zone.characters.length && asking.value !== zone.id) {
+    asking.value = zone.id;
+    return;
+  }
   const done = `Zone removed: ${zone.name}`;
   if (!store.send({ type: "zone.remove", scene: scene.value, zone: zone.id }, { done, short: done })) return;
   editing.value = "";
@@ -87,7 +108,7 @@ function remove(zone: ZoneView) {
             class="chip"
             :aria-expanded="editing === zone.id"
             :aria-controls="editing === zone.id ? panel : undefined"
-            @click="editing = editing === zone.id ? '' : zone.id"
+            @click="edit(zone)"
           >
             Edit<span class="sr">{{ ` zone ${zone.name}` }}</span>
           </button>
@@ -97,6 +118,26 @@ function remove(zone: ZoneView) {
           :id="panel"
           class="zone-edit"
         >
+          <form
+            class="zone-add"
+            @submit.prevent="rename(zone)"
+          >
+            <label class="field">
+              Name
+              <input
+                v-model="reworded"
+                name="zone-rename"
+                maxlength="120"
+              >
+            </label>
+            <button
+              type="submit"
+              class="btn line"
+              :disabled="!store.online || !reworded.trim()"
+            >
+              Rename
+            </button>
+          </form>
           <fieldset
             v-if="zones.length > 1"
             :disabled="!store.online"
@@ -115,6 +156,13 @@ function remove(zone: ZoneView) {
               >{{ other.name }}
             </label>
           </fieldset>
+          <p
+            v-if="asking === zone.id"
+            role="alert"
+          >
+            {{ zone.characters.length }} {{ zone.characters.length === 1 ? "character stands" : "characters stand" }} in
+            {{ zone.name }}. Removing it leaves them nowhere.
+          </p>
           <button
             type="button"
             class="btn destructive"
@@ -124,7 +172,7 @@ function remove(zone: ZoneView) {
             <AppIcon
               name="no"
               :size="18"
-            />Remove zone
+            />{{ asking === zone.id ? "Remove it anyway" : "Remove zone" }}
           </button>
         </div>
       </li>

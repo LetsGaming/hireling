@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { generate } from "lean-qr";
-import { computed } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import CopyButton from "../components/CopyButton.vue";
 import { loopback } from "./reach";
@@ -9,6 +9,15 @@ const { code } = defineProps<{ code: string }>();
 const QUIET = 4;
 
 const unreachable = loopback();
+const big = ref(false);
+const close = useTemplateRef<HTMLButtonElement>("close");
+const show = useTemplateRef<HTMLButtonElement>("show");
+
+async function toggle(open: boolean) {
+  big.value = open;
+  await nextTick();
+  (open ? close : show).value?.focus();
+}
 const address = computed(() => `${location.origin}/join?code=${code}`);
 const modules = computed(() => {
   const qr = generate(address.value);
@@ -21,7 +30,14 @@ const modules = computed(() => {
 </script>
 
 <template>
-  <div class="join-code">
+  <div
+    class="join-code"
+    :class="{ big }"
+    :role="big ? 'dialog' : undefined"
+    :aria-modal="big ? 'true' : undefined"
+    :aria-label="big ? 'Join the table' : undefined"
+    @keydown.esc="big && toggle(false)"
+  >
     <p
       v-if="unreachable"
       class="unreachable"
@@ -52,6 +68,24 @@ const modules = computed(() => {
       :text="code"
       label="Copy the code"
     />
+    <button
+      v-if="big"
+      ref="close"
+      type="button"
+      class="btn line"
+      @click="toggle(false)"
+    >
+      Close
+    </button>
+    <button
+      v-else
+      ref="show"
+      type="button"
+      class="btn line"
+      @click="toggle(true)"
+    >
+      Show to the table
+    </button>
   </div>
 </template>
 
@@ -69,6 +103,24 @@ const modules = computed(() => {
   max-width: 13rem;
   height: auto;
   border-radius: var(--radius-sheet);
+}
+.join-code.big {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: var(--paper);
+  font-size: 1.5rem;
+  text-align: center;
+}
+.join-code.big svg {
+  width: min(80vw, 70vh);
+  max-width: none;
+}
+.join-code.big .room {
+  font-size: 2.5rem;
 }
 .unreachable {
   display: flex;
