@@ -80,9 +80,18 @@ class CharacterItem(Contract):
     label: str
 
 
+class Choice(Contract):
+    text: str
+    kept: bool
+
+
 class BackgroundBlock(Contract):
     heading: str
     text: str
+    choices: list[Choice] | None = None
+    """Options to choose from. `text` holds the kept ones."""
+    choose: int | None = None
+    """How many of the options have to be kept at least."""
 
 
 class CharacterData(Contract):

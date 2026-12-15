@@ -164,9 +164,22 @@ export const Command = Type.Union([
     {
       type: Type.Literal("character.background"),
       character: Id,
-      sections: Type.Array(Type.Object({ heading: Short, text: Type.String({ maxLength: 4000 }) }, closed), {
-        maxItems: 20,
-      }),
+      sections: Type.Array(
+        Type.Object(
+          {
+            heading: Short,
+            text: Type.String({ maxLength: 4000 }),
+            choices: Type.Optional(
+              Type.Array(Type.Object({ text: Type.String({ maxLength: 1000 }), kept: Type.Boolean() }, closed), {
+                maxItems: 20,
+              }),
+            ),
+            choose: Type.Optional(Type.Integer({ minimum: 0, maximum: 20 })),
+          },
+          closed,
+        ),
+        { maxItems: 20 },
+      ),
     },
     closed,
   ),
@@ -240,8 +253,16 @@ export interface CharacterData {
   /** Scores the book does not name. */
   own?: { id: string; kind: "attribute" | "skill"; label: string; value: number }[];
   /** Owner-only text such as secrets and objectives. */
-  background: { heading: string; text: string }[];
+  background: BackgroundSection[];
   pools: Record<string, PoolValue>;
+}
+
+/** A block of owner-only text. With `choices`, the text holds the kept ones and at least `choose` stay kept. */
+export interface BackgroundSection {
+  heading: string;
+  text: string;
+  choices?: { text: string; kept: boolean }[];
+  choose?: number;
 }
 
 /** What one viewer knows about a character. Sections that are not shared are absent, not empty. */

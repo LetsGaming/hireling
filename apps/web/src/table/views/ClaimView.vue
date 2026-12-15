@@ -350,7 +350,7 @@ const subtitle = computed(() => {
                 :problem="problemOf('pin')"
               />
             </li>
-            <li v-if="lobby.hasGm">
+            <li>
               <label
                 class="card choice-card"
                 :class="{ checked: picked === CODE }"
@@ -371,7 +371,8 @@ const subtitle = computed(() => {
                 class="claim-code"
               >
                 <label class="field">
-                  Code from the GM
+                  GM code
+                  <span class="hint">From the admin of this server or from the GM who has the seat now.</span>
                   <input
                     v-model="code"
                     name="gm-code"

@@ -44,7 +44,18 @@ function view(seat: "player" | "gm"): SessionView {
           { instance: "c2", text: "Soaked through from the long walk over the causeway" },
         ],
         abilities: [{ id: "a", label: "Lamplight Vow", text: WORDS }],
-        background: [{ heading: "Secrets", text: WORDS }],
+        background: [
+          { heading: "Secrets", text: WORDS },
+          {
+            heading: "Aims",
+            text: "Light the beacon.",
+            choose: 1,
+            choices: [
+              { text: "Light the beacon.", kept: true },
+              { text: WORDS, kept: false },
+            ],
+          },
+        ],
         sharing: seat === "player" ? { "pool:vigour": "party" } : {},
         items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }],
         skills: { rowing: 2 },

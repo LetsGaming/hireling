@@ -167,6 +167,31 @@
       "BackgroundBlock": {
         "additionalProperties": false,
         "properties": {
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Choice"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
+          "choose": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choose"
+          },
           "heading": {
             "title": "Heading",
             "type": "string"
@@ -427,6 +452,25 @@
           "label"
         ],
         "title": "CharacterItem",
+        "type": "object"
+      },
+      "Choice": {
+        "additionalProperties": false,
+        "properties": {
+          "kept": {
+            "title": "Kept",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "kept"
+        ],
+        "title": "Choice",
         "type": "object"
       },
       "Confidence": {

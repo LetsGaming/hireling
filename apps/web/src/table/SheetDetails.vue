@@ -3,6 +3,7 @@ import type { CharacterView } from "@hireling/shared";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import ChoiceBlock from "./ChoiceBlock.vue";
 import { entryOf, rulePath } from "./rules";
 import { useSession } from "./session";
 import { ownPicture, skillsOf } from "./sheet";
@@ -17,6 +18,11 @@ const { character, label, level = 3, open = false } = defineProps<{
   level?: number;
 }>();
 const store = useSession();
+
+function keep(index: number, choices: { text: string; kept: boolean }[]) {
+  const sections = (character.background ?? []).map((part, at) => (at === index ? { ...part, choices } : part));
+  store.send({ type: "character.background", character: character.id, sections }, { done: "Choice saved", short: "Choice" });
+}
 
 interface Row {
   key: string;
@@ -214,15 +220,25 @@ const any = computed(
       <component :is="`h${level}`">
         Background
       </component>
-      <div
+      <template
         v-for="(part, index) in character.background"
         :key="index"
       >
-        <b>{{ part.heading }}</b>
-        <p class="written">
-          {{ part.text }}
-        </p>
-      </div>
+        <ChoiceBlock
+          v-if="part.choices"
+          :heading="part.heading"
+          :choices="part.choices"
+          :choose="part.choose ?? 0"
+          :disabled="!store.online"
+          @change="(next) => keep(index, next)"
+        />
+        <div v-else>
+          <b>{{ part.heading }}</b>
+          <p class="written">
+            {{ part.text }}
+          </p>
+        </div>
+      </template>
     </template>
   </component>
   <p v-else-if="open">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CharacterView, Command } from "@hireling/shared";
+import type { BackgroundSection, CharacterView, Command } from "@hireling/shared";
 import { computed } from "vue";
 import { useSession } from "../session";
 import ListField from "./ListField.vue";
@@ -35,7 +35,7 @@ const sections = mirror(() => character.background ?? []);
 const heading = useDraft(`${character.id} heading`);
 const text = useDraft(`${character.id} text`);
 
-function write(next: { heading: string; text: string }[]): boolean {
+function write(next: BackgroundSection[]): boolean {
   if (!send({ type: "character.background", character: character.id, sections: next }, HEADING)) return false;
   sections.value = next;
   return true;
@@ -120,12 +120,19 @@ useStepCommit(add);
           :save="(value) => change(index, 'heading', value)"
         />
         <SavedField
+          v-if="!section.choices"
           label="Text"
           kind="area"
           :value="section.text"
           :maxlength="MAX_TEXT"
           :save="(value) => change(index, 'text', value)"
         />
+        <p
+          v-else
+          class="sub"
+        >
+          The options of this block are chosen on Skills and gear.
+        </p>
         <button
           type="button"
           class="link"

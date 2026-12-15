@@ -408,7 +408,18 @@ export function resolve(
 
     case "character.background":
       editable(command.character);
-      return [{ type: "background-set", character: command.character, sections: command.sections }];
+      return [
+        {
+          type: "background-set",
+          character: command.character,
+          // The text of a block with options is what is kept of them, so that the two cannot disagree.
+          sections: command.sections.map((section) =>
+            section.choices
+              ? { ...section, text: section.choices.filter((choice) => choice.kept).map((choice) => choice.text).join("\n") }
+              : section,
+          ),
+        },
+      ];
 
     case "skill.set":
       editable(command.character);

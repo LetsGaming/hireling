@@ -1,4 +1,4 @@
-import type { CharacterData, ConditionInstance, PoolValue, ShareAudience, Target, Trigger } from "@hireling/shared";
+import type { BackgroundSection, CharacterData, ConditionInstance, PoolValue, ShareAudience, Target, Trigger } from "@hireling/shared";
 
 /** What the server knows about a session. It never leaves the server; see `project.ts`. */
 export interface Reminder {
@@ -126,7 +126,7 @@ export type SessionEvent =
   | { type: "character-renamed"; character: string; name: string }
   | { type: "field-set"; character: string; field: string; value: string | string[] }
   | { type: "intro-set"; character: string; text: string }
-  | { type: "background-set"; character: string; sections: { heading: string; text: string }[] }
+  | { type: "background-set"; character: string; sections: BackgroundSection[] }
   | { type: "npc-renamed"; npc: string; label: string }
   | { type: "npc-removed"; npc: string }
   | { type: "npc-pool-set"; npc: string; pool: string; max: number }
