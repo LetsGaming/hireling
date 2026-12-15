@@ -71,7 +71,10 @@ def test_rejects_a_request_over_the_limit_before_reading_it(client, monkeypatch)
 def test_a_broken_pdf_fails_the_job_without_quoting_it(client) -> None:
     job = finished(client, upload(client, b"%PDF-1.7 nothing here").json()["id"])
     assert job["status"] == "failed"
-    assert job["error"] == "The book could not be read with this profile. The file is damaged."
+    assert (
+        job["error"] == "The book could not be read with this profile. The file is damaged. "
+        "Save a fresh copy of the PDF and upload it again."
+    )
 
 
 def test_an_interrupted_job_is_failed_after_a_restart(tmp_path) -> None:

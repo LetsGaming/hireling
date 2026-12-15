@@ -75,10 +75,23 @@ _REASONS: tuple[tuple[type[BaseException], str], ...] = (
     (LockedBook, "It is locked with a password: save a copy without one."),
     (NoText, "It holds no readable text: it is damaged, or its pages are pictures."),
     (FileDataError, "The file is damaged. Save a fresh copy of the PDF and upload it again."),
-    (WrongBook, "This is not the book the profile describes: its chapter titles are not where the profile expects them. Pick another profile or check the file."),
-    (MissingRule, "A pool in the book has no entry under pool_rules in the profile. Add one and upload again."),
-    (MemoryError, "Reading used more memory than allowed. Raise IMPORTER_MEMORY, as the setup guide explains."),
-    (TimeoutError, "Reading took too long. A pattern in the profile is probably too slow. Simplify it and upload again."),
+    (
+        WrongBook,
+        "This is not the book the profile describes: its chapter titles are not where "
+        "the profile expects them. Pick another profile or check the file.",
+    ),
+    (
+        MissingRule,
+        "A pool in the book has no entry under pool_rules in the profile. Add one and upload again.",
+    ),
+    (
+        MemoryError,
+        "Reading used more memory than allowed. Raise IMPORTER_MEMORY, as the setup guide explains.",
+    ),
+    (
+        TimeoutError,
+        "Reading took too long. A pattern in the profile is probably too slow. Simplify it and upload again.",
+    ),
 )
 
 
