@@ -6,6 +6,7 @@ import LicenceNotice from "../../components/LicenceNotice.vue";
 import JoinCode from "../../table/JoinCode.vue";
 import JoinSteps from "../../table/JoinSteps.vue";
 import AdminScreen from "../AdminScreen.vue";
+import CopyButton from "../../components/CopyButton.vue";
 import AdventurePart from "../AdventurePart.vue";
 import DocumentsPart from "../DocumentsPart.vue";
 import ProblemNote from "../ProblemNote.vue";
@@ -278,6 +279,11 @@ async function remove() {
           On the new phone: join with the room code, pick "Take the GM seat with a code" and type
           <b class="gm-code">{{ gmCode }}</b>. It works once, for 30 minutes.
         </p>
+        <CopyButton
+          v-if="gmCode"
+          :text="gmCode"
+          label="Copy the code"
+        />
         <button
           type="button"
           class="btn line"

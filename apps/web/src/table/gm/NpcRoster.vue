@@ -334,6 +334,7 @@ onUnmounted(() => {
       <AmountPicker
         ref="picker"
         v-model="hit"
+        keys
         label="Damage to each"
       />
       <button

@@ -3,7 +3,8 @@ import { ref } from "vue";
 
 const AMOUNTS = [1, 2, 3, 4, 5];
 
-defineProps<{ label: string }>();
+/** The keys 1 to 5 set the amount only where the screen listens for them. */
+const { keys = false } = defineProps<{ label: string; keys?: boolean }>();
 const amount = defineModel<number>({ required: true });
 const other = ref<number | string>("");
 /** Something was typed that cannot be logged. The amount is then 0, which nothing logs. */
@@ -38,7 +39,7 @@ defineExpose({ pick });
       type="button"
       class="btn line num-btn"
       :aria-pressed="amount === n"
-      :aria-keyshortcuts="String(n)"
+      :aria-keyshortcuts="keys ? String(n) : undefined"
       @click="pick(n)"
     >
       {{ n }}

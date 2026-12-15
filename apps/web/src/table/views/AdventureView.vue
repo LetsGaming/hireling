@@ -51,8 +51,14 @@ function go(id: string, event: MouseEvent) {
       </RouterLink>
     </template>
 
+    <p
+      v-if="adventure && !adventure.scenes.length"
+      class="sub"
+    >
+      This adventure has no scenes.
+    </p>
     <RuledList
-      v-if="adventure"
+      v-else-if="adventure"
       :items="items"
       @select="go"
     />
