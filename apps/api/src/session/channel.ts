@@ -32,10 +32,8 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
   // Compression is off on purpose: compressed secrets next to chosen text can leak through sizes.
   await app.register(websocket, { options: { maxPayload: 512 * 1024, perMessageDeflate: false } });
 
-  const recent = new Map<string, number>();
-  const window = setInterval(() => recent.clear(), 10_000);
-  window.unref();
-  app.addHook("onClose", async () => clearInterval(window));
+  /** How much each seat has sent since its ten seconds began. */
+  const recent = new Map<string, { since: number; sent: number }>();
 
   app.get("/api/table/socket", { websocket: true }, async (socket, request) => {
     // Cleanup is registered before anything is awaited: a socket can close at any moment.
@@ -92,16 +90,17 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
       socket.ping();
     }, HEARTBEAT_MS);
     cleanups.push(
-      () => clearInterval(window),
       () => clearInterval(heartbeat),
     );
     socket.on("pong", () => (alive = true));
 
     async function handle(data: Buffer): Promise<void> {
       // Counted for the seat: opening more sockets gains nothing.
-      const sent = (recent.get(seated.viewer.seat) ?? 0) + 1;
-      recent.set(seated.viewer.seat, sent);
-      if (sent > MAX_PER_TEN_SECONDS) return socket.close(4429, "too many messages");
+      const held = recent.get(seated.viewer.seat);
+      const now = Date.now();
+      const count = held && now - held.since < 10_000 ? held : { since: now, sent: 0 };
+      recent.set(seated.viewer.seat, count);
+      if (++count.sent > MAX_PER_TEN_SECONDS) return socket.close(4429, "too many messages");
       const message: unknown = JSON.parse(data.toString());
       if (typeof message !== "object" || message === null) return socket.close(4400, "bad message");
       const { type, id, command } = message as { type?: unknown; id?: unknown; command?: unknown };

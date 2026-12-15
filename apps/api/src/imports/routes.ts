@@ -94,7 +94,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   app.get("/api/admin/import/profiles", async () => {
     const own = await db.query<{ id: string; name: string }>("SELECT id, name FROM book_profiles ORDER BY name, id");
-    return [...(await importer.profiles()), ...own.rows.map((row) => ({ ...row, own: true }))];
+    // The stored ones are listed, and can be deleted, while the importer is down.
+    const shipped = await importer.profiles().catch((error: unknown) => {
+      if (!(error instanceof ImporterError) || own.rows.length === 0) throw error;
+      return [];
+    });
+    return [...shipped, ...own.rows.map((row) => ({ ...row, own: true }))];
   });
 
   /** Another profile of the same id takes the place of the stored one, as while one is being written. */
@@ -253,7 +258,11 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     const row = rows[0];
     if (!row) throw new UnknownEntryError(request.params.id);
     if (row.status === "queued" || row.status === "running") {
-      const job = await importer.job(row.importer_job_id);
+      // A restored backup can name a job the importer never had.
+      const job = await importer.job(row.importer_job_id).catch((error: unknown) => {
+        if (!(error instanceof ImporterError) || error.status !== 404) throw error;
+        return { status: "failed" as const, error: "This import was interrupted. Remove it and upload the book again.", steps: row.steps };
+      });
       // The draft is stored before the job is reported as done.
       if (job.status === "done") {
         const edition = join(dataDir, `${row.id}.players.pdf`);

@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import type { Command, SessionView } from "@hireling/shared";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import WebSocket from "ws";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
@@ -543,4 +543,37 @@ test("a stand-in cannot set the first PIN on somebody else's character", async (
   expect((await post("/api/table/pin/reset", { character }, owner)).statusCode).toBe(204);
   await claim(standIn, { character });
   expect((await post("/api/table/pin", { pin: "111111" }, standIn)).statusCode).toBe(204);
+});
+
+test("the holder's own wrong PINs lock only the holder's changes, and strangers' do not", async () => {
+  const { roomCode } = await campaign();
+  const holder = await join(roomCode);
+  await claim(holder, { ...newCharacter("Wren"), pin: "123456" });
+  const change = async (current: string) => (await post("/api/table/pin", { pin: "222222", current }, holder)).statusCode;
+  const statuses = [];
+  for (let i = 0; i < 8; i++) statuses.push(await change("000000"));
+  expect(statuses).toContain(429);
+  expect(await change("123456")).toBe(429);
+});
+
+test("closing one socket does not stop the count of what the others send", async () => {
+  const { roomCode } = await campaign();
+  const [one, two] = [await join(roomCode), await join(roomCode)];
+  await claim(one, newCharacter("Wren"));
+  await claim(two, newCharacter("Osk"));
+  const first = await phone(one);
+  const second = await phone(two);
+  first.raw("not json");
+  await first.until(() => first.closedWith());
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const burst = () => {
+    for (let i = 0; i < 90; i++) second.raw('{"type":"ping"}');
+  };
+  burst();
+  await second.until(() => (second.messages.filter((m) => m.type === "pong").length >= 90 ? true : undefined));
+  vi.setSystemTime(Date.now() + 11_000);
+  burst();
+  await second.until(() => (second.messages.filter((m) => m.type === "pong").length >= 180 ? true : undefined));
+  expect(second.closedWith()).toBeUndefined();
+  vi.useRealTimers();
 });

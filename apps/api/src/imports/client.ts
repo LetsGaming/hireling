@@ -44,7 +44,10 @@ export class ProfileRejectedError extends Error {
 
 export function httpImporter(baseUrl: string): Importer {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(new URL(path, baseUrl), init);
+    const response = await fetch(new URL(path, baseUrl), init).catch(() => {
+      // Stopped or unreachable: the same to the reader as an importer that fails.
+      throw new ImporterError(503);
+    });
     if (!response.ok) throw new ImporterError(response.status);
     return (response.status === 204 ? undefined : await response.json()) as T;
   }

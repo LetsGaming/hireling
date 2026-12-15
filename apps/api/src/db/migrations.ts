@@ -291,6 +291,14 @@ ALTER TABLE seats ADD COLUMN first_device text;
 UPDATE seats SET first_device = (SELECT token_hash FROM devices WHERE devices.seat_id = seats.id LIMIT 1);
 `,
   },
+  {
+    // The holder's own guesses are counted apart, so that others cannot lock them out, nor they guess freely.
+    id: 20,
+    sql: `
+ALTER TABLE seats ADD COLUMN holder_failed_count integer NOT NULL DEFAULT 0;
+ALTER TABLE seats ADD COLUMN holder_locked_until timestamptz;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

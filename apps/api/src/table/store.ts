@@ -170,19 +170,20 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   /** Checks a PIN, counting failures on the seat so it cannot be guessed. */
-  /** `holder`: the phone that sits there, whom a stranger's wrong guesses must not lock out. */
+  /** The phone that sits there has a counter of its own: a stranger's wrong guesses do not lock it out. */
   async function checkPin(seatId: string, pin: string | undefined, holder = false): Promise<void> {
     const outcome = await db.transaction(async (tx) => {
+      const [count, until] = holder ? ["holder_failed_count", "holder_locked_until"] : ["failed_count", "locked_until"];
       const { rows } = await tx.query<{ pin_hash: string | null; failed_count: number; locked_until: Date | null }>(
-        "SELECT pin_hash, failed_count, locked_until FROM seats WHERE id = $1 FOR UPDATE",
+        `SELECT pin_hash, ${count} AS failed_count, ${until} AS locked_until FROM seats WHERE id = $1 FOR UPDATE`,
         [seatId],
       );
       const seat = rows[0];
       if (!seat?.pin_hash) return "ok" as const;
-      if (!holder && seat.locked_until && seat.locked_until > now()) return "locked" as const;
+      if (seat.locked_until && seat.locked_until > now()) return "locked" as const;
       const right = pin !== undefined && (await verifyPassword(pin, seat.pin_hash));
       const failed = right ? 0 : Number(seat.failed_count) + 1;
-      await tx.query("UPDATE seats SET failed_count = $2, locked_until = $3 WHERE id = $1", [
+      await tx.query(`UPDATE seats SET ${count} = $2, ${until} = $3 WHERE id = $1`, [
         seatId,
         failed,
         right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000),
@@ -582,7 +583,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         ).rows.length > 0;
       if (!allowed) throw new TableError("not-allowed");
       const reset = await db.query(
-        `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL
+        `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL, holder_failed_count = 0, holder_locked_until = NULL
          WHERE campaign_id = $1 AND character_id = $2 RETURNING 1`,
         [device.campaignId, character],
       );
