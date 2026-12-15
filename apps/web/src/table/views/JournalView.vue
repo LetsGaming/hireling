@@ -68,8 +68,15 @@ async function open(event: FocusEvent) {
   if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: "nearest" });
 }
 
+/** Safari does not focus a radio button or a button that is tapped, so a tap in the form ends in no focus at all. */
+let pressing = false;
+const press = (down: boolean) => {
+  pressing = down;
+};
+
 function leave(event: FocusEvent) {
   const form = event.currentTarget as HTMLElement;
+  if (pressing) return;
   if (!text.value.trim() && audience.value === "owner" && !form.contains(event.relatedTarget as Node | null)) writing.value = false;
 }
 </script>
@@ -187,6 +194,9 @@ function leave(event: FocusEvent) {
         @submit.prevent="add"
         @focusin="open"
         @focusout="leave"
+        @pointerdown="press(true)"
+        @pointerup="press(false)"
+        @pointercancel="press(false)"
       >
         <AudiencePicker
           v-if="writing || text || audience !== 'owner'"
@@ -261,6 +271,9 @@ html:has(.compose) {
 @media (max-height: 45em) {
   .screen-foot:has(.compose) {
     position: static;
+  }
+  html:has(.compose) {
+    scroll-padding-bottom: 0;
   }
 }
 /* A status line that sticks to the bottom would lie over the composer. */
