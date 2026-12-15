@@ -18,6 +18,8 @@ export interface Job {
   fileName: string | null;
   /** Whether there is a copy of the book without its GM pages. */
   playerEdition: boolean;
+  /** Whether a rulebook was saved from it. */
+  saved: boolean;
 }
 
 export interface Profile {
@@ -131,6 +133,21 @@ interface Options {
 
 const NO_ANSWER = "The server does not answer.";
 
+const SAID: Record<number, string> = {
+  400: "The server could not use what was sent. Check it and try again.",
+  404: "That no longer exists. It may have been deleted. Go back and reload the page.",
+  413: "That is too large for the server.",
+  500: "The server failed. Try again. If it keeps failing, read the server log.",
+};
+
+/** The validator's own wording for the two faults an uploaded file most often has. */
+function plainer(message: string): string {
+  const said = message
+    .replace(/(^|[ ;])\/ must be object/g, "$1The file must hold one JSON object")
+    .replace(/(^|[ ;])\/ must NOT have additional properties/g, "$1The file has a property that is not part of a definition");
+  return said.replace(/(The file has a property that is not part of a definition)(; \1)+/g, "$1");
+}
+
 function failure(status: number, text: string, retryAfter: string | null): ApiError {
   let body: { error?: string; problems?: SeedProblem[]; statusCode?: number } = {};
   try {
@@ -139,7 +156,7 @@ function failure(status: number, text: string, retryAfter: string | null): ApiEr
     // A proxy answers with a page of its own.
   }
   // The framework's own errors carry only the name of the status code.
-  const message = (!body.statusCode && body.error) || `The server answered ${status}.`;
+  const message = plainer((!body.statusCode && body.error) || SAID[status] || `The server answered ${status}.`);
   const wait = Number(retryAfter);
   return new ApiError(status, message, body.problems ?? [], wait > 0 ? wait : null);
 }
@@ -219,6 +236,7 @@ export const adminApi = {
   campaigns: () => request<Campaign[]>("GET", "/api/admin/campaigns"),
   campaign: (id: string) => request<CampaignDetail>("GET", campaign(id)),
   openSetting: (id: string, open: boolean) => request("PUT", `${campaign(id)}/setting`, { json: { open } }),
+  renameCampaign: (id: string, name: string) => request("PUT", `${campaign(id)}/name`, { json: { name } }),
   updateCampaign: (id: string) => request("POST", `${campaign(id)}/update`),
   gmCode: (id: string) => request<{ code: string }>("POST", `${campaign(id)}/gm-code`, { json: {} }),
   resetPin: (id: string, character: string) => request("POST", `${campaign(id)}/pin-reset`, { json: { character } }),
