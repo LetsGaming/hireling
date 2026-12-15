@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { type Issue, type SystemDefinition, validateDefinition } from "@hireling/shared";
 import type { Db, Queryable } from "../db/db.js";
 import { createSystemStore } from "../systems/store.js";
@@ -94,6 +95,15 @@ export function createReviewStore(db: Db) {
           [definition.system.id],
         );
         const edits = new Map(kept.rows.map((row) => [`${row.list}/${row.id}`, row.body]));
+        // The latest decision about each entry, taken from the imports of this system that are still there.
+        const earlier = await tx.query<{ list: string; id: string; status: ReviewStatus; body: Item }>(
+          `SELECT DISTINCT ON (d.list, d.id) d.list, d.id, d.status, d.body
+           FROM draft_entries d JOIN import_jobs j ON j.id = d.job_id
+           WHERE j.system->>'id' = $1 AND d.job_id <> $2 AND d.status <> 'pending'
+           ORDER BY d.list, d.id, j.created_at DESC`,
+          [definition.system.id, jobId],
+        );
+        const decided = new Map(earlier.rows.map((row) => [`${row.list}/${row.id}`, row]));
 
         for (const list of LISTS) {
           // The order of a draft is the order of the book.
@@ -102,6 +112,10 @@ export function createReviewStore(db: Db) {
             const report = reports.get(key);
             const edit = edits.get(key);
             const body = edit ? keepingSetting(edit, item) : item;
+            const before = decided.get(key);
+            // Left out stays left out. An approval holds only for what was approved.
+            const status =
+              before && (before.status === "skipped" || isDeepStrictEqual(before.body, body)) ? before.status : undefined;
             await tx.query(
               `INSERT INTO draft_entries
                  (job_id, list, id, confidence, reason, page, audience, status, edited, body, position)
@@ -114,7 +128,7 @@ export function createReviewStore(db: Db) {
                 report?.reason ?? null,
                 report?.page ?? null,
                 body.audience ?? "player",
-                edit ? "accepted" : "pending",
+                status ?? (edit ? "accepted" : "pending"),
                 Boolean(edit),
                 JSON.stringify(body),
                 position,

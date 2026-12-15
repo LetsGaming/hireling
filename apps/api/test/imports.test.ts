@@ -161,6 +161,24 @@ test("places a badly shaped entry and its field", async () => {
   expect((await refusal(base)).problems).toContainEqual({ code: "shape", list: "attributes", id: "nerve", field: "short" });
 });
 
+test("review decisions survive a second import of the same system", async () => {
+  const first = await imported();
+  await call("POST", `${first}/accept-high`);
+  await call("POST", `${first}/entries/ruleEntries/frightened/status`, { status: "skipped" });
+  const changed = structuredClone(draft);
+  const [skill] = (changed.definition as unknown as { skills: { id: string; label: string }[] }).skills;
+  if (skill) skill.label = `${skill.label} (reread)`;
+  importer.draft = async () => changed;
+
+  const second = await imported();
+  const entries = (await call("GET", `${second}/entries`)).json() as { id: string; status: string }[];
+  const status = (id: string) => entries.find((entry) => entry.id === id)?.status;
+  expect(status("frightened")).toBe("skipped");
+  expect(status("saving-throw-rule")).toBe("accepted");
+  // What the reader made different this time has not been approved by anyone.
+  expect(status(skill?.id ?? "")).toBe("pending");
+});
+
 test("a manual edit survives a second import of the same system", async () => {
   const first = await imported();
   const edited = { ...fragment.ruleEntries[0], summary: "Written by hand." };
