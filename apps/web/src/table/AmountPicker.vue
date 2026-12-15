@@ -6,16 +6,21 @@ const AMOUNTS = [1, 2, 3, 4, 5];
 defineProps<{ label: string }>();
 const amount = defineModel<number>({ required: true });
 const other = ref<number | string>("");
+/** Something was typed that cannot be logged. The amount is then 0, which nothing logs. */
+const wrong = ref(false);
 
 function pick(n: number) {
   amount.value = n;
   other.value = "";
+  wrong.value = false;
 }
 
 function type(value: string) {
   other.value = value;
   const typed = Number(value);
-  if (Number.isInteger(typed) && typed >= 1 && typed <= 999) amount.value = typed;
+  const usable = Number.isInteger(typed) && typed >= 1 && typed <= 999;
+  wrong.value = value !== "" && !usable;
+  amount.value = usable ? typed : wrong.value ? 0 : 1;
 }
 
 defineExpose({ pick });
@@ -47,9 +52,17 @@ defineExpose({ pick });
         inputmode="numeric"
         min="1"
         max="999"
+        :aria-invalid="wrong"
         @input="type(($event.target as HTMLInputElement).value)"
       >
     </label>
+    <p
+      v-if="wrong"
+      class="field-problem"
+      role="alert"
+    >
+      An amount is 1 to 999.
+    </p>
   </div>
 </template>
 

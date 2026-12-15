@@ -74,7 +74,16 @@ watch(
         {{ code }}
       </p>
       <p class="sub">
-        This screen makes a new code each time you open it. A code from before no longer works.
+        This screen makes a new code each time you open it. A code from before no longer works. A code works for 30
+        minutes.
+        <button
+          type="button"
+          class="link"
+          :disabled="busy || !store.online"
+          @click="make"
+        >
+          New code
+        </button>
       </p>
       <CopyButton
         :text="code"

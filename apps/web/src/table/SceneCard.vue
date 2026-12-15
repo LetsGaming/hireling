@@ -25,6 +25,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
         v-if="current?.notes"
         type="button"
         class="chip"
+        :aria-pressed="open === current.id"
         :aria-expanded="open === current.id"
         :aria-controls="open === current.id ? panel : undefined"
         @click="open = open === current.id ? '' : current.id"
@@ -93,7 +94,14 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
   min-height: 3rem;
   padding: 0 var(--space-3);
 }
+.scene-title .chip[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
 .scene-notes {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--gm, var(--rule-strong));
   white-space: pre-line;
 }
 .scene-actions {

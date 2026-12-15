@@ -266,7 +266,7 @@ onUnmounted(() => {
               :name="npc.listed ? 'people' : 'gm'"
               :size="16"
               :class="{ 'tone-gm': !npc.listed }"
-            />{{ npc.listed ? "Players see it" : "Hidden" }}<span class="sr">{{ `: ${npc.label}` }}</span>
+            />Players see it<span class="sr">{{ `: ${npc.label}` }}</span>
           </button>
           <button
             v-for="held in npc.conditions"
@@ -340,7 +340,7 @@ onUnmounted(() => {
         type="button"
         class="btn primary"
         aria-keyshortcuts="Enter"
-        :disabled="!store.online || !harm"
+        :disabled="!store.online || !harm || !hit"
         @click="damage"
       >
         Log {{ hit }} damage on {{ chosen.length }}
@@ -348,7 +348,7 @@ onUnmounted(() => {
       <button
         type="button"
         class="btn line"
-        :disabled="!store.online"
+        :disabled="!store.online || !hit"
         @click="heal"
       >
         Heal {{ hit }} on {{ chosen.length }}

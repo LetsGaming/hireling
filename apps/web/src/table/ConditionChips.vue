@@ -314,10 +314,10 @@ function remove(held: ConditionInstance) {
   border-style: dashed;
 }
 /* Offline the chips still say what applies, so only the way to remove one goes. */
-.chip:disabled {
+.chips .chip:disabled {
   opacity: 1;
 }
-.chip:disabled .remove {
+.chips .chip:disabled .remove {
   visibility: hidden;
 }
 .add-why {

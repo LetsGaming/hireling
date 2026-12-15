@@ -111,7 +111,7 @@ function log() {
         <button
           type="submit"
           class="btn primary"
-          :disabled="!store.online || !against || !pool"
+          :disabled="!store.online || !against || !pool || !amount"
         >
           Log {{ amount }} damage
         </button>
