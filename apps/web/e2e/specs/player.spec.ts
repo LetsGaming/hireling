@@ -217,7 +217,6 @@ test("a change made offline survives the loss of localStorage", async ({ browser
 });
 
 test("joining the same campaign again keeps unsent changes", async ({ browser }) => {
-  test.fail(true, "open defect");
   const { roomCode, wren } = await table(browser);
   await wren.context.routeWebSocket(/\/api\/table\/socket/, (socket) => {
     const server = socket.connectToServer();

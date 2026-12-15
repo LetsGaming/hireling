@@ -465,7 +465,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       return state.queue.length;
     },
     get last() {
-      return state.last;
+      const last = state.last;
+      return last && state.queue.some((item) => item.action === last.action) ? null : last;
     },
     get notice() {
       return state.notice;
@@ -578,7 +579,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
     undo(): void {
       const last = state.last;
-      if (!last || state.status !== "synced") return;
+      // While part of one tap is still on its way, an undo would take back only what arrived.
+      if (!last || state.status !== "synced" || state.queue.some((item) => item.action === last.action)) return;
       state.last = null;
       const action = newId();
       for (const event of [...last.events].reverse()) {

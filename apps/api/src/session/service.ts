@@ -153,7 +153,14 @@ export function createSessions(db: Db) {
     return rows[0]?.id;
   }
 
-  const hasGm = async (campaignId: string): Promise<boolean> => (await gmSeat(campaignId)) !== undefined;
+  /** Whether somebody runs the game: a GM seat nobody holds leaves the table to run itself. */
+  async function hasGm(campaignId: string): Promise<boolean> {
+    const { rows } = await db.query(
+      "SELECT 1 FROM seats s JOIN devices d ON d.seat_id = s.id WHERE s.campaign_id = $1 AND s.kind = 'gm'",
+      [campaignId],
+    );
+    return rows.length > 0;
+  }
 
   /** Takes a note's words out of the record for good, however it was taken away. */
   async function forgetNote(session: Live, sessionId: string, note: string): Promise<void> {
@@ -258,7 +265,13 @@ export function createSessions(db: Db) {
           session.definition.pools.filter((pool) => pool.scope === "party").map((pool) => pool.id),
         );
         const { definition } = session;
-        const seen = project(session.state, viewer, { hasGm: await hasGm(session.campaignId), partyPools, definition });
+        const seen = project(session.state, viewer, {
+          hasGm: await hasGm(session.campaignId),
+          // What a GM wrote stays theirs while their seat exists, held or not.
+          gmSecrets: (await gmSeat(session.campaignId)) !== undefined,
+          partyPools,
+          definition,
+        });
         return session.revision ? { ...seen, revision: session.revision } : seen;
       });
     },
@@ -272,7 +285,7 @@ export function createSessions(db: Db) {
         );
         const { definition } = session;
         const gm = await gmSeat(session.campaignId);
-        const table = { hasGm: gm !== undefined, partyPools, definition };
+        const table = { hasGm: await hasGm(session.campaignId), gmSecrets: gm !== undefined, partyPools, definition };
         const notes = new Set(project(session.state, viewer, table).notes.map((note) => note.id));
         return journal(await store.readEffective(sessionId), viewer, {
           notes,
@@ -370,7 +383,10 @@ export function createSessions(db: Db) {
 
     /** Tells every watcher to look again, after something outside the event stream changed. */
     async refresh(sessionId: string): Promise<void> {
-      notify(await open(sessionId));
+      const session = await open(sessionId);
+      // Who sits where is not part of the view: the revision makes phones read it again.
+      session.revision += 1;
+      notify(session);
     },
   };
 }

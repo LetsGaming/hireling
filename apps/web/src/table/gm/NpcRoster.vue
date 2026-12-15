@@ -26,6 +26,9 @@ const harm = computed(() => store.definition?.pools.find((p) => p.scope === "ent
 const harmOf = (npc: NpcView) => (harm.value ? npc.pools?.[harm.value.id] : undefined);
 const poolLabel = (id: string) => store.definition?.pools.find((p) => p.id === id)?.label ?? id;
 
+/** An enemy without a pool has only the total of what was logged against it. */
+const damageOn = (label: string) => store.view?.tally.find((entry) => entry.against === label)?.total ?? 0;
+
 function damage() {
   const pool = harm.value;
   if (!pool || !chosen.value.length) return;
@@ -99,7 +102,8 @@ function keys(event: KeyboardEvent) {
 }
 
 function undoKey(event: KeyboardEvent) {
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((event.target as HTMLElement).tagName);
+  const target = event.target as HTMLInputElement;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "checkbox";
   if (typing || event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
   event.preventDefault();
   store.undo();
@@ -220,25 +224,32 @@ onUnmounted(() => {
               </span>
               <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
             </button>
-            <span class="count">{{ pool.value }}/{{ pool.max }}<span class="sr">{{ ` ${poolLabel(id)}` }}</span></span>
+            <span class="count">{{ pool.value }}/{{ pool.max }}</span>
+            <span class="npc-pool-name">{{ poolLabel(id) }}</span>
           </span>
-          <button
-            type="button"
-            class="step-btn square"
-            :disabled="!store.online || pool.value <= 0"
-            @click="change(npc, id, -1)"
-          >
-            <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
-          </button>
-          <button
-            type="button"
-            class="step-btn square"
-            :disabled="!store.online || pool.value >= pool.max"
-            @click="change(npc, id, 1)"
-          >
-            <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
-          </button>
+          <span class="npc-steps"><button
+                                    type="button"
+                                    class="step-btn square"
+                                    :disabled="!store.online || pool.value <= 0"
+                                    @click="change(npc, id, -1)"
+                                  >
+                                    <AppIcon name="minus" /><span class="sr">{{ `${npc.label}: one less` }}</span>
+                                  </button>
+            <button
+              type="button"
+              class="step-btn square"
+              :disabled="!store.online || pool.value >= pool.max"
+              @click="change(npc, id, 1)"
+            >
+              <AppIcon name="plus" /><span class="sr">{{ `${npc.label}: one more` }}</span>
+            </button></span>
         </div>
+        <p
+          v-if="!Object.keys(npc.pools ?? {}).length && damageOn(npc.label)"
+          class="sub npc-damage"
+        >
+          Damage: {{ damageOn(npc.label) }}
+        </p>
         <div class="chips">
           <button
             type="button"
@@ -393,6 +404,16 @@ onUnmounted(() => {
   gap: var(--space-2);
   max-width: 100%;
   margin-left: auto;
+}
+.npc-steps {
+  display: flex;
+  gap: var(--space-2);
+}
+.npc-pool-name {
+  color: var(--role-harm, inherit);
+}
+.npc-damage {
+  flex: 1 1 100%;
 }
 .npc-boxes {
   display: flex;

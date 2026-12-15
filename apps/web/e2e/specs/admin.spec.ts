@@ -141,7 +141,6 @@ test("a name of spaces is refused when the entry is saved", async ({ page }) => 
 });
 
 test("sheet warnings name what they are about", async ({ page }) => {
-  test.fail();
   await stub(page, sheetRoutes);
   await page.goto("/admin/characters");
   await page.locator("input[name=file]").setInputFiles(pdf);
@@ -150,7 +149,6 @@ test("sheet warnings name what they are about", async ({ page }) => {
 });
 
 test("after Start over the empty file picker is what gets read", async ({ page }) => {
-  test.fail();
   await stub(page, sheetRoutes);
   await page.goto("/admin/characters");
   await page.locator("input[name=file]").setInputFiles(pdf);
@@ -161,7 +159,6 @@ test("after Start over the empty file picker is what gets read", async ({ page }
 });
 
 test("a new GM code stays in view", async ({ page }) => {
-  test.fail();
   await page.setViewportSize({ width: 390, height: 844 });
   await stub(page, { ...campaignRoutes, "POST /api/admin/campaigns/older/gm-code": { code: "CODE234567" } });
   await page.goto("/admin/campaigns/older");

@@ -27,8 +27,17 @@ export const tooLong = ({ title, text }: AdventureScene["facts"][number]): boole
 export const sceneName = ({ title, page }: AdventureScene): string => title.trim() || `Page ${page}`;
 
 /** The scene at the table that was set up from the adventure's scene at this place. */
-export const setUp = (index: number, scenes: SessionView["scenes"]): SessionView["scenes"][number] | undefined =>
-  scenes.find((s) => s.source === `adventure:${index}`);
+/**
+ * The source names the book's title too: a replaced adventure has other scenes at the same places.
+ * Scenes set up before it did are known by their place alone.
+ */
+export const setUp = (
+  index: number,
+  scene: AdventureScene | undefined,
+  scenes: SessionView["scenes"],
+): SessionView["scenes"][number] | undefined =>
+  scene &&
+  scenes.find((s) => s.source === `adventure:${index}:${sceneName(scene).slice(0, 120)}` || s.source === `adventure:${index}`);
 
 /** The ids a test is declared with, or null when the rulebook does not have what the book names. */
 export function testIds(

@@ -20,7 +20,7 @@ const { adventure, problem, load } = useAdventure();
 
 const scene = computed(() => adventure.value?.scenes[Number(index)]);
 const name = computed(() => (scene.value ? sceneName(scene.value) : "Scene"));
-const found = computed(() => setUp(Number(index), store.view?.scenes ?? []));
+const found = computed(() => setUp(Number(index), scene.value, store.view?.scenes ?? []));
 
 const threats = computed(() =>
   (scene.value?.npcs ?? []).map((npc) => ({

@@ -136,7 +136,6 @@ test("damage fills the harm pool, not the first one", async ({ browser }) => {
 });
 
 test("Ctrl+Z works while the enemy checkbox has focus", async ({ browser }) => {
-  test.fail();
   const { gm } = await table(browser);
   await send(gm.page, enemy("Brute"));
   await tick(gm.page, "Brute").check();
@@ -147,14 +146,12 @@ test("Ctrl+Z works while the enemy checkbox has focus", async ({ browser }) => {
 });
 
 test("a second group of one name continues the numbering", async ({ browser }) => {
-  test.fail();
   const { gm } = await table(browser);
   const view = await send(gm.page, enemy("Wight", { count: 2 }), enemy("Wight", { count: 2 }));
   expect(new Set(view.npcs.map((npc) => npc.label)).size).toBe(4);
 });
 
 test("Undo pressed early takes back the whole bulk hit", async ({ browser }) => {
-  test.fail();
   const { gm } = await table(browser);
   await send(gm.page, enemy("Pack", { count: 6 }));
   await gm.page.routeWebSocket(/api\/table\/socket/, (socket) => {
@@ -170,7 +167,6 @@ test("Undo pressed early takes back the whole bulk hit", async ({ browser }) => 
 });
 
 test("removing the running scene shows players nothing of another scene", async ({ browser }) => {
-  test.fail();
   const { gm, wren } = await table(browser);
   await send(gm.page, { type: "scene.add", name: "First" }, enemy("Ambusher", { listed: true }));
   const view = await send(gm.page, { type: "scene.add", name: "Second" });
@@ -183,7 +179,6 @@ test("removing the running scene shows players nothing of another scene", async 
 });
 
 test("the end-of-session line says who reads it", async ({ browser }) => {
-  test.fail();
   const { gm } = await table(browser);
   await gm.page.goto("/session/end");
   await expect(gm.page.locator("label", { has: gm.page.locator('input[name="session-note"]') })).toContainText(
@@ -193,7 +188,6 @@ test("the end-of-session line says who reads it", async ({ browser }) => {
 });
 
 test("a replaced adventure's scene is not taken for the old one", async ({ browser }) => {
-  test.fail();
   const { gm, roomCode } = await table(browser);
   const scene = (title: string) => ({ title, page: 1, text: "Text.", npcs: [], tests: [], facts: [] });
   await gm.context.request.post(`/api/e2e/adventure?room=${roomCode}`, { data: { scenes: [scene("Toll House")] } });
@@ -208,7 +202,6 @@ test("a replaced adventure's scene is not taken for the old one", async ({ brows
 
 // Last: it frees the character the other tests use.
 test("the GM sees that a player left the phone", async ({ browser }) => {
-  test.fail();
   const { gm, wren } = await table(browser);
   const list = gm.page.locator("section[aria-labelledby=table] li", { hasText: "Wren" });
   await expect(list).toContainText("On a phone");

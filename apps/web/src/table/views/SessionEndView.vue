@@ -61,7 +61,7 @@ function end() {
       v-if="may"
       class="field"
     >
-      One line for next time (optional)
+      One line for next time (optional). Everyone at the table sees it.
       <input
         v-model="note"
         name="session-note"

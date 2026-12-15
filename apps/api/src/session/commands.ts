@@ -116,10 +116,19 @@ export function resolve(
       gmOnly();
       const given = [...(command.pool ? [command.pool] : []), ...(command.extra ?? [])];
       if (given.some((pool) => poolScope(pool.id) !== "entity")) fail("not-found");
+      // A second group of one name counts on, so that no two at the table are called the same.
+      const taken = Object.values(state.npcs)
+        .filter((npc) => npc.scene === state.scene)
+        .map((npc) => {
+          if (npc.label === command.label) return 1;
+          const tail = npc.label.startsWith(`${command.label} `) ? npc.label.slice(command.label.length + 1) : "";
+          return /^\d+$/.test(tail) ? Number(tail) : 0;
+        });
+      const last = Math.max(0, ...taken);
       return Array.from({ length: command.count }, (_, index) => ({
         type: "npc-added",
         id: newId(),
-        label: command.count === 1 ? command.label : `${command.label} ${index + 1}`,
+        label: command.count === 1 && last === 0 ? command.label : `${command.label} ${last + index + 1}`,
         listed: command.listed,
         pools: Object.fromEntries(given.map((pool) => [pool.id, { value: 0, max: pool.max }])),
       }));

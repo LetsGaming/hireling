@@ -274,7 +274,8 @@ export function apply(state: SessionState, event: SessionEvent): void {
       if (!own(state.scenes, event.scene)) break;
       Reflect.deleteProperty(state.scenes, event.scene);
       for (const [id, npc] of Object.entries(state.npcs)) if (npc.scene === event.scene) Reflect.deleteProperty(state.npcs, id);
-      if (state.scene === event.scene) state.scene = Object.keys(state.scenes).at(-1) ?? null;
+      // No other scene starts by itself: its enemies and zones would be shown without anybody asking.
+      if (state.scene === event.scene) state.scene = null;
       break;
     case "scene-added":
       state.scenes[event.id] = {
@@ -285,7 +286,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
         places: {},
       };
       // Whoever was at the table before the first scene existed is in it.
-      if (state.scene === null) for (const npc of Object.values(state.npcs)) npc.scene = event.id;
+      if (state.scene === null) for (const npc of Object.values(state.npcs)) npc.scene ??= event.id;
       state.scene = event.id;
       break;
     case "scene-opened":

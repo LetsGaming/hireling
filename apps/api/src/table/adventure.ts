@@ -43,13 +43,15 @@ function setUp(
   state: SessionState,
   definition: SystemDefinition,
 ): SessionEvent[] {
-  const there = Object.entries(state.scenes).find(([, held]) => held.source === source);
+  const name = scene.title.trim().slice(0, MAX_NAME) || `Page ${scene.page}`;
+  // The title too: a replaced adventure has other scenes at the same places.
+  const own = `${source}:${name}`;
+  const there = Object.entries(state.scenes).find(([, held]) => held.source === own || held.source === source);
   if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0] }];
 
-  const name = scene.title.trim().slice(0, MAX_NAME) || `Page ${scene.page}`;
   const notes = scene.text.trim().slice(0, MAX_FACT);
   const events: SessionEvent[] = [
-    { type: "scene-added", id: crypto.randomUUID(), name, source, ...(notes ? { notes } : {}) },
+    { type: "scene-added", id: crypto.randomUUID(), name, source: own, ...(notes ? { notes } : {}) },
   ];
   for (const npc of scene.npcs) {
     const label = npc.name.trim().slice(0, MAX_NAME);

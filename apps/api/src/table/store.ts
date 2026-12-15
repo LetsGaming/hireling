@@ -449,7 +449,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return {
         campaign: { name: campaign.rows[0].name, roomCode: campaign.rows[0].room_code },
         owner: await ownedBy(device),
-        hasGm: seats.rows.some((seat) => seat.kind === "gm"),
+        hasGm: seats.rows.some((seat) => seat.kind === "gm" && seat.held),
         gmPin: seats.rows.some((seat) => seat.kind === "gm" && seat.pin),
         mine: device.seatId,
         characters: view.characters.map(({ id, name, fields, portrait, intro }) => {
@@ -545,9 +545,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         await sessions.system(session, [{ type: "character-added", id: characterId, seat: seatId, data }]);
       } else if (characterId) {
         await sessions.system(session, [{ type: "character-seated", id: characterId, seat: seatId }]);
-      } else {
-        await sessions.refresh(session);
       }
+      await sessions.refresh(session);
     },
 
     async setPin(device: Device, pin: string, current?: string): Promise<void> {
