@@ -139,6 +139,8 @@ test("Ctrl+Z works while the enemy checkbox has focus", async ({ browser }) => {
   const { gm } = await table(browser);
   await send(gm.page, enemy("Brute"));
   await tick(gm.page, "Brute").check();
+  // Safari does not focus a checkbox that is clicked.
+  await tick(gm.page, "Brute").focus();
   await gm.page.keyboard.press("Enter");
   await expect(row(gm.page, "Brute")).toContainText("1/8");
   await gm.page.keyboard.press("Control+z");
@@ -187,7 +189,8 @@ test("the end-of-session line says who reads it", async ({ browser }) => {
   );
 });
 
-test("a replaced adventure's scene is not taken for the old one", async ({ browser }) => {
+test("a replaced adventure's scene is not taken for the old one", async ({ browser, browserName }) => {
+  test.skip(browserName === "webkit", "Playwright's WebKit cannot serve a request that passes the service worker");
   const { gm, roomCode } = await table(browser);
   const scene = (title: string) => ({ title, page: 1, text: "Text.", npcs: [], tests: [], facts: [] });
   await gm.context.request.post(`/api/e2e/adventure?room=${roomCode}`, { data: { scenes: [scene("Toll House")] } });

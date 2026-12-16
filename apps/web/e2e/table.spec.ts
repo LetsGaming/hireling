@@ -62,7 +62,7 @@ async function sceneLink(page: Page, name: string) {
   await page.getByRole("link", { name, exact: true }).click();
 }
 
-test("a GM and two players share a table", async ({ browser }) => {
+test("a GM and two players share a table", async ({ browser, browserName }) => {
   const [gm, wren, osk] = [await phone(browser), await phone(browser), await phone(browser)];
 
   await gm.page.goto("/campaigns/new");
@@ -250,18 +250,21 @@ test("a GM and two players share a table", async ({ browser }) => {
   await osk.page.getByRole("link", { name: /^Saving Throw/ }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Saving Throw" })).toBeVisible();
 
-  // The installed app opens without a network, shows the last view, and delivers what was changed.
-  await wren.page.evaluate(() => navigator.serviceWorker.ready);
-  await wren.context.setOffline(true);
-  await wren.page.reload();
-  await wren.page.getByRole("button", { name: /What you know/ }).click();
-  await expect(wren.page.getByText(SECRET)).toBeVisible();
-  await wren.page.getByRole("button", { name: "Close" }).click();
-  await expect(wren.page.getByText("Offline.", { exact: false }).first()).toBeVisible();
-  await wren.page.getByRole("button", { name: /Hurt.*Hit Points/ }).click();
-  await expect(wren.page.locator(".pool").first()).toContainText("2/8");
-  await wren.context.setOffline(false);
-  await expect(onGm("Wren").locator(".pool").first()).toContainText("2/8");
+  // Playwright's WebKit cannot take a page offline and reload it, so the offline part runs elsewhere.
+  if (browserName !== "webkit") {
+    // The installed app opens without a network, shows the last view, and delivers what was changed.
+    await wren.page.evaluate(() => navigator.serviceWorker.ready);
+    await wren.context.setOffline(true);
+    await wren.page.reload();
+    await wren.page.getByRole("button", { name: /What you know/ }).click();
+    await expect(wren.page.getByText(SECRET)).toBeVisible();
+    await wren.page.getByRole("button", { name: "Close" }).click();
+    await expect(wren.page.getByText("Offline.", { exact: false }).first()).toBeVisible();
+    await wren.page.getByRole("button", { name: /Hurt.*Hit Points/ }).click();
+    await expect(wren.page.locator(".pool").first()).toContainText("2/8");
+    await wren.context.setOffline(false);
+    await expect(onGm("Wren").locator(".pool").first()).toContainText("2/8");
+  }
 
   // A pause reaches the players; ending and starting the next one refills what the book says.
   await gm.page.getByRole("link", { name: "Pause or end session" }).click();
