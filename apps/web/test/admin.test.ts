@@ -532,6 +532,19 @@ describe("progress", () => {
     expect(app.text()).toContain("Uploaded 3 minutes ago.");
   });
 
+  test.each([
+    [5 * 60, "5 hours"],
+    [5620, "3 days"],
+  ])("counts an upload %i minutes old in %s", async (minutes, said) => {
+    const createdAt = new Date(Date.now() - minutes * 60_000 - 1000).toISOString();
+    const { app } = await open("/admin/imports/j1", {
+      ...signedIn,
+      "GET /api/admin/imports": { body: [{ id: "j1", status: "running", createdAt }] },
+      "GET /api/admin/imports/j1": { body: { ...done, status: "running", counts: null, steps: steps("running") } },
+    });
+    expect(app.text()).toContain(`Uploaded ${said} ago.`);
+  });
+
   test("shows why an import failed and offers another upload", async () => {
     const { app } = await open("/admin/imports/j1", {
       ...signedIn,

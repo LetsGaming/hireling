@@ -833,6 +833,12 @@ describe("reminders", () => {
     expect(app.find(".over").exists()).toBe(false);
   });
 
+  test("asks about range and cost in one answer", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), reminders: [{ ...vow, cost: { pool: "spark", amount: 1 } }] });
+    expect(app.findAll(".slip-answers button").map((b) => b.text())).toEqual(["In range: spend 1 Spark", "Not in range"]);
+  });
+
   test("pays a cost on confirm, and only dismisses what cannot be paid", async () => {
     const { app } = await open("/play");
     await arrive({ ...playerView(), reminders: [rekindle] });
@@ -944,7 +950,7 @@ describe("declaring a test", () => {
     await button(app, /^Saving Throw/).trigger("click");
     await arrive({ ...view, tests: [declared()] });
     const text = app.get(".over").text().replace(/\s+/g, " ");
-    expect(text).toContain("Nerve.");
+    expect(text).toContain("Uses Nerve.");
     expect(text).toContain("Shaken −1 applies to you.");
   });
 
@@ -1954,6 +1960,17 @@ describe("the journal", () => {
 });
 
 describe("taking the GM seat with a code", () => {
+  test("lists the characters first, with a way down to the GM's options", async () => {
+    replies["GET /api/table"] = { body: lobby({ mine: null, owner: true }) };
+    const { app } = await open("/claim");
+    const cards = app.findAll(".cards > li").map((item) => item.text());
+    expect(cards[0]).toContain("Wren Aldous");
+    expect(cards.at(-2)).toContain("Run the game as GM");
+    expect(cards.at(-1)).toContain("Take the GM seat with a code");
+    await button(app, "I am the GM").trigger("click");
+    expect(document.activeElement?.closest("li")?.textContent).toContain("Run the game as GM");
+  });
+
   test("sends the code, and says when it does not work", async () => {
     replies["GET /api/table"] = { body: lobby({ mine: null }) };
     replies["POST /api/table/claim"] = { status: 403, body: { error: "not-allowed" } };
@@ -2648,6 +2665,17 @@ describe("the enemy rows", () => {
     const { app } = await asGm();
     expect(app.findAll(".npc .pick").map((pick) => pick.text())).toContain("Select Wight 2");
   });
+
+  test("say what a count counts, and mark the row that just changed", async () => {
+    const { app } = await asGm();
+    const row = () => app.findAll(".npc").find((npc) => npc.text().includes("Wight 2"));
+    expect(row()?.find(".value-word").text()).toBe("lost");
+    expect(app.find(".npc.changed").exists()).toBe(false);
+    await button(app, "Hurt: Vigour by one for Wight 2").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(app.findAll(".npc.changed").map((npc) => npc.find(".npc-name").text())).toEqual(["Wight 2"]);
+  });
 });
 
 describe("open tests on the GM table", () => {
@@ -3069,6 +3097,17 @@ describe("what one tap and one key do", () => {
     const named = app.findAll(".help-key b").map((name) => name.text());
     expect(named).toContain("Vigour");
     expect(app.text()).toContain("Only its cross removes it.");
+  });
+
+  test("Help explains the GM-only mark to the GM and the reminder slip to a player", async () => {
+    const { app } = await open("/help");
+    const named = () => app.findAll(".help-key b").map((name) => name.text());
+    await arrive(playerView());
+    expect(named()).toContain("Reminder");
+    expect(named()).not.toContain("GM only");
+    await arrive(gmView());
+    expect(named()).toContain("GM only");
+    expect(named()).not.toContain("Reminder");
   });
 
   test("Help tells each role its own tasks", async () => {
