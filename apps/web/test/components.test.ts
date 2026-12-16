@@ -247,6 +247,13 @@ describe("a block of options", () => {
     expect(boxes[1]?.attributes("disabled")).toBeUndefined();
   });
 
+  test("a greyed last pick says why", () => {
+    const block = mount(ChoiceBlock, { props: { heading: "Aims", choices, choose: 1 } });
+    expect(block.text()).toContain("Pick another before removing this one.");
+    const free = mount(ChoiceBlock, { props: { heading: "Aims", choices, choose: 0 } });
+    expect(free.text()).not.toContain("Pick another");
+  });
+
   test("it says when too few are kept", () => {
     const block = mount(ChoiceBlock, {
       props: { heading: "Aims", choices: choices.map((choice) => ({ ...choice, kept: false })), choose: 1 },
