@@ -388,7 +388,7 @@
       "title": "Rhythm of Play",
       "audience": "player",
       "parent": "playing-the-game",
-      "summary": "The three main pillars of D&D play are social interaction, exploration, and combat. Whichever one you’re experiencing, the game unfolds according to this basic pattern: 1. The Game Master Describes a Scene. The GM tells the players where their adventurers are and what’s around them (how many doors lead out of a room, what’s on a table, and so on). 2. The Players Describe What Their Characters",
+      "summary": "How play goes round: the GM describes a scene, the players say what they do, and the GM tells what happens.",
       "text": "The three main pillars of D&D play are social interaction, exploration, and combat. Whichever one you’re experiencing, the game unfolds according to this basic pattern:\n\n1. The Game Master Describes a Scene. The GM tells the players where their adventurers are and what’s around them (how many doors lead out of a room, what’s on a table, and so on).\n\n2. The Players Describe What Their Characters Do. Typically, the characters stick together as they travel through a dungeon or another environment. Sometimes different adventurers do different things: one adventurer might search a treasure chest while a second examines a mysterious symbol engraved on a wall and a third keeps watch for monsters. Outside combat, the GM ensures that every character has a chance to act and decides how to resolve their activity. In combat, the characters take turns.\n\n3. The GM Narrates the Results of the Adventurers’ Actions. Sometimes resolving a task is easy. If an adventurer walks across a room and tries to open a door, the GM might say the door opens and describe what lies beyond. But the door might be locked, the floor might hide a trap, or some other circumstance might make it challenging for an adventurer to complete a task. In those cases, the GM might ask the player to roll a die to help determine what happens. Describing the results often leads to another decision point, which brings the game back to step 1.\nThis pattern holds during every game session (each time you sit down to play D&D), whether the adventurers are talking to a noble, exploring a ruin, or fighting a dragon. In certain situations—particularly combat—the action is more structured, and everyone takes turns.",
       "page": 5,
       "edges": [
@@ -426,7 +426,7 @@
       "title": "D20 Tests",
       "audience": "player",
       "parent": "playing-the-game",
-      "summary": "When the outcome of an action is uncertain, the game uses a d20 roll to determine success or failure. These rolls are called D20 Tests, and they come in three kinds: ability checks, saving throws, and attack rolls. They follow these steps: 1. Roll 1d20. You always want to roll high. If the roll has Advantage or Disadvantage (described later in “Playing the Game”), you roll two d20s, but you use the number from only one of them— the higher one if you have Advantage or the lower one if you have Disadvantage. 2. Add Modifiers. Add these modifiers to the number rolled on the d20: •  The Relevant Ability Modifier. “Playing the",
+      "summary": "How a d20 roll, its modifiers and a target number decide an uncertain action.",
       "text": "When the outcome of an action is uncertain, the game uses a d20 roll to determine success or failure. These rolls are called D20 Tests, and they come in three kinds: ability checks, saving throws, and attack rolls. They follow these steps:\n\n1. Roll 1d20. You always want to roll high. If the roll has Advantage or Disadvantage (described later in “Playing the Game”), you roll two d20s, but you use the number from only one of them— the higher one if you have Advantage or the lower one if you have Disadvantage.\n\n2. Add Modifiers. Add these modifiers to the number rolled on the d20: •  The Relevant Ability Modifier. “Playing the\nGame” and “Rules Glossary” explain which ability modifiers to use for various D20 Tests. •  Your Proficiency Bonus If Relevant. Each creature has a Proficiency Bonus, a number added when making a D20 Test that uses something, such as a skill, in which the creature has proficiency. See “Proficiency” later in “Playing the Game.” •  Circumstantial Bonuses and Penalties. A class feature, a spell, or another rule might give a bonus or penalty to the die roll.\n\n3. Compare the Total to a Target Number. If the total of the d20 and its modifiers equals or exceeds the target number, the D20 Test succeeds. Otherwise, it fails. The Game Master determines target numbers and tells players whether their rolls are successful. The target number for an ability check or a saving throw is called a Difficulty Class (DC). The target number for an attack roll is called an Armor Class (AC), which appears on a character sheet or in a stat block (see “Rules Glossary”).",
       "page": 6,
       "edges": [
@@ -781,7 +781,7 @@
       "title": "Combat Step by Step",
       "audience": "player",
       "parent": "combat",
-      "summary": "Combat unfolds in these steps: 1. Establish Positions. The Game Master determines where all the characters and monsters are located. Given the adventurers’ marching order or their stated positions in the room or other location, the GM figures out where the adversaries are—how far away and in what direction. 2. Roll Initiative. Everyone involved in the combat encounter rolls Initiative, determining the order of combatants’ turns. 3. Take Turns. Each participant in the battle takes a turn in Initiative order. When everyone involved in the combat has had a turn, the round ends. Repeat this step until the fighting stops.",
+      "summary": "The order of a fight: positions, Initiative, then turns until the fighting stops.",
       "text": "Combat unfolds in these steps:\n\n1. Establish Positions. The Game Master determines where all the characters and monsters are located. Given the adventurers’ marching order or their stated positions in the room or other location, the GM figures out where the adversaries are—how far away and in what direction.\n\n2. Roll Initiative. Everyone involved in the combat encounter rolls Initiative, determining the order of combatants’ turns.\n\n3. Take Turns. Each participant in the battle takes a turn in Initiative order. When everyone involved in the combat has had a turn, the round ends. Repeat this step until the fighting stops.",
       "page": 13,
       "edges": [
@@ -1098,7 +1098,7 @@
     },
     {
       "id": "attack",
-      "title": "Attack [Action]",
+      "title": "Attack",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "When you take the Attack action, you can make one attack roll with a weapon or an Unarmed Strike. Equipping and Unequipping Weapons. You can either equip or unequip one weapon when you make an attack as part of this action. You do so either before or after the attack. If you equip a weapon before an attack, you don’t need to use it for that attack. Equipping a weapon includes drawing it from a sheath or picking it up. Unequipping a weapon includes sheathing, stowing, or dropping it. Moving between Attacks. If you move on your turn and have a feature, such as Extra Attack, that gives you more than one attack as part of the Attack action, you can use some or all of that movement to move between those attacks.",
@@ -1117,7 +1117,7 @@
     },
     {
       "id": "blinded",
-      "title": "Blinded [Condition]",
+      "title": "Blinded",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Blinded condition, you experience the following effects. Can’t See. You can’t see and automatically fail any ability check that requires sight. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage.",
@@ -1166,7 +1166,7 @@
     },
     {
       "id": "charmed",
-      "title": "Charmed [Condition]",
+      "title": "Charmed",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Charmed condition, you experience the following effects. Can’t Harm the Charmer. You can’t attack the charmer or target the charmer with damaging abilities or magical effects. Social Advantage. The charmer has Advantage on any ability check to interact with you socially.",
@@ -1275,7 +1275,7 @@
     },
     {
       "id": "dash",
-      "title": "Dash [Action]",
+      "title": "Dash",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "When you take the Dash action, you gain extra movement for the current turn. The increase equals your Speed after applying any modifiers. With a Speed of 30 feet, for example, you can move up to 60 feet on your turn if you Dash. If your Speed of 30 feet is reduced to 15 feet, you can move up to 30 feet this turn if you Dash. If you have a special speed, such as a Fly Speed or Swim Speed, you can use that speed instead of your Speed when you take this action. You choose which speed to use each time you take it. See also “Speed.”",
@@ -1294,7 +1294,7 @@
     },
     {
       "id": "deafened",
-      "title": "Deafened [Condition]",
+      "title": "Deafened",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Deafened condition, you experience the following effect. Can’t Hear. You can’t hear and automatically fail any ability check that requires hearing.",
@@ -1319,7 +1319,7 @@
     },
     {
       "id": "disengage",
-      "title": "Disengage [Action]",
+      "title": "Disengage",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "If you take the Disengage action, your movement doesn’t provoke Opportunity Attacks for the rest of the current turn.",
@@ -1342,7 +1342,7 @@
     },
     {
       "id": "dodge",
-      "title": "Dodge [Action]",
+      "title": "Dodge",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "If you take the Dodge action, you gain the following benefits: until the start of your next turn, any attack roll made against you has Disadvantage if you can see the attacker, and you make Dexterity saving throws with Advantage. You lose these benefits if you have the Incapacitated condition or if your Speed is 0.",
@@ -1365,7 +1365,7 @@
     },
     {
       "id": "exhaustion",
-      "title": "Exhaustion [Condition]",
+      "title": "Exhaustion",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Exhaustion condition, you experience the following effects. Exhaustion Levels. This condition is cumulative. Each time you receive it, you gain 1 Exhaustion level. You die if your Exhaustion level is 6. D20 Tests Affected. When you make a D20 Test, the roll is reduced by 2 times your Exhaustion level. Speed Reduced. Your Speed is reduced by a number of feet equal to 5 times your Exhaustion level. Removing Exhaustion Levels. Finishing a Long Rest removes 1 of your Exhaustion levels. When your Exhaustion level reaches 0, the condition ends.",
@@ -1384,7 +1384,7 @@
     },
     {
       "id": "frightened",
-      "title": "Frightened [Condition]",
+      "title": "Frightened",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Frightened condition, you experience the following effects. Ability Checks and Attacks Affected. You have Disadvantage on ability checks and attack rolls while the source of fear is within line of sight. Can’t Approach. You can’t willingly move closer to the source of fear.",
@@ -1403,7 +1403,7 @@
     },
     {
       "id": "grappled",
-      "title": "Grappled [Condition]",
+      "title": "Grappled",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Grappled condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. You have Disadvantage on attack rolls against any target other than the grappler. Movable. The grappler can drag or carry you when it moves, but every foot of movement costs it 1 extra foot unless you are Tiny or two or more sizes smaller than it.",
@@ -1441,7 +1441,7 @@
     },
     {
       "id": "help",
-      "title": "Help [Action]",
+      "title": "Help",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "When you take the Help action, you do one of the following. Assist an Ability Check. Choose one of your skill or tool proficiencies and one ally who is near enough for you to assist verbally or physically when they make an ability check. That ally has Advantage on the next ability check they make with the chosen skill or tool. This benefit expires if the ally doesn’t use it before the start of your next turn. The GM has final say on whether your assistance is possible. Assist an Attack Roll. You momentarily distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against that enemy. This benefit expires at the start of your next turn.",
@@ -1468,7 +1468,7 @@
     },
     {
       "id": "hide",
-      "title": "Hide [Action]",
+      "title": "Hide",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "With the Hide action, you try to hide yourself. To do so, you must succeed on a DC 15 Dexterity (Stealth) check while you’re Heavily Obscured or behind Three-Quarters Cover or Total Cover, and you must be out of any enemy’s line of sight; if you can see a creature, you can discern whether it can see you. On a successful check, you have the Invisible condition while hidden. Make note of your check’s total, which is the DC for a creature to find you with a Wisdom (Perception) check. You stop being hidden immediately after any of the following occurs: you make a sound louder than a whisper, an enemy finds you, you make an attack roll, or you cast a spell with a Verbal component.",
@@ -1533,7 +1533,7 @@
     },
     {
       "id": "incapacitated",
-      "title": "Incapacitated [Condition]",
+      "title": "Incapacitated",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Incapacitated condition, you experience the following effects. Inactive. You can’t take any action, Bonus Action, or Reaction. No Concentration. Your Concentration is broken. Speechless. You can’t speak. Surprised. If you’re Incapacitated when you roll Initiative, you have Disadvantage on the roll.",
@@ -1556,7 +1556,7 @@
     },
     {
       "id": "invisible",
-      "title": "Invisible [Condition]",
+      "title": "Invisible",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Invisible condition, you experience the following effects. Surprise. If you’re Invisible when you roll Initiative, you have Advantage on the roll. Concealed. You aren’t affected by any effect that requires its target to be seen unless the effect’s creator can somehow see you. Any equipment you are wearing or carrying is also concealed. Attacks Affected. Attack rolls against you have Disadvantage, and your attack rolls have Advantage. If a creature can somehow see you, you don’t gain this benefit against that creature.",
@@ -1610,7 +1610,7 @@
     },
     {
       "id": "magic",
-      "title": "Magic [Action]",
+      "title": "Magic",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "When you take the Magic action, you cast a spell that has a casting time of an action or use a feature or magic item that requires a Magic action to be activated. If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you don’t expend a spell slot. See also “Concentration.”",
@@ -1633,7 +1633,7 @@
     },
     {
       "id": "paralyzed",
-      "title": "Paralyzed [Condition]",
+      "title": "Paralyzed",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Paralyzed condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you.",
@@ -1675,7 +1675,7 @@
     },
     {
       "id": "petrified",
-      "title": "Petrified [Condition]",
+      "title": "Petrified",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Petrified condition, you experience the following effects. Turned to Inanimate Substance. You are transformed, along with any nonmagical objects you are wearing and carrying, into a solid inanimate substance (usually stone). Your weight increases by a factor of ten, and you cease aging. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Resist Damage. You have Resistance to all damage. Poison Immunity. You have Immunity to the Poisoned condition.",
@@ -1702,7 +1702,7 @@
     },
     {
       "id": "poisoned",
-      "title": "Poisoned [Condition]",
+      "title": "Poisoned",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Poisoned condition, you experience the following effect. Ability Checks and Attacks Affected. You have Disadvantage on attack rolls and ability checks.",
@@ -1721,7 +1721,7 @@
     },
     {
       "id": "prone",
-      "title": "Prone [Condition]",
+      "title": "Prone",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Prone condition, you experience the following effects. Restricted Movement. Your only movement options are to crawl or to spend an amount of movement equal to half your Speed (round down) to right yourself and thereby end the condition. If your Speed is 0, you can’t right yourself. Attacks Affected. You have Disadvantage on attack rolls. An attack roll against you has Advantage if the attacker is within 5 feet of you. Otherwise, that attack roll has Disadvantage.",
@@ -1755,7 +1755,7 @@
     },
     {
       "id": "ready",
-      "title": "Ready [Action]",
+      "title": "Ready",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "You take the Ready action to wait for a particular circumstance before you act. To do so, you take this action on your turn, which lets you act by taking a Reaction before the start of your next turn. First, you decide what perceivable circumstance will trigger your Reaction. Then, you choose the action you will take in response to that trigger, or you choose to move up to your Speed in response to it. Examples include “If the cultist steps on the trapdoor, I’ll pull the lever that opens it,” and “If the zombie steps next to me, I move away.” When the trigger occurs, you can either take your Reaction right after the trigger finishes or ignore the trigger. When you Ready a spell, you cast it as normal (expending any resources used to cast it) but hold its energy, which you release with your Reaction when the trigger occurs. To be readied, a spell must have a casting time of an action, and holding on to the spell’s magic requires Concentration, which you can maintain up to the start of your next turn. If your Concentration is broken, the spell dissipates without taking effect.",
@@ -1801,7 +1801,7 @@
     },
     {
       "id": "restrained",
-      "title": "Restrained [Condition]",
+      "title": "Restrained",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Restrained condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage. Saving Throws Affected. You have Disadvantage on Dexterity saving throws.",
@@ -1866,7 +1866,7 @@
     },
     {
       "id": "stunned",
-      "title": "Stunned [Condition]",
+      "title": "Stunned",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Stunned condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage.",
@@ -1935,7 +1935,7 @@
     },
     {
       "id": "unconscious",
-      "title": "Unconscious [Condition]",
+      "title": "Unconscious",
       "audience": "player",
       "parent": "conditions",
       "summary": "While you have the Unconscious condition, you experience the following effects. Inert. You have the Incapacitated and Prone conditions, and you drop whatever you’re holding. When this condition ends, you remain Prone. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you. Unaware. You’re unaware of your surroundings.",
@@ -1962,7 +1962,7 @@
     },
     {
       "id": "utilize",
-      "title": "Utilize [Action]",
+      "title": "Utilize",
       "audience": "player",
       "parent": "things-you-can-do",
       "summary": "You normally interact with an object while doing something else, such as when you draw a sword as part of the Attack action. When an object requires an action for its use, you take the Utilize action.",
