@@ -256,13 +256,13 @@ describe("the GM view", () => {
     await arrive(view);
     await button(app, "Edit Wight 2").trigger("click");
     await app.get("input[name=npc-rename]").setValue("Warden");
-    await app.get(".npc-edit-line").trigger("submit");
+    await app.get(".npc-edit-form").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "npc.rename", npc: "w2", label: "Warden" });
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await flushPromises();
     await button(app, "Edit Wight 2").trigger("click");
     await app.get("input[name=npc-pool-max]").setValue(4);
-    await app.findAll(".npc-edit-line")[1]?.trigger("submit");
+    await app.get(".npc-edit-form").trigger("submit");
     expect(commands()[1]?.command).toEqual({ type: "npc.pool", npc: "w2", pool: "vigour", max: 4 });
     socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
@@ -2711,5 +2711,48 @@ describe("wording", () => {
     const add = app.get(".gm-character .chip.add");
     expect(add.text().replace(/\s+/g, " ")).toBe("Add condition to Wren Aldous");
     expect(add.find(".sr").text()).toBe("to Wren Aldous");
+  });
+});
+
+describe("the enemy editor", () => {
+  const editing = async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive(gmView());
+    await button(app, "Edit Wight 2").trigger("click");
+    return app;
+  };
+
+  test("saves the name and the maximum with one button, as one change", async () => {
+    const app = await editing();
+    expect(app.findAll(".npc-edit button").map((b) => b.text())).not.toContain("Rename");
+    await app.get("input[name=npc-rename]").setValue("Warden");
+    await app.get("input[name=npc-pool-max]").setValue(5);
+    await app.get(".npc-edit-form").trigger("submit");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "npc.rename", npc: "w2", label: "Warden" },
+      { type: "npc.pool", npc: "w2", pool: "vigour", max: 5 },
+    ]);
+  });
+
+  test("puts what is wrong at the field it is wrong in, and sends nothing", async () => {
+    const app = await editing();
+    const name = app.get("input[name=npc-rename]");
+    const max = app.get("input[name=npc-pool-max]");
+    await name.setValue(" ");
+    await max.setValue("");
+    await app.get(".npc-edit-form").trigger("submit");
+    for (const [field, text] of [
+      [name, "Give it a name."],
+      [max, "A maximum is 1 to 999."],
+    ] as const) {
+      expect(field.attributes("aria-invalid")).toBe("true");
+      const problem = app.get(`#${field.attributes("aria-describedby")}`);
+      expect(problem.text()).toBe(text);
+      expect(problem.classes()).toContain("field-problem");
+    }
+    expect(commands()).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { NpcView } from "@hireling/shared";
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import type { Command, NpcView } from "@hireling/shared";
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import { type Asset, tableApi, words } from "../api";
@@ -23,16 +23,10 @@ const held = computed(() => npc.pools?.[pool.value?.id ?? ""]);
 
 const name = ref(npc.label);
 const max = ref<number | string>(held.value?.max ?? "");
+/** What is wrong with a field, shown at it; `problem` is what the server or the search said. */
+const wrong = ref<{ name?: string; max?: string }>({});
 const problem = ref("");
-
-function rename() {
-  const label = name.value.trim();
-  if (!label) return void (problem.value = "Give it a name.");
-  problem.value = "";
-  if (label === npc.label) return;
-  const done = `${npc.label} renamed to ${label}`;
-  if (store.send({ type: "npc.rename", npc: npc.id, label }, { done, short: done })) emit("done");
-}
+const ids = { name: useId(), max: useId(), hint: useId() };
 
 function pick(event: Event) {
   picked.value = (event.target as HTMLSelectElement).value;
@@ -51,21 +45,44 @@ const alike = computed(() =>
 );
 const together = ref(true);
 
-function give(maxima: { id: string; max: number }[], done: string) {
+function pooling(maxima: { id: string; max: number }[]) {
   const targets = bare.value && together.value ? [npc, ...alike.value] : [npc];
+  return targets.flatMap((target) => maxima.map(({ id, max }) => ({ type: "npc.pool" as const, npc: target.id, pool: id, max })));
+}
+
+function give(maxima: { id: string; max: number }[], done: string) {
   if (!store.online) return;
-  store.sendAll(
-    targets.flatMap((target) => maxima.map(({ id, max }) => ({ type: "npc.pool" as const, npc: target.id, pool: id, max }))),
-    { done, short: npc.label },
-  );
+  store.sendAll(pooling(maxima), { done, short: npc.label });
   emit("done");
 }
 
-function setPool() {
+/** The name and the maximum together, so that one undo takes both back. */
+function apply() {
+  const label = name.value.trim();
   const top = Number(max.value);
-  if (!pool.value || !Number.isInteger(top) || top < 1 || top > 999) return void (problem.value = "A maximum is 1 to 999.");
-  problem.value = "";
-  give([{ id: pool.value.id, max: top }], `${npc.label}: ${pool.value.label}, maximum ${top}`);
+  // A pool the enemy does not have yet may stay without a maximum.
+  const given = Boolean(pool.value) && (max.value !== "" || Boolean(held.value));
+  wrong.value = {
+    ...(label ? {} : { name: "Give it a name." }),
+    ...(given && !(Number.isInteger(top) && top >= 1 && top <= 999) ? { max: "A maximum is 1 to 999." } : {}),
+  };
+  if (wrong.value.name || wrong.value.max || !store.online) return;
+  const renamed = label !== npc.label;
+  const changed = given && top !== held.value?.max;
+  const commands: Command[] = [
+    ...(renamed ? [{ type: "npc.rename" as const, npc: npc.id, label }] : []),
+    ...(changed && pool.value ? pooling([{ id: pool.value.id, max: top }]) : []),
+  ];
+  if (commands.length) {
+    const done =
+      renamed && changed
+        ? `${label} saved`
+        : renamed
+          ? `${npc.label} renamed to ${label}`
+          : `${npc.label}: ${pool.value?.label}, maximum ${top}`;
+    store.sendAll(commands, { done, short: npc.label });
+  }
+  emit("done");
 }
 
 const SHOWN = 5;
@@ -179,100 +196,121 @@ function remove() {
       </template>
     </p>
     <form
-      class="npc-edit-line"
-      @submit.prevent="rename"
-    >
-      <label class="field">
-        Name
-        <input
-          v-model="name"
-          name="npc-rename"
-          maxlength="120"
-        >
-      </label>
-      <button
-        type="submit"
-        class="btn line"
-        :disabled="!store.online"
-      >
-        Rename
-      </button>
-    </form>
-    <label
-      v-if="bare && alike.length"
-      class="check"
-    >
-      <input
-        v-model="together"
-        type="checkbox"
-        class="tick"
-        name="npc-group"
-      >Also for {{ alike.length === 1 ? alike[0]?.label : `${alike.length} others of the group` }}
-    </label>
-    <template v-if="bare">
-      <label class="field npc-statblock">
-        Statblock or saved enemy
-        <span class="hint">Type part of a name, or give a maximum below.</span>
-        <input
-          v-model="search"
-          name="npc-statblock"
-          maxlength="100"
-          autocomplete="off"
-        >
-      </label>
-      <p
-        v-if="none"
-        class="sub"
-        role="status"
-      >
-        No statblock matches.
-      </p>
-      <ChoiceList
-        v-if="choices.length"
-        class="npc-statblock"
-        :choices="choices"
-        @choose="useStatblock"
-      />
-    </template>
-    <form
-      v-if="pool"
-      class="npc-edit-line"
+      class="npc-edit-form"
       novalidate
-      @submit.prevent="setPool"
+      @submit.prevent="apply"
     >
+      <div>
+        <label class="field">
+          Name
+          <input
+            v-model="name"
+            name="npc-rename"
+            maxlength="120"
+            :aria-invalid="wrong.name ? true : undefined"
+            :aria-describedby="wrong.name ? ids.name : undefined"
+          >
+        </label>
+        <p
+          v-if="wrong.name"
+          :id="ids.name"
+          class="field-problem"
+          role="alert"
+        >
+          {{ wrong.name }}
+        </p>
+      </div>
       <label
-        v-if="pools.length > 1"
-        class="field"
+        v-if="bare && alike.length"
+        class="check"
       >
-        Pool
-        <select
-          :value="pool.id"
-          @change="pick"
-        >
-          <option
-            v-for="item in pools"
-            :key="item.id"
-            :value="item.id"
-          >{{ item.label }}</option>
-        </select>
-      </label>
-      <label class="field">
-        {{ pool.label }}, maximum
         <input
-          v-model="max"
-          name="npc-pool-max"
-          type="number"
-          inputmode="numeric"
-          min="1"
-          max="999"
-        >
+          v-model="together"
+          type="checkbox"
+          class="tick"
+          name="npc-group"
+        >Also for {{ alike.length === 1 ? alike[0]?.label : `${alike.length} others of the group` }}
       </label>
+      <template v-if="bare">
+        <div>
+          <label class="field">
+            Statblock or saved enemy
+            <span
+              :id="ids.hint"
+              class="hint"
+              aria-hidden="true"
+            >Type part of a name, or give a maximum below.</span>
+            <input
+              v-model="search"
+              name="npc-statblock"
+              maxlength="100"
+              autocomplete="off"
+              :aria-describedby="ids.hint"
+            >
+          </label>
+        </div>
+        <p
+          v-if="none"
+          class="sub"
+          role="status"
+        >
+          No statblock matches.
+        </p>
+        <ChoiceList
+          v-if="choices.length"
+          class="npc-statblock"
+          :choices="choices"
+          @choose="useStatblock"
+        />
+      </template>
+      <div
+        v-if="pool"
+        class="npc-edit-line"
+      >
+        <label
+          v-if="pools.length > 1"
+          class="field"
+        >
+          Pool
+          <select
+            :value="pool.id"
+            @change="pick"
+          >
+            <option
+              v-for="item in pools"
+              :key="item.id"
+              :value="item.id"
+            >{{ item.label }}</option>
+          </select>
+        </label>
+        <label class="field">
+          {{ pool.label }}, maximum
+          <input
+            v-model="max"
+            name="npc-pool-max"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="999"
+            :aria-invalid="wrong.max ? true : undefined"
+            :aria-describedby="wrong.max ? ids.max : undefined"
+          >
+        </label>
+        <p
+          v-if="wrong.max"
+          :id="ids.max"
+          class="field-problem"
+          role="alert"
+        >
+          {{ wrong.max }}
+        </p>
+      </div>
       <button
         type="submit"
         class="btn line"
         :disabled="!store.online"
       >
-        {{ held ? "Set maximum" : `Add ${pool.label}` }}
+        Save
       </button>
     </form>
     <p role="alert">
@@ -339,6 +377,16 @@ function remove() {
 .npc-saved:empty {
   position: absolute;
 }
+.npc-edit-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+}
+.npc-edit-form > div {
+  width: 100%;
+}
 .npc-edit-line,
 .npc-confirm {
   display: flex;
@@ -349,6 +397,9 @@ function remove() {
 }
 .npc-edit-line .field {
   flex: 1 1 8rem;
+}
+.npc-edit-line .field-problem {
+  flex: 1 1 100%;
 }
 .npc-statblock {
   width: 100%;
