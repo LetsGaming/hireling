@@ -78,6 +78,8 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
       });
     }
   }
+  // A session that is over stays as it was.
+  for (const entry of entries) if (entry.session !== state.session.number) delete entry.undo;
   return entries;
 }
 

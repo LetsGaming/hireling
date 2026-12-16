@@ -152,6 +152,22 @@ test("sheet edits and added enemies can be taken back by who may, and only reach
   expect(keeper.filter((l) => l.kind === "sheet")).toHaveLength(13);
 });
 
+test("nothing of a past session can be taken back from the record", () => {
+  const { state, events, actors } = played();
+  const next = run(state, gm, { type: "session.start", reset: [] });
+  const after = run(state, wren, { type: "pool.change", target: { kind: "character", id: "wren" }, pool: "hit-points", delta: -1 });
+  const recorded = [...events, ...next, ...after].map((payload, i) => ({
+    id: `e${i}`,
+    position: i,
+    at: "2026-01-01T20:00:00Z",
+    actor: i < actors.length ? (actors[i] ?? null) : i < actors.length + next.length ? gm.seat : wren.seat,
+    payload,
+  }));
+  const lines = journal(recorded, gm, { notes: new Set(), partyPools: new Set(), undo: () => true });
+  expect(lines.filter((l) => l.session === 1 && l.undo)).toEqual([]);
+  expect(lines.filter((l) => l.session === 2 && l.undo).length).toBeGreaterThan(0);
+});
+
 test("starts from nothing", () => {
   const state = emptyState();
   apply(state, { type: "session-paused" });
