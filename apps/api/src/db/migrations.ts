@@ -320,6 +320,11 @@ WHERE prepared.type = 'fact-added' AND prepared.actor IS NULL AND prepared.paylo
   );
 `,
   },
+  {
+    // A name for an invite that is not its code or the code's hash, so that the admin can revoke one.
+    id: 23,
+    sql: "ALTER TABLE invites ADD COLUMN id uuid NOT NULL DEFAULT gen_random_uuid();",
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

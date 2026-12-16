@@ -51,7 +51,8 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
       const campaign = await find(request.params.id);
       if (!campaign) return reply.code(404).send({ error: "Not found." });
       const seats = await db.query(
-        `SELECT kind, character_id AS "character", display_name AS player, pin_hash IS NOT NULL AS pin
+        `SELECT kind, character_id AS "character", display_name AS player, pin_hash IS NOT NULL AS pin,
+           EXISTS (SELECT 1 FROM devices d WHERE d.seat_id = seats.id) AS held
          FROM seats WHERE campaign_id = $1 ORDER BY kind, display_name`,
         [request.params.id],
       );
@@ -161,6 +162,60 @@ export function registerCampaignRoutes(app: FastifyInstance, { db, sessions, gua
         [request.params.id, request.body.character],
       );
       return reply.code(reset.rows.length ? 204 : 404).send();
+    },
+  );
+
+  /**
+   * Takes a seat from a phone that is lost or unused. The seat stays, with its character, notes and,
+   * for the GM, everything that is theirs alone; the phone has to join with the room code again.
+   */
+  app.post<{ Params: { id: string }; Body: { character?: string; gm?: true } }>(
+    "/api/admin/campaigns/:id/free",
+    {
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      onRequest: guard,
+      schema: {
+        ...byId,
+        body: {
+          type: "object",
+          additionalProperties: false,
+          properties: { character: uuid, gm: { const: true } },
+          oneOf: [{ required: ["character"] }, { required: ["gm"] }],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const { character } = request.body;
+      const freed = await db.transaction(async (tx) => {
+        const { rows } = await tx.query<{ id: string }>(
+          `SELECT id FROM seats WHERE campaign_id = $1
+             AND ${character ? "character_id = $2::uuid" : "kind = 'gm' AND $2::uuid IS NULL"} FOR UPDATE`,
+          [id, character ?? null],
+        );
+        const seat = rows[0]?.id;
+        if (!seat) return false;
+        // The device itself goes, not only its seat: it may hold the right to take the GM seat.
+        await tx.query("DELETE FROM devices WHERE seat_id = $1", [seat]);
+        if (character) {
+          await tx.query(
+            `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL,
+               holder_failed_count = 0, holder_locked_until = NULL WHERE id = $1`,
+            [seat],
+          );
+        } else {
+          // The GM's PIN stays: without it the campaign's creator could open what the GM keeps.
+          await tx.query("DELETE FROM gm_handovers WHERE campaign_id = $1", [id]);
+        }
+        return true;
+      });
+      if (!freed) return reply.code(404).send({ error: "Not found." });
+      const { rows } = await db.query<{ id: string }>(
+        "SELECT id FROM game_sessions WHERE campaign_id = $1 ORDER BY number DESC LIMIT 1",
+        [id],
+      );
+      if (rows[0]) await sessions.refresh(rows[0].id);
+      return reply.code(204).send();
     },
   );
 

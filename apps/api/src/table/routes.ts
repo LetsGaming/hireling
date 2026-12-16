@@ -123,6 +123,21 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     invite: await tables.createInvite(),
   }));
 
+  app.get("/api/admin/invites", { preHandler: requireAdmin(auth) }, () => tables.invites());
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/admin/invites/:id",
+    {
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      onRequest: requireAdmin(auth),
+      schema: { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } },
+    },
+    async (request, reply) => {
+      await tables.revokeInvite(request.params.id);
+      return reply.code(204).send();
+    },
+  );
+
   app.post<{ Body: { name: string; systemId: string; invite?: string } }>(
     "/api/campaigns",
     {
