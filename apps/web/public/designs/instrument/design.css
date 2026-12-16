@@ -751,6 +751,12 @@ a.pool-title {
   font-family: var(--font-display);
 }
 
+/* The party fits a phone's screen, so that opening its panel scrolls nothing. */
+:root[data-screen="party"] .section {
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
 /* A laptop sets the sheet's modules side by side. */
 @media (min-width: 64em) and (min-height: 30em) {
   :root[data-screen="play"] .screen {
