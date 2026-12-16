@@ -115,6 +115,12 @@ function log() {
         >
           Log {{ amount }} damage
         </button>
+        <p
+          v-if="!store.online || !against"
+          class="sub"
+        >
+          {{ store.online ? "Pick or type who was hit." : "Logging damage needs a connection." }}
+        </p>
       </div>
     </form>
   </SidePanel>

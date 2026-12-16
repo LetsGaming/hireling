@@ -295,18 +295,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           >
             Tests
           </h2>
-          <p
-            v-if="!store.online"
-            class="sub"
-          >
-            Declaring a test needs a connection.
-          </p>
-          <p
-            v-else-if="!characters.length"
-            class="sub"
-          >
-            Nobody has a character yet.
-          </p>
           <TestList />
         </section>
         <section

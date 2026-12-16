@@ -198,6 +198,12 @@ function remove(held: ConditionInstance) {
         <span class="sr">Adding a condition{{ who ? ` to ${who}` : "" }} needs a connection.</span>
       </template>
     </button>
+    <p
+      v-if="!strip && !store.online"
+      class="sub why"
+    >
+      Changing conditions needs a connection.
+    </p>
   </div>
 </template>
 
@@ -213,6 +219,9 @@ function remove(held: ConditionInstance) {
 }
 .chips .fit {
   display: contents;
+}
+.chips > .why {
+  flex: 1 1 100%;
 }
 .chips.strip {
   flex-wrap: nowrap;

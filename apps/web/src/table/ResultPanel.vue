@@ -71,6 +71,12 @@ function guard(event: MouseEvent) {
         {{ applying.join(", ") }} {{ applying.length === 1 ? "applies" : "apply" }} to {{ character?.mine ? "you" : who }}.
       </template>
     </p>
+    <p
+      v-if="!store.online"
+      class="sub"
+    >
+      Recording the result needs a connection.
+    </p>
     <OutcomeButtons
       :test="test"
       :who="who"

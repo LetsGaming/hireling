@@ -29,6 +29,12 @@ const store = useSession();
       Declare a test
     </button>
     <slot />
+    <p
+      v-if="store.definition?.testCategories.length && (!store.online || !store.view?.characters.length)"
+      class="sub why"
+    >
+      {{ store.online ? "Nobody has a character to test yet." : "Declaring a test needs a connection." }}
+    </p>
   </div>
 </template>
 
@@ -41,5 +47,8 @@ const store = useSession();
 }
 .dock-action .gm-actions > * {
   flex: 1 1 8rem;
+}
+.gm-actions > .why {
+  flex: 1 1 100%;
 }
 </style>

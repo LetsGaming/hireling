@@ -533,7 +533,7 @@ describe("the damage log", () => {
     const { app } = await open("/party");
     await arrive(withNpc());
     await offline();
-    expect(button(app, /^Logging damage/).element.disabled).toBe(true);
+    expect(button(app, "Log damage").element.disabled).toBe(true);
   });
 });
 
@@ -2799,5 +2799,48 @@ describe("field errors", () => {
     await arrive(playerView());
     await app.get(".saved-new").trigger("submit");
     expect(problemOf(app, "input[name=saved-name]")).toBe("Give it a name.");
+  });
+});
+
+describe("why a button cannot be pressed", () => {
+  const gm = async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive(gmView());
+    return app;
+  };
+
+  test("is written beside Log damage, which keeps its name", async () => {
+    const { app } = await open("/party");
+    await arrive(playerView());
+    await offline();
+    expect(button(app, "Log damage").element.disabled).toBe(true);
+    expect(app.get(".dock").text()).toContain("Logging damage needs a connection.");
+  });
+
+  test("is written in the damage panel while nobody is named", async () => {
+    const { app } = await open("/party");
+    await arrive(playerView());
+    await button(app, "Log damage").trigger("click");
+    expect(app.get(".damage-foot").text()).toContain("Pick or type who was hit.");
+  });
+
+  test("is written beside the GM's Declare a test", async () => {
+    const app = await gm();
+    await offline();
+    expect(app.get(".gm-actions").text()).toContain("Declaring a test needs a connection.");
+  });
+
+  test("is written under a character's conditions", async () => {
+    const app = await gm();
+    await offline();
+    expect(app.get(".gm-character .chips").text()).toContain("Changing conditions needs a connection.");
+  });
+
+  test("is written on the sheet for conditions and tests together", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await offline();
+    expect(app.get(".dock").text()).toContain("Tests and conditions need a connection.");
   });
 });

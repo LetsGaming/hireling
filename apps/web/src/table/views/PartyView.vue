@@ -257,7 +257,7 @@ const subtitle = computed(() => {
           :disabled="!store.online"
           @click="logging = true"
         >
-          {{ store.online ? "Log damage" : "Logging damage needs a connection." }}
+          Log damage
         </button>
         <button
           type="button"
@@ -267,6 +267,18 @@ const subtitle = computed(() => {
         >
           Change what I share
         </button>
+        <p
+          v-if="canLog && !store.online"
+          class="sub why"
+        >
+          Logging damage needs a connection.
+        </p>
+        <p
+          v-if="!mine"
+          class="sub why"
+        >
+          This phone holds no character, so there is nothing of yours to share.
+        </p>
       </div>
     </template>
 
@@ -326,6 +338,9 @@ const subtitle = computed(() => {
 }
 .party-actions .btn {
   flex: 1 1 7rem;
+}
+.party-actions .why {
+  flex: 1 1 100%;
 }
 .hit-total {
   display: flex;

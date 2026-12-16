@@ -39,6 +39,12 @@ function addText() {
     :title="title"
     @close="emit('close')"
   >
+    <p
+      v-if="!store.online"
+      class="sub"
+    >
+      Adding a condition needs a connection.
+    </p>
     <ChoiceList
       :choices="choices"
       @choose="(id) => add({ condition: id })"

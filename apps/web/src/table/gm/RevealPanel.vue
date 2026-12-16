@@ -134,6 +134,12 @@ function reveal(fact: string, seats: string[]) {
     >
       {{ to.length ? "Reveal" : "Save for later" }}
     </button>
+    <p
+      v-if="!store.online"
+      class="sub"
+    >
+      Revealing needs a connection.
+    </p>
   </form>
   <ul class="facts-known">
     <li

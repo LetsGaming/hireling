@@ -235,10 +235,10 @@ const party = computed(() =>
         </button>
       </div>
       <p
-        v-if="!store.online && store.definition?.testCategories.length"
+        v-if="!store.online"
         class="sub"
       >
-        Declaring a test needs a connection.
+        {{ store.definition?.testCategories.length ? "Tests and conditions need a connection." : "Changing conditions needs a connection." }}
       </p>
     </template>
 

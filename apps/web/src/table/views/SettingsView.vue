@@ -215,6 +215,12 @@ async function setPin() {
       >
         {{ hasPin ? "Change PIN" : "Set PIN" }}
       </button>
+      <p
+        v-if="!store.online"
+        class="sub"
+      >
+        Changing the PIN needs a connection.
+      </p>
       <p role="status">
         {{ message }}
       </p>
