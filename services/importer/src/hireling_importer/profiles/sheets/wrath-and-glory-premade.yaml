@@ -33,6 +33,7 @@ sheet:
     - [940, 0, 1219, 794]
   heading_size: 14
   abilities_heading: "ABILITIES AND TALENTS"
+  name_prefixes: ["Psychic Power:", "A copy of the"]
   choose:
     - { heading: "Connections", min: 1 }
     - { heading: "Secrets", min: 1 }

@@ -7,9 +7,10 @@ from conftest import ROOT, SHEET_DEFINITION, SHEETS
 from fastapi.testclient import TestClient
 
 from hireling_importer.app import app
+from hireling_importer.pdf import Line, Span
 from hireling_importer.sheets import IMPORTERS, SheetError, load_sheet_profile, read_sheets
 from hireling_importer.sheets.assemble import Definition, character
-from hireling_importer.sheets.premade import Choose
+from hireling_importer.sheets.premade import Choose, _listed
 
 OWNER_ONLY = ("ferrywoman", "cannot swim", "seventh beacon", "drowned bell", "causeway lamps")
 
@@ -239,3 +240,8 @@ def test_test_profiles_are_not_offered(client) -> None:
     assert "synthetic" not in ids
     assert len(ids) == 1
     assert "synthetic" not in [p["id"] for p in client.get("/profiles").json()]
+
+
+def test_a_list_mark_is_not_part_of_a_listed_name() -> None:
+    span = Span("- Night Watch, Second Wind", "x", 8, 0, (0, 0, 100, 10), 1)
+    assert _listed([Line((span,), (0, 0, 100, 10))], (0, 0, 200, 20)) == ["Night Watch", "Second Wind"]

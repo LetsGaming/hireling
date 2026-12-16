@@ -82,7 +82,7 @@ templates:
     unless: ["Activation:"]
     skip_titles: [Talent Name]
   power:
-    requires: ["DN:", "Activation:"]
+    requires: ["Activation:"]
   item:
     requires: ["Value:", "Rarity:"]
   preset:

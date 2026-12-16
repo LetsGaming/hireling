@@ -102,11 +102,11 @@ def _pools(parsed: ParsedSheet, pools: list[Pool], warnings: list[FieldWarning])
     return values
 
 
-def _link(kind: str, names: list[str], records: list[Record]) -> list[NameMatch]:
+def _link(kind: str, names: list[str], records: list[Record], prefixes: tuple[str, ...]) -> list[NameMatch]:
     known = [(record.id, record.label) for record in records]
     matches = []
     for index, name in enumerate(names):
-        found = match(name, known)
+        found = match(name, known, prefixes)
         matches.append(
             NameMatch(
                 kind=kind,
@@ -122,8 +122,9 @@ def _link(kind: str, names: list[str], records: list[Record]) -> list[NameMatch]
 
 def character(parsed: ParsedSheet, definition: Definition) -> SheetCharacter:
     warnings: list[FieldWarning] = []
-    abilities = _link("ability", [name for name, _ in parsed.abilities], definition.abilities)
-    items = _link("item", parsed.items, definition.items)
+    names = [name for name, _ in parsed.abilities]
+    abilities = _link("ability", names, definition.abilities, parsed.name_prefixes)
+    items = _link("item", parsed.items, definition.items, parsed.name_prefixes)
     card_fields = {record.id for record in definition.cardFields}
     for key in sorted(parsed.fields.keys() - card_fields):
         warnings.append(FieldWarning(field=f"fields.{key}", message="The definition has no such card field."))

@@ -98,6 +98,8 @@ class Sheet(Part):
     abilities_heading: str
     entry_size: float
     bullet_fonts: list[str] = []
+    name_prefixes: list[str] = []
+    """Words printed before the name of an ability or item that the book does not print."""
     choose: list[Choose] = []
     gm_hidden: list[str] = []
     """Headings of owner-only blocks the GM may not read. The GM may read every other one."""
@@ -354,6 +356,12 @@ def _entries(lines: Sequence[Line], rule: Sheet, words: Words) -> tuple[list[tup
     return [(name, "\n".join(_paragraphs(body, words))) for name, body in entries], before
 
 
+def _listed(lines: Sequence[Line], box: BBox) -> list[str]:
+    """Names of a comma separated list, without the marks of a sub-list."""
+    names = (name for line in _within(lines, box) for name in line.text.split(","))
+    return [stripped for name in names if (stripped := name.strip().lstrip("-•").strip())]
+
+
 def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet) -> bool:
     """Fills `parsed` from the sheet page and says whether it has the ability block."""
     parsed.attributes = _attributes(lines, rule.attributes)
@@ -379,13 +387,8 @@ def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet
             for pick in rule.choose:
                 if pick.heading.casefold() == shown.casefold():
                     parsed.choices[shown] = (pick.min, pick.max)
-    listed = [
-        name.strip()
-        for line in _within(lines, rule.ability_names)
-        for name in line.text.split(",")
-        if name.strip()
-    ]
-    for name in listed:
+    parsed.name_prefixes = tuple(rule.name_prefixes)
+    for name in _listed(lines, rule.ability_names):
         if not any(same_name(name, known) for known, _ in parsed.abilities):
             parsed.abilities.append((name, ""))
     return has_abilities

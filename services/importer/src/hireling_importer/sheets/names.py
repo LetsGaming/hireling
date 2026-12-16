@@ -13,6 +13,7 @@ _SAME = 0.8
 _MAX_SUGGESTIONS = 3
 _NOTE = re.compile(r"\([^)]*\)")
 _QUANTITY = re.compile(r"(?<![a-z])[x×]\s*\d+\b|\b\d+\s*[x×](?![a-z])")
+_COUNT = re.compile(r"^\s*\d+\s+(?=[^\W\d_])")
 _MARK = re.compile(r"\d|^[ivx]+$")
 
 
@@ -26,7 +27,7 @@ class Match:
 def normalise(name: str) -> str:
     """Case, punctuation, quantities and notes in brackets do not tell names apart."""
     plain = _NOTE.sub(" ", name.casefold().replace("’", "").replace("'", ""))
-    return " ".join(re.findall(r"[^\W_]+", _QUANTITY.sub(" ", plain)))
+    return " ".join(re.findall(r"[^\W_]+", _COUNT.sub("", _QUANTITY.sub(" ", plain))))
 
 
 def _ratio(first: str, second: str) -> float:
@@ -47,8 +48,19 @@ def same_name(first: str, second: str) -> bool:
     return _score(first, second) >= _SAME
 
 
-def match(name: str, known: Sequence[tuple[str, str]]) -> Match:
-    """`known` holds id and label. A doubtful or ambiguous name is not linked."""
+def _without(name: str, prefixes: Sequence[str]) -> str:
+    for prefix in prefixes:
+        if name.casefold().startswith(prefix.casefold()) and (rest := name[len(prefix) :].strip()):
+            return rest
+    return name
+
+
+def match(name: str, known: Sequence[tuple[str, str]], prefixes: Sequence[str] = ()) -> Match:
+    """`known` holds id and label. A doubtful or ambiguous name is not linked.
+
+    `prefixes` are words a sheet prints before a name that are not part of it.
+    """
+    name = _without(name, prefixes)
     scored = sorted(((_score(name, label), key, label) for key, label in known), key=lambda s: -s[0])
     best = scored[0][0] if scored else 0.0
     linked = best >= _LINK and (len(scored) == 1 or best == 1.0 or scored[1][0] < best)

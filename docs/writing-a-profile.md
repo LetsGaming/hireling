@@ -113,6 +113,7 @@ Only `player` chapters are used. Keywords come from the glossary, not from an an
 ### Items, keywords, abilities and threats
 
 - `tables`: `kind` and `columns`. A table that has all these headers is of this kind. Its rows become items.
+- A table goes to the section of its chapter that its title names. Without one such section, it stays where it is printed.
 - `item_trait_columns`: columns whose values are keywords of an item.
 - `quick_reference`: header of a table column that holds a name and a short explanation.
 - `glossary.index`: `pages`, `note_font` (font of an explanation under a term). `glossary.keyword_list`: `pages`, `term` (style of the keyword).
@@ -135,3 +136,4 @@ Each kind has its own folder. Install them like a book profile, in that folder. 
 - A reference profile has `layout`, `headings`, `kind` (`setting` or `variant`), `pages` (a list of ranges), and `max_pages` for a variant.
 - A sheet profile has `format: premade-pdf` and reads two pages per character: a cover, then a sheet. Every block is a box `[left, top, right, bottom]`. It reads only this format. Another sheet format needs code.
 - Everything on the sheet page that is not an ability is owner only. The GM may read it too, except blocks whose heading is listed in `sheet.gm_hidden`. Of a block with options (`sheet.choose`) the GM reads the picked ones only.
+- `sheet.name_prefixes`: words the sheet prints before an ability or item name that the book does not print. They are passed over when names are matched.

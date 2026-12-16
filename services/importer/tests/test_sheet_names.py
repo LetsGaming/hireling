@@ -38,3 +38,13 @@ def test_a_different_mark_number_is_never_linked_by_itself() -> None:
 def test_nothing_alike_gives_no_suggestion() -> None:
     result = match("Zyx", KNOWN)
     assert (result.id, result.suggestions) == (None, [])
+
+
+def test_a_count_before_the_name_does_not_matter() -> None:
+    assert match("2 Tin Lantern", KNOWN).id == "tin-lantern"
+
+
+def test_words_the_sheet_prints_before_a_name_are_passed_over() -> None:
+    assert match("A copy of the Billhook", KNOWN, ("Trick:", "A copy of the")).id == "billhook"
+    assert match("Trick: Second Wind", KNOWN, ("Trick:",)).id == "second-wind"
+    assert match("Trick: Second Wind", KNOWN).id is None

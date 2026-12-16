@@ -46,5 +46,7 @@ class ParsedSheet:
     """Owner-only heading and text."""
     choices: dict[str, tuple[int, int | None]] = field(default_factory=dict)
     """Background headings whose bulleted paragraphs are options, to the least and most that are kept."""
+    name_prefixes: tuple[str, ...] = ()
+    """Words printed before a name that are not part of it."""
     gm_hidden: set[str] = field(default_factory=set)
     """Background headings the GM may not read."""
