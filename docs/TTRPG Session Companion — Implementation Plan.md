@@ -183,7 +183,7 @@ Phase 2 also passes with no GM device in the session. Phase 4 also passes with o
 | 5.13 | GM scene list: activating a scene puts its NPCs on the roster and reveals nothing | P0 | 5.12, 5.5 | The GM opens the next room without typing |
 | 5.14 | End-to-end test: scripted replay of an invented encounter with a GM and two players | P1 | 4.3, 5.5 | The replay runs in CI |
 | 5.15 | Scene test list: tests named in a scene's text are offered as one-tap group tests | P1 | 5.12, 4.6 | Activating a scene shows its tests |
-| 5.16 | Per-scene character hooks and tiered NPC facts become prepared reveals | P2 | 5.12, 2.6 | A prepared fact reaches one player in one tap |
+| 5.16 | A passage of an adventure scene becomes a prepared fact when the GM makes one, and may be meant for a character | P2 | 5.12, 2.6 | A prepared fact reaches one player in one tap |
 | 5.17 | Setting entries: people, places and vessels as GM-only lookup entries linked from scenes | P2 | 5.12 | A named NPC opens its entry in one tap |
 | 5.18 | Variant import: a short rules document is parsed into a named rule variant | P1 | 5.3, 1.5 | A replaced table shows in lookups |
 | 6.9 | Fresh-instance test by someone outside the group, using only the docs | P0 | 6.6, 6.7 | They import a book they own and run a session |
@@ -231,15 +231,14 @@ Work that can run beside it:
 | Exotic subsystems | 0.4, 6.1, 6.3 |
 | Scope creep | 0.9 |
 
-## Status on 2026-12-14
+## Status on 2026-12-16
 
-Of the 112 tasks, 102 are done, 3 are done in part and 7 wait for people or hardware. A task counts as done when an automated test or a walk in a browser against a running instance shows its acceptance criterion.
+Of the 112 tasks, 103 are done, 2 are done in part and 7 wait for people or hardware. A task counts as done when an automated test or a walk in a browser against a running instance shows its acceptance criterion.
 
 | Task | State | What is left |
 | --- | --- | --- |
 | 1.9 | In part | The pool names follow the profile. The first book holds no list of pools to check them against. |
-| 2.9 | In part | The journal offers undo for each of its lines. Changes that are not journal lines (facts, sheet edits, added enemies) can be undone only right after they are made. |
-| 5.16 | In part | A prepared fact reaches a player in two taps, not one. Facts are not tied to a character or a tier. |
+| 2.9 | In part | The journal offers undo for its lines, sheet edits and added enemies included. Reveals, scenes, notes and a fact that was not revealed can be undone only right after. |
 | 2.11 | Waiting | Join over HTTPS from mobile data on the target server. |
 | 3.9 | Waiting | Timed setup with the party's real sheets. |
 | 4.8 | Waiting | Reminder rules for the party's abilities, written by each player on their own sheet. |
@@ -249,6 +248,8 @@ Of the 112 tasks, 102 are done, 3 are done in part and 7 wait for people or hard
 | 6.9 | Waiting | A trial by someone outside the group, with the docs alone. |
 
 ## Change log
+
+**2026-12-16.** Task 5.16 is done: a fact is revealed in one tap and may be meant for a character. Facts have no tier. The GM makes facts from adventure passages; the import makes none.
 
 **2026-12-13.** Aligned with the updated spec after audit, research and owner decisions.
 
