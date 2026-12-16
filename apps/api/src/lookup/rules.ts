@@ -118,6 +118,9 @@ const hit = ({ id, title, summary, page, off, unavailable, changed, added, sourc
   ...(added ? { added } : {}),
 });
 
+/** Lower case, with every kind of apostrophe written straight: keyboards and books differ. */
+const fold = (text: string): string => text.toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'");
+
 /** Lower comes first: the exact name, a name that begins so, a name that holds the words, the rest. */
 function rankOf(title: string, words: string[]): number {
   const asked = words.join(" ");
@@ -131,17 +134,17 @@ function rankOf(title: string, words: string[]): number {
  * words, the sections nothing else contains, in the book's order, so it can be browsed.
  */
 export function searchRules(entries: LayeredEntry[], query: string, gm: boolean): RuleHit[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return visibleTo(entries, gm)
       .filter((entry) => entry.parent === undefined)
       .slice(0, MAX_ROOTS)
       .map((entry) => hit(entry, gm));
   }
-  const holds = (text: string) => words.every((word) => text.toLowerCase().includes(word));
+  const holds = (text: string) => words.every((word) => fold(text).includes(word));
   return visibleTo(entries, gm)
     .filter((entry) => holds(`${entry.title} ${entry.summary} ${entry.text ?? ""}`))
-    .map((entry) => ({ entry, rank: rankOf(entry.title.toLowerCase(), words) }))
+    .map((entry) => ({ entry, rank: rankOf(fold(entry.title), words) }))
     .sort((a, b) => a.rank - b.rank || a.entry.title.localeCompare(b.entry.title))
     .slice(0, MAX_HITS)
     .map(({ entry }) => hit(entry, gm));

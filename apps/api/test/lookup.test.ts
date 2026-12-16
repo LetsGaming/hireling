@@ -80,3 +80,10 @@ test("the section named exactly as asked comes first, then names that begin with
   const book = [entry("b", { title: "Armour and Guard" }), entry("c", { title: "Guard Duty" }), entry("a", { title: "Guard" })];
   expect(searchRules(book, "guard", false).map((h) => h.title)).toEqual(["Guard", "Guard Duty", "Armour and Guard"]);
 });
+
+test("a straight apostrophe finds a curly one, and the reverse", () => {
+  const book = [entry("curly", { title: "They Don\u2019t Stack" }), entry("straight", { title: "Game Master's screen" })];
+  expect(searchRules(book, "don't", false).map((h) => h.id)).toEqual(["curly"]);
+  expect(searchRules(book, "master\u2019s", false).map((h) => h.id)).toEqual(["straight"]);
+  expect(searchRules(book, "they don't stack", false).map((h) => h.id)).toEqual(["curly"]);
+});
