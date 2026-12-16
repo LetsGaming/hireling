@@ -75,6 +75,38 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secur
     },
   );
 
+  app.post<{ Body: { current: string; password: string } }>(
+    "/api/admin/password",
+    {
+      ...STRICT,
+      // Checked before the body is read, so that only the admin learns anything from the schema.
+      onRequest: requireAdmin(auth),
+      schema: {
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["current", "password"],
+          properties: { current: { type: "string", maxLength: 200 }, password: PASSWORD },
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = await auth.changePassword(
+        request.cookies[ADMIN_COOKIE] as string,
+        request.body.current,
+        request.body.password,
+        request.cookies[DEVICE_COOKIE],
+      );
+      if (result.ok) return reply.code(204).send();
+      if (result.reason === "locked") {
+        reply.header("retry-after", result.retryAfter);
+        return reply.code(429).send({ error: "Too many wrong passwords. Wait, then try again." });
+      }
+      // Not 401: the admin is signed in, and the screens answer 401 with the sign-in page.
+      return reply.code(403).send({ error: "The current password is wrong." });
+    },
+  );
+
   app.post("/api/admin/logout", async (request, reply) => {
     const token = request.cookies[ADMIN_COOKIE];
     if (token) await auth.logout(token);
