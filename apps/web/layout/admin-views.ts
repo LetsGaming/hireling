@@ -85,6 +85,20 @@ export const VIEWS: Record<string, View> = {
       await expect(page.getByRole("heading", { name: "Rulebook saved" })).toBeVisible();
     },
   },
+  "asking to take the new version": {
+    url: REVIEW,
+    scenario: { saves: true },
+    act: async (page) => {
+      await click(page, "Finish");
+      await click(page, "Finish without them");
+      await click(page, /Update to the new version/);
+      await expect(page.getByRole("button", { name: "Keep the current one" })).toBeFocused();
+    },
+  },
+  "asking to update a campaign": {
+    url: "/admin/campaigns/c1",
+    act: (page) => click(page, "Update to the new version"),
+  },
   "setup with a refused code": {
     url: "/admin/setup",
     scenario: { hasAdmin: false, signedIn: false },

@@ -5,6 +5,7 @@ import { createMemoryHistory } from "vue-router";
 import App from "../src/App.vue";
 import type { ReviewEntry } from "../src/admin/entries.ts";
 import { createAppRouter } from "../src/router.ts";
+import { device } from "../src/table/device.ts";
 import { gmBody, reviewEntries, steps } from "./admin-data.ts";
 
 type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
@@ -329,7 +330,7 @@ describe("upload", () => {
       },
     });
     await addProfile(app);
-    expect(app.get(".book-profiles [role=alert]").text()).toContain("layout: Field required");
+    expect(app.get(".book-profiles [role=alert]").text()).toContain('The section "layout" is missing.');
   });
 
   const choose = async (app: VueWrapper, file = new File(["%PDF-1.7"], "book.pdf", { type: "application/pdf" })) => {
@@ -580,7 +581,7 @@ describe("adding without a book", () => {
   });
 
   test("sends a chosen file and shows why the server refused it", async () => {
-    const refused = "This is not a valid definition file. skill climb: unknown attributes id.";
+    const refused = "This is not a valid game file. skill climb: unknown attributes id.";
     const { app } = await open("/admin/systems", {
       ...signedIn,
       "GET /api/admin/systems/bundled": listed(true),
@@ -734,10 +735,10 @@ describe("review", () => {
       expect(text).toContain("Low confidence");
       expect(text).toContain("Pending");
       expect(text).toContain("GM only");
-      expect(text).not.toMatch(/Entity|PDF page|Edited/);
+      expect(text).not.toMatch(/Stat block|PDF page|Edited/);
     }
     const [kind] = app.findAll("select");
-    expect(kind?.text()).not.toContain("Entities");
+    expect(kind?.text()).not.toContain("Stat blocks");
     await kind?.setValue("ruleEntries");
     expect(rows(app).join()).not.toContain("GM-only");
   });
@@ -1073,6 +1074,7 @@ describe("review", () => {
     );
     await click(app, "Finish");
     await click(app, "Update to the new version in The causeway");
+    await click(app, "Yes, update");
     expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
     expect(app.text()).toContain("Now on the new version: The causeway.");
   });
@@ -1340,6 +1342,7 @@ const table = (over: object = {}) => ({
   version: 1,
   latest: 1,
   setting: { open: true, known: false, book: false },
+  adventure: false,
   seats: [
     { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
     { kind: "player", character: "c9", player: "Mira", pin: true, held: true },
@@ -1524,7 +1527,7 @@ test("a refused definition names its fields, not their paths", async () => {
     "GET /api/admin/systems/bundled": { body: [] },
     "POST /api/admin/systems": {
       status: 422,
-      body: { error: "This is not a valid definition file. /pools/0/max must be integer; /system must have required property 'id'." },
+      body: { error: "This is not a valid game file. /pools/0/max must be integer; /system must have required property 'id'." },
     },
   });
   const input = app.get("input[type=file]");
@@ -1621,4 +1624,167 @@ test("a new campaign asks how you play without choosing for you", async () => {
   await flushPromises();
   expect(app.get("h1").text()).toBe("Campaign created");
   expect(app.get(".created h2").text()).toBe("The causeway is ready");
+});
+
+describe("the adventure step of the checklist", () => {
+  const routes = (adventure: boolean): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+    "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+    "GET /api/admin/campaigns/c1": { body: table({ adventure }) },
+  });
+  const step = (app: VueWrapper) => app.findAll(".todo > li").find((li) => li.get("h2").text() === "Adventure");
+
+  test("is done once a campaign has one", async () => {
+    const { app } = await open("/admin", routes(true));
+    expect(step(app)?.classes()).toContain("is-done");
+    expect(step(app)?.text()).toContain("The causeway: has an adventure.");
+  });
+
+  test("stays open without one", async () => {
+    const { app } = await open("/admin", routes(false));
+    expect(step(app)?.classes()).not.toContain("is-done");
+  });
+});
+
+describe("the campaign screen", () => {
+  const routes = (over: object = {}): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/admin/campaigns/c1": { body: table(over) },
+    "GET /api/admin/campaigns/c1/adventure": { status: 404, body: { error: "Not found." } },
+    "GET /api/admin/adventure-profiles": { body: [{ id: "demo", name: "Demo" }] },
+    "GET /api/admin/campaigns/c1/documents": { body: [] },
+    "GET /api/admin/reference-profiles": { body: [{ id: "v", name: "Variant", kind: "variant" }] },
+  });
+
+  test("has an index of its parts and one filled button", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes({ latest: 2 }));
+    const links = app.get("nav[aria-label='On this page']").findAll("a");
+    expect(links.map((a) => a.attributes("href"))).toEqual(
+      ["#room-code", "#rulebook", "#players", "#adventure", "#documents", "#more", "#delete"],
+    );
+    for (const link of links) expect(app.find(link.attributes("href") as string).exists()).toBe(true);
+    expect(app.findAll(".btn.primary").map((b) => b.text())).toEqual(["Update to the new version"]);
+  });
+
+  test("asks before what was typed into a form is lost", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const { app, router } = await open("/admin/campaigns/c1", routes());
+    await click(app, "Add a document");
+    await app.get("input[name=document-name]").setValue("House rules");
+    await router.push("/admin");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(router.currentRoute.value.path).toBe("/admin/campaigns/c1");
+  });
+
+  test("leaves without asking while nothing was typed", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const { app, router } = await open("/admin/campaigns/c1", {
+      ...routes(),
+      "GET /api/systems": { body: [] },
+      "GET /api/admin/campaigns": { body: [] },
+    });
+    await click(app, "Add a document");
+    await click(app, "Rename this campaign");
+    await router.push("/admin");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/admin");
+  });
+});
+
+describe("a refused profile", () => {
+  test("is said in plain words", async () => {
+    const problems = ["layout: Field required", "headings.0.font: Field required", "surprise: Extra inputs are not permitted", "Not valid YAML in line 1: x."];
+    const { app } = await open("/admin/import", {
+      ...signedIn,
+      "GET /api/admin/import/profiles": { body: [] },
+      "POST /api/admin/import/profiles": { status: 422, body: { error: "This profile cannot be used.", problems } },
+    });
+    const input = app.get<HTMLInputElement>("input[name=profile-file]");
+    Object.defineProperty(input.element, "files", { value: [new File(["id: mine"], "mine.yaml")], configurable: true });
+    await input.trigger("change");
+    await app.get(".book-profiles form").trigger("submit");
+    await flushPromises();
+    const alert = app.get(".book-profiles [role=alert]");
+    expect(alert.findAll("li").map((li) => li.text())).toEqual([
+      "The section \"layout\" is missing.",
+      "Heading 1, font is missing.",
+      "\"surprise\" is not a part of a profile.",
+      "Not valid YAML in line 1: x.",
+    ]);
+    expect(alert.get("a").text()).toBe("How to write a profile");
+  });
+});
+
+describe("the review, by keyboard and on the saved screen", () => {
+  const base = "/api/admin/imports/j1";
+  const sure = () =>
+    reviewEntries().filter((entry) => entry.audience !== "gm").map((entry) => ({ ...entry, status: "pending" as const }));
+  const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> => ({
+    ...signedIn,
+    [`GET ${base}`]: { body: done },
+    [`GET ${base}/entries`]: () => ({ body: structuredClone(sure()) }),
+    ...extra,
+  });
+  const press = async (key: string, on: Element = document.body) => {
+    on.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    await flushPromises();
+  };
+  const statuses = () => calls.filter((c) => c.method === "POST" && c.path.endsWith("/status"));
+  const answering = () =>
+    Object.fromEntries(sure().map((e) => [`POST ${base}/entries/${e.list}/${e.id}/status`, { status: 204 }]));
+
+  afterEach(() => {
+    device.keys = true;
+  });
+
+  test("accepts, skips, edits and steps by single keys", async () => {
+    const { app, router } = await open("/admin/imports/j1/review?entry=0", routes(answering()));
+    await press("ArrowRight");
+    expect(router.currentRoute.value.query["entry"]).toBe("1");
+    await press("ArrowLeft");
+    expect(router.currentRoute.value.query["entry"]).toBe("0");
+    await press("a");
+    expect(json(statuses()[0])).toEqual({ status: "accepted" });
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    await press("s");
+    expect(json(statuses()[1])).toEqual({ status: "skipped" });
+    await press("e");
+    expect(app.find("form").exists()).toBe(true);
+  });
+
+  test("leaves the keys to a field, to a modifier and to who switched them off", async () => {
+    const { app } = await open("/admin/imports/j1/review?entry=0", routes(answering()));
+    await press("a", app.get("input[type=search]").element);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true }));
+    await app.get("input[name=shortcuts]").setValue(false);
+    await press("a");
+    expect(statuses()).toHaveLength(0);
+    expect(device.keys).toBe(false);
+  });
+
+  test("says what the confidence words mean", async () => {
+    const { app } = await open("/admin/imports/j1/review", routes());
+    expect(app.text()).toContain("High confidence: the importer read it cleanly.");
+  });
+
+  test("asks before a campaign takes the new version", async () => {
+    const behind = table({ version: 1, latest: 2, systemId: "synthetic" });
+    const { app } = await open("/admin/imports/j1/review", routes({
+      [`GET ${base}/entries`]: () => ({ body: sure().map((e) => ({ ...e, status: "accepted" })) }),
+      [`POST ${base}/seed`]: { body: { systemId: "synthetic", version: 2 } },
+      "GET /api/systems": { body: [{ id: "synthetic", name: "Synthetic" }] },
+      "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+      "GET /api/admin/campaigns/c1": { body: behind },
+      "POST /api/admin/campaigns/c1/update": { status: 204 },
+    }));
+    await click(app, "Finish");
+    await click(app, /Update to the new version/);
+    expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(0);
+    await click(app, "Yes, update");
+    expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
+    expect(app.text()).toContain("Now on the new version");
+  });
 });
