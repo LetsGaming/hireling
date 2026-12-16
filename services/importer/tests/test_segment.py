@@ -142,3 +142,21 @@ def test_a_table_two_sections_name_stays_where_it_was_read() -> None:
     assert table_owner(grid("HAZARDS"), current, [current, named]) is named
     begins = section("Hazard", 20)
     assert table_owner(grid("HAZARDS"), current, [current, begins]) is current
+
+
+def test_the_hanging_lines_of_a_numbered_step_stay_in_it() -> None:
+    from hireling_importer.pdf import Line, Span
+    from hireling_importer.segment import Prose, Words
+
+    def line(top: float, left: float, text: str) -> Line:
+        return Line((Span(text, "Body", 9, 0, (left, top, 90, top + 10), 1),), (left, top, 90, top + 10))
+
+    prose, paragraphs = Prose([], Words()), []
+    for item in (
+        line(0, 0, "1:\tLight the lamp. Hold it"),
+        line(10, 12, "high."),
+        line(20, 12, "Higher."),
+        line(30, 0, "2:\tWalk."),
+    ):
+        prose.add(paragraphs, item)
+    assert paragraphs == ["1:\tLight the lamp. Hold it high. Higher.", "2:\tWalk."]

@@ -2,7 +2,7 @@
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -106,11 +106,17 @@ class Prose:
             or _STEP.match(text)
             or (line.spans[0].font in self.field_fonts and len(line.spans) > 1)
             or (self.labels and text.startswith(self.labels))
-            or self._breaks(previous, line)
+            or (self._breaks(previous, line) and not self._hangs(previous, line))
         ):
             paragraphs.append(text)
         else:
             paragraphs[-1] = self.words.join(paragraphs[-1], text)
+
+    @staticmethod
+    def _hangs(step: Line, line: Line) -> bool:
+        """Whether a line is the indented second line of a numbered step."""
+        height = line.bbox[3] - line.bbox[1]
+        return bool(_STEP.match(step.text)) and 0 <= line.bbox[1] - step.bbox[3] <= _PARAGRAPH_GAP * height
 
     @staticmethod
     def _breaks(previous: Line, line: Line) -> bool:
@@ -186,7 +192,8 @@ def merge_twins(entries: list[Entry]) -> list[Entry]:
 
 
 class _Segmenter:
-    def __init__(self, document: Document, profile: Profile) -> None:
+    def __init__(self, document: Document, profile: Profile, read_tables: "TableReader") -> None:
+        self.read_tables = read_tables
         self.document = document
         self.profile = profile
         self.entries: list[Entry] = []
@@ -222,7 +229,7 @@ class _Segmenter:
             if number not in pages:
                 break
             self.number = number
-            tables = extract_tables(self.document, number, self.profile)
+            tables = self.read_tables(self.document, number, self.profile)
             blocks = [Block(table.bbox, table) for table in tables]
             for item in page_flow(pages[number], self.profile.layout, blocks):
                 if isinstance(item, Line):
@@ -352,6 +359,9 @@ class _Segmenter:
         self._touch(entry)
 
 
-def segment(document: Document, profile: Profile) -> list[Entry]:
+TableReader = Callable[[Document, int, Profile], list[Table]]
+
+
+def segment(document: Document, profile: Profile, read_tables: TableReader = extract_tables) -> list[Entry]:
     """Entries of every chapter in the profile, in reading order. Pages are 1-based PDF pages."""
-    return _Segmenter(document, profile).run()
+    return _Segmenter(document, profile, read_tables).run()
