@@ -67,11 +67,13 @@ def _values(
     return values
 
 
-def _block(heading: str, text: str, choices: dict[str, tuple[int, int | None]]) -> BackgroundBlock:
+def _block(heading: str, text: str, parsed: ParsedSheet) -> BackgroundBlock:
+    choices = parsed.choices
+    hidden = True if heading in parsed.gm_hidden else None
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     options = [line.removeprefix("• ").strip() for line in lines if line.startswith("• ")]
     if heading not in choices or not options:
-        return BackgroundBlock(heading=heading, text=text)
+        return BackgroundBlock(heading=heading, text=text, gmHidden=hidden)
     least, most = choices[heading]
     return BackgroundBlock(
         heading=heading,
@@ -81,6 +83,7 @@ def _block(heading: str, text: str, choices: dict[str, tuple[int, int | None]]) 
         most=most,
         # What stands before and between the options is the instruction, not one of them.
         note="\n".join(line for line in lines if not line.startswith("• ")) or None,
+        gmHidden=hidden,
     )
 
 
@@ -148,7 +151,7 @@ def character(parsed: ParsedSheet, definition: Definition) -> SheetCharacter:
             for found, (_, text) in zip(abilities, parsed.abilities, strict=True)
         ],
         items=[CharacterItem(id=found.id, label=found.label) for found in items],
-        background=[_block(heading, text, parsed.choices) for heading, text in parsed.background],
+        background=[_block(heading, text, parsed) for heading, text in parsed.background],
         pools=_pools(parsed, definition.pools, warnings),
     )
     return SheetCharacter(

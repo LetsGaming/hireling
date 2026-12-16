@@ -134,3 +134,4 @@ Each kind has its own folder. Install them like a book profile, in that folder. 
 - An adventure profile has `layout`, `headings`, `title_styles` (the title on page 1), `pages`, `scene_level` (a heading of this level or above starts a scene), `npcs.name_styles` (the name on a statblock) and `tests` (`patterns` with a group `name`, `skills`, `others`, `skill_category`, `other_category`).
 - A reference profile has `layout`, `headings`, `kind` (`setting` or `variant`), `pages` (a list of ranges), and `max_pages` for a variant.
 - A sheet profile has `format: premade-pdf` and reads two pages per character: a cover, then a sheet. Every block is a box `[left, top, right, bottom]`. It reads only this format. Another sheet format needs code.
+- Everything on the sheet page that is not an ability is owner only. The GM may read it too, except blocks whose heading is listed in `sheet.gm_hidden`. Of a block with options (`sheet.choose`) the GM reads the picked ones only.

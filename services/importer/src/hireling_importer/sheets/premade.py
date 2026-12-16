@@ -99,6 +99,8 @@ class Sheet(Part):
     entry_size: float
     bullet_fonts: list[str] = []
     choose: list[Choose] = []
+    gm_hidden: list[str] = []
+    """Headings of owner-only blocks the GM may not read. The GM may read every other one."""
 
 
 class Profile(SheetProfile):
@@ -372,6 +374,8 @@ def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet
             text = "\n".join(_paragraphs(body, words, section.bullets))
             shown = display_name(heading) or "Notes"
             parsed.background.append((shown, text))
+            if shown.casefold() in {name.casefold() for name in rule.gm_hidden}:
+                parsed.gm_hidden.add(shown)
             for pick in rule.choose:
                 if pick.heading.casefold() == shown.casefold():
                     parsed.choices[shown] = (pick.min, pick.max)

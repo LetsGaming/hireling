@@ -216,3 +216,86 @@ test("an emptied GM seat shows players the running scene and their own, not the 
   const seen = view(state, wren, { hasGm: false, gmSecrets: true });
   expect(seen.scenes.map((scene) => scene.name)).toEqual(["The ferry", "Our camp"]);
 });
+
+describe("blocks with options", () => {
+  const seeded = () => {
+    const state = newGame();
+    run(state, wren, {
+      type: "character.background",
+      character: "wren",
+      sections: [
+        { heading: "Secrets", text: "PLAIN-SECRET" },
+        {
+          heading: "Aims",
+          text: "",
+          choose: 1,
+          note: "NOTE-TEXT",
+          choices: [
+            { text: "PICKED-AIM", kept: true },
+            { text: "UNPICKED-AIM", kept: false },
+          ],
+        },
+        { heading: "Vault", text: "VAULT-SECRET", gmHidden: true },
+        {
+          heading: "Oaths",
+          text: "",
+          gmHidden: true,
+          choices: [
+            { text: "HIDDEN-PICK", kept: true },
+            { text: "HIDDEN-REST", kept: false },
+          ],
+        },
+      ],
+    });
+    return state;
+  };
+  const never = ["UNPICKED-AIM", "NOTE-TEXT", "Vault", "VAULT-SECRET", "Oaths", "HIDDEN-PICK", "HIDDEN-REST"];
+
+  test("the owner reads every block and option", () => {
+    const seen = json(view(seeded(), wren));
+    for (const part of [...never, "PICKED-AIM", "PLAIN-SECRET"]) expect(seen).toContain(part);
+  });
+
+  test("the GM reads the picked options only, and nothing of a block kept from the GM", () => {
+    const state = seeded();
+    const seen = view(state, gm);
+    expect(seen.characters[0]?.background).toEqual([
+      { heading: "Secrets", text: "PLAIN-SECRET" },
+      { heading: "Aims", text: "PICKED-AIM", choices: [{ text: "PICKED-AIM", kept: true }] },
+    ]);
+    for (const part of never) expect(json(seen)).not.toContain(part);
+  });
+
+  test("another player with the background shared gets no more than the GM", () => {
+    const state = seeded();
+    expect(json(view(state, osk))).not.toContain("PICKED-AIM");
+    run(state, wren, { type: "share.set", section: "background", audience: "party" });
+    const seen = json(view(state, osk));
+    expect(seen).toContain("PICKED-AIM");
+    for (const part of never) expect(seen).not.toContain(part);
+  });
+
+  test("a GM who edits the text does not wipe what the GM cannot see", () => {
+    const state = seeded();
+    const sent = view(state, gm).characters[0]?.background ?? [];
+    run(state, gm, {
+      type: "character.background",
+      character: "wren",
+      sections: [{ ...sent[0]!, text: "GM-EDIT" }, sent[1]!, { heading: "Added", text: "NEW", gmHidden: true }],
+    });
+    const stored = view(state, wren).characters[0]?.background;
+    expect(stored?.map((part) => part.heading)).toEqual(["Secrets", "Aims", "Vault", "Oaths", "Added"]);
+    expect(stored?.[0]?.text).toBe("GM-EDIT");
+    expect(stored?.[1]?.choices).toHaveLength(2);
+    expect(stored?.[1]?.note).toBe("NOTE-TEXT");
+    expect(stored?.[3]?.choices).toHaveLength(2);
+    // What the GM adds must stay readable by the GM.
+    expect(stored?.[4]?.gmHidden).toBeUndefined();
+  });
+
+  test("a GM removing every plain block leaves the others", () => {
+    const state = seeded();
+    run(state, gm, { type: "character.background", character: "wren", sections: [] });
+    expect(view(state, wren).characters[0]?.background.map((part) => part.heading)).toEqual(["Aims", "Vault", "Oaths"]);
+  });
+});

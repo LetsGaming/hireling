@@ -181,6 +181,7 @@ export const Command = Type.Union([
             choose: Type.Optional(Type.Integer({ minimum: 0, maximum: 20 })),
             most: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
             note: Type.Optional(Type.String({ maxLength: 1000 })),
+            gmHidden: Type.Optional(Type.Boolean()),
           },
           closed,
         ),
@@ -263,7 +264,10 @@ export interface CharacterData {
   pools: Record<string, PoolValue>;
 }
 
-/** A block of owner-only text. With `choices`, the text holds the kept ones and at least `choose` stay kept. */
+/**
+ * A block of owner-only text. With `choices`, the text holds the kept ones and at least `choose` stay kept.
+ * Others, a GM included, get only the kept options, and nothing of a `gmHidden` block.
+ */
 export interface BackgroundSection {
   heading: string;
   text: string;
@@ -271,6 +275,7 @@ export interface BackgroundSection {
   choose?: number;
   most?: number;
   note?: string;
+  gmHidden?: boolean;
 }
 
 /** What one viewer knows about a character. Sections that are not shared are absent, not empty. */

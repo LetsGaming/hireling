@@ -338,6 +338,8 @@ export interface components {
             choices?: components["schemas"]["Choice"][] | null;
             /** Choose */
             choose?: number | null;
+            /** Gmhidden */
+            gmHidden?: boolean | null;
             /** Heading */
             heading: string;
             /** Most */

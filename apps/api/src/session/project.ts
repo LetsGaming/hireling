@@ -1,4 +1,4 @@
-import type { CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView, ZoneView } from "@hireling/shared";
+import type { BackgroundSection, CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView, ZoneView } from "@hireling/shared";
 import { resettable } from "./commands.js";
 import { triggersOf } from "./reminders.js";
 import { type CharacterState, type NpcState, own, type SessionState, ownSkill, settingKey } from "./state.js";
@@ -166,7 +166,9 @@ function characterView(id: string, character: CharacterState, viewer: Viewer): C
     ...(may("attributes") && data.own ? { own: structuredClone(data.own) } : {}),
     ...(may("abilities") ? { abilities: structuredClone(data.abilities) } : {}),
     ...(may("items") ? { items: structuredClone(data.items) } : {}),
-    ...(may("background") ? { background: structuredClone(data.background) } : {}),
+    ...(may("background")
+      ? { background: mine ? structuredClone(data.background) : readByOthers(data.background) }
+      : {}),
     pools: Object.fromEntries(
       Object.entries(data.pools)
         .filter(([pool]) => may(`pool:${pool}`))
@@ -175,6 +177,17 @@ function characterView(id: string, character: CharacterState, viewer: Viewer): C
     ...(all ? { conditions: structuredClone(character.conditions) } : {}),
     ...(mine ? { sharing: structuredClone(sharing) } : {}),
   };
+}
+
+/** The blocks for anyone but the owner: no block kept from the GM, and of options only the kept ones. */
+function readByOthers(sections: BackgroundSection[]): BackgroundSection[] {
+  return sections
+    .filter((section) => !section.gmHidden)
+    .map(({ heading, text, choices }) => {
+      if (!choices) return { heading, text };
+      const kept = choices.filter((choice) => choice.kept).map((choice) => ({ text: choice.text, kept: true }));
+      return { heading, text: kept.map((choice) => choice.text).join("\n"), choices: kept };
+    });
 }
 
 function npcView(id: string, npc: NpcState, gm: boolean): NpcView {

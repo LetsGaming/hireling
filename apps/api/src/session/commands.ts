@@ -1,4 +1,4 @@
-import { type Command, MAX_ZONES, type ShareAudience, type SystemDefinition, type Target } from "@hireling/shared";
+import { type BackgroundSection, type Command, MAX_ZONES, type ShareAudience, type SystemDefinition, type Target } from "@hireling/shared";
 import type { Viewer } from "./project.js";
 import { crossed, readsOthers, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
@@ -27,6 +27,18 @@ const fail = (reason: CommandError["reason"]): never => {
 };
 
 const MAX_ENTRIES = 200;
+/** As many as the command schema takes, so that the owner can still save what the GM added to. */
+const MAX_SECTIONS = 20;
+
+/**
+ * The GM was sent only part of a sheet's blocks, so a GM's list replaces the plain ones alone:
+ * blocks with options and blocks kept from the GM stay as they are, where they are.
+ */
+function withUnreadKept(stored: BackgroundSection[], sent: BackgroundSection[]): BackgroundSection[] {
+  const plain = sent.filter((section) => !section.choices).map(({ heading, text }) => ({ heading, text }));
+  const merged = stored.flatMap((section) => (section.choices || section.gmHidden ? [section] : plain.splice(0, 1)));
+  return [...merged, ...plain];
+}
 /** Notes one seat may have, so that no seat can fill the table's history without end. */
 export const MAX_NOTES = 500;
 
@@ -427,20 +439,23 @@ export function resolve(
       editable(command.character);
       return [{ type: "intro-set", character: command.character, text: command.text }];
 
-    case "character.background":
-      editable(command.character);
+    case "character.background": {
+      const { data } = editable(command.character);
+      const sections = gm ? withUnreadKept(data.background, command.sections) : command.sections;
+      if (sections.length > MAX_SECTIONS) fail("invalid");
       return [
         {
           type: "background-set",
           character: command.character,
           // The text of a block with options is what is kept of them, so that the two cannot disagree.
-          sections: command.sections.map((section) =>
+          sections: sections.map((section) =>
             section.choices
               ? { ...section, text: section.choices.filter((choice) => choice.kept).map((choice) => choice.text).join("\n") }
               : section,
           ),
         },
       ];
+    }
 
     case "skill.set":
       editable(command.character);

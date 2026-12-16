@@ -116,6 +116,16 @@ def test_a_block_listed_to_choose_from_comes_as_options_none_kept_yet(parsed) ->
     assert other.text
 
 
+def test_the_profile_names_the_blocks_kept_from_the_gm() -> None:
+    profile = load_sheet_profile("synthetic")
+    chosen = profile.model_copy(update={"sheet": profile.sheet.model_copy(update={"gm_hidden": ["secrets"]})})
+    definition = Definition.model_validate(SHEET_DEFINITION)
+    sheets = [character(sheet, definition) for sheet in read_sheets(SHEETS.read_bytes(), chosen)]
+    blocks = {b.heading: b for b in sheets[1].data.background}
+    assert blocks["Secrets"].gmHidden is True
+    assert blocks["Objectives"].gmHidden is None
+
+
 def test_owner_only_text_reaches_no_other_part(characters) -> None:
     for entry in characters:
         outside = entry.model_dump(exclude={"data": {"background", "portrait"}})
