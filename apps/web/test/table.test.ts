@@ -2220,6 +2220,15 @@ describe("closing the gaps", () => {
     expect(commands()[0]?.command).toEqual({ type: "undo", event: "e4" });
   });
 
+  test("names the skill of a declared test", async () => {
+    replies["GET /api/table/journal"] = {
+      body: [line({ kind: "test", ref: "skill-test", skill: "rowing", what: "declared", who: "Wren Aldous" })],
+    };
+    const { app } = await open("/journal");
+    await arrive(playerView());
+    expect(app.text()).toContain("Wren Aldous: Skill Test (Rowing) declared");
+  });
+
   test("offers no undo for a line the server did not allow", async () => {
     replies["GET /api/table/journal"] = { body: [line({})] };
     const { app } = await open("/journal");

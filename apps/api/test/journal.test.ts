@@ -73,6 +73,23 @@ test("each reads their own part of what happened, and nothing of the others' or 
   expect(JSON.stringify(keeper)).not.toContain("PRIVATE-NOTE");
 });
 
+test("a test line names the skill it uses", () => {
+  const state = newGame();
+  const made = run(state, wren, { type: "test.declare", who: { character: "wren" }, test: "skill-test", skill: "stealth" });
+  const declared = (made[0] as Extract<SessionEvent, { type: "tests-declared" }>).tests[0]?.id ?? "";
+  const outcome = run(state, wren, { type: "test.outcome", declared, outcome: "passed" });
+  const events = [
+    { type: "character-added", id: "wren", seat: wren.seat, data: newGame().characters["wren"]?.data },
+    ...made,
+    ...outcome,
+  ].map((payload, i) => ({ id: `e${i}`, position: i, at: "2026-01-01T20:00:00Z", actor: wren.seat, payload }));
+  const lines = journal(events, wren, { notes: new Set(), partyPools: new Set(), undo: () => false });
+  expect(lines.map((l) => [l.ref, l.skill, l.what])).toEqual([
+    ["skill-test", "stealth", "declared"],
+    ["skill-test", "stealth", "passed"],
+  ]);
+});
+
 test("starts from nothing", () => {
   const state = emptyState();
   apply(state, { type: "session-paused" });

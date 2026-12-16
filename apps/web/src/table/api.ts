@@ -22,6 +22,7 @@ export interface JournalEntry {
   who?: string;
   ref?: string;
   text?: string;
+  skill?: string;
   amount?: number;
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
   npc?: string;

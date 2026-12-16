@@ -14,6 +14,8 @@ export interface JournalEntry {
   /** A pool, condition or test category id, for the screen to name. */
   ref?: string;
   text?: string;
+  /** The skill a test uses. */
+  skill?: string;
   /** A pool change, or damage done. */
   amount?: number;
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
@@ -77,6 +79,11 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   return entries;
 }
 
+const tested = ({ test, skill }: { test: string; skill?: string }) => ({
+  ref: test,
+  ...(skill !== undefined ? { skill } : {}),
+});
+
 const nameAt = (state: SessionState, seat: string): string | undefined =>
   Object.values(state.characters).find((character) => character.seat === seat)?.data.name;
 
@@ -125,11 +132,11 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     case "tests-declared":
       return event.tests
         .filter((test) => mine(test.character) || test.by === viewer.seat)
-        .map((test) => line(name(test.character), { kind: "test", what: "declared", ref: test.test }));
+        .map((test) => line(name(test.character), { kind: "test", what: "declared", ...tested(test) }));
     case "test-outcome": {
       const test = own(state.tests, event.declared);
       if (!test || !(mine(test.character) || test.by === viewer.seat)) return [];
-      return [line(name(test.character), { kind: "test", what: event.outcome, ref: test.test })];
+      return [line(name(test.character), { kind: "test", what: event.outcome, ...tested(test) })];
     }
     case "damage-logged":
       return gm || event.by === viewer.seat ? [{ kind: "damage", text: event.against, amount: event.amount }] : [];
