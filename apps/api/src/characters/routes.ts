@@ -1,7 +1,6 @@
-import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
 import type { CharacterData, ImporterApi } from "@hireling/shared";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
@@ -12,8 +11,10 @@ import { createSystemStore } from "../systems/store.js";
 
 type SheetCharacter = ImporterApi["schemas"]["SheetCharacter"];
 
-import { abandoned } from "../table/upload.js";
-const MAX_BYTES = 50 * 1024 * 1024;
+import { abandoned, readingPdf } from "../table/upload.js";
+
+const MAX_SHEET_BYTES = 50 * 1024 * 1024;
+const TOO_LARGE = `The file is too large. The limit is ${MAX_SHEET_BYTES / 1024 / 1024} MB.`;
 const PORTRAIT = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/;
 
 export interface CharacterImportOptions {
@@ -40,7 +41,7 @@ class NotFound extends Error {}
 export async function registerCharacterRoutes(app: FastifyInstance, options: CharacterImportOptions): Promise<void> {
   const { db, importer, sessions, dataDir, guard } = options;
   const systems = createSystemStore(db);
-  await app.register(multipart, { limits: { fileSize: MAX_BYTES, files: 1, fields: 4 } });
+  await app.register(multipart, { limits: { fileSize: MAX_SHEET_BYTES, files: 1, fields: 4 } });
 
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof NotFound) return reply.code(404).send({ error: "Not found." });
@@ -99,36 +100,29 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
       if (!upload || !profile || Array.isArray(profile) || profile.type !== "field") {
         return reply.code(400).send({ error: "Send a sheet layout and then a PDF file." });
       }
-      await mkdir(dataDir, { recursive: true });
-      const path = join(dataDir, `${crypto.randomUUID()}.sheets.pdf`);
-      try {
-        await pipeline(upload.file, createWriteStream(path));
-        if (upload.file.truncated) return reply.code(413).send({ error: "The file is too large." });
-        const parsed = await importer.sheets(path, definition, String(profile.value));
-        if (abandoned(request)) return reply;
-        const id = crypto.randomUUID();
-        // A read that was never confirmed holds private parts of sheets: it does not stay.
-        await db.query("DELETE FROM sheet_imports WHERE created_at < now() - interval '1 hour' OR campaign_id = $1", [
-          request.params.id,
-        ]);
-        await db.query("INSERT INTO sheet_imports (id, campaign_id, characters) VALUES ($1, $2, $3)", [
-          id,
-          request.params.id,
-          JSON.stringify(parsed.characters),
-        ]);
-        const present = await sessions.view(session, { seat: "", kind: "player" });
-        const names = new Set(present.characters.map((c) => c.name.toLowerCase()));
-        return {
-          id,
-          characters: parsed.characters.map((character, index) => ({
-            ...summary(character, index),
-            exists: names.has(character.data.name.toLowerCase()),
-          })),
-        };
-      } finally {
-        // The sheets are needed only while being read.
-        await rm(path, { force: true });
-      }
+      const read = await readingPdf(upload, dataDir, (path) => importer.sheets(path, definition, String(profile.value)));
+      if (!read.ok) return reply.code(read.status).send({ error: read.status === 413 ? TOO_LARGE : read.error });
+      const parsed = read.value;
+      if (abandoned(request)) return reply;
+      const id = crypto.randomUUID();
+      // A read that was never confirmed holds private parts of sheets: it does not stay.
+      await db.query("DELETE FROM sheet_imports WHERE created_at < now() - interval '1 hour' OR campaign_id = $1", [
+        request.params.id,
+      ]);
+      await db.query("INSERT INTO sheet_imports (id, campaign_id, characters) VALUES ($1, $2, $3)", [
+        id,
+        request.params.id,
+        JSON.stringify(parsed.characters),
+      ]);
+      const present = await sessions.view(session, { seat: "", kind: "player" });
+      const names = new Set(present.characters.map((c) => c.name.toLowerCase()));
+      return {
+        id,
+        characters: parsed.characters.map((character, index) => ({
+          ...summary(character, index),
+          exists: names.has(character.data.name.toLowerCase()),
+        })),
+      };
     },
   );
 

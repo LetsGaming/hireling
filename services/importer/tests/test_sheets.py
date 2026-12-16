@@ -212,7 +212,10 @@ def test_the_endpoint_returns_characters_and_keeps_no_file(client) -> None:
 
 
 def test_the_endpoint_refuses_bad_uploads(client, monkeypatch) -> None:
-    assert post(client, b"not a pdf").status_code == 415
+    wrong = post(client, b"not a pdf")
+    assert (wrong.status_code, wrong.json()["detail"]) == (415, "The file is not a PDF.")
+    large = post(client, b"%PDF-" + b"x" * (50 * 1024 * 1024))
+    assert (large.status_code, large.json()["detail"]) == (413, "The file is too large. The limit is 50 MB.")
     assert post(client, b"%PDF-1.7 broken").status_code == 422
     assert post(client, SHEETS.read_bytes(), profile="../synthetic").status_code == 422
     assert post(client, SHEETS.read_bytes(), definition=b"{secret").status_code == 422

@@ -166,7 +166,7 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     const problem = upload.file.truncated ? 413 : (await isPdf(path)) ? null : 415;
     if (problem) {
       await rm(path, { force: true });
-      const error = problem === 413 ? "The file is too large. The limit is 150 MB." : "This file is not a PDF.";
+      const error = problem === 413 ? "The file is too large. The limit is 150 MB." : "The file is not a PDF.";
       return reply.code(problem).send({ error });
     }
     try {

@@ -63,13 +63,13 @@ async function campaign() {
   };
 }
 
-function upload(id: string, cookie = admin) {
+function upload(id: string, cookie = admin, content = "%PDF-1.7") {
   const boundary = "x";
   return app.inject({
     method: "POST",
     url: `/api/admin/campaigns/${id}/characters/import`,
     headers: { cookie, "content-type": `multipart/form-data; boundary=${boundary}` },
-    payload: `--x\r\nContent-Disposition: form-data; name="profile"\r\n\r\nsynthetic\r\n--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.7\r\n--x--\r\n`,
+    payload: `--x\r\nContent-Disposition: form-data; name="profile"\r\n\r\nsynthetic\r\n--x\r\nContent-Disposition: form-data; name="file"; filename="a.pdf"\r\nContent-Type: application/pdf\r\n\r\n${content}\r\n--x--\r\n`,
   });
 }
 
@@ -81,6 +81,14 @@ test("returns names and matches only, never what is on the sheets, and keeps no 
   for (const hidden of ["SECRET", "Keeps the lamp", PIXEL, "attributes"]) expect(response.body).not.toContain(hidden);
   expect(await readdir(dataDir)).toEqual([]);
   expect((await upload(id, "")).statusCode).toBe(401);
+});
+
+test("refuses what is not a PDF, and a file over the limit, in the words used everywhere", async () => {
+  const { id } = await campaign();
+  const wrong = await upload(id, admin, "plain words");
+  expect([wrong.statusCode, wrong.json().error]).toEqual([415, "The file is not a PDF."]);
+  const large = await upload(id, admin, `%PDF-${"x".repeat(50 * 1024 * 1024)}`);
+  expect([large.statusCode, large.json().error]).toEqual([413, "The file is too large. The limit is 50 MB."]);
 });
 
 test("adds the chosen characters once, with resolved names and their portrait as a file", async () => {

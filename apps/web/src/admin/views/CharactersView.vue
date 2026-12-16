@@ -11,7 +11,8 @@ import { focusOn } from "../focus";
 
 const hintId = useId();
 
-const TOO_LARGE = "The file is too large. The limit is 50 MB.";
+const LIMIT_MB = MAX_SHEET_BYTES / 1024 / 1024;
+const TOO_LARGE = `The file is too large. The limit is ${LIMIT_MB} MB.`;
 
 const explain = useExplain();
 const route = useRoute();
@@ -266,7 +267,7 @@ const warningText = (message: string): string =>
           :id="hintId"
           class="hint"
           aria-hidden="true"
-        >A PDF of at most 50 MB. It is deleted once it has been read. Only names are shown here.</span>
+        >A PDF of at most {{ LIMIT_MB }} MB. It is deleted once it has been read. Only names are shown here.</span>
       </label>
       <p
         v-if="fileProblem"
