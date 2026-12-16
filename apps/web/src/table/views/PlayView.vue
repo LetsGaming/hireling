@@ -283,6 +283,12 @@ const party = computed(() =>
   flex-basis: 100%;
   overflow-wrap: anywhere;
 }
+/* The third button makes the dock taller: a focused control has to scroll clear of it. */
+@media not all and (min-height: 609px) and (max-height: 38em) {
+  html:has(.sheet-actions > .open-entry):not(:has(.over)) {
+    scroll-padding-bottom: 16rem;
+  }
+}
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;

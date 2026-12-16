@@ -221,10 +221,11 @@ onUnmounted(() => {
               <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
             </button>
             <span class="count">{{ pool.value }}/{{ pool.max }}</span>
-            <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
-            <span
-              class="npc-pool-name"
-            >{{ poolLabel(id) }}</span>
+            <!-- One over the other, so that naming the pool keeps the row one line. -->
+            <span class="count-words">
+              <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
+              <span class="npc-pool-name">{{ poolLabel(id) }}</span>
+            </span>
           </span>
           <span class="npc-steps">
             <button
@@ -509,6 +510,14 @@ onUnmounted(() => {
 .npc-steps {
   display: flex;
   gap: var(--space-2);
+}
+.count-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .npc-pool-name {
   color: var(--role-harm, inherit);
