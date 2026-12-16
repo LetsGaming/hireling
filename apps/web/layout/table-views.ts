@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { TableScenario } from "./table-api.ts";
+import { NETWORK } from "./network.ts";
 
 export interface TableView {
   url: string;
@@ -90,7 +91,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "party with the damage panel": { url: "/party", act: (page) => click(page, "Log damage") },
   "sheet with the condition list": { url: "/play", scenario: { more: 5 }, act: (page) => click(page, /more conditions/) },
   "GM table with the QR code": {
-    url: "/gm",
+    url: `${NETWORK}/gm`,
     scenario: gm,
     act: async (page) => {
       await tab(page, "Tools");

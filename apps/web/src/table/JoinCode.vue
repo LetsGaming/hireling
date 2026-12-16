@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 import AppIcon from "../components/AppIcon.vue";
 import CopyButton from "../components/CopyButton.vue";
 import { useCloseOnBack } from "../components/close-on-back";
-import { loopback } from "./reach";
+import { loopback, reachAdvice } from "./reach";
 
 const { code, folded = false } = defineProps<{
   code: string;
@@ -76,10 +76,11 @@ const modules = computed(() => {
       <AppIcon
         name="warn"
         :size="18"
-      />Phones cannot reach this address: it points at this computer only. Open the app by its network address first.
+      />{{ reachAdvice() }}
     </p>
     <component
       :is="folded ? 'details' : 'div'"
+      v-if="!unreachable"
       :class="folded ? 'join-qr' : 'join-open'"
     >
       <summary v-if="folded">

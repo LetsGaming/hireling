@@ -3078,6 +3078,7 @@ describe("what one tap and one key do", () => {
   };
 
   test("the big room code stays when the first player joins", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
     const empty = joined();
     empty.characters = empty.characters.map((c) => ({ ...c, heldBy: null }));
     replies["GET /api/table"] = { body: empty };
@@ -3097,6 +3098,7 @@ describe("what one tap and one key do", () => {
   });
 
   test("single keys rest while the room code is shown big", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
     const { app, router } = await bigCode();
     await press("3");
     await press("a");

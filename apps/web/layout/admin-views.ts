@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { Scenario } from "./admin-api.ts";
+import { NETWORK } from "./network.ts";
 
 export interface View {
   url: string;
@@ -40,7 +41,7 @@ export const VIEWS: Record<string, View> = {
   "deleting a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete House rules") },
   "freeing a seat": { url: "/admin/campaigns/c1", act: (page) => click(page, /Free the seat/) },
   "freeing the GM seat": { url: "/admin/campaigns/c1", act: (page) => click(page, "Free the GM seat") },
-  "the QR code unfolded": { url: "/admin/campaigns/c1", act: (page) => page.locator(".join-qr summary").click() },
+  "the QR code unfolded": { url: `${NETWORK}/admin/campaigns/c1`, act: (page) => page.locator(".join-qr summary").click() },
   "change the password": { url: "/admin/password", act: (page) => click(page, "Change the password") },
   "a new GM code": { url: "/admin/campaigns/c1", act: (page) => click(page, "Move the GM seat to another phone") },
   "gaps and plain gear unfolded": {

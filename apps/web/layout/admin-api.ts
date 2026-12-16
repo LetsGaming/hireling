@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { gmBody, reviewEntries, sheetImport, steps } from "../test/admin-data.ts";
+import { serveByNetworkName } from "./network.ts";
 
 export interface Scenario {
   hasAdmin?: boolean;
@@ -64,6 +65,7 @@ function entries() {
 /** Answers the API as the server would, so the real app can be laid out without one. */
 export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
   const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false, adventure = false } = scenario;
+  await serveByNetworkName(page);
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/admin/", "");

@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import CopyButton from "../../components/CopyButton.vue";
-import { loopback } from "../../table/reach";
+import { loopback, reachAdvice } from "../../table/reach";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, type Invite } from "../api";
@@ -118,10 +118,15 @@ async function make() {
         <AppIcon
           name="warn"
           :size="18"
-        />This address points at this computer only. Open the app by its network address before you send it.
+        />{{ reachAdvice() }}
       </p>
-      <h2>Send this with it</h2>
-      <ol class="howto send">
+      <h2 v-if="!unreachable">
+        Send this with it
+      </h2>
+      <ol
+        v-if="!unreachable"
+        class="howto send"
+      >
         <li
           v-for="step in steps()"
           :key="step"
@@ -130,7 +135,12 @@ async function make() {
         </li>
       </ol>
       <CopyButton
-        v-if="clipboard"
+        v-if="clipboard && unreachable"
+        :text="invite"
+        label="Copy the code"
+      />
+      <CopyButton
+        v-else-if="clipboard"
         :text="message()"
         label="Copy code and steps"
         primary
@@ -139,7 +149,7 @@ async function make() {
         v-else
         class="hint"
       >
-        Select the code and the steps to copy them.
+        {{ unreachable ? "Select the code to copy it." : "Select the code and the steps to copy them." }}
       </p>
       <RouterLink
         class="btn line"

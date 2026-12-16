@@ -70,7 +70,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await gm.page.getByLabel("Campaign name").fill("End to end");
   await gm.page.getByLabel("Invite code").fill(invite);
   await gm.page.getByRole("button", { name: "Start the campaign" }).click();
-  await expect(gm.page.getByRole("img", { name: /QR code to join/ })).toBeVisible();
+  await expect(gm.page.getByText("Phones cannot reach this address")).toBeVisible();
   await gm.page.getByRole("button", { name: "I am the GM, open the table" }).click();
   await gm.page.getByLabel("Your name").fill("Gwen");
   await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();

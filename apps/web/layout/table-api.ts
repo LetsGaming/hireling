@@ -1,6 +1,7 @@
 import type { Command, SessionView } from "@hireling/shared";
 import type { Page } from "@playwright/test";
 import { definition, gmView, lobby, playerView } from "../test/table-data.ts";
+import { serveByNetworkName } from "./network.ts";
 
 const NOTICE =
   "This work includes material from a document by its publisher, available at https://example.com/a-long-address/that-does-not-wrap-by-itself/at-all. It is licensed under an open licence.";
@@ -207,6 +208,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
           }
         : {},
   );
+  await serveByNetworkName(page);
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/admin/state") return route.fulfill({ json: { hasAdmin: true, signedIn: false } });

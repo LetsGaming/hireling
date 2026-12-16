@@ -112,7 +112,18 @@ describe("the admin checklist", () => {
   });
 });
 
+test("an invite code made on a loopback address offers no steps to send", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://localhost:8080/");
+  routes["POST /api/admin/invites"] = { body: { invite: "K7M2Q9XDAB" } };
+  const { app } = await open("/admin/invite");
+  await click(app, "Create invite code");
+  expect(app.text()).toContain("network address instead, such as http://192.168.1.20:8080.");
+  expect(app.find(".howto").exists()).toBe(false);
+  expect(app.text()).not.toContain("Copy code and steps");
+});
+
 test("an invite code comes with what its receiver has to do, ready to copy", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
   const copied = vi.fn(async () => undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText: copied } });
   routes["POST /api/admin/invites"] = { body: { invite: "K7M2Q9XDAB" } };

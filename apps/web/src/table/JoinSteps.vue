@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import { loopback } from "./reach";
+
+const unreachable = loopback();
 const origin = location.origin;
 </script>
 
 <template>
-  <ol class="howto">
+  <ol
+    v-if="!unreachable"
+    class="howto"
+  >
     <li>Open {{ origin }} on the other phone.</li>
     <li>Tap Join a table.</li>
     <li>Type the room code, or point the camera at the QR code.</li>

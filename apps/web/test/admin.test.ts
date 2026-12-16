@@ -1511,6 +1511,7 @@ describe("freeing a seat", () => {
   });
 
   test("folds the QR code behind the room code", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
     const { app } = await open("/admin/campaigns/c1", routes());
     expect(app.get("details.join-qr").attributes("open")).toBeUndefined();
     expect(app.get(".join-say").text()).toContain("ABC234");
