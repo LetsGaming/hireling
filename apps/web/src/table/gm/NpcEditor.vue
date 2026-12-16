@@ -360,11 +360,9 @@ function remove() {
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3);
+  padding-block: var(--space-3);
   margin: var(--space-2) 0;
-  background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
-  border-radius: var(--radius-sheet);
+  border-block: 2px solid var(--rule-strong);
 }
 .npc-edit-head {
   display: flex;

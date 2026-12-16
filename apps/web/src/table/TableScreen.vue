@@ -393,7 +393,12 @@ watch(
 }
 .screen-head.sticky .screen-status > .strip {
   flex: 1 1 0;
+  justify-content: flex-end;
   min-width: 14rem;
+}
+/* Undo stands right after what it undoes, and stays put whatever the sentence says. */
+.screen-head.sticky .screen-status > .strip p {
+  flex: 0 1 auto;
 }
 /* Enlarged text: the header keeps the title, and only what is not said elsewhere. */
 @media (max-width: 17em) {

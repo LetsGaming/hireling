@@ -333,7 +333,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
     <div
       v-show="gmScreen.tab === 'tools'"
       id="panel-tools"
-      class="gm-grid"
+      class="gm-grid tools"
       role="tabpanel"
       aria-labelledby="tab-tools"
     >
@@ -504,6 +504,10 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   .gm-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
     gap: var(--space-6);
+  }
+  /* What is read at length gets the wide column. */
+  .gm-grid.tools {
+    grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
   }
 }
 .gm-characters {

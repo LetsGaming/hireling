@@ -166,7 +166,11 @@ onUnmounted(() => {
         v-for="npc in npcs"
         :key="npc.id"
         class="npc role-harm"
-        :class="{ down: npc.down, single: Object.keys(npc.pools ?? {}).length < 2 }"
+        :class="{
+          down: npc.down,
+          single: Object.keys(npc.pools ?? {}).length < 2,
+          changed: Object.keys(npc.pools ?? {}).some((id) => store.last?.pools.includes(`${npc.id}:${id}`)),
+        }"
       >
         <label class="pick">
           <input
@@ -175,14 +179,17 @@ onUnmounted(() => {
             class="tick"
             :value="npc.id"
           >
-          <span class="sr">Select </span><span class="npc-name">{{ npc.label }}</span>
-          <span
-            v-if="npc.down"
-            class="tag npc-state"
-          ><AppIcon
-            name="down"
-            :size="16"
-          />Down</span>
+          <span class="sr">Select </span>
+          <span class="npc-title">
+            <span class="npc-name">{{ npc.label }}</span>
+            <span
+              v-if="npc.down"
+              class="tag npc-state"
+            ><AppIcon
+              name="down"
+              :size="16"
+            />Down</span>
+          </span>
         </label>
         <div
           v-for="[id, pool] in Object.entries(npc.pools ?? {})"
@@ -213,7 +220,8 @@ onUnmounted(() => {
               </span>
               <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
             </button>
-            <span class="count">{{ pool.value }}/{{ pool.max }}<span class="sr">{{ ` ${poolOf(id)?.valueWord ?? ""}` }}</span></span>
+            <span class="count">{{ pool.value }}/{{ pool.max }}</span>
+            <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
             <span
               v-if="Object.keys(npc.pools ?? {}).length > 1"
               class="npc-pool-name"
@@ -398,6 +406,14 @@ onUnmounted(() => {
   min-height: 3rem;
   overflow-wrap: anywhere;
 }
+/* The word for its state goes below the name where both do not fit, and is never split. */
+.npc-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-width: 0;
+}
 .npc .chip {
   min-height: 3rem;
   min-width: 3rem;
@@ -428,12 +444,20 @@ onUnmounted(() => {
 .npc-state {
   color: var(--soot);
   font-weight: 700;
+  white-space: nowrap;
+}
+.npc.changed {
+  background: var(--paper-sunken);
+}
+.value-word {
+  color: var(--soot);
+  font-size: 1rem;
 }
 /* Shared columns: name, pool, actions, what is set. The name takes what the rest leaves. */
 @media (min-width: 40.01em) {
   .npcs > ul {
     display: grid;
-    grid-template-columns: minmax(10.5rem, 1fr) auto auto auto;
+    grid-template-columns: minmax(9rem, 1fr) auto auto auto;
     column-gap: var(--space-2);
   }
   .npc {
@@ -443,7 +467,8 @@ onUnmounted(() => {
     grid-template-columns: subgrid;
   }
   .npc .step-btn {
-    min-width: 4rem;
+    min-width: 3.75rem;
+    padding-inline: var(--space-1);
   }
   .npc > .pick {
     grid-column: 1;
@@ -501,8 +526,10 @@ onUnmounted(() => {
 }
 /* A phone: the name with its boxes on the first line, everything that acts on it on the second. */
 @media (max-width: 40em) {
+  /* Wide enough for a name, so that long boxes drop below it rather than squeezing it. */
   .npc .pick {
     flex-basis: 6rem;
+    min-width: min(9rem, 100%);
   }
   .npc-pool {
     display: contents;
@@ -542,7 +569,6 @@ onUnmounted(() => {
 @media (max-width: 19em) {
   .npc .pick {
     flex-basis: 100%;
-    flex-wrap: wrap;
   }
 }
 .npc-pool .track {
