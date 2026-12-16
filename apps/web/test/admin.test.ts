@@ -1499,6 +1499,17 @@ describe("freeing a seat", () => {
     expect(json(sent("POST", "/api/admin/campaigns/c1/free")[0])).toEqual({ gm: true });
   });
 
+  test("says under the GM code that using it moves the seat, and how freeing differs", async () => {
+    const { app } = await open("/admin/campaigns/c1", {
+      ...routes(),
+      "POST /api/admin/campaigns/c1/gm-code": { body: { code: "CODE234567" } },
+    });
+    await click(app, "Move the GM seat to another phone");
+    const said = app.get("[data-gm-code]").text();
+    expect(said).toContain("moves the GM seat to the phone that uses it");
+    expect(said).toContain("takes it from the GM's phone at once and leaves it empty");
+  });
+
   test("folds the QR code behind the room code", async () => {
     const { app } = await open("/admin/campaigns/c1", routes());
     expect(app.get("details.join-qr").attributes("open")).toBeUndefined();

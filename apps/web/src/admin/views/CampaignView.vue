@@ -360,6 +360,14 @@ async function remove() {
             Works once, for 30 minutes. Make it when the GM is with you. On the GM's phone: join with the room code, pick
             "Take the GM seat with a code" and type <b class="gm-code">{{ gmCode }}</b>.
           </p>
+          <p v-if="gm?.held">
+            Using the code moves the GM seat to the phone that uses it, and the GM's phone now loses the seat. No PIN is
+            asked. Until then nothing changes. "Free the GM seat" instead takes it from the GM's phone at once and leaves
+            it empty.
+          </p>
+          <p v-else>
+            Using the code gives the GM seat to the phone that uses it. No PIN is asked.
+          </p>
           <CopyButton
             :text="gmCode"
             label="Copy the code"
