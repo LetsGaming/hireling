@@ -152,6 +152,23 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByText(/set up$/)).toBeVisible();
     },
   },
+  "GM table with a passage and a fact to reveal": {
+    url: "/gm",
+    scenario: { seat: "gm", running: true },
+    act: async (page) => {
+      await page.locator("details.passage > summary").first().click();
+    },
+  },
+  "GM changing a fact": { url: "/gm", scenario: { seat: "gm", running: true }, act: (page) => click(page, "Change this fact") },
+  "GM giving a tracker": {
+    url: "/gm",
+    scenario: { seat: "gm", running: true },
+    act: async (page) => {
+      await click(page, "Edit Reed stalker 1");
+      await page.getByRole("textbox", { name: /Statblock or saved enemy/ }).fill("toll");
+      await expect(page.getByRole("button", { name: /^Toll hound/ })).toBeVisible();
+    },
+  },
   "GM party": { url: "/party", scenario: gm, act: synced },
   "leave, GM": { url: "/leave", scenario: gm, act: synced },
   "give up the character": { url: "/leave/free", act: synced },

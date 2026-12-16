@@ -25,6 +25,8 @@ export interface TableScenario {
   noGm?: boolean;
   /** Before a seat is chosen, someone already runs the game. */
   gmTaken?: boolean;
+  /** An adventure scene is running, with a fact to reveal and enemies without a tracker. */
+  running?: boolean;
 }
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
@@ -174,7 +176,7 @@ const HITS = [
 ];
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, running = false }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { owner: true, mine: "seat-gm" }
@@ -257,6 +259,11 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     shown.session = { number: 3, status: status ?? "open" };
     shown.resets = definition.pools.filter((pool) => pool.scope === "entity").map((pool) => pool.id);
     if (seat === "gm" || noGm) shown.scenes = SCENES;
+      if (running) {
+        shown.scenes = SCENES.map((scene, index) => (index ? scene : { ...scene, source: "adventure:0" }));
+        shown.facts.push({ id: "f2", text: WORDS, to: [], meant: "wren" });
+        for (const n of [1, 2]) shown.npcs.push({ id: `b${n}`, label: `Reed stalker ${n}`, listed: false, pools: {}, conditions: [] });
+      }
     if (noGm) {
       shown.hasGm = false;
       shown.zones = shown.zones.map((zone) => ({ ...zone, next: [] }));
