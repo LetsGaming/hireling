@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import FileField from "../../components/FileField.vue";
-import { useAskWhileSending } from "../sending";
-import { onMounted, onUnmounted, ref, useId } from "vue";
+import { STALLED, useAskWhileSending, useStalled } from "../sending";
+import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
-import { adminApi, ApiError, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../api";
+import { adminApi, ApiError, fileRefused, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../api";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
 
@@ -29,6 +29,14 @@ const picked = ref<Record<string, string>>({});
 const skipped = ref<number[]>([]);
 const added = ref<string[] | null>(null);
 const controller = new AbortController();
+const percent = ref(0);
+const stalled = useStalled(
+  () => busy.value && !read.value,
+  () => percent.value,
+);
+/** What is wrong with the chosen file, said at its field. */
+const fileProblem = ref("");
+const fileProblemId = useId();
 
 async function load() {
   problem.value = "";
@@ -51,34 +59,55 @@ onUnmounted(() => {
 });
 
 type Character = SheetImport["characters"][number];
+type Warning = Character["warnings"][number];
 const unmatched = (character: Character) => character.matches.filter((match) => !match.id);
+/** Gear the book does not list and offers nothing for: a blanket, a letter. Nothing to decide. */
+const plain = (character: Character) =>
+  unmatched(character).filter((match) => match.kind === "item" && !match.suggestions.length);
+const toDecide = (character: Character) => unmatched(character).filter((match) => !plain(character).includes(match));
+
+const same = (a: Warning, b: Warning) => a.field === b.field && a.message === b.message;
+/** What every sheet lacks is how the sheet is laid out, so it is said once. */
+const onEvery = computed(() => {
+  const all = read.value?.characters ?? [];
+  if (all.length < 2) return [];
+  return (all[0]?.warnings ?? []).filter((warning) => all.every((c) => c.warnings.some((other) => same(warning, other))));
+});
+const ownWarnings = (character: Character) =>
+  character.warnings.filter((warning) => !onEvery.value.some((shared) => same(shared, warning)));
 const matched = (character: Character) => character.matches.length - unmatched(character).length;
 const key = (character: number, match: { kind: string; index: number }) => `${character}-${match.kind}-${match.index}`;
 
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
 }
 
 async function upload() {
   if (busy.value) return;
   const sheets = file.value;
-  problem.value = !sheets ? "Choose a PDF file first." : sheets.size > MAX_SHEET_BYTES ? TOO_LARGE : "";
-  if (!sheets || problem.value) return focusOn(".problem");
+  problem.value = "";
+  fileProblem.value = !sheets ? "Choose a PDF file first." : sheets.size > MAX_SHEET_BYTES ? TOO_LARGE : "";
+  if (!sheets || fileProblem.value) return focusOn("input[name=file]");
+  percent.value = 0;
   busy.value = true;
   added.value = null;
   try {
-    read.value = await adminApi.readSheets(campaign.value, profile.value, sheets, controller.signal);
+    read.value = await adminApi.readSheets(campaign.value, profile.value, sheets, controller.signal, (share) => {
+      percent.value = Math.floor(share * 100);
+    });
     picked.value = {};
     skipped.value = [];
   } catch (error) {
     if (!controller.signal.aborted) {
-      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      const text = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      if (fileRefused(error)) fileProblem.value = text;
+      else problem.value = text;
     }
   } finally {
     busy.value = false;
   }
-  await focusOn(problem.value ? ".problem" : "[data-found]");
+  await focusOn(fileProblem.value ? "input[name=file]" : problem.value ? ".problem" : "[data-found]");
 }
 
 /** The picker comes back empty, so the file read before must not stay chosen behind it. */
@@ -229,7 +258,8 @@ const warningText = (message: string): string =>
           name="file"
           accept="application/pdf,.pdf"
           :chosen="file?.name"
-          :aria-describedby="hintId"
+          :aria-invalid="fileProblem ? true : undefined"
+          :aria-describedby="fileProblem ? `${fileProblemId} ${hintId}` : hintId"
           @change="choose"
         />
         <span
@@ -239,10 +269,25 @@ const warningText = (message: string): string =>
         >A PDF of at most 50 MB. It is deleted once it has been read. Only names are shown here.</span>
       </label>
       <p
+        v-if="fileProblem"
+        :id="fileProblemId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ fileProblem }}
+      </p>
+      <p
         v-if="busy"
         role="status"
       >
         Reading the sheets. Keep this page open.
+      </p>
+      <p
+        v-if="stalled"
+        class="field-problem"
+        role="alert"
+      >
+        {{ STALLED }}
       </p>
       <button
         type="submit"
@@ -270,6 +315,17 @@ const warningText = (message: string): string =>
         Names the book knows are linked to its rules. A name it does not know stays plain text on the character, which
         suits things like a blanket. Where a list is offered, you can pick the rule entry that fits.
       </p>
+      <details v-if="onEvery.length">
+        <summary>Not on any of these sheets ({{ onEvery.length }})</summary>
+        <ul>
+          <li
+            v-for="(warning, at) in onEvery"
+            :key="at"
+          >
+            {{ fieldName(warning.field) }}: {{ warningText(warning.message) }}
+          </li>
+        </ul>
+      </details>
       <fieldset
         v-for="character in read.characters"
         :key="character.index"
@@ -280,9 +336,9 @@ const warningText = (message: string): string =>
           A character of this name is in the campaign already.
         </p>
         <template v-if="!skipped.includes(character.index)">
-          <ul v-if="character.warnings.length">
+          <ul v-if="ownWarnings(character).length">
             <li
-              v-for="(warning, at) in character.warnings"
+              v-for="(warning, at) in ownWarnings(character)"
               :key="at"
             >
               {{ fieldName(warning.field) }}: {{ warningText(warning.message) }}
@@ -296,7 +352,7 @@ const warningText = (message: string): string =>
           </p>
           <component
             :is="match.suggestions.length ? 'label' : 'p'"
-            v-for="match in unmatched(character)"
+            v-for="match in toDecide(character)"
             :key="key(character.index, match)"
             class="field"
           >
@@ -319,6 +375,19 @@ const warningText = (message: string): string =>
               </option>
             </select>
           </component>
+          <details v-if="plain(character).length">
+            <summary>
+              {{ plain(character).length }} {{ plain(character).length === 1 ? "item" : "items" }} kept as plain text
+            </summary>
+            <ul>
+              <li
+                v-for="match in plain(character)"
+                :key="key(character.index, match)"
+              >
+                {{ match.label }}
+              </li>
+            </ul>
+          </details>
         </template>
         <label class="check">
           <input
@@ -353,6 +422,10 @@ const warningText = (message: string): string =>
 </template>
 
 <style>
+.resolve summary {
+  padding-block: var(--space-3);
+  cursor: pointer;
+}
 .sheet {
   display: flex;
   flex-direction: column;

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import FileField from "../components/FileField.vue";
-import { useAskWhileSending } from "./sending";
+import { STALLED, useAskWhileSending, useStalled } from "./sending";
 import { onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
-import { type AdventureCounts, adminApi, ApiError, MAX_BOOK_BYTES, type Profile } from "./api";
+import { type AdventureCounts, adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type Profile } from "./api";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import { size } from "./format";
@@ -27,6 +27,13 @@ const asking = ref<"replace" | "delete" | null>(null);
 const sending = ref<AbortController | null>(null);
 const deleting = ref(false);
 const percent = ref(0);
+const stalled = useStalled(
+  () => sending.value !== null,
+  () => percent.value,
+);
+/** What is wrong with the chosen file, said at its field. */
+const fileProblem = ref("");
+const fileProblemId = useId();
 
 async function load() {
   problem.value = "";
@@ -45,14 +52,14 @@ async function load() {
 
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
 }
 
 async function ask(what: typeof asking.value) {
   const was = asking.value;
   asking.value = what;
   file.value = null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
   notice.value = "";
   await focusOn(what ? "[data-keep-adventure]" : `[data-adventure="${was}"]`);
 }
@@ -61,8 +68,9 @@ async function submit() {
   if (sending.value) return;
   const book = file.value;
   notice.value = "";
-  problem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
-  if (!book || problem.value) return focusOn(".adventure .problem");
+  problem.value = "";
+  fileProblem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
+  if (!book || fileProblem.value) return focusOn(".adventure input[name=adventure]");
   const controller = new AbortController();
   sending.value = controller;
   percent.value = 0;
@@ -76,7 +84,9 @@ async function submit() {
     file.value = null;
   } catch (error) {
     if (!controller.signal.aborted) {
-      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      const text = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      if (fileRefused(error)) fileProblem.value = text;
+      else problem.value = text;
     }
   } finally {
     if (sending.value === controller) sending.value = null;
@@ -205,7 +215,8 @@ onUnmounted(cancel);
             accept="application/pdf,.pdf"
             :disabled="!!sending"
             :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
-            :aria-describedby="hintId2"
+            :aria-invalid="fileProblem ? true : undefined"
+            :aria-describedby="fileProblem ? `${fileProblemId} ${hintId2}` : hintId2"
             @change="choose"
           />
           <span
@@ -214,6 +225,14 @@ onUnmounted(cancel);
             aria-hidden="true"
           >A PDF of at most 150 MB. The file is read, then removed from the server.</span>
         </label>
+        <p
+          v-if="fileProblem"
+          :id="fileProblemId"
+          class="field-problem"
+          role="alert"
+        >
+          {{ fileProblem }}
+        </p>
         <template v-if="sending">
           <p role="status">
             <AppIcon name="clock" /> {{ percent < 100 ? "Sending the file." : "Sent. The server is reading it." }}
@@ -224,6 +243,13 @@ onUnmounted(cancel);
             max="100"
             aria-label="Adventure upload"
           />
+          <p
+            v-if="stalled"
+            class="field-problem"
+            role="alert"
+          >
+            {{ STALLED }}
+          </p>
           <div class="actions">
             <button
               type="button"

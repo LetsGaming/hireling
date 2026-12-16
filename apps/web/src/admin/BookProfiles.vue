@@ -160,6 +160,7 @@ async function remove(profile: Profile) {
           name="profile-file"
           accept=".yaml,.yml"
           :chosen="file?.name"
+          :aria-invalid="problem ? true : undefined"
           :aria-describedby="hintId"
           @change="choose"
         />

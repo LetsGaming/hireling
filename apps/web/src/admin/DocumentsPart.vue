@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import FileField from "../components/FileField.vue";
-import { useAskWhileSending } from "./sending";
+import { STALLED, useAskWhileSending, useStalled } from "./sending";
 import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
-import { adminApi, ApiError, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "./api";
+import { adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "./api";
+import { plural } from "./entries";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import { size } from "./format";
@@ -34,6 +35,13 @@ const asking = ref<{ what: "add" | "replace" | "delete"; document?: ReferenceDoc
 const sending = ref<AbortController | null>(null);
 const deleting = ref(false);
 const percent = ref(0);
+const stalled = useStalled(
+  () => sending.value !== null,
+  () => percent.value,
+);
+/** What is wrong with the chosen file, said at its field. */
+const fileProblem = ref("");
+const fileProblemId = useId();
 
 /** A replacement has to be of the same kind. */
 const offered = computed(() => {
@@ -54,7 +62,7 @@ async function load() {
 
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
 }
 
 async function ask(next: typeof asking.value) {
@@ -63,7 +71,7 @@ async function ask(next: typeof asking.value) {
   name.value = next?.document?.name ?? "";
   profile.value = offered.value[0]?.id ?? "";
   file.value = null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
   notice.value = "";
   const back = was?.document ? `[data-document="${was.what}-${was.document.id}"]` : '[data-document="add"]';
   await focusOn(next ? "[data-keep-documents]" : back);
@@ -73,14 +81,10 @@ async function submit() {
   if (sending.value) return;
   const book = file.value;
   notice.value = "";
-  problem.value = !name.value.trim()
-    ? "Give it a name."
-    : !book
-      ? "Choose a PDF file first."
-      : book.size > MAX_BOOK_BYTES
-        ? TOO_LARGE
-        : "";
-  if (!book || problem.value) return focusOn(".documents .problem");
+  problem.value = name.value.trim() ? "" : "Give it a name.";
+  if (problem.value) return focusOn(".documents .problem");
+  fileProblem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
+  if (!book || fileProblem.value) return focusOn(".documents input[type=file]");
   const controller = new AbortController();
   sending.value = controller;
   percent.value = 0;
@@ -92,12 +96,14 @@ async function submit() {
       controller.signal,
       (share) => (percent.value = Math.floor(share * 100)),
     );
-    notice.value = `${stored.name} is stored: ${stored.sections} sections.`;
+    notice.value = `${stored.name} is stored: ${plural(stored.sections, "section")}.`;
     asking.value = undefined;
     documents.value = await adminApi.documents(campaign);
   } catch (error) {
     if (!controller.signal.aborted) {
-      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      const text = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      if (fileRefused(error)) fileProblem.value = text;
+      else problem.value = text;
     }
   } finally {
     if (sending.value === controller) sending.value = null;
@@ -170,7 +176,7 @@ onUnmounted(cancel);
       >
         <p>
           <b>{{ item.name }}</b>
-          <span>{{ KINDS[item.kind].noun }}, {{ item.sections }} sections, {{ KINDS[item.kind].readers }}.</span>
+          <span>{{ KINDS[item.kind].noun }}, {{ plural(item.sections, "section") }}, {{ KINDS[item.kind].readers }}.</span>
         </p>
         <div
           v-if="asking?.what === 'delete' && asking.document?.id === item.id"
@@ -273,7 +279,8 @@ onUnmounted(cancel);
             accept="application/pdf,.pdf"
             :disabled="!!sending"
             :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
-            :aria-describedby="hintId3"
+            :aria-invalid="fileProblem ? true : undefined"
+            :aria-describedby="fileProblem ? `${fileProblemId} ${hintId3}` : hintId3"
             @change="choose"
           />
           <span
@@ -282,6 +289,14 @@ onUnmounted(cancel);
             aria-hidden="true"
           >A PDF of at most 150 MB. The file is read, then removed from the server.</span>
         </label>
+        <p
+          v-if="fileProblem"
+          :id="fileProblemId"
+          class="field-problem"
+          role="alert"
+        >
+          {{ fileProblem }}
+        </p>
         <template v-if="sending">
           <p role="status">
             <AppIcon name="clock" /> {{ percent < 100 ? "Sending the file." : "Sent. The server is reading it." }}
@@ -292,6 +307,13 @@ onUnmounted(cancel);
             max="100"
             aria-label="Document upload"
           />
+          <p
+            v-if="stalled"
+            class="field-problem"
+            role="alert"
+          >
+            {{ STALLED }}
+          </p>
           <div class="actions">
             <button
               type="button"

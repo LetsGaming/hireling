@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import FileField from "../../components/FileField.vue";
-import { useAskWhileSending } from "../sending";
+import { STALLED, useAskWhileSending, useStalled } from "../sending";
 import { onMounted, onUnmounted, ref, useId } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
 import BookProfiles from "../BookProfiles.vue";
 import ProblemNote from "../ProblemNote.vue";
-import { adminApi, ApiError, MAX_BOOK_BYTES, type Profile } from "../api";
+import { adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type Profile } from "../api";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
 import { size } from "../format";
@@ -24,15 +24,29 @@ const profiles = ref<Profile[] | null>(null);
 const profile = ref("");
 const file = ref<File | null>(null);
 const problem = ref("");
+/** What is wrong with a choice, said at the field it was made in. */
+const wrong = ref<{ field: "profile" | "file"; text: string } | null>(null);
+const wrongId = useId();
+const said = (field: "profile" | "file") => (wrong.value?.field === field ? wrong.value.text : undefined);
 const sending = ref<AbortController | null>(null);
 const percent = ref(0);
+const stalled = useStalled(
+  () => sending.value !== null,
+  () => percent.value,
+);
+
+async function refuse(field: "profile" | "file", text: string) {
+  wrong.value = { field, text };
+  await focusOn(`[name=${field}]`);
+}
 
 /** Keeps the choice that is there, unless `wanted` names another. */
 async function loadProfiles(wanted = profile.value) {
   problem.value = "";
   try {
     profiles.value = await adminApi.profiles();
-    profile.value = profiles.value.some((p) => p.id === wanted) ? wanted : (profiles.value[0]?.id ?? "");
+    // Never chosen for them: a book read with the wrong profile comes out wrong.
+    profile.value = profiles.value.some((p) => p.id === wanted) ? wanted : "";
   } catch (error) {
     problem.value = explain(error);
   }
@@ -41,13 +55,17 @@ async function loadProfiles(wanted = profile.value) {
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
   problem.value = "";
+  wrong.value = null;
 }
 
 async function submit() {
   if (sending.value) return;
   const book = file.value;
-  problem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
-  if (!book || problem.value) return focusOn(".problem");
+  problem.value = "";
+  wrong.value = null;
+  if (!profile.value) return refuse("profile", "Choose your book.");
+  if (!book) return refuse("file", "Choose a PDF file first.");
+  if (book.size > MAX_BOOK_BYTES) return refuse("file", TOO_LARGE);
   const controller = new AbortController();
   sending.value = controller;
   percent.value = 0;
@@ -61,12 +79,15 @@ async function submit() {
     await router.push({ name: "progress", params: { id } });
   } catch (error) {
     if (!controller.signal.aborted) {
-      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      const text = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      if (fileRefused(error)) wrong.value = { field: "file", text };
+      else problem.value = text;
     }
   } finally {
     if (sending.value === controller) sending.value = null;
   }
-  if (problem.value) await focusOn(".problem");
+  if (wrong.value) await focusOn("[name=file]");
+  else if (problem.value) await focusOn(".problem");
 }
 
 function cancel() {
@@ -120,8 +141,13 @@ onUnmounted(cancel);
           v-model="profile"
           name="profile"
           :disabled="!!sending"
-          :aria-describedby="hintId1"
+          :aria-invalid="said('profile') ? true : undefined"
+          :aria-describedby="said('profile') ? `${wrongId}-profile ${hintId1}` : hintId1"
+          @change="wrong = null"
         >
+          <option value="">
+            Choose your book
+          </option>
           <option
             v-for="item in profiles"
             :key="item.id"
@@ -134,6 +160,14 @@ onUnmounted(cancel);
           aria-hidden="true"
         >The profile tells the importer how the book is laid out.</span>
       </label>
+      <p
+        v-if="said('profile')"
+        :id="`${wrongId}-profile`"
+        class="field-problem"
+        role="alert"
+      >
+        {{ said("profile") }}
+      </p>
       <label class="field">
         Book file
         <FileField
@@ -141,7 +175,8 @@ onUnmounted(cancel);
           accept="application/pdf,.pdf"
           :disabled="!!sending"
           :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
-          :aria-describedby="hintId2"
+          :aria-invalid="said('file') ? true : undefined"
+          :aria-describedby="said('file') ? `${wrongId}-file ${hintId2}` : hintId2"
           @change="choose"
         />
         <span
@@ -150,6 +185,14 @@ onUnmounted(cancel);
           aria-hidden="true"
         >A PDF of at most 150 MB. The book stays on this server. Adventure and character sheet files are deleted once they have been read. Adventures are added inside a campaign.</span>
       </label>
+      <p
+        v-if="said('file')"
+        :id="`${wrongId}-file`"
+        class="field-problem"
+        role="alert"
+      >
+        {{ said("file") }}
+      </p>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
       </ProblemNote>
@@ -166,6 +209,13 @@ onUnmounted(cancel);
           max="100"
           aria-label="Upload"
         />
+        <p
+          v-if="stalled"
+          class="field-problem"
+          role="alert"
+        >
+          {{ STALLED }}
+        </p>
         <div class="actions">
           <button
             type="button"

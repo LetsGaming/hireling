@@ -34,6 +34,8 @@ export const MAX_PROFILE_BYTES = 64 * 1024;
 export interface ImportSummary {
   id: string;
   profile: string;
+  /** The profile's name as the import began; null for an import from before it was kept. */
+  profileName?: string | null;
   /** As last seen: an unfinished import moves on only when its own progress is asked for. */
   status: Step["state"];
   createdAt: string;
@@ -73,7 +75,7 @@ export interface CampaignDetail {
   latest: number;
   /** The book's setting chapter: whether players may read it, can be kept from it, and keep a book without it. */
   setting: { open: boolean; known: boolean; book: boolean };
-  seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean }[];
+  seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean; held?: boolean }[];
   characters: { id: string; name: string; claimed: boolean }[];
 }
 
@@ -97,6 +99,12 @@ export interface SheetChoice {
   id: string;
 }
 
+/** An invite code that still works. The code itself is not kept. */
+export interface Invite {
+  id: string;
+  expiresAt: string;
+}
+
 /** All that is told about a stored adventure: whoever uploads it may also play in it. */
 export interface AdventureCounts {
   scenes: number;
@@ -115,6 +123,10 @@ export interface ReferenceDocument {
   name: string;
   sections: number;
 }
+
+/** The statuses with which the server refuses the file itself, which is then said at its field. */
+export const fileRefused = (error: unknown): boolean =>
+  error instanceof ApiError && [413, 415, 422].includes(error.status);
 
 export class ApiError extends Error {
   constructor(
@@ -143,12 +155,36 @@ const SAID: Record<number, string> = {
   500: "The server failed. Try again. If it keeps failing, read the server log.",
 };
 
+const singular: Record<string, string> = { entities: "entity", ruleEntries: "rule entry", abilities: "ability" };
+const words = (key: string): string => key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+
+/** A path such as "/pools/0/max" as "Pool 1, max". */
+function place(path: string): string {
+  const parts = path.split("/").slice(1);
+  const said: string[] = [];
+  for (let at = 0; at < parts.length; at++) {
+    const [part = "", next = ""] = [parts[at], parts[at + 1]];
+    if (/^\d+$/.test(next)) {
+      said.push(`${singular[part] ?? words(part).replace(/s$/, "")} ${Number(next) + 1}`);
+      at++;
+    } else said.push(words(part));
+  }
+  const text = said.join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** The validator's own wording for the two faults an uploaded file most often has. */
 function plainer(message: string): string {
   const said = message
     .replace(/(^|[ ;])\/ must be object/g, "$1The file must hold one JSON object")
     .replace(/(^|[ ;])\/ must NOT have additional properties/g, "$1The file has a property that is not part of a definition");
-  return said.replace(/(The file has a property that is not part of a definition)(; \1)+/g, "$1");
+  return said
+    .replace(/(The file has a property that is not part of a definition)(; \1)+/g, "$1")
+    .replace(/(^|[ ;])(\/[\w/-]+) (?=must |is )/g, (_, before: string, path: string) => `${before}${place(path)}: `)
+    .replace(/must have required property '(\w+)'/g, (_, key: string) => `${words(key)} is missing`)
+    .replace(/must NOT have additional properties/g, "has a property that does not belong there")
+    .replace(/must be integer/g, "must be a whole number")
+    .replace(/must NOT have/g, "must not have");
 }
 
 function failure(status: number, text: string, retryAfter: string | null): ApiError {
@@ -219,6 +255,12 @@ export const adminApi = {
   setup: (code: string, password: string) => request("POST", "/api/admin/setup", { json: { code, password } }),
   signIn: (password: string) => request("POST", "/api/admin/login", { json: { password } }),
   signOut: () => request("POST", "/api/admin/logout"),
+  changePassword: (current: string, password: string) =>
+    request("POST", "/api/admin/password", { json: { current, password } }),
+  invites: () => request<Invite[]>("GET", "/api/admin/invites"),
+  revokeInvite: (id: string) => request("DELETE", `/api/admin/invites/${encodeURIComponent(id)}`),
+  freeSeat: (id: string, seat: { character: string } | { gm: true }) =>
+    request("POST", `${campaign(id)}/free`, { json: seat }),
   profiles: () => request<Profile[]>("GET", "/api/admin/import/profiles"),
   addProfile(file: File) {
     const form = new FormData();
@@ -251,12 +293,12 @@ export const adminApi = {
     return Promise.all(list.map(async ({ id }) => ({ ...(await adminApi.campaign(id)), id })));
   },
   sheetProfiles: () => request<Profile[]>("GET", "/api/admin/sheet-profiles"),
-  readSheets(campaignId: string, profile: string, file: File, signal: AbortSignal) {
+  readSheets(campaignId: string, profile: string, file: File, signal: AbortSignal, progress: (share: number) => void) {
     const form = new FormData();
     form.append("profile", profile);
     form.append("file", file);
     const path = `/api/admin/campaigns/${encodeURIComponent(campaignId)}/characters/import`;
-    return send<SheetImport>(path, form, signal, () => undefined);
+    return send<SheetImport>(path, form, signal, progress);
   },
   dropSheets: (id: string) => request("DELETE", `/api/admin/character-imports/${encodeURIComponent(id)}`),
   commitSheets: (id: string, choices: SheetChoice[], skip: number[]) =>
@@ -303,7 +345,10 @@ export const adminApi = {
     request("PUT", entry(id, target), { json: body }),
   setStatus: (id: string, target: ReviewEntry, status: ReviewStatus) =>
     request("POST", `${entry(id, target)}/status`, { json: { status } }),
-  acceptHigh: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-high`),
+  acceptHigh: (id: string) =>
+    request<{ accepted: number; entries: { list: string; id: string }[] }>("POST", `${job(id)}/accept-high`),
+  unaccept: (id: string, entries: { list: string; id: string }[]) =>
+    request("POST", `${job(id)}/unaccept`, { json: { entries } }),
   acceptRest: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-rest`),
   acceptGmUnseen: (id: string) => request<{ accepted: number }>("POST", `${job(id)}/accept-gm-unseen`),
   createInvite: () => request<{ invite: string }>("POST", "/api/admin/invites", { json: {} }),
