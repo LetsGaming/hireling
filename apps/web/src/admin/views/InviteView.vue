@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import CopyButton from "../../components/CopyButton.vue";
 import { loopback } from "../../table/reach";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
-import { adminApi } from "../api";
+import { adminApi, type Invite } from "../api";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
 
@@ -14,6 +14,51 @@ const explain = useExplain();
 const invite = ref("");
 const problem = ref("");
 const busy = ref(false);
+/** The codes that still work; undefined until they are read. */
+const unused = ref<Invite[]>();
+/** The code about to be revoked. */
+const revoking = ref<string | null>(null);
+const notice = ref("");
+
+const INVITE_DAYS = 7;
+const when = (date: Date) => date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+/** A code is not kept, so the day and time it was made is what tells one from another. */
+const rows = computed(() =>
+  (unused.value ?? []).map(({ id, expiresAt }) => {
+    const until = new Date(expiresAt);
+    return { id, made: when(new Date(until.getTime() - INVITE_DAYS * 86_400_000)), until: when(until) };
+  }),
+);
+
+async function load() {
+  try {
+    unused.value = await adminApi.invites();
+  } catch (error) {
+    problem.value = explain(error);
+  }
+}
+onMounted(load);
+
+async function ask(id: string | null) {
+  const was = revoking.value;
+  revoking.value = id;
+  await focusOn(id ? "[data-keep-invite]" : `[data-revoke="${was}"]`);
+}
+
+async function revoke(id: string) {
+  busy.value = true;
+  problem.value = notice.value = "";
+  try {
+    await adminApi.revokeInvite(id);
+    notice.value = "The code is revoked and no longer works.";
+    revoking.value = null;
+  } catch (error) {
+    problem.value = explain(error);
+  }
+  await load();
+  busy.value = false;
+  await focusOn(problem.value ? ".problem" : ".notice");
+}
 
 const origin = location.origin;
 const unreachable = loopback();
@@ -34,6 +79,8 @@ async function make() {
   problem.value = "";
   try {
     invite.value = (await adminApi.createInvite()).invite;
+    notice.value = "";
+    await load();
   } catch (error) {
     problem.value = explain(error);
   } finally {
@@ -86,6 +133,7 @@ async function make() {
         v-if="clipboard"
         :text="message()"
         label="Copy code and steps"
+        primary
       />
       <p
         v-else
@@ -109,10 +157,84 @@ async function make() {
     >
       Create invite code
     </button>
+
+    <section
+      v-if="unused"
+      class="unused"
+    >
+      <h2>Codes not used yet</h2>
+      <p
+        class="notice"
+        role="status"
+        tabindex="-1"
+      >
+        <template v-if="notice">
+          <AppIcon name="ok" /> {{ notice }}
+        </template>
+      </p>
+      <p v-if="!rows.length">
+        None.
+      </p>
+      <template v-else>
+        <p class="sub">
+          A code cannot be shown again. Revoke one that went to the wrong person, or that you no longer have.
+        </p>
+        <ul>
+          <li
+            v-for="row in rows"
+            :key="row.id"
+          >
+            <span>Made {{ row.made }}, works until {{ row.until }}</span>
+            <div
+              v-if="revoking === row.id"
+              class="actions"
+            >
+              <button
+                type="button"
+                class="btn destructive"
+                :disabled="busy"
+                @click="revoke(row.id)"
+              >
+                Revoke this code
+              </button>
+              <button
+                type="button"
+                class="btn line"
+                data-keep-invite
+                @click="ask(null)"
+              >
+                Keep it
+              </button>
+            </div>
+            <button
+              v-else
+              type="button"
+              class="link harm"
+              :data-revoke="row.id"
+              @click="ask(row.id)"
+            >
+              <AppIcon name="no" />Revoke<span class="sr">{{ ` the code made ${row.made}` }}</span>
+            </button>
+          </li>
+        </ul>
+      </template>
+    </section>
   </AdminScreen>
 </template>
 
 <style>
+.unused li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.notice:empty {
+  position: absolute;
+}
 .code {
   padding: var(--space-3);
   text-align: center;
