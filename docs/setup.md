@@ -121,9 +121,17 @@ The database is migrated when `api` starts. A line that begins with `Incompatibl
 
 To go back to an older release, restore the backup that you made with it. An older release refuses a newer database.
 
+## Admin tasks
+
+**Change the admin password.** Open `/admin`, then **Change password** in the header (on a phone under **Menu**). Enter the current password and the new one, at least 10 characters. Every other browser is signed out. Campaigns and players are not affected.
+
+**Invite codes.** **Make an invite code** on the checklist also lists the codes that are not used yet, each with the time it was made and until when it works. A code cannot be shown again, only revoked.
+
+**Free a seat** when a phone is lost or no longer used: open the campaign, then **Free the seat** beside the character, or **Free the GM seat**. That device is signed out of the campaign and has to join with the room code again. The character, its sheet and its notes stay, and the PIN of a character is removed. Anyone with the room code can then take the character and read its notes, also the private ones. For the GM seat, make a GM code for the new device; what only the GM may see stays hidden, and a PIN the GM set stays.
+
 ## Reset the admin password
 
-This needs shell access to the server:
+When the password is forgotten. This needs shell access to the server:
 
 ```sh
 docker compose exec api node dist/reset-admin.js
