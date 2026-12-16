@@ -5,7 +5,7 @@ import { useSession } from "./session";
 import { skillsOf } from "./sheet";
 
 /** A test of an adventure whose names the rulebook does not have: the GM says which of its tests it is. */
-const { category, skill } = defineProps<{ category: string; skill?: string | undefined; disabled: boolean }>();
+const { category, skill } = defineProps<{ category: string; skill: string | undefined; disabled: boolean }>();
 const emit = defineEmits<{ declare: [ids: { test: string; skill?: string }] }>();
 const store = useSession();
 

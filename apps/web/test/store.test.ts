@@ -211,7 +211,7 @@ describe("commands", () => {
     store.undo();
     expect(socket().commands().at(-1)?.command).toEqual({ type: "undo", event: "e2" });
     socket().ack(["e3"]);
-    expect(socket().commands().filter((c) => c.command.type === "undo")).toHaveLength(1);
+    expect(socket().commands().filter((c) => c.command?.type === "undo")).toHaveLength(1);
   });
 
   test("lists a refused command with Retry and Discard, and retries with the same id", () => {
