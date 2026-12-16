@@ -95,6 +95,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
   <TableScreen
     title="Rules"
     :subtitle="store.definition?.system.name"
+    quiet-subtitle
     current="rules"
     :anchor-bottom="false"
     :announcement="announcement"
@@ -235,7 +236,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
           v-else-if="!hits.length"
           class="sub"
         >
-          This game has no rules in Hireling yet. The admin can upload the rulebook.
+          This rulebook has no rules in Hireling yet. The admin can upload the book.
         </p>
         <RuleRows
           v-else

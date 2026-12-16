@@ -80,7 +80,7 @@ const resume = computed(() => {
         <ChoiceLink
           to="/campaigns/new"
           label="Start a campaign"
-          hint="New game, alone or with others. Needs an invite code"
+          hint="A new campaign, alone or with others. Needs an invite code"
         />
         <ChoiceLink
           to="/admin"

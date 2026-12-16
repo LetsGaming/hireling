@@ -77,7 +77,7 @@ function choose(id: string) {
       {{ state }}
     </p>
     <p v-if="session.status === 'paused'">
-      Sheets, scene and journal are kept. You can still read the rules and write notes.
+      Sheets, scene and journal are kept. You can still make changes, read the rules and write notes.
     </p>
     <template v-else-if="session.status === 'ended'">
       <p v-if="session.note">

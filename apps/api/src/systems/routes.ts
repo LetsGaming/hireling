@@ -20,7 +20,7 @@ export function registerSystemRoutes(
   { db, guard }: { db: Db; guard: preHandlerAsyncHookHandler },
 ): void {
   const systems = createSystemStore(db);
-  const refused = "This is not a valid game file.";
+  const refused = "This is not a valid rulebook file.";
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error instanceof InvalidDefinitionError) {

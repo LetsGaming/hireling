@@ -22,6 +22,66 @@ const pools = computed(() =>
   (store.definition?.pools ?? []).filter((pool) => gm.value || pool.role !== "gm"),
 );
 const limits = computed(() => pools.value.some((pool) => pool.thresholds?.length));
+
+const TASKS: Record<"player" | "gm", { title: string; lines: string[] }[]> = {
+  player: [
+    {
+      title: "Tests and reminders",
+      lines: [
+        "Declare a test, roll your dice at the table, then tap how it went.",
+        "A reminder appears when something on your sheet may apply. Answer it, or leave it for later: Open, beside the last change, brings it back.",
+        "Set how loud each reminder is under Change the sheet, with your abilities.",
+      ],
+    },
+    {
+      title: "Sharing",
+      lines: [
+        "Your name and card are always public. Party, then What I share, decides who sees the rest.",
+        "A journal note reaches only those you pick when you write it.",
+      ],
+    },
+    {
+      title: "PIN and another phone",
+      lines: [
+        "Set a PIN in Settings. The admin can reset a forgotten one.",
+        "To move, join with the room code on the other phone and pick your character.",
+      ],
+    },
+  ],
+  gm: [
+    {
+      title: "Scenes, zones and the adventure",
+      lines: [
+        "Open or add a scene on the Scene card. Zones say who is near whom, and players see their names.",
+        "Where an adventure was uploaded, Adventure on the Scene card opens its scenes. Only you see them.",
+      ],
+    },
+    {
+      title: "Hiding and revealing",
+      lines: [
+        "Each enemy says Hidden or Players see it. Tap that to change it. Players never see its numbers.",
+        "Under Tools, Reveal facts: tick who learns it now, or tick nobody to keep it for later.",
+      ],
+    },
+    {
+      title: "Hand over",
+      lines: ["Menu, Leave, then Hand over the GM seat gives a code for another phone."],
+    },
+  ],
+};
+const BOTH = [
+  {
+    title: "Without a connection",
+    lines: [
+      "Your own pools and your notes are kept and sent once the phone is back. Tests, conditions and other changes need a connection.",
+    ],
+  },
+  {
+    title: "A paused session",
+    lines: ["Nothing is reset, and changes can still be made. It is resumed from Menu, under the session."],
+  },
+];
+const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
 </script>
 
 <template>
@@ -82,6 +142,25 @@ const limits = computed(() => pools.value.some((pool) => pool.thresholds?.length
         <li>Search looks up rules. Menu holds the session, settings and leaving.</li>
         <li v-if="gm">
           On the table, tick enemies to damage, heal or give a condition to several at once.
+        </li>
+      </ul>
+    </section>
+
+    <section
+      v-for="(task, at) in tasks"
+      :key="task.title"
+      class="section"
+      :aria-labelledby="`help-task-${at}`"
+    >
+      <h2 :id="`help-task-${at}`">
+        {{ task.title }}
+      </h2>
+      <ul class="help-list">
+        <li
+          v-for="line in task.lines"
+          :key="line"
+        >
+          {{ line }}
         </li>
       </ul>
     </section>

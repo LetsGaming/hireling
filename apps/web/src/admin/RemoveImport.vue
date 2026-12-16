@@ -69,7 +69,7 @@ async function remove() {
         This cannot be undone.
       </p>
       <p class="hint">
-        A rulebook saved from it is deleted too, which is refused while a campaign plays with that game.
+        A rulebook saved from it is deleted too, which is refused while a campaign uses that rulebook.
       </p>
       <label
         v-if="finished"

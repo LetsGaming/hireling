@@ -73,7 +73,7 @@ async function read(chosen: File): Promise<unknown> {
 async function upload() {
   const chosen = file.value;
   if (!chosen) {
-    fileProblem.value = "Choose a game file first.";
+    fileProblem.value = "Choose a rulebook file first.";
     return focusOn("input[name=definition]");
   }
   await act(async () => {
@@ -86,7 +86,7 @@ async function upload() {
 <template>
   <AdminScreen
     title="Try without a book"
-    subtitle="A game as a ready-made file"
+    subtitle="A rulebook as a ready-made file"
     sign-out
   >
     <p
@@ -115,7 +115,7 @@ async function upload() {
       v-if="bundled?.length"
       class="part"
     >
-      <h2>Ready-made games</h2>
+      <h2>Ready-made rulebooks</h2>
       <div
         v-for="system in bundled"
         :key="system.id"
@@ -144,9 +144,9 @@ async function upload() {
       novalidate
       @submit.prevent="upload"
     >
-      <h2>Install a game file</h2>
+      <h2>Install a rulebook file</h2>
       <label class="field">
-        Game file
+        Rulebook file
         <FileField
           name="definition"
           accept="application/json,.json"
@@ -160,7 +160,7 @@ async function upload() {
           :id="hintId"
           class="hint"
           aria-hidden="true"
-        >A JSON file of at most 10 MB. A file for a game you already have adds a new version of it.</span>
+        >A JSON file of at most 10 MB. A file for a rulebook you already have adds a new version of it.</span>
       </label>
       <p
         v-if="fileProblem"
@@ -193,5 +193,9 @@ async function upload() {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.bundled + .bundled {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
 }
 </style>

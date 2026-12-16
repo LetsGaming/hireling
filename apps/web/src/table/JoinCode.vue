@@ -58,15 +58,6 @@ const modules = computed(() => {
     @keydown.esc="big && toggle(false)"
     @keydown.tab="keepInside"
   >
-    <p
-      v-if="unreachable"
-      class="unreachable"
-    >
-      <AppIcon
-        name="warn"
-        :size="18"
-      />Phones cannot reach this code: it points at this computer only. Open the app by its network address.
-    </p>
     <p class="join-say">
       {{ folded ? "Room code" : "Scan to join, or enter the room code" }} <b class="room">{{ code }}</b>
     </p>
@@ -75,6 +66,15 @@ const modules = computed(() => {
       :text="code"
       label="Copy the code"
     />
+    <p
+      v-if="unreachable"
+      class="unreachable"
+    >
+      <AppIcon
+        name="warn"
+        :size="18"
+      />Phones cannot reach this address: it points at this computer only. Open the app by its network address first.
+    </p>
     <component
       :is="folded ? 'details' : 'div'"
       :class="folded ? 'join-qr' : 'join-open'"
