@@ -167,7 +167,7 @@ function remove() {
     :aria-label="`Edit ${npc.label}`"
   >
     <div class="npc-edit-head">
-      <h4>{{ npc.label }}</h4>
+      <h3>{{ npc.label }}</h3>
       <button
         type="button"
         class="btn line"

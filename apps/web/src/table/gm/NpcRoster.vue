@@ -5,10 +5,10 @@ import AppIcon from "../../components/AppIcon.vue";
 import { MAX_BOXES } from "../../components/boxes";
 import AmountPicker from "../AmountPicker.vue";
 import NpcEditor from "./NpcEditor.vue";
+import ConditionChips from "../ConditionChips.vue";
 import { jumpTo } from "../focus";
 import { deltaFor } from "../pools";
 import { useSession } from "../session";
-import { conditionName } from "../sheet";
 
 const emit = defineEmits<{ condition: [targets: Target[]]; ticked: [count: number] }>();
 const store = useSession();
@@ -87,13 +87,6 @@ function list(npc: NpcView) {
   store.send({ type: "npc.list", npc: npc.id, listed }, { done, short: done });
 }
 
-function removeCondition(npc: NpcView, instance: string, name: string) {
-  store.send(
-    { type: "condition.remove", target: { kind: "npc", id: npc.id }, instance },
-    { done: `${name} removed from ${npc.label}`, short: `Removing ${name}` },
-  );
-}
-
 /** While something is selected, 1 to 5 set the amount and Enter logs it, from anywhere in the roster. */
 function keys(event: KeyboardEvent) {
   const target = event.target as HTMLInputElement;
@@ -105,13 +98,6 @@ function keys(event: KeyboardEvent) {
   else if (event.key === "Enter" && target.tagName !== "BUTTON") damage();
 }
 
-function undoKey(event: KeyboardEvent) {
-  const target = event.target as HTMLInputElement;
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "checkbox";
-  if (typing || event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
-  event.preventDefault();
-  store.undo();
-}
 const root = useTemplateRef<HTMLElement>("root");
 const bar = useTemplateRef<HTMLElement>("bar");
 const rootStyle = document.documentElement.style;
@@ -147,7 +133,6 @@ watch(
 );
 
 onMounted(() => {
-  window.addEventListener("keydown", undoKey);
   window.addEventListener("resize", fit);
   const foot = footOf();
   if (foot) {
@@ -156,7 +141,6 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
-  window.removeEventListener("keydown", undoKey);
   window.removeEventListener("resize", fit);
   resized?.disconnect();
   rootStyle.removeProperty("--hit-room");
@@ -180,7 +164,7 @@ onUnmounted(() => {
         v-for="npc in npcs"
         :key="npc.id"
         class="npc role-harm"
-        :class="{ down: npc.down }"
+        :class="{ down: npc.down, single: Object.keys(npc.pools ?? {}).length < 2 }"
       >
         <label class="pick">
           <input
@@ -190,15 +174,14 @@ onUnmounted(() => {
             :value="npc.id"
           >
           <span class="sr">Select </span><span class="npc-name">{{ npc.label }}</span>
+          <span
+            v-if="npc.down"
+            class="tag npc-state"
+          ><AppIcon
+            name="down"
+            :size="16"
+          />Down</span>
         </label>
-        <button
-          type="button"
-          class="chip edit"
-          :aria-expanded="editing === npc.id"
-          @click="editing = editing === npc.id ? '' : npc.id"
-        >
-          Edit<span class="sr">{{ ` ${npc.label}` }}</span>
-        </button>
         <div
           v-for="[id, pool] in Object.entries(npc.pools ?? {})"
           :key="id"
@@ -269,34 +252,36 @@ onUnmounted(() => {
         >
           Damage: {{ damageOn(npc.label) }}
         </p>
-        <div class="chips">
+        <div class="npc-acts">
+          <!-- One fixed name: whether it is pressed says whether they do. -->
           <button
             type="button"
-            class="chip"
-            :class="{ shown: npc.listed }"
-            :aria-label="npc.listed ? `Shown to players: hide ${npc.label}` : `Show to players: ${npc.label}`"
+            class="chip listed"
+            :aria-pressed="npc.listed"
+            :aria-label="`Players see it: ${npc.label}`"
             :disabled="!store.online"
             @click="list(npc)"
           >
             <AppIcon
-              :name="npc.listed ? 'people' : 'gm'"
+              :name="npc.listed ? 'ok' : 'gm'"
               :size="16"
               :class="{ 'tone-gm': !npc.listed }"
-            />{{ npc.listed ? "Shown to players" : "Show to players" }}
+            />Players see it
           </button>
           <button
-            v-for="held in npc.conditions"
-            :key="held.instance"
             type="button"
-            class="chip"
-            :disabled="!store.online"
-            @click="removeCondition(npc, held.instance, conditionName(store.definition, held))"
+            class="chip edit"
+            :aria-expanded="editing === npc.id"
+            @click="editing = editing === npc.id ? '' : npc.id"
           >
-            {{ conditionName(store.definition, held) }}<AppIcon
-              name="no"
-              :size="16"
-            /><span class="sr">{{ `: remove from ${npc.label}` }}</span>
+            Edit<span class="sr">{{ ` ${npc.label}` }}</span>
           </button>
+        </div>
+        <!-- A third line only where something is set. -->
+        <div
+          v-if="npc.down || npc.suggestDown || npc.conditions?.length"
+          class="npc-more"
+        >
           <button
             v-if="npc.down"
             type="button"
@@ -304,14 +289,7 @@ onUnmounted(() => {
             :disabled="!store.online"
             @click="down(npc, false)"
           >
-            <AppIcon
-              name="down"
-              :size="16"
-            />Down<AppIcon
-              name="no"
-              class="remove"
-              :size="16"
-            /><span class="sr">{{ `: remove from ${npc.label}` }}</span>
+            Stand up<span class="sr">{{ `: ${npc.label}` }}</span>
           </button>
           <button
             v-else-if="npc.suggestDown"
@@ -323,8 +301,15 @@ onUnmounted(() => {
             <AppIcon
               name="down"
               :size="16"
-            />Mark down?<span class="sr">{{ ` ${npc.label}` }}</span>
+            />Mark down<span class="sr">{{ `: ${npc.label}` }}</span>
           </button>
+          <ConditionChips
+            v-if="npc.conditions?.length"
+            no-add
+            :conditions="npc.conditions"
+            :target="{ kind: 'npc', id: npc.id }"
+            :who="npc.label"
+          />
         </div>
         <NpcEditor
           v-if="editing === npc.id"
@@ -344,7 +329,7 @@ onUnmounted(() => {
     <div
       v-if="chosen.length"
       ref="bar"
-      class="hit"
+      class="hit-bar"
     >
       <p><b>{{ chosen.length }} selected.</b> One attack, logged on each.</p>
       <AmountPicker
@@ -416,23 +401,61 @@ onUnmounted(() => {
   min-width: 3rem;
   padding: 0 var(--space-3);
 }
-.npc .chip.shown,
+.npc .chip[aria-pressed="true"],
 .npc .chip.edit[aria-expanded="true"] {
   border-color: var(--ink);
   background: var(--ink);
   color: var(--paper);
 }
-/* Shared columns: name, edit, pool, conditions. The name takes what the boxes leave. */
+.npc-more {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.npc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.npc-acts .edit {
+  margin-left: auto;
+}
+.npc-state {
+  color: var(--soot);
+  font-weight: 700;
+}
+/* Shared columns: name, pool, actions, what is set. The name takes what the rest leaves. */
 @media (min-width: 40.01em) {
   .npcs > ul {
     display: grid;
-    grid-template-columns: minmax(9rem, 1fr) auto auto auto;
+    grid-template-columns: minmax(10.5rem, 1fr) auto auto auto;
     column-gap: var(--space-2);
   }
   .npc {
+    --pool-box: 1.125rem;
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
+  }
+  .npc .step-btn {
+    min-width: 4rem;
+  }
+  .npc > .pick {
+    grid-column: 1;
+    gap: var(--space-1);
+  }
+  .npc > .npc-pool,
+  .npc > .npc-damage {
+    grid-column: 2;
+  }
+  .npc > .npc-acts {
+    grid-column: 3;
+  }
+  .npc > .npc-more {
+    grid-column: 4;
   }
   .npc > .npc-edit {
     grid-column: 1 / -1;
@@ -440,7 +463,7 @@ onUnmounted(() => {
   .npc-pool {
     justify-self: end;
   }
-  .npc .chips .chip {
+  .npc .chip {
     padding-inline: var(--space-2);
   }
 }
@@ -474,10 +497,43 @@ onUnmounted(() => {
   min-width: 0;
   max-width: 100%;
 }
-/* A phone has no width for the boxes and the steps beside a name: the boxes stay with it, the steps follow. */
+/* A phone: the name with its boxes on the first line, everything that acts on it on the second. */
 @media (max-width: 40em) {
+  .npc .pick {
+    flex-basis: 6rem;
+  }
   .npc-pool {
     display: contents;
+  }
+  .npc.single::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+  }
+  .npc.single > :is(.npc-acts, .npc-more, .npc-damage, .npc-edit),
+  .npc.single .npc-steps {
+    order: 2;
+  }
+  .npc.single > .npc-more {
+    order: 3;
+  }
+  .npc.single > .npc-edit {
+    order: 4;
+  }
+  .npc .npc-steps {
+    gap: var(--space-1);
+  }
+  .npc .step-btn {
+    min-width: 3.5rem;
+    padding: 0 var(--space-1);
+  }
+  .npc-acts {
+    flex: 1 1 auto;
+    gap: var(--space-1);
+  }
+  .npc .npc-acts .chip {
+    gap: 4px;
+    padding: 0 var(--space-2);
   }
 }
 .npc-pool .track {
@@ -493,7 +549,7 @@ onUnmounted(() => {
   font: 700 1.25rem/1 var(--font-serif);
   white-space: nowrap;
 }
-.hit {
+.hit-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -502,29 +558,29 @@ onUnmounted(() => {
   border-top: 1px solid var(--rule);
   background: var(--paper-raised);
 }
-.hit > p,
-.hit > .amounts {
+.hit-bar > p,
+.hit-bar > .amounts {
   flex: 1 1 100%;
 }
-.hit > .btn {
+.hit-bar > .btn {
   flex: 1 1 auto;
   min-height: 3rem;
   padding-inline: var(--space-3);
 }
 /* A short screen or enlarged text would be all bar, so there it stays in the page. */
 @media (min-height: 34em) {
-  .npcs .hit {
+  .npcs .hit-bar {
     position: sticky;
     bottom: var(--foot, 0px);
     z-index: 2;
   }
-  html:has(.hit) {
+  html:has(.hit-bar) {
     scroll-padding-bottom: calc(var(--hit-room, 20rem) + var(--space-2));
   }
 }
 /* Keys: of no use to a thumb, and a narrow bar has no room for the hint. */
 @media (hover: none), (max-width: 40em) {
-  .hit .keys {
+  .hit-bar .keys {
     display: none;
   }
 }
