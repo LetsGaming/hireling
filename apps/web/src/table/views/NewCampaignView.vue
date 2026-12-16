@@ -90,8 +90,9 @@ const seats = computed(() => {
 
 async function create() {
   problem.value = "";
-  if (!name.value.trim()) return refuse("campaign", "Name the campaign.");
+  // In the order of the fields, so that the first one left empty is the one named.
   if (!signedIn.value && !invite.value.trim()) return refuse("invite", "Enter your invite code.");
+  if (!name.value.trim()) return refuse("campaign", "Name the campaign.");
   busy.value = true;
   try {
     const made = await tableApi.createCampaign({

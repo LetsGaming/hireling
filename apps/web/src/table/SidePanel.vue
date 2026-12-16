@@ -56,6 +56,12 @@ onUnmounted(() => opener?.focus({ preventScroll: true }));
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* On a wide screen the choices stay together, not spread across it. */
+.panel-body {
+  width: 100%;
+  max-width: 42rem;
+  margin-inline: auto;
+}
 .panel-head {
   display: flex;
   flex-wrap: wrap;

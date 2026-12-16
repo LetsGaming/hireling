@@ -78,7 +78,7 @@ const BOTH = [
   },
   {
     title: "A paused session",
-    lines: ["Nothing is reset, and changes can still be made. It is resumed from Menu, under the session."],
+    lines: ["Nothing is reset, and changes can still be made. The GM resumes it from Menu. Without a GM, anyone can."],
   },
 ];
 const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
