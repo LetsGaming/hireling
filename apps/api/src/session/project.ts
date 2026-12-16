@@ -14,6 +14,8 @@ export interface Table {
   hasGm: boolean;
   /** A GM seat exists, so there may be things only a GM was meant to read. */
   gmSecrets: boolean;
+  /** The GM's seat, if the table has one. */
+  gm?: string;
   /** Shared pools players may see. Anything not listed is the GM's. */
   partyPools: ReadonlySet<string>;
   definition: SystemDefinition;
@@ -26,12 +28,13 @@ export interface Table {
 export function project(
   state: SessionState,
   viewer: Viewer,
-  { hasGm, gmSecrets, partyPools, definition }: Table,
+  { hasGm, gmSecrets, gm: gmSeat, partyPools, definition }: Table,
 ): SessionView {
   const gm = viewer.kind === "gm";
   return {
     me: { seat: viewer.seat, kind: viewer.kind },
     hasGm,
+    ...(hasGm && gmSeat !== undefined ? { gmSeat } : {}),
     session: { ...state.session },
     // Pools only the GM knows are not named to players.
     resets: resettable(definition).filter((pool) => gm || !definition.pools.some((p) => p.id === pool && p.scope === "gm")),

@@ -7,7 +7,7 @@ import AudiencePicker from "./AudiencePicker.vue";
 import { tableApi, words } from "./api";
 import { type Line, type Note, timeOf } from "./journal";
 import { useSession } from "./session";
-import { audienceName, people } from "./sheet";
+import { audienceName, noteReaders } from "./sheet";
 
 const { lines, editable = false } = defineProps<{
   lines: Line[];
@@ -16,7 +16,7 @@ const { lines, editable = false } = defineProps<{
 }>();
 
 const store = useSession();
-const others = computed(() => people(store.view));
+const others = computed(() => noteReaders(store.view));
 
 /** How a note is signed: by whom, and who else reads it. */
 function signature(note: Note) {

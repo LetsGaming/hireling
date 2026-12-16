@@ -10,10 +10,10 @@ import { dayOf, useJournal } from "../journal";
 import TableScreen from "../TableScreen.vue";
 import RecordTimeline from "../RecordTimeline.vue";
 import { useSession } from "../session";
-import { people } from "../sheet";
+import { noteReaders } from "../sheet";
 
 const store = useSession();
-const others = computed(() => people(store.view));
+const others = computed(() => noteReaders(store.view));
 /** No PIN keeps the next holder of this seat away from what is written here. */
 const unguarded = computed(() =>
   store.view?.me.kind === "gm"

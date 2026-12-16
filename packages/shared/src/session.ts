@@ -373,6 +373,8 @@ export interface SessionView {
   abilityRules: AbilityRuleView[];
   me: { seat: string; kind: "player" | "gm" };
   hasGm: boolean;
+  /** The GM's seat while somebody holds it, so that a note can be addressed to it. */
+  gmSeat?: string;
   characters: CharacterView[];
   npcs: NpcView[];
   /** The GM's list; without a GM, everyone's. With a GM, players never learn a scene's name. */

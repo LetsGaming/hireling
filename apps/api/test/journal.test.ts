@@ -168,6 +168,17 @@ test("nothing of a past session can be taken back from the record", () => {
   expect(lines.filter((l) => l.session === 2 && l.undo).length).toBeGreaterThan(0);
 });
 
+test("a note to the GM alone reaches the GM and no other player", () => {
+  const state = newGame();
+  run(state, wren, { type: "note.add", text: "FOR-THE-GM", audience: [gm.seat] });
+  const held = { gm: gm.seat };
+  expect(view(state, gm, held).notes).toMatchObject([{ text: "FOR-THE-GM", mine: false }]);
+  expect(JSON.stringify(view(state, osk, held))).not.toContain("FOR-THE-GM");
+  // The seat is named only while somebody runs the game.
+  expect(view(state, wren, held).gmSeat).toBe(gm.seat);
+  expect(view(state, wren, { ...held, hasGm: false }).gmSeat).toBeUndefined();
+});
+
 test("starts from nothing", () => {
   const state = emptyState();
   apply(state, { type: "session-paused" });

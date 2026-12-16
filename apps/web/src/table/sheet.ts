@@ -85,6 +85,12 @@ export function people(view: SessionView | null): Person[] {
   return (view?.characters ?? []).flatMap((c) => (c.seat && c.seat !== view?.me.seat ? [{ seat: c.seat, name: c.name }] : []));
 }
 
+/** Who a note can be addressed to: the others, and the GM while somebody runs the game. */
+export function noteReaders(view: SessionView | null): Person[] {
+  const gm = view?.gmSeat;
+  return [...(gm !== undefined && gm !== view?.me.seat ? [{ seat: gm, name: "GM" }] : []), ...people(view)];
+}
+
 export function audienceName(audience: ShareAudience, names: Person[]): string {
   if (audience === "owner") return "Only you";
   if (audience === "party") return "Party";

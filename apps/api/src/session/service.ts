@@ -274,10 +274,12 @@ export function createSessions(db: Db) {
           session.definition.pools.filter((pool) => pool.scope === "party").map((pool) => pool.id),
         );
         const { definition } = session;
+        const gm = await gmSeat(session.campaignId);
         const seen = project(session.state, viewer, {
           hasGm: await hasGm(session.campaignId),
           // What a GM wrote stays theirs while their seat exists, held or not.
-          gmSecrets: (await gmSeat(session.campaignId)) !== undefined,
+          gmSecrets: gm !== undefined,
+          ...(gm !== undefined ? { gm } : {}),
           partyPools,
           definition,
         });
