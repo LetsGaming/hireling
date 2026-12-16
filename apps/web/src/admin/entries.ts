@@ -1,4 +1,4 @@
-import { asRows, EDGES, fromRows, type Row, type Shape } from "./shapes";
+import { asRows, EDGES, exampleOf, fromRows, type Row, type Shape } from "./shapes";
 
 export type Confidence = "high" | "check" | "low";
 export type ReviewStatus = "pending" | "accepted" | "skipped";
@@ -138,7 +138,7 @@ export function explainProblems(problems: SeedProblem[], entries: ReviewEntry[])
   };
 }
 
-export type FieldKind = "text" | "long" | "number" | "boolean" | "rows" | "json" | "audience";
+export type FieldKind = "text" | "long" | "number" | "boolean" | "rows" | "json" | "audience" | "ref" | "choice";
 
 export interface Field {
   key: string;
@@ -150,7 +150,31 @@ export interface Field {
   rows?: Row[];
   /** For `json` only: text of the right form. */
   example?: string;
+  /** For `ref` only: the lists the named entry is in. */
+  lists?: readonly ListName[];
+  /** For `choice` only. */
+  choices?: readonly (readonly [value: string, label: string])[];
+  /** For `ref` only: it may name nothing. */
+  optional?: boolean;
 }
+
+/** Keys that name another entry by its id. */
+const NAMING: Record<string, readonly ListName[]> = {
+  attribute: ["attributes"],
+  parent: ["ruleEntries"],
+  pool: ["pools"],
+  ruleEntry: ["ruleEntries"],
+  type: ["entityTypes"],
+};
+const OPTIONAL_NAMES = new Set(["parent", "ruleEntry"]);
+
+/** Keys that hold one of a few words the app knows. */
+const CHOICES: Record<string, NonNullable<Field["choices"]>> = {
+  scope: [["entity", "Each character"], ["party", "Shared by the party"], ["gm", "The GM's"]],
+  role: [["harm", "Harm"], ["resource", "Spent and regained"], ["counter", "Counter"]],
+  start: [["empty", "Empty"], ["full", "Full"]],
+  maxFrom: [["sheet", "Read from the sheet"]],
+};
 
 /** An entry's own page numbers are the ones printed in the book; `ReviewEntry.page` counts PDF pages. */
 const LABELS: Record<string, string> = { edges: "Links", page: "Printed page", pageEnd: "Last printed page" };
@@ -179,17 +203,22 @@ const TRIGGER = {
   text: "What applies.",
 };
 
-function exampleFor(key: string, value: unknown): string {
-  if (key === "triggers") return JSON.stringify([TRIGGER]);
-  return Array.isArray(value) ? '[{"name": "value"}]' : '{"name": "value"}';
-}
+const exampleFor = (key: string, value: unknown): string =>
+  JSON.stringify(key === "triggers" ? [TRIGGER] : exampleOf(key, value));
 
 export const toFields = (body: Record<string, unknown>): Field[] =>
   Object.entries(body)
     // Where an entry stands in the book is not the reviewer's to change.
     .filter(([key]) => key !== "id" && key !== "setting")
-    .map(([key, value]) => {
+    .map(([key, value]): Field => {
       const label = fieldLabel(key);
+      const own = <T,>(map: Record<string, T>): T | undefined => (Object.hasOwn(map, key) ? map[key] : undefined);
+      const lists = typeof value === "string" ? own(NAMING) : undefined;
+      if (lists) return { key, label, kind: "ref", value: String(value), lists, optional: OPTIONAL_NAMES.has(key) };
+      const choices = own(CHOICES);
+      if (choices?.some(([choice]) => choice === value)) {
+        return { key, label, kind: "choice", value: String(value), choices };
+      }
       const kind = kindOf(key, value);
       if (kind !== "json") return { key, label, kind, value: String(value) };
       const known = asRows(key, value);
@@ -211,7 +240,7 @@ const WANTED: Record<string, string> = {
 
 export function fromFields(original: Record<string, unknown>, fields: Field[]): Parsed {
   const body = { ...original };
-  for (const { key, label, kind, value, shape, rows } of fields) {
+  for (const { key, label, kind, value, shape, rows, optional } of fields) {
     const fail = (problem: string) => ({ problem: `${label}: ${problem}`, at: key });
     if (kind === "rows" && shape && rows) {
       const read = fromRows(shape, rows);
@@ -222,6 +251,10 @@ export function fromFields(original: Record<string, unknown>, fields: Field[]): 
         };
       }
       body[key] = read.value;
+    } else if (kind === "ref" && !value) {
+      if (!optional) return fail("choose one.");
+      // Left out of what is sent, as JSON drops it.
+      body[key] = undefined;
     } else if (kind === "number") {
       if (!value.trim() || !Number.isFinite(Number(value))) return fail("enter a number.");
       body[key] = Number(value);
@@ -247,6 +280,7 @@ export function fromFields(original: Record<string, unknown>, fields: Field[]): 
 
 /** The lists whose entries a value under this key names, by id. */
 const REFERS: Record<string, readonly ListName[]> = {
+  abilities: ["abilities"],
   attribute: ["attributes"],
   attributes: ["attributes"],
   has: ["keywords"],
@@ -262,7 +296,13 @@ const REFERS: Record<string, readonly ListName[]> = {
   type: ["entityTypes"],
 };
 
-/** The readable title of an entry, or the id where no entry has it. */
+/** An id as words, for one no entry has. */
+export const wordsOf = (id: string): string => {
+  const words = id.replace(/[-_]+/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** The readable title of an entry, or its id as words where no entry has it. */
 export type NameOf = (lists: readonly ListName[], id: string) => string;
 
 /** A value as readable lines, for any shape an entry can hold. */

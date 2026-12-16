@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from "vue";
+import { computed, inject, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import BookLink from "./BookLink.vue";
 import {
@@ -12,7 +12,9 @@ import {
   PROSE_KEYS,
   type ReviewEntry,
   toFields,
+  wordsOf,
 } from "./entries";
+import { TARGETS } from "./shapes";
 import EntryMeta from "./EntryMeta.vue";
 import { focusOn } from "./focus";
 import { type Links, prose } from "./links";
@@ -66,8 +68,15 @@ const shown = computed(() =>
 const titleAt = (index: number) => entryTitle(entries[index] as ReviewEntry);
 const nameOf: NameOf = (lists, id) => {
   const found = entries.find((other) => other.id === id && lists.includes(other.list));
-  return found ? entryTitle(found) : id;
+  return found ? entryTitle(found) : wordsOf(id);
 };
+const targets = inject(TARGETS, () => []);
+/** What a naming field offers, keeping a current value that is not among them so it is never lost. */
+function namesFor(field: Field) {
+  const offered = targets(field.lists ?? []);
+  const known = !field.value || offered.some(([id]) => id === field.value);
+  return known ? offered : [[field.value, wordsOf(field.value)] as const, ...offered];
+}
 const explanation = computed(() => (links.linked === null ? [] : prose(entries[links.linked] as ReviewEntry)));
 const lists = computed(() =>
   [
@@ -314,6 +323,26 @@ defineExpose({
               <option value="gm">GM only</option>
             </select>
             <select
+              v-else-if="field.kind === 'ref' || field.kind === 'choice'"
+              v-model="field.value"
+              :name="field.key"
+              :aria-invalid="invalid?.at === field.key || undefined"
+            >
+              <option
+                v-if="field.kind === 'ref'"
+                value=""
+              >
+                {{ field.optional ? "None" : "Choose one" }}
+              </option>
+              <option
+                v-for="[value, text] in field.kind === 'ref' ? namesFor(field) : field.choices"
+                :key="value"
+                :value="value"
+              >
+                {{ text }}
+              </option>
+            </select>
+            <select
               v-else-if="field.kind === 'boolean'"
               v-model="field.value"
               :name="field.key"
@@ -343,7 +372,7 @@ defineExpose({
             >{{ invalid.problem }}</span>
           </label>
         </template>
-        <div class="actions">
+        <div class="actions save-bar">
           <button
             type="submit"
             class="btn primary"
@@ -443,6 +472,19 @@ defineExpose({
   background: var(--paper-raised);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sheet);
+}
+/* Stays in reach however long the form is. */
+.save-bar {
+  padding-block: var(--space-2);
+  background: var(--paper-raised);
+  border-top: 1px solid var(--rule);
+}
+@media (min-height: 30em) {
+  .save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
 }
 .detail-back {
   align-self: flex-start;

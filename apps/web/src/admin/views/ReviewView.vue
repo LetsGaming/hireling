@@ -56,6 +56,10 @@ const wasSaved = ref(false);
 const startedAs = ref("");
 /** What the last bulk acceptance of a section changed, so that it can be taken back. */
 const undoable = ref<number[]>([]);
+/** The same for the accept of the sure entries, as the server named them. */
+const undoableBulk = ref<{ list: string; id: string }[]>([]);
+/** The filters are folded away on a phone, until asked for. */
+const filtering = ref(false);
 const saved = ref<{ name: string; behind: { id: string; name: string; taken: boolean }[] } | null>(null);
 const pane = ref<HTMLElement>();
 const detail = useTemplateRef("detail");
@@ -116,6 +120,7 @@ const counts = computed(() => {
 });
 const signature = () => (entries.value ?? []).map((e) => `${e.status}${e.edited ? "e" : ""}`).join();
 const changed = computed(() => signature() !== startedAs.value);
+const filtersSet = computed(() => Object.values(filters).filter(Boolean).length);
 const sure = computed(() => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence === "high"));
 const gmAmong = (list: ReviewEntry[]) => list.filter((e) => e.audience === "gm").length;
 const unsure = computed(
@@ -326,7 +331,10 @@ async function finishing(work: () => Promise<void>) {
   notice.value = "";
   refusal.value = null;
   try {
+    const before = undoableBulk.value;
     await work();
+    // Any other bulk change makes the earlier one no longer the last thing done.
+    if (undoableBulk.value === before) undoableBulk.value = [];
   } catch (error) {
     if (error instanceof ApiError && error.status === 422) {
       refusal.value = { message: error.message, ...explainProblems(error.problems, entries.value ?? []) };
@@ -345,9 +353,17 @@ async function ask(value: "bulk" | "finish" | null) {
 
 const acceptSure = () =>
   finishing(async () => {
-    const { accepted } = await adminApi.acceptHigh(id);
+    const { accepted, entries: taken } = await adminApi.acceptHigh(id);
     await reload();
+    undoableBulk.value = taken ?? [];
     notice.value = `${plural(accepted, "entry", "entries")} accepted.`;
+  });
+
+const undoBulk = () =>
+  finishing(async () => {
+    await adminApi.unaccept(id, undoableBulk.value);
+    await reload();
+    notice.value = "Taken back.";
   });
 
 async function saveBook() {
@@ -416,6 +432,7 @@ const acceptSection = () =>
         done.push(index);
       }
     } finally {
+      undoableBulk.value = [];
       undoable.value = done;
       notice.value = done.length ? `${plural(done.length, "entry", "entries")} accepted.` : "";
     }
@@ -728,11 +745,11 @@ onMounted(load);
         <template v-if="notice">
           <AppIcon name="ok" /> {{ notice }}
           <button
-            v-if="undoable.length"
+            v-if="undoable.length || undoableBulk.length"
             type="button"
             class="link"
             :disabled="busy"
-            @click="undoSection"
+            @click="undoable.length ? undoSection() : undoBulk()"
           >
             Undo
           </button>
@@ -836,7 +853,20 @@ onMounted(load);
             </ul>
             <h2>All entries</h2>
           </template>
-          <div class="filters">
+          <button
+            type="button"
+            class="btn line filters-toggle"
+            :aria-expanded="filtering"
+            @click="filtering = !filtering"
+          >
+            Filters<template v-if="filtersSet">
+              ({{ filtersSet }} set)
+            </template>
+          </button>
+          <div
+            class="filters"
+            :class="{ folded: !filtering }"
+          >
             <label class="field">
               Kind of entry
               <select v-model="filters.list">
@@ -1161,6 +1191,27 @@ onMounted(load);
 }
 .detail-empty {
   display: none;
+}
+/* Stays in reach while a long entry is read. In em, so that where enlarged text makes it tall it scrolls away. */
+@media (min-height: 30em) and (min-width: 20em) {
+  .step-entries {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: var(--space-2);
+    background: var(--paper);
+  }
+}
+/* In em, so that enlarged text folds them too. */
+@media (width < 60em) {
+  .filters.folded {
+    display: none;
+  }
+}
+@media (min-width: 60em) {
+  .filters-toggle {
+    display: none;
+  }
 }
 .toolbar.has-selection,
 .review.has-selection > .review-list,
