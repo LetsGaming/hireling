@@ -180,7 +180,9 @@ const party = computed(() =>
         v-if="own.length"
         class="sub"
       >
-        Tap a box to set the exact value.
+        Tap a box to set the exact value.<template v-if="[...own, ...party].some((row) => row.href)">
+          {{ " " }}Tap a pool's name to read its rule.
+        </template>
       </p>
       <p
         v-if="gear"

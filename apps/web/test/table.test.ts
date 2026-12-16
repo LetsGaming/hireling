@@ -2873,3 +2873,11 @@ describe("the saved names screen", () => {
     expect(app.get(".screen-head a").attributes("href")).toBe("/gm");
   });
 });
+
+describe("the sheet's hint", () => {
+  test("says that a pool name opens its rule", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    expect(app.text().replace(/\s+/g, " ")).toContain("Tap a box to set the exact value. Tap a pool's name to read its rule.");
+  });
+});

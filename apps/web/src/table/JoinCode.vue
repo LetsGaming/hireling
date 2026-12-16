@@ -3,6 +3,7 @@ import { generate } from "lean-qr";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import CopyButton from "../components/CopyButton.vue";
+import { useCloseOnBack } from "../components/close-on-back";
 import { loopback } from "./reach";
 
 const { code } = defineProps<{ code: string }>();
@@ -17,6 +18,20 @@ async function toggle(open: boolean) {
   big.value = open;
   await nextTick();
   (open ? close : show).value?.focus();
+}
+useCloseOnBack(
+  () => big.value,
+  () => void toggle(false),
+);
+
+/** While it covers the screen, Tab goes round inside it. */
+function keepInside(event: KeyboardEvent) {
+  if (!big.value) return;
+  const inside = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button")];
+  const [edge, other] = event.shiftKey ? [inside[0], inside.at(-1)] : [inside.at(-1), inside[0]];
+  if (document.activeElement !== edge) return;
+  event.preventDefault();
+  other?.focus();
 }
 const address = computed(() => `${location.origin}/join?code=${code}`);
 const modules = computed(() => {
@@ -37,6 +52,7 @@ const modules = computed(() => {
     :aria-modal="big ? 'true' : undefined"
     :aria-label="big ? 'Join the table' : undefined"
     @keydown.esc="big && toggle(false)"
+    @keydown.tab="keepInside"
   >
     <p
       v-if="unreachable"

@@ -272,6 +272,11 @@ function remove(zone: ZoneView) {
   min-height: 3rem;
   padding: 0 var(--space-3);
 }
+.zone-row .chip[aria-expanded="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
 .zone-edit {
   display: flex;
   flex-direction: column;
