@@ -10,6 +10,8 @@ import CopyButton from "../../components/CopyButton.vue";
 import AdventurePart from "../AdventurePart.vue";
 import DocumentsPart from "../DocumentsPart.vue";
 import ProblemNote from "../ProblemNote.vue";
+import { useAskWhileFilled } from "../sending";
+import UpdateRulebook from "../UpdateRulebook.vue";
 import { adminApi, ApiError, type CampaignDetail } from "../api";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
@@ -105,6 +107,26 @@ async function renaming(value: boolean) {
   await focusOn(value ? "input[name=campaign-name]" : "[data-rename]");
 }
 
+useAskWhileFilled(() => asking.value && newName.value.trim() !== campaign.value?.name);
+
+/** The parts of the page, in their order, for the index at its head. */
+const PARTS = [
+  ["room-code", "Room code"],
+  ["rulebook", "Rulebook"],
+  ["players", "Players"],
+  ["adventure", "Adventure"],
+  ["documents", "Books and variants"],
+  ["more", "Rename and invite"],
+  ["delete", "Delete"],
+] as const;
+
+async function jump(part: string) {
+  const heading = document.querySelector<HTMLElement>(`#${part} h2`);
+  heading?.setAttribute("tabindex", "-1");
+  heading?.focus({ preventScroll: true });
+  document.getElementById(part)?.scrollIntoView();
+}
+
 const rename = () =>
   act(async () => {
     const name = newName.value.trim();
@@ -120,16 +142,9 @@ const makeGmCode = () =>
     gmCode.value = (await adminApi.gmCode(id)).code;
   }).then(() => (gmCode.value ? focusOn("[data-gm-code]") : undefined));
 
-const updating = ref(false);
-async function askUpdate(value: boolean) {
-  updating.value = value;
-  await focusOn(value ? "[data-keep-version]" : "[data-update]");
-}
-
 const update = () =>
   act(async () => {
     await adminApi.updateCampaign(id);
-    updating.value = false;
     campaign.value = await adminApi.campaign(id);
     notice.value = "The campaign now uses the newest version of the rulebook.";
   });
@@ -199,6 +214,9 @@ async function remove() {
   if (!confirmed.value) return;
   await act(async () => {
     await adminApi.removeCampaign(id);
+    // Takes the forms off the page first: nothing typed into them is worth asking about now.
+    campaign.value = null;
+    await nextTick();
     await router.push({ name: "admin" });
   });
 }
@@ -237,11 +255,27 @@ async function remove() {
     <p v-if="!campaign && !missing && !problem">
       Loading.
     </p>
+    <nav
+      v-if="campaign"
+      class="part-index"
+      aria-label="On this page"
+    >
+      <a
+        v-for="[part, label] in PARTS"
+        :key="part"
+        class="link"
+        :href="`#${part}`"
+        @click.prevent="jump(part)"
+      >{{ label }}</a>
+    </nav>
     <div
       v-if="campaign"
       class="campaign-sections"
     >
-      <section class="part">
+      <section
+        id="room-code"
+        class="part"
+      >
         <h2>Room code</h2>
         <JoinCode
           :code="campaign.roomCode"
@@ -250,44 +284,17 @@ async function remove() {
         <JoinSteps />
       </section>
 
-      <section class="part">
+      <section
+        id="rulebook"
+        class="part"
+      >
         <h2>Rulebook</h2>
         <template v-if="campaign.version < campaign.latest">
           <p>A newer version of {{ campaign.system }} is saved. This campaign still uses the older one.</p>
-          <template v-if="updating">
-            <p id="update-warning">
-              The table changes to the newest rulebook at once, also in the middle of a game. There is no way back.
-            </p>
-            <div class="actions">
-              <button
-                type="button"
-                class="btn primary"
-                :disabled="busy"
-                @click="update"
-              >
-                Yes, update
-              </button>
-              <button
-                type="button"
-                class="btn line"
-                data-keep-version
-                aria-describedby="update-warning"
-                @click="askUpdate(false)"
-              >
-                Keep the current one
-              </button>
-            </div>
-          </template>
-          <button
-            v-else
-            type="button"
-            class="btn primary"
-            data-update
-            :disabled="busy"
-            @click="askUpdate(true)"
-          >
-            Update to the new version
-          </button>
+          <UpdateRulebook
+            :busy="busy"
+            @update="update"
+          />
         </template>
         <p v-else>
           Uses the newest saved version of {{ campaign.system }}.
@@ -353,7 +360,6 @@ async function remove() {
           <CopyButton
             :text="gmCode"
             label="Copy the code"
-            primary
           />
         </div>
         <div
@@ -562,7 +568,10 @@ async function remove() {
 
       <DocumentsPart :campaign="id" />
 
-      <section class="part">
+      <section
+        id="more"
+        class="part"
+      >
         <h2>More</h2>
         <form
           v-if="asking"
@@ -619,7 +628,10 @@ async function remove() {
         </RouterLink>
       </section>
 
-      <section class="part danger">
+      <section
+        id="delete"
+        class="part danger"
+      >
         <h2>Delete</h2>
         <div
           v-if="deleting"
@@ -685,6 +697,11 @@ async function remove() {
   align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
+}
+.part-index {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
 }
 .campaign-sections {
   display: flex;

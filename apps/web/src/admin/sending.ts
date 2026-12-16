@@ -1,14 +1,18 @@
 import { onUnmounted, type Ref, ref, watch } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 
-const busy = new Set<() => boolean>();
+const SENDING = "A file is still being sent. Leave anyway? It will not be stored.";
+const FILLED = "What you entered here is not saved. Leave anyway?";
+
+const open = new Set<{ pending: () => boolean; question: string }>();
 /** Set once the reader has agreed, so that signing out does not ask a second time on the way. */
 let agreed = false;
 
-/** True when nothing is being sent, or the reader gives it up. */
+/** True when nothing would be lost, or the reader gives it up. */
 export function mayGiveUp(): boolean {
-  if (agreed || ![...busy].some((sending) => sending())) return true;
-  agreed = window.confirm("A file is still being sent. Leave anyway? It will not be stored.");
+  const held = agreed ? undefined : [...open].find(({ pending }) => pending());
+  if (!held) return true;
+  agreed = window.confirm(held.question);
   return agreed;
 }
 
@@ -17,20 +21,26 @@ export function stayed(): void {
   agreed = false;
 }
 
-/** Asks before the page is left, closed or reloaded while this part of it is sending. */
-export function useAskWhileSending(sending: () => boolean): void {
-  busy.add(sending);
+/** Asks before the page is left, closed or reloaded while this part of it holds something that would be lost. */
+function useAskWhile(pending: () => boolean, question: string): void {
+  const entry = { pending, question };
+  open.add(entry);
   const warn = (event: BeforeUnloadEvent) => {
-    if (sending()) event.preventDefault();
+    if (pending()) event.preventDefault();
   };
   window.addEventListener("beforeunload", warn);
   onBeforeRouteLeave(mayGiveUp);
   onUnmounted(() => {
-    busy.delete(sending);
+    open.delete(entry);
     agreed = false;
     window.removeEventListener("beforeunload", warn);
   });
 }
+
+export const useAskWhileSending = (sending: () => boolean): void => useAskWhile(sending, SENDING);
+
+/** For a form that has been typed into or holds a chosen file. */
+export const useAskWhileFilled = (filled: () => boolean): void => useAskWhile(filled, FILLED);
 
 /** How long a file may stand still on its way before that is said. */
 export const STALL_MS = 20_000;

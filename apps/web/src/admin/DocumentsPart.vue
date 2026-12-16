@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FileField from "../components/FileField.vue";
-import { STALLED, useAskWhileSending, useStalled } from "./sending";
+import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "./sending";
 import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
@@ -133,12 +133,20 @@ function cancel() {
 }
 
 useAskWhileSending(() => sending.value !== null);
+useAskWhileFilled(() => {
+  const form = asking.value;
+  if (!form || form.what === "delete") return false;
+  return file.value !== null || name.value.trim() !== (form.document?.name ?? "");
+});
 onMounted(load);
 onUnmounted(cancel);
 </script>
 
 <template>
-  <section class="part documents">
+  <section
+    id="documents"
+    class="part documents"
+  >
     <h2>Setting books and rule variants</h2>
     <p>
       A setting book adds entries that only the GM can open. A rule variant changes the wording of rules for everybody.

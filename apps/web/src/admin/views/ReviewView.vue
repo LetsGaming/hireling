@@ -5,6 +5,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
 import { tableApi } from "../../table/api";
+import { device } from "../../table/device";
 import { TARGETS } from "../shapes";
 import { adminApi, ApiError } from "../api";
 import {
@@ -26,6 +27,7 @@ import { focusOn } from "../focus";
 import { linksOf, search, tally, topSections, within } from "../links";
 import SectionStatus from "../SectionStatus.vue";
 import ProblemNote from "../ProblemNote.vue";
+import UpdateRulebook from "../UpdateRulebook.vue";
 
 /** A whole book has too many entries to draw at once on a phone. */
 const CHUNK = 100;
@@ -236,6 +238,25 @@ function warn(event: BeforeUnloadEvent) {
 }
 onMounted(() => window.addEventListener("beforeunload", warn));
 onUnmounted(() => window.removeEventListener("beforeunload", warn));
+
+/** Single keys for the entry on screen. They can be switched off, and never act while something is typed or asked. */
+function shortcut(event: KeyboardEvent) {
+  if (!device.keys || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return;
+  if ((event.target as Element).closest?.("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
+  const entry = current.value;
+  if (!entry || saved.value || asking.value || leaving.value || busy.value || detail.value?.isEditing()) return;
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (key === "ArrowLeft") void go(previous.value);
+  else if (key === "ArrowRight") void go(following.value);
+  else if (!entry.body) return;
+  else if (key === "a" && entry.status !== "accepted") void setStatus("accepted");
+  else if (key === "s" && entry.status !== "skipped") void setStatus("skipped");
+  else if (key === "e") void detail.value?.edit();
+  else return;
+  event.preventDefault();
+}
+onMounted(() => window.addEventListener("keydown", shortcut));
+onUnmounted(() => window.removeEventListener("keydown", shortcut));
 
 function nextAfter(index: number) {
   const next = nextPending(entries.value ?? [], listed.value, index);
@@ -556,16 +577,13 @@ onMounted(load);
       </p>
       <h2>What next</h2>
       <div class="what-next">
-        <button
+        <UpdateRulebook
           v-for="campaign in saved.behind.filter((c) => !c.taken)"
           :key="campaign.id"
-          type="button"
-          class="btn primary"
-          :disabled="busy"
-          @click="take(campaign)"
-        >
-          Update to the new version<span class="sr"> in </span><span class="btn-hint">{{ campaign.name }}</span>
-        </button>
+          :campaign="campaign.name"
+          :busy="busy"
+          @update="take(campaign)"
+        />
         <ChoiceLink
           to="/campaigns/new?from=admin"
           label="Start a campaign"
@@ -610,6 +628,13 @@ onMounted(load);
           role="status"
         >
           <AppIcon name="ok" /> A rulebook is already saved from this review.
+        </p>
+        <p
+          v-if="counts.pending"
+          class="instruction sub"
+        >
+          High confidence: the importer read it cleanly. To check: the reason on the entry says what to look at. Low
+          confidence: likely wrong or incomplete, compare it with the book.
         </p>
         <p class="tally">
           <span class="tag tone-plain"><AppIcon
@@ -991,6 +1016,8 @@ onMounted(load);
             <button
               type="button"
               class="btn line"
+              :data-shortcut="device.keys ? '←' : undefined"
+              :aria-keyshortcuts="device.keys ? 'ArrowLeft' : undefined"
               :disabled="previous === undefined"
               @click="go(previous)"
             >
@@ -999,6 +1026,8 @@ onMounted(load);
             <button
               type="button"
               class="btn line"
+              :data-shortcut="device.keys ? '→' : undefined"
+              :aria-keyshortcuts="device.keys ? 'ArrowRight' : undefined"
               :disabled="following === undefined"
               @click="go(following)"
             >
@@ -1042,6 +1071,7 @@ onMounted(load);
             :entries="entries"
             :links="links"
             :open-here="openBelow.length"
+            :keys="device.keys"
             @open="open"
             @accept-unopened="acceptUnopened"
             @leave="leaveForGm"
@@ -1052,6 +1082,18 @@ onMounted(load);
             @go="(index) => select(index, true)"
             @accept-section="acceptSection"
           />
+          <label
+            v-if="current"
+            class="setting"
+          >
+            <span><b>Keyboard shortcuts</b><br><span class="sub">A accept, S skip, E edit, left and right arrows for the previous and next entry.</span></span>
+            <input
+              v-model="device.keys"
+              name="shortcuts"
+              type="checkbox"
+              class="tick"
+            >
+          </label>
           <p
             v-else
             class="detail-empty sub"
@@ -1132,9 +1174,23 @@ onMounted(load);
   flex-direction: column;
   gap: var(--space-2);
 }
-.what-next .btn-hint {
-  display: block;
-  font-weight: 400;
+/* The key that does the same, drawn on its button. */
+[data-shortcut]::after {
+  content: attr(data-shortcut);
+  content: attr(data-shortcut) / "";
+  min-width: 1.5em;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+/* A finger has no keys to press. */
+@media (pointer: coarse) {
+  [data-shortcut]::after {
+    display: none;
+  }
 }
 .confirm .left-out {
   display: grid;

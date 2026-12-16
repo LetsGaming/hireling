@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FileField from "../components/FileField.vue";
-import { STALLED, useAskWhileSending, useStalled } from "./sending";
+import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "./sending";
 import { onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
@@ -116,6 +116,7 @@ function cancel() {
 }
 
 useAskWhileSending(() => sending.value !== null);
+useAskWhileFilled(() => file.value !== null && (counts.value === null || asking.value === "replace"));
 onMounted(load);
 onUnmounted(cancel);
 </script>
@@ -268,7 +269,8 @@ onUnmounted(cancel);
         >
           <button
             type="submit"
-            class="btn primary"
+            class="btn"
+            :class="counts ? 'primary' : 'line'"
           >
             {{ counts ? "Replace it" : "Upload the adventure" }}
           </button>

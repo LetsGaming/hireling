@@ -28,7 +28,9 @@ const HEADED = new Set(["id", "title", "label", "audience", "setting"]);
 /** Shown as links to the sections they name. */
 const LINKED = new Set(["parent", "ruleEntry"]);
 
-const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere } = defineProps<{
+const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere, keys } = defineProps<{
+  /** Whether single keys act, so that the buttons name theirs. */
+  keys: boolean;
   entries: ReviewEntry[];
   links: Links;
   /** How many entries of this section and below it are still pending. */
@@ -112,6 +114,8 @@ async function ask(value: boolean) {
 }
 
 defineExpose({
+  edit,
+  isEditing: () => fields.value !== null,
   isDirty: () => !!fields.value && JSON.stringify(fields.value) !== before.value,
   discard: () => (fields.value = null),
   focusForm: () => focusOn(FIRST_CONTROL, root.value),
@@ -232,6 +236,8 @@ defineExpose({
         <button
           type="button"
           class="btn primary"
+          :data-shortcut="keys ? 'A' : undefined"
+          :aria-keyshortcuts="keys ? 'a' : undefined"
           :disabled="busy || entry.status === 'accepted'"
           @click="emit('accept')"
         >
@@ -240,6 +246,8 @@ defineExpose({
         <button
           type="button"
           class="btn line"
+          :data-shortcut="keys ? 'S' : undefined"
+          :aria-keyshortcuts="keys ? 's' : undefined"
           :disabled="busy || entry.status === 'skipped'"
           @click="emit('skip')"
         >
@@ -259,6 +267,8 @@ defineExpose({
           class="btn line"
           :disabled="busy"
           data-edit
+          :data-shortcut="keys ? 'E' : undefined"
+          :aria-keyshortcuts="keys ? 'e' : undefined"
           @click="edit"
         >
           Edit
