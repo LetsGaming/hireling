@@ -151,7 +151,7 @@ const nothing = computed(() => {
   if (wasSaved.value && !changed.value) return "This review is already saved. Change an entry to save a new version.";
   return empty.value;
 });
-const names = new Intl.ListFormat("en-GB");
+const inWords = new Intl.ListFormat("en-GB");
 /** What the table loses without the open entries of a kind, by name. */
 const consequences = computed(() => {
   const open = (list: ReviewEntry["list"]) =>
@@ -159,9 +159,9 @@ const consequences = computed(() => {
   const pools = open("pools");
   const tests = open("testCategories");
   return [
-    pools.length ? `Without ${names.format(pools)}, sheets cannot count ${pools.length === 1 ? "it" : "them"}.` : "",
+    pools.length ? `Without ${inWords.format(pools)}, sheets cannot count ${pools.length === 1 ? "it" : "them"}.` : "",
     tests.length
-      ? `Without ${names.format(tests)}, players cannot declare ${tests.length === 1 ? "that test" : "those tests"}. With no test type at all, there is no Declare button.`
+      ? `Without ${inWords.format(tests)}, players cannot declare ${tests.length === 1 ? "that test" : "those tests"}. With no test type at all, there is no Declare button.`
       : "",
   ].filter(Boolean);
 });
