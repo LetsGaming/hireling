@@ -43,7 +43,7 @@ export interface Undoable {
  */
 export function undoRule(viewer: Viewer, events: readonly Undoable[], hasGm: boolean): (event: Undoable) => boolean {
   const typeOf = (event: Undoable) => (event.payload as SessionEvent).type;
-  // A session that is over stays as it was.
+  // Nothing from before the last session start can be taken back.
   const since = events.findLast((event) => typeOf(event) === "session-started")?.position ?? 0;
   return (event) => {
     if (event.position < since) return false;
