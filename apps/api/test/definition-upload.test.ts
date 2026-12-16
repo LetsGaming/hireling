@@ -61,7 +61,7 @@ test("what does not validate is refused with a readable message", async () => {
   const refused = await upload(changed((d) => (d.skills[0].attribute = "luck")));
   expect(refused.statusCode).toBe(422);
   expect(refused.json().error).toBe(
-    'This is not a valid definition file. skill climb: unknown attributes id "luck".',
+    'This is not a valid game file. skill climb: unknown attributes id "luck".',
   );
   expect((await upload([])).json().error).toContain("must be object");
   expect((await upload({})).json().error).toContain("And ");

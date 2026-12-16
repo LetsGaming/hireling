@@ -13,8 +13,8 @@ export const LISTS = {
   testCategories: ["Test category", "Test categories"],
   keywords: ["Keyword", "Keywords"],
   items: ["Item", "Items"],
-  entityTypes: ["Entity type", "Entity types"],
-  entities: ["Entity", "Entities"],
+  entityTypes: ["Stat block type", "Stat block types"],
+  entities: ["Stat block", "Stat blocks"],
   cardFields: ["Card field", "Card fields"],
 } as const;
 
@@ -177,7 +177,18 @@ const CHOICES: Record<string, NonNullable<Field["choices"]>> = {
 };
 
 /** An entry's own page numbers are the ones printed in the book; `ReviewEntry.page` counts PDF pages. */
-const LABELS: Record<string, string> = { edges: "Links", page: "Printed page", pageEnd: "Last printed page" };
+const LABELS: Record<string, string> = {
+  edges: "Links",
+  page: "Printed page",
+  pageEnd: "Last printed page",
+  type: "Kind",
+  scope: "Applies to",
+  min: "Minimum",
+  max: "Maximum",
+  maxFrom: "Where the maximum comes from",
+  valueWord: "Word beside the value",
+  picksSkill: "Player picks a skill",
+};
 
 export function fieldLabel(key: string): string {
   if (LABELS[key]) return LABELS[key];
@@ -313,6 +324,8 @@ export function describe(value: unknown, nameOf: NameOf, key = ""): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value === null || value === undefined || value === "") return "None";
   const lists = Object.hasOwn(REFERS, key) ? REFERS[key] : undefined;
+  const chosen = Object.hasOwn(CHOICES, key) ? CHOICES[key]?.find(([choice]) => choice === value) : undefined;
+  if (chosen) return chosen[1];
   if (typeof value !== "object") return lists && typeof value === "string" ? nameOf(lists, value) : String(value);
   if (key === "edges") {
     const { type, to } = value as { type?: unknown; to?: unknown };

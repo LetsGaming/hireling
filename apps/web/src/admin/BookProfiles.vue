@@ -2,7 +2,7 @@
 import FileField from "../components/FileField.vue";
 import { computed, ref, useTemplateRef, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
-import { adminApi, ApiError, MAX_PROFILE_BYTES, type Profile } from "./api";
+import { adminApi, ApiError, MAX_PROFILE_BYTES, type Profile, profileFault } from "./api";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import ProblemNote from "./ProblemNote.vue";
@@ -36,7 +36,7 @@ function choose(event: Event) {
 
 async function fail(error: unknown) {
   problem.value = explain(error);
-  if (error instanceof ApiError) faults.value = (error.problems as unknown[]).map(String);
+  if (error instanceof ApiError) faults.value = (error.problems as unknown[]).map((line) => profileFault(String(line)));
   await focusOn(".book-profiles .problem");
 }
 
@@ -180,6 +180,13 @@ async function remove(profile: Profile) {
             {{ fault }}
           </li>
         </ul>
+        <a
+          v-if="faults.length"
+          class="link"
+          :href="GUIDE"
+          target="_blank"
+          rel="noopener noreferrer"
+        >How to write a profile</a>
       </ProblemNote>
       <button
         type="submit"

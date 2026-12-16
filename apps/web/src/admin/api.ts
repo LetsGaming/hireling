@@ -75,6 +75,8 @@ export interface CampaignDetail {
   latest: number;
   /** The book's setting chapter: whether players may read it, can be kept from it, and keep a book without it. */
   setting: { open: boolean; known: boolean; book: boolean };
+  /** Whether one is stored. */
+  adventure: boolean;
   seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean; held?: boolean }[];
   characters: { id: string; name: string; claimed: boolean }[];
 }
@@ -155,7 +157,7 @@ const SAID: Record<number, string> = {
   500: "The server failed. Try again. If it keeps failing, read the server log.",
 };
 
-const singular: Record<string, string> = { entities: "entity", ruleEntries: "rule entry", abilities: "ability" };
+const singular: Record<string, string> = { entities: "stat block", entityTypes: "stat block type", ruleEntries: "rule entry", abilities: "ability" };
 const words = (key: string): string => key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
 
 /** A path such as "/pools/0/max" as "Pool 1, max". */
@@ -173,13 +175,29 @@ function place(path: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** A fault of an uploaded profile, sent as "headings.0.font: Field required", in plain words. */
+export function profileFault(line: string): string {
+  const [, at, said] = /^([a-z_]+(?:\.\w+)*): (.*)$/.exec(line) ?? [];
+  if (!at || !said) return line;
+  if (at === "profile") return "The file must hold the profile as named sections.";
+  const top = !at.includes(".");
+  const where = top ? `"${at}"` : place(`/${at.replaceAll(".", "/")}`).replaceAll("_", " ");
+  if (said === "Field required") return top ? `The section ${where} is missing.` : `${where} is missing.`;
+  if (said === "Extra inputs are not permitted") return `${where} is not a part of a profile.`;
+  const plain = said
+    .replace(/^Value error, /, "")
+    .replace(/^Input should be/, "should be")
+    .replace(/^String should match pattern.*/, "is not written as expected");
+  return `${where}: ${plain.replace(/\.$/, "")}.`;
+}
+
 /** The validator's own wording for the two faults an uploaded file most often has. */
 function plainer(message: string): string {
   const said = message
     .replace(/(^|[ ;])\/ must be object/g, "$1The file must hold one JSON object")
-    .replace(/(^|[ ;])\/ must NOT have additional properties/g, "$1The file has a property that is not part of a definition");
+    .replace(/(^|[ ;])\/ must NOT have additional properties/g, "$1The file has a property that is not part of a game file");
   return said
-    .replace(/(The file has a property that is not part of a definition)(; \1)+/g, "$1")
+    .replace(/(The file has a property that is not part of a game file)(; \1)+/g, "$1")
     .replace(/(^|[ ;])(\/[\w/-]+) (?=must |is )/g, (_, before: string, path: string) => `${before}${place(path)}: `)
     .replace(/must have required property '(\w+)'/g, (_, key: string) => `${words(key)} is missing`)
     .replace(/must NOT have additional properties/g, "has a property that does not belong there")

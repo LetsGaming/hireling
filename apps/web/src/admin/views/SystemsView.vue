@@ -73,7 +73,7 @@ async function read(chosen: File): Promise<unknown> {
 async function upload() {
   const chosen = file.value;
   if (!chosen) {
-    fileProblem.value = "Choose a definition file first.";
+    fileProblem.value = "Choose a game file first.";
     return focusOn("input[name=definition]");
   }
   await act(async () => {
@@ -144,9 +144,9 @@ async function upload() {
       novalidate
       @submit.prevent="upload"
     >
-      <h2>Install a definition file</h2>
+      <h2>Install a game file</h2>
       <label class="field">
-        Definition file
+        Game file
         <FileField
           name="definition"
           accept="application/json,.json"

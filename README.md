@@ -47,7 +47,7 @@ pytest
 
 This repository holds no publisher content, and contributions must not add any, with one exception: content its publisher released under an open licence, committed with the attribution it asks for (see [NOTICE](NOTICE)). Each instance imports the books its group owns, and their text stays in that instance.
 
-To try Hireling without a book, sign in as admin and install the ready-made game under "Try without a book". The same page installs any definition file.
+To try Hireling without a book, sign in as admin and install the ready-made game under "Try without a book". The same page installs any game file (a game definition as JSON).
 
 ## Licence
 
