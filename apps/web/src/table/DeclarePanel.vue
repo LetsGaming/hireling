@@ -2,6 +2,7 @@
 import type { Command } from "@hireling/shared";
 import { computed, ref } from "vue";
 import ChoiceList from "../components/ChoiceList.vue";
+import { useMedia } from "./media";
 import OutcomeButtons from "./OutcomeButtons.vue";
 import SidePanel from "./SidePanel.vue";
 import { useSession } from "./session";
@@ -14,6 +15,8 @@ const store = useSession();
 
 type Who = Extract<Command, { type: "test.declare" }>["who"];
 
+/** Enlarged text: who is tested is one row, so that the tests stay in sight. */
+const large = useMedia("(max-width: 19em)");
 const gm = computed(() => store.view?.me.kind === "gm");
 const characters = computed(() => store.view?.characters ?? []);
 const mine = computed(() => characters.value.find((c) => c.mine));
@@ -126,6 +129,7 @@ function declare(test: string, skill?: string) {
 
 <template>
   <SidePanel
+    class="declare"
     title="Declare a test"
     @close="emit('close')"
   >
@@ -135,7 +139,26 @@ function declare(test: string, skill?: string) {
     >
       Declaring a test needs a connection.
     </p>
-    <fieldset class="picks">
+    <label
+      v-if="large"
+      class="field"
+    >
+      Who is testing?
+      <select
+        v-model="way"
+        name="who"
+      >
+        <option
+          v-for="option in ways"
+          :key="option.id"
+          :value="option.id"
+        >{{ option.label }}</option>
+      </select>
+    </label>
+    <fieldset
+      v-else
+      class="picks"
+    >
       <legend>Who is testing?</legend>
       <label
         v-for="option in ways"
@@ -238,6 +261,21 @@ function declare(test: string, skill?: string) {
 </template>
 
 <style>
+@media (max-width: 19em) {
+  .declare {
+    gap: var(--space-1);
+  }
+  .declare .panel-head h2 {
+    font-size: 1rem;
+  }
+  .declare .choices {
+    gap: var(--space-1);
+  }
+  .declare .choice {
+    min-height: 2.5rem;
+    padding-block: var(--space-1);
+  }
+}
 .open-test {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);

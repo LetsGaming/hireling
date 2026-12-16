@@ -153,6 +153,7 @@ const remove = () =>
     :title="id ? `Edit ${entry?.title ?? 'a rule'}` : 'Add a rule'"
     subtitle="For this campaign only"
     :anchor-bottom="false"
+    :long-title="Boolean(id) && (entry?.title.length ?? 0) > 20"
   >
     <template #back>
       <RouterLink

@@ -13,7 +13,10 @@ const emit = defineEmits<{ action: [id: string] }>();
 </script>
 
 <template>
-  <div class="strip">
+  <div
+    class="strip"
+    :class="{ empty: !message && !actions.length }"
+  >
     <!-- Always rendered, so a later message is announced. -->
     <p
       :class="`tone-${tone}`"

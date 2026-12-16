@@ -162,4 +162,40 @@ function read(event: MouseEvent) {
   border-color: var(--on-note);
   color: var(--on-note);
 }
+/* Enlarged text: tighter, and the answers stay at the foot of the panel while the words scroll. */
+@media (max-width: 19em) {
+  .slip {
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+  .slip-head > .icon {
+    display: none;
+  }
+  .slip-head h2 {
+    flex-basis: 8rem;
+    font-size: 1rem;
+  }
+  .slip-head .link {
+    margin-left: auto;
+    min-height: 2rem;
+  }
+  .slip p {
+    margin-bottom: var(--space-1);
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .slip-answers {
+    position: sticky;
+    bottom: -10px;
+    flex-wrap: nowrap;
+    padding-block: var(--space-1);
+    background: var(--note);
+  }
+  .slip-answers .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--space-1);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+}
 </style>

@@ -11,6 +11,7 @@ const {
   wide = false,
   modal = false,
   stickyHead = false,
+  longTitle = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -25,6 +26,8 @@ const {
   modal?: boolean;
   /** The header holds controls that must stay in reach while the page scrolls. */
   stickyHead?: boolean;
+  /** A long name gets the header's full width, under Back and the tools. */
+  longTitle?: boolean;
 }>();
 
 const panel = useId();
@@ -59,14 +62,14 @@ function toPanel() {
     >{{ skipLabel }}</a>
     <header
       class="screen-head"
-      :class="{ sticky: stickyHead }"
+      :class="{ sticky: stickyHead, stacked: longTitle }"
       :inert="modal"
     >
       <slot name="back" />
       <div class="screen-titles">
         <h1 tabindex="-1">
           <slot name="title">
-            {{ title }}
+            <span class="head-title">{{ title }}</span>
           </slot>
         </h1>
         <p
@@ -162,6 +165,24 @@ html:has(.screen-head.sticky) {
     flex-basis: 100%;
   }
 }
+.head-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+/* Enlarged text holds few words to a line. */
+@media (width < 20em) {
+  .head-title {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+}
+.screen-head.stacked .screen-titles {
+  flex-basis: 100%;
+  order: 1;
+}
 @media (min-width: 64em) {
   .screen-titles h1 {
     font-size: 2.5rem;
@@ -221,6 +242,8 @@ html:has(.over) {
   visibility: hidden;
 }
 .over {
+  /* Above the raised title and pool name links. */
+  z-index: 3;
   position: absolute;
   left: 0;
   right: 0;
@@ -288,6 +311,11 @@ html:has(.screen.loose .over) {
   html:has(.dock-status) {
     scroll-padding-bottom: calc(6rem + 30px);
   }
+  .dock-status:has(.strip.empty) {
+    position: static;
+    background: none;
+    border-color: transparent;
+  }
   .over {
     position: fixed;
     max-height: 75dvh;
@@ -325,6 +353,11 @@ html:has(.screen.loose .over) {
   html:has(.dock-status) {
     scroll-padding-bottom: calc(6rem + 30px);
   }
+  .dock-status:has(.strip.empty) {
+    position: static;
+    background: none;
+    border-color: transparent;
+  }
   .over {
     position: fixed;
     max-height: 75dvh;
@@ -336,6 +369,15 @@ html:has(.screen.loose .over) {
   html:has(.screen.loose .over) {
     scroll-padding-bottom: calc(75dvh + 1rem);
   }
+}
+/* Enlarged text: a panel takes more of the screen, so that its choices are in it. */
+@media (max-width: 19em) and (min-height: 500px) {
+  .over {
+    max-height: 85dvh;
+  }
+}
+.over:has(.slip) {
+  scroll-padding-bottom: 6rem;
 }
 @media (max-height: 600px) {
   .screen-foot:has(.bottom-nav) {

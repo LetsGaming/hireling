@@ -11,6 +11,11 @@ import { bookLink, cachedRule, connections, noteLookedUp, paragraphs, rulePath, 
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
+/** Above this the name needs the header's full width. */
+const LONG_NAME = 24;
+/** Above this even that cuts it, so the name is written out above the text. */
+const CUT_NAME = 60;
+
 const store = useSession();
 const route = useRoute();
 const router = useRouter();
@@ -99,6 +104,7 @@ async function toggle() {
     :subtitle="store.definition?.system.name"
     current="rules"
     :anchor-bottom="false"
+    :long-title="(entry?.title.length ?? 0) > LONG_NAME"
   >
     <template #back>
       <button
@@ -145,6 +151,13 @@ async function toggle() {
       v-if="entry"
       class="rule-entry"
     >
+      <p
+        v-if="entry.title.length > CUT_NAME"
+        class="full-name"
+        aria-hidden="true"
+      >
+        {{ entry.title }}
+      </p>
       <p
         v-if="entry.partOf"
         class="crumb"
@@ -278,6 +291,9 @@ async function toggle() {
 }
 .prose.off {
   color: var(--soot);
+}
+.full-name {
+  font: 700 1.25rem/1.3 var(--font-serif);
 }
 .crumb {
   display: flex;

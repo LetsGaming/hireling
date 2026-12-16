@@ -29,6 +29,7 @@ const {
   announcement = "",
   stripInHead = false,
   home = false,
+  longTitle = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -41,6 +42,7 @@ const {
   stripInHead?: boolean;
   /** The sheet or the table: a paused or ended session takes its place until it is looked past. */
   home?: boolean;
+  longTitle?: boolean;
 }>();
 
 const store = useSession();
@@ -170,6 +172,7 @@ watch(
     :announcement="said"
     :modal="store.reading || (!covered && Boolean($slots['overlay']))"
     :sticky-head="inHead"
+    :long-title="longTitle"
     skip-label="Go to the open panel"
     @focusin="focusMoved($event.target)"
     @focusout="focusMoved($event.relatedTarget)"

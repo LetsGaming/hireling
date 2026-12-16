@@ -390,16 +390,21 @@ const party = computed(() =>
     flex-wrap: wrap;
     align-content: flex-start;
   }
+  /* One row, like a chip: it does not stretch over both. */
+  .known-slot {
+    align-self: flex-start;
+    height: 3rem;
+  }
   .sheet-strip .chip {
     height: 3rem;
     min-width: 3rem;
   }
 }
-/* Enlarged text: two rows of one height, so that still nothing moves. */
+/* Enlarged text: two rows of one height, so that still nothing moves. The chips have a row of their own. */
 @media (max-width: 19em) {
   .sheet-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 4.5rem;
+    grid-template-columns: minmax(0, 1fr) auto 3.5rem;
     grid-template-rows: repeat(2, 2.75rem);
     height: calc(5.5rem + 3 * var(--space-2) + 1px);
   }
@@ -407,11 +412,7 @@ const party = computed(() =>
     display: contents;
   }
   .sheet-strip .chips .fit {
-    grid-area: 1 / 1;
-  }
-  .sheet-strip .chip.more {
-    grid-area: 1 / 2;
-    padding: 0;
+    grid-area: 1 / 1 / 2 / -1;
   }
   .sheet-strip .chip.add {
     grid-area: 2 / 1;
@@ -422,8 +423,16 @@ const party = computed(() =>
     overflow-wrap: normal;
     word-break: keep-all;
   }
-  .known-slot {
+  .sheet-strip .chip.more {
     grid-area: 2 / 2;
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 0.75rem;
+  }
+  .known-slot {
+    grid-area: 2 / 3;
+    align-self: stretch;
+    height: auto;
   }
   .known {
     font-size: 0.75rem;
