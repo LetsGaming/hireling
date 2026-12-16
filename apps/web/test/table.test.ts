@@ -2120,6 +2120,53 @@ describe("an adventure", () => {
     expect(commands()[0]?.command).toEqual({ type: "fact.add", text: "The bell: It is hollow.", to: [] });
   });
 
+  const untracked = (label: string) => ({ id: label, label, listed: false, pools: {}, conditions: [], down: false });
+  const withGroup = async () => {
+    const { app } = await open("/gm");
+    await arrive({ ...atTable(), npcs: [untracked("Marsh wight 1"), untracked("Marsh wight 2"), untracked("Ferry hand")] });
+    await button(app, "Edit Marsh wight 1").trigger("click");
+    return app;
+  };
+
+  test("says which threats get no tracker", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    const threats = app.findAll(".scene-parts li");
+    expect(threats[0]?.text()).not.toContain("No statblock");
+    expect(threats[1]?.text()).toContain("No statblock of this name");
+  });
+
+  test("gives a group without a tracker the pools of the statblock the GM picks", async () => {
+    replies["GET /api/table/assets?q=reed"] = {
+      body: [{ kind: "enemy", name: "Reed stalker", version: 1, pools: { vigour: 4, daze: 3, "resolve-dice": 2 }, fromBook: true }],
+    };
+    const app = await withGroup();
+    expect(commands()).toEqual([]);
+    await app.get("input[name=npc-statblock]").setValue("reed");
+    await flushPromises();
+    await button(app, /^Reed stalker/).trigger("click");
+    const sent = () => commands().map((m) => m.command);
+    for (let i = 0; i < 4; i++) {
+      socket().receive({ type: "ack", id: commands()[i]?.id, events: [`e${i}`] });
+      await flushPromises();
+    }
+    expect(sent()).toEqual(
+      ["Marsh wight 1", "Marsh wight 2"].flatMap((npc) => [
+        { type: "npc.pool", npc, pool: "vigour", max: 4 },
+        { type: "npc.pool", npc, pool: "daze", max: 3 },
+      ]),
+    );
+  });
+
+  test("types a maximum for one enemy of a group alone when asked", async () => {
+    const app = await withGroup();
+    await app.get("input[name=npc-group]").setValue(false);
+    await app.get("input[name=npc-pool-max]").setValue(7);
+    await app.get("input[name=npc-pool-max]").element.closest("form")?.requestSubmit();
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toEqual([{ type: "npc.pool", npc: "Marsh wight 1", pool: "vigour", max: 7 }]);
+  });
+
   test("needs a connection", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());

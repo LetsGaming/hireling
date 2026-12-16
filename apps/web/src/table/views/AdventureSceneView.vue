@@ -31,6 +31,7 @@ const threats = computed(() =>
       .map(([id, max]) => `${store.definition?.pools.find((p) => p.id === id)?.label ?? id} ${max}`)
       .join(", "),
     entry: npc.entry,
+    bare: !Object.keys(npc.pools ?? {}).length,
   })),
 );
 
@@ -188,6 +189,10 @@ async function openScene() {
               v-if="threat.pools"
               class="sub"
             >{{ threat.pools }}</span>
+            <span
+              v-if="threat.bare"
+              class="sub"
+            >No statblock of this name. To track damage, use the scene, then tap Edit on one of them on the table screen.</span>
           </li>
         </ul>
       </section>

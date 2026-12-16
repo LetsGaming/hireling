@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { NpcView } from "@hireling/shared";
-import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import AppIcon from "../../components/AppIcon.vue";
-import { tableApi, words } from "../api";
+import ChoiceList from "../../components/ChoiceList.vue";
+import { type Asset, tableApi, words } from "../api";
+import { maximaOf } from "../assets";
 import { useSession } from "../session";
 
 const { npc } = defineProps<{ npc: NpcView }>();
@@ -37,18 +39,79 @@ function pick(event: Event) {
   max.value = held.value?.max ?? "";
 }
 
+const stem = (label: string) => label.replace(/ \d+$/, "");
+
+/** Whether this enemy has nothing to track damage in, as one the rulebook has no statblock for. */
+const bare = computed(() => !Object.keys(npc.pools ?? {}).length);
+/** The others of its group in the same state. */
+const alike = computed(() =>
+  (store.view?.npcs ?? []).filter(
+    (other) => other.id !== npc.id && stem(other.label) === stem(npc.label) && !Object.keys(other.pools ?? {}).length,
+  ),
+);
+const together = ref(true);
+
+function give(maxima: { id: string; max: number }[], done: string) {
+  const targets = bare.value && together.value ? [npc, ...alike.value] : [npc];
+  if (!store.online) return;
+  store.sendAll(
+    targets.flatMap((target) => maxima.map(({ id, max }) => ({ type: "npc.pool" as const, npc: target.id, pool: id, max }))),
+    { done, short: npc.label },
+  );
+  emit("done");
+}
+
 function setPool() {
   const top = Number(max.value);
   if (!pool.value || !Number.isInteger(top) || top < 1 || top > 999) return void (problem.value = "A maximum is 1 to 999.");
   problem.value = "";
-  const done = `${npc.label}: ${pool.value.label}, maximum ${top}`;
-  if (store.send({ type: "npc.pool", npc: npc.id, pool: pool.value.id, max: top }, { done, short: npc.label })) emit("done");
+  give([{ id: pool.value.id, max: top }], `${npc.label}: ${pool.value.label}, maximum ${top}`);
+}
+
+const SHOWN = 5;
+/** Searched by the GM: which statblock an unnamed one uses is theirs to say, never guessed. */
+const search = ref("");
+const offers = ref<Asset[]>([]);
+const none = ref(false);
+let asked = 0;
+const maximaIn = (asset: Asset) =>
+  pools.value.flatMap(({ id }) => {
+    const max = asset.pools?.[id];
+    return max === undefined ? [] : [{ id, max }];
+  });
+
+watch(
+  () => [search.value.trim(), store.online] as const,
+  async ([name, online]) => {
+    const turn = ++asked;
+    none.value = false;
+    if (!name || !online) return void (offers.value = []);
+    try {
+      const found = await tableApi.assets(name);
+      if (turn !== asked) return;
+      offers.value = found.filter((asset) => asset.kind === "enemy" && maximaIn(asset).length).slice(0, SHOWN);
+      none.value = !offers.value.length;
+    } catch (error) {
+      if (turn === asked) problem.value = words(error);
+    }
+  },
+);
+
+const choices = computed(() =>
+  offers.value.map((asset, index) => ({
+    id: String(index),
+    label: asset.name,
+    hint: [asset.fromBook ? "From the book" : "Saved", maximaOf(asset, store.definition)].filter(Boolean).join(". "),
+  })),
+);
+
+function useStatblock(index: string) {
+  const asset = offers.value[Number(index)];
+  if (asset) give(maximaIn(asset), `${npc.label}: as ${asset.name}`);
 }
 
 const saving = ref(false);
 const saved = ref("");
-const stem = (label: string) => label.replace(/ \d+$/, "");
-
 async function save() {
   let label = name.value.trim() || npc.label;
   // One of a numbered group is saved under the group's name, so that adding it again numbers it afresh.
@@ -135,6 +198,42 @@ function remove() {
         Rename
       </button>
     </form>
+    <label
+      v-if="bare && alike.length"
+      class="check"
+    >
+      <input
+        v-model="together"
+        type="checkbox"
+        class="tick"
+        name="npc-group"
+      >Also for {{ alike.length === 1 ? alike[0]?.label : `${alike.length} others of the group` }}
+    </label>
+    <template v-if="bare">
+      <label class="field npc-statblock">
+        Statblock or saved enemy
+        <span class="hint">Type part of a name, or give a maximum below.</span>
+        <input
+          v-model="search"
+          name="npc-statblock"
+          maxlength="100"
+          autocomplete="off"
+        >
+      </label>
+      <p
+        v-if="none"
+        class="sub"
+        role="status"
+      >
+        No statblock matches.
+      </p>
+      <ChoiceList
+        v-if="choices.length"
+        class="npc-statblock"
+        :choices="choices"
+        @choose="useStatblock"
+      />
+    </template>
     <form
       v-if="pool"
       class="npc-edit-line"
@@ -250,6 +349,9 @@ function remove() {
 }
 .npc-edit-line .field {
   flex: 1 1 8rem;
+}
+.npc-statblock {
+  width: 100%;
 }
 .npc-confirm p {
   flex: 1 1 100%;
