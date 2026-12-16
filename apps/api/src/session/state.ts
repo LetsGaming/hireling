@@ -50,6 +50,8 @@ export interface SessionState {
   sharedBy: Record<string, string>;
   /** Who last changed which scene runs: a seat id, or "gm". */
   sceneBy?: string;
+  /** How often that happened: tells a change apart for those who may not learn which scene it is. */
+  sceneChanges: number;
   damage: { by: string; against: string; amount: number }[];
   facts: Record<string, { text: string; to: string[]; meant?: string }>;
   notes: Record<string, { author: string; text: string; audience: ShareAudience }>;
@@ -161,6 +163,7 @@ export const emptyState = (): SessionState => ({
   scene: null,
   sharedPools: {},
   sharedBy: {},
+  sceneChanges: 0,
   damage: [],
   facts: {},
   notes: {},
@@ -190,6 +193,7 @@ const raise = (state: SessionState, reminders: Reminder[]): void => {
 };
 
 const changedScene = (state: SessionState, by: string | undefined): void => {
+  state.sceneChanges += 1;
   if (by !== undefined) state.sceneBy = by;
   else delete state.sceneBy;
 };

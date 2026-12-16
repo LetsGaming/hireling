@@ -345,10 +345,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   /** Another scene, or a character moved within the same one, by somebody else. */
   function hearPlaces(before: SessionView, next: SessionView): void {
     const scene = next.sceneChange;
-    if (scene?.scene !== before.sceneChange?.scene) {
+    if (scene?.count !== before.sceneChange?.count) {
       if (!scene || scene.mine) return;
       const name = next.scenes.find((s) => s.current)?.name;
-      say(`${name ? `Scene now ${name}` : scene.scene ? "New scene" : "No scene now"}, by ${scene.by}.`);
+      say(`${name ? `Scene now ${name}` : "New scene"}, by ${scene.by}.`);
       return;
     }
     const zoneOf = (view: SessionView, id: string) => view.zones.find((z) => z.characters.includes(id));

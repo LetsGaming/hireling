@@ -200,7 +200,8 @@ test("says who changed the scene and who moved a character, and nothing for an o
   const zone = Object.keys(state.scenes[scene]?.zones ?? {})[0] ?? "";
   run(state, gm, { type: "character.place", character: "wren", zone });
   const seen = view(state, wren);
-  expect(seen.sceneChange).toEqual({ scene, by: "GM", mine: false });
+  expect(seen.sceneChange).toEqual({ count: 1, by: "GM", mine: false });
+  expect(JSON.stringify(seen)).not.toContain(scene);
   expect(seen.placeChanges).toEqual({ wren: { by: "GM", mine: false } });
   // Players learn who, never what the scene is called.
   expect(JSON.stringify(seen)).not.toContain("Ford");

@@ -2330,11 +2330,11 @@ describe("closing the gaps", () => {
     ];
     const gm = { by: "GM", mine: false };
     const { app } = await open("/play");
-    await arrive({ ...playerView(), zones: zones("z1"), sceneChange: { scene: "s1", ...gm } });
+    await arrive({ ...playerView(), zones: zones("z1"), sceneChange: { count: 1, ...gm } });
     expect(app.get(".dock").text()).not.toContain("by GM");
-    await arrive({ ...playerView(), zones: zones("z2"), sceneChange: { scene: "s1", ...gm }, placeChanges: { wren: gm } });
+    await arrive({ ...playerView(), zones: zones("z2"), sceneChange: { count: 1, ...gm }, placeChanges: { wren: gm } });
     expect(app.get(".dock").text()).toContain("You are now in Loft, by GM.");
-    await arrive({ ...playerView(), sceneChange: { scene: "s2", ...gm } });
+    await arrive({ ...playerView(), sceneChange: { count: 2, ...gm } });
     expect(app.get(".dock").text()).toContain("New scene, by GM.");
   });
 

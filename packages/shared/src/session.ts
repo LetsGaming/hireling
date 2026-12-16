@@ -387,8 +387,8 @@ export interface SessionView {
   sharedPools: Record<string, PoolValue>;
   /** Who last changed each shared pool the viewer sees, by character name or "GM". */
   sharedChanges: Record<string, { by: string; mine: boolean }>;
-  /** Who last changed which scene runs. The id tells a change apart and names nothing. */
-  sceneChange?: { scene: string | null; by: string; mine: boolean };
+  /** Who last changed which scene runs. `count` grows with each change and names no scene. */
+  sceneChange?: { count: number; by: string; mine: boolean };
   /** Who last moved each character of the current scene, by character id. */
   placeChanges?: Record<string, { by: string; mine: boolean }>;
   /** Grows when the rules of the table changed, so that a phone reads them again. */

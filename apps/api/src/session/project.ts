@@ -118,7 +118,7 @@ export function project(
           return change ? [[pool, change] as const] : [];
         }),
     ),
-    ...(sceneChange ? { sceneChange: { ...sceneChange, scene: state.scene } } : {}),
+    ...(sceneChange ? { sceneChange: { ...sceneChange, count: state.sceneChanges } } : {}),
     placeChanges: Object.fromEntries(
       Object.entries(moved ?? {}).flatMap(([character, by]) => {
         const change = changedBy(by);
