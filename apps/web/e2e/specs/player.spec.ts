@@ -258,7 +258,9 @@ test("a journal entry can be seen at 320px with 200% text", async ({ browser }) 
   await synced(wren.page);
   await wren.page.getByLabel("Add a note").fill("Readable entry");
   await wren.page.getByRole("button", { name: "Add", exact: true }).click();
-  const entry = wren.page.locator(".entries li p").first();
+  // The row of a note on its way is replaced by the recorded one, which has a time: only that one stays.
+  const row = wren.page.locator(".entries li", { hasText: "Readable entry" });
+  const entry = row.filter({ has: wren.page.locator(".entry-time") }).locator("p").first();
   await expect(entry).toBeVisible();
   await wren.page.addStyleTag({ content: "html { font-size: 200% !important }" });
   await expect(entry).toBeVisible();
