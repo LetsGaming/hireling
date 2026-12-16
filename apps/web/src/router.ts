@@ -106,8 +106,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   });
 
   // A screen loaded on demand is gone once a newer version has replaced it: the whole page is loaded anew.
+  // Once per address, so that a file that stays unreachable does not reload forever.
+  const RELOADED = "hireling.reloaded";
   router.onError((error: Error, to) => {
-    if (/dynamically imported module|Importing a module script failed/.test(error.message)) location.assign(to.fullPath);
+    if (!/dynamically imported module|Importing a module script failed|Unable to preload CSS/.test(error.message)) return;
+    if (sessionStorage.getItem(RELOADED) === to.fullPath) return;
+    sessionStorage.setItem(RELOADED, to.fullPath);
+    location.assign(to.fullPath);
+  });
+  router.afterEach((to, _from, failure) => {
+    if (!failure && typeof sessionStorage !== "undefined" && sessionStorage.getItem(RELOADED) === to.fullPath) sessionStorage.removeItem(RELOADED);
   });
 
   // What a design hangs its rules for one screen on.
