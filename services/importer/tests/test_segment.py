@@ -2,7 +2,8 @@ import re
 
 import pytest
 
-from hireling_importer.segment import Entry, merge_twins, segment
+from hireling_importer.segment import Entry, merge_twins, segment, table_owner
+from hireling_importer.tables import Table
 
 
 @pytest.fixture(scope="module")
@@ -111,3 +112,33 @@ def test_a_line_that_starts_with_a_field_name_starts_a_paragraph() -> None:
     ):
         prose.add(paragraphs, item)
     assert paragraphs == ["Senses dark vision", "Languages none"]
+
+
+def section(title: str, page: int, kind: str = "section") -> Entry:
+    return Entry(f"p{page:03d}-{title.lower()}", title, 1, "player", page, page, 2, kind=kind)
+
+
+def grid(title: str, page: int = 3) -> Table:
+    return Table(page, (0, 0, 1, 1), title, ("A", "B"), ())
+
+
+def test_a_table_goes_to_the_one_section_its_title_names() -> None:
+    current = section("Storm Lantern", 3)
+    later = section("Hand Weapons (all kinds)", 3)
+    chapter = section("Hand", 3, "chapter")
+    group = section("Marsh Folk", 2)
+    entries = [current, later, chapter, group]
+    assert table_owner(grid("HAND WEAPONS"), current, entries) is later
+    assert table_owner(grid("MARSH FOLK OBJECTIVES"), current, entries) is group
+    assert table_owner(grid("ODDMENTS"), current, entries) is current
+    assert table_owner(grid("Hand"), current, entries) is current
+
+
+def test_a_table_two_sections_name_stays_where_it_was_read() -> None:
+    current = section("Storm Lantern", 3)
+    twins = [section("Hazards", 2), section("Hazards", 4)]
+    assert table_owner(grid("HAZARDS"), current, [current, *twins]) is current
+    named = section("Hazards", 20)
+    assert table_owner(grid("HAZARDS"), current, [current, named]) is named
+    begins = section("Hazard", 20)
+    assert table_owner(grid("HAZARDS"), current, [current, begins]) is current

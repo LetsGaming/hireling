@@ -16,6 +16,8 @@ _PARAGRAPH_GAP = 0.6
 _HEADING_GAP = 0.8
 _BULLET = "- "
 _MIN_TITLE = 5
+# How far from a section a table may be printed whose title only starts with its name, in pages.
+_OWNER_REACH = 4
 
 
 @dataclass
@@ -135,6 +137,34 @@ def continues_heading(heading: tuple[Line, int], line: Line, level: int) -> bool
     )
 
 
+def _stem(title: str) -> str:
+    """A heading without its number before and its bracketed remark after."""
+    return normalise(re.sub(r"^[\d\u2013\-]+:\s*|\s*\([^)]*\)\s*$", "", title))
+
+
+def table_owner(table: Table, current: Entry, entries: Sequence[Entry]) -> Entry:
+    """The one section of the chapter that the table's title names, or the one the table was read in."""
+    title = normalise(table.title or "")
+    if len(title) < _MIN_TITLE:
+        return current
+    near = [
+        (stem, entry)
+        for entry in entries
+        if entry.kind != "chapter"
+        and len(stem := _stem(entry.title)) >= _MIN_TITLE
+        and (stem.startswith(title) or title.startswith(stem))
+        and (stem == title or abs(entry.page - table.page) <= _OWNER_REACH)
+    ]
+    if not near:
+        return current
+    # The same name first, then the longest name the title starts with.
+    best = max((stem == title, len(stem)) for stem, _ in near)
+    found = [entry for stem, entry in near if (stem == title, len(stem)) == best]
+    if len(found) > 1:
+        found = [entry for entry in found if entry.page == table.page]
+    return found[0] if len(found) == 1 else current
+
+
 def merge_twins(entries: list[Entry]) -> list[Entry]:
     """A heading with nothing of its own and one section of the same name below it is one entry."""
     children: dict[str, list[Entry]] = {}
@@ -187,6 +217,7 @@ class _Segmenter:
         self.stack: list[Entry] = []
         self.heading: tuple[Line, int] | None = None
         self.prose = self._new_prose()
+        self.tables: list[tuple[Table, Entry]] = []
         for number in range(chapter.pages[0], chapter.pages[1] + 1):
             if number not in pages:
                 break
@@ -202,33 +233,24 @@ class _Segmenter:
                     self._box(item)
                 else:
                     self._table(item.payload)
+        self._place_tables()
 
     def _table(self, table: Table) -> None:
-        entry = self._open_current() if table.kind == SCORES else self._owner(table)
+        entry = self._open_current()
         if table.kind == SCORES:
             entry.paragraphs.extend(table_text(table).splitlines())
             self.prose.previous = None
+            self._touch(entry)
         else:
-            entry.tables.append(table)
-        self._touch(entry)
+            # A section may follow its table, so the owner is chosen when the chapter is read.
+            self.tables.append((table, entry))
 
-    def _owner(self, table: Table) -> Entry:
-        """A table below a row of columns belongs to the one section on this page that its title names."""
-        title = normalise(table.title or "")
-        named: list[tuple[bool, Entry]] = []
-        if len(title) >= _MIN_TITLE:
-            for entry in self.entries:
-                stem = normalise(re.sub(r"^[\d\u2013\-]+:\s*", "", entry.title))
-                if (
-                    entry.page == self.number
-                    and entry.chapter == self.chapter.number
-                    and len(stem) >= _MIN_TITLE
-                    and (stem.startswith(title) or title.startswith(stem))
-                ):
-                    named.append((stem == title, entry))
-        exact = [entry for same, entry in named if same]
-        found = exact or [entry for _, entry in named]
-        return found[0] if len(found) == 1 else self._open_current()
+    def _place_tables(self) -> None:
+        own = [entry for entry in self.entries if entry.chapter == self.chapter.number]
+        for table, current in self.tables:
+            entry = table_owner(table, current, own)
+            entry.tables.append(table)
+            entry.page_end = max(entry.page_end, table.page)
 
     def _new_prose(self) -> Prose:
         labels = tuple(label for f in self.profile.formats for label in f.labels)
