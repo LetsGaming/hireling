@@ -97,12 +97,18 @@ test("a GM and two players share a table", async ({ browser }) => {
   expect(osk.received.join()).not.toContain(PRIVATE);
 
   const onGm = (name: string) => gm.page.locator(".gm-character").filter({ has: gm.page.getByRole("heading", { name }) });
+  const gmTab = (name: string) => gm.page.getByRole("tab", { name }).click();
+  const openCard = (name: string) => onGm(name).getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await gmTab("Characters");
+  await openCard("Wren");
   await expect(onGm("Wren").getByText("Ana, on a phone")).toBeVisible();
 
   await wren.page.getByRole("button", { name: /Hurt.*Hit Points/ }).click();
   await expect(onGm("Wren").locator(".pool").first()).toContainText("1/8");
   await expect(wren.page.getByRole("button", { name: "Undo" })).toBeVisible();
 
+  await gmTab("Tools");
+  await gm.page.getByRole("heading", { name: "Reveal facts" }).click();
   await gm.page.getByLabel("What they learn").fill(SECRET);
   await gm.page.getByRole("group", { name: "Who learns it" }).getByRole("checkbox", { name: "Wren" }).check();
   await gm.page.getByRole("button", { name: "Reveal", exact: true }).click();
@@ -174,6 +180,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   // The panel ignores taps for a moment where a reminder just was; a person is slower than that anyway.
   await wren.page.waitForTimeout(500);
   await wren.page.getByRole("button", { name: "Failed" }).click();
+  await gmTab("Tools");
+  await expect(gm.page.locator(".declared").first()).toBeVisible();
   await expect(gm.page.locator(".declared")).toContainText(["Wren: Saving ThrowFailed"]);
   expect(osk.received.join()).not.toContain("Hold the lamp high.");
 
@@ -191,6 +199,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByLabel("Scene name").fill("Ford");
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(osk.page.getByRole("group", { name: "Where are you?" })).toHaveCount(0);
+  await gmTab("Enemies");
   for (const zone of ["Near bank", "Far bank"]) {
     await gm.page.getByLabel("New zone").fill(zone);
     await gm.page.getByRole("button", { name: "Add zone" }).click();
@@ -218,6 +227,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   // A tap in the first moments on a screen is taken for a double tap on the button that led here.
   await osk.page.waitForTimeout(500);
   await osk.page.getByRole("link", { name: "Sheet" }).click();
+  await gmTab("Characters");
+  await openCard("Osk");
   await gm.page.getByRole("button", { name: "Add a condition to Osk" }).click();
   await gm.page.getByRole("button", { name: /^Frightened/ }).click();
   await osk.page.locator(".sheet-strip").getByRole("link", { name: /^Frightened/ }).click();
@@ -344,6 +355,8 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
 
   // A passage becomes a fact when the GM makes it one, and reaches a player when it is revealed.
   expect(wren.received.join()).not.toContain("cut from below");
+  await gm.page.getByRole("tab", { name: "Tools" }).click();
+  await gm.page.getByRole("heading", { name: "Reveal facts" }).click();
   await gm.page.locator("details.passage > summary").filter({ hasText: "The bell rope" }).click();
   await gm.page.getByRole("button", { name: "Make a fact: The bell rope" }).click();
   await expect(gm.page.getByText("Already a fact")).toBeVisible();

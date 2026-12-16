@@ -2535,3 +2535,79 @@ describe("choices", () => {
     expect(card.find(".choice-block").exists()).toBe(false);
   });
 });
+
+describe("the GM table's tabs", () => {
+  const table = async (path = "/gm", view = gmView(), at = lobby({ owner: true, mine: "seat-gm" })) => {
+    replies["GET /api/table"] = { body: at };
+    const opened = await open(path);
+    await arrive(view);
+    return opened;
+  };
+  const tab = (app: VueWrapper, name: string) => app.get(`#tab-${name.toLowerCase()}`);
+  const selected = (app: VueWrapper) => app.get('[role="tab"][aria-selected="true"]').text();
+  const shown = (app: VueWrapper, id: string) =>
+    (app.get(`[role="tabpanel"][aria-labelledby="tab-${id}"]`).element as HTMLElement).style.display !== "none";
+
+  test("start on the enemies and follow the arrow keys", async () => {
+    const { app } = await table();
+    expect(app.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Enemies", "Characters", "Tools"]);
+    expect(selected(app)).toBe("Enemies");
+    expect(shown(app, "enemies")).toBe(true);
+    expect(shown(app, "tools")).toBe(false);
+    expect(tab(app, "Tools").attributes("tabindex")).toBe("-1");
+    await tab(app, "Enemies").trigger("keydown", { key: "ArrowLeft" });
+    expect(selected(app)).toBe("Tools");
+    expect(document.activeElement).toBe(tab(app, "Tools").element);
+    await tab(app, "Tools").trigger("keydown", { key: "ArrowRight" });
+    expect(selected(app)).toBe("Enemies");
+    await tab(app, "Enemies").trigger("keydown", { key: "End" });
+    expect(shown(app, "tools")).toBe(true);
+    await tab(app, "Tools").trigger("keydown", { key: "Home" });
+    expect(selected(app)).toBe("Enemies");
+  });
+
+  test("keep the tab, an open card and an open fold when the screen is left and returned to", async () => {
+    const { app, router } = await table();
+    await tab(app, "Characters").trigger("click");
+    const card = () => app.get(".gm-character .gm-open");
+    expect(card().attributes("aria-expanded")).toBe("false");
+    await card().trigger("click");
+    await router.push("/party");
+    await flushPromises();
+    await router.push("/gm");
+    await flushPromises();
+    expect(selected(app)).toBe("Characters");
+    expect(card().attributes("aria-expanded")).toBe("true");
+  });
+
+  test("keep the scene and both primary actions outside the panels", async () => {
+    const { app } = await table();
+    for (const action of [button(app, "Declare a test"), app.get('a[href="/enemies/add"]')]) {
+      expect(action.element.closest('[role="tabpanel"]')).toBeNull();
+    }
+    expect(app.get("#scene").element.closest('[role="tabpanel"]')).toBeNull();
+  });
+
+  test("hide unclaimed characters behind a count", async () => {
+    const characters = lobby().characters.map((c) => (c.id === "osk" ? { ...c, heldBy: null } : c));
+    const { app } = await table("/gm", gmView(), lobby({ owner: true, mine: "seat-gm", characters }));
+    expect(app.findAll(".gm-character")).toHaveLength(1);
+    const more = button(app, "1 unclaimed character");
+    expect(more.attributes("aria-expanded")).toBe("false");
+    await more.trigger("click");
+    expect(app.findAll(".gm-character")).toHaveLength(2);
+  });
+
+  test("keep Reveal and the join code folded", async () => {
+    const { app } = await table();
+    for (const id of ["reveal", "table"]) {
+      expect(app.get<HTMLDetailsElement>(`section[aria-labelledby="${id}"] details`).element.open).toBe(false);
+    }
+  });
+
+  test("open the tab and the fold a link points into", async () => {
+    const { app } = await table("/gm#reveal");
+    expect(selected(app)).toBe("Tools");
+    expect(app.get<HTMLDetailsElement>('section[aria-labelledby="reveal"] details').element.open).toBe(true);
+  });
+});

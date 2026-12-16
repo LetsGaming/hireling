@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import { RouterLink } from "vue-router";
+import AppIcon from "../../components/AppIcon.vue";
+import { useSession } from "../session";
+
+/** What the GM does most, in reach from every tab. */
+const emit = defineEmits<{ declare: [] }>();
+const store = useSession();
+</script>
+
+<template>
+  <div class="gm-actions">
+    <RouterLink
+      class="btn line"
+      to="/enemies/add"
+    >
+      <AppIcon
+        name="plus"
+        :size="18"
+      />Add enemies
+    </RouterLink>
+    <button
+      v-if="store.definition?.testCategories.length"
+      type="button"
+      class="btn line"
+      :disabled="!store.online || !store.view?.characters.length"
+      @click="emit('declare')"
+    >
+      Declare a test
+    </button>
+    <slot />
+  </div>
+</template>
+
+<style>
+.gm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dock-action .gm-actions > * {
+  flex: 1 1 8rem;
+}
+</style>

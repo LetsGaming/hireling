@@ -68,6 +68,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
       >
         New scene
       </RouterLink>
+      <slot />
     </div>
   </div>
 </template>

@@ -12,6 +12,16 @@ const unjoined = { seat: "unjoined" } as const;
 const choosing = { seat: "none" } as const;
 const gm = { seat: "gm" } as const;
 const synced = (page: Page) => expect(page.getByText("Synced", { exact: true })).toBeVisible();
+const tab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
+const fold = (page: Page, name: string) => page.getByRole("heading", { name }).click();
+const reveal = async (page: Page) => {
+  await tab(page, "Tools");
+  await fold(page, "Reveal facts");
+};
+const card = async (page: Page, name: RegExp) => {
+  await tab(page, "Characters");
+  await page.locator(".gm-open").filter({ hasText: name }).click();
+};
 
 export const TABLE_VIEWS: Record<string, TableView> = {
   start: { url: "/" },
@@ -81,9 +91,13 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/gm",
     scenario: gm,
     act: async (page) => {
-      await page.getByText("Join by QR code").click();
+      await tab(page, "Tools");
+      await fold(page, "Join code");
     },
   },
+  "GM characters": { url: "/gm", scenario: gm, act: (page) => tab(page, "Characters") },
+  "GM with a character open": { url: "/gm", scenario: gm, act: (page) => card(page, /^Wren/) },
+  "GM tools": { url: "/gm", scenario: gm, act: (page) => tab(page, "Tools") },
   choices: { url: "/choices", act: synced },
   "what I share": {
     url: "/share",
@@ -157,10 +171,18 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/gm",
     scenario: { seat: "gm", running: true },
     act: async (page) => {
+      await reveal(page);
       await page.locator("details.passage > summary").first().click();
     },
   },
-  "GM changing a fact": { url: "/gm", scenario: { seat: "gm", running: true }, act: (page) => click(page, "Change this fact") },
+  "GM changing a fact": {
+    url: "/gm",
+    scenario: { seat: "gm", running: true },
+    act: async (page) => {
+      await reveal(page);
+      await click(page, "Change this fact");
+    },
+  },
   "GM giving a tracker": {
     url: "/gm",
     scenario: { seat: "gm", running: true },
@@ -350,5 +372,12 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await page.getByRole("group", { name: "Where are you?" }).scrollIntoViewIfNeeded();
     },
   },
-  "GM adding a condition": { url: "/gm", scenario: gm, act: (page) => click(page, /a condition to Osk/) },
+  "GM adding a condition": {
+    url: "/gm",
+    scenario: gm,
+    act: async (page) => {
+      await card(page, /^Osk/);
+      await click(page, /a condition to Osk/);
+    },
+  },
 };
