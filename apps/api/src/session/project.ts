@@ -89,7 +89,7 @@ export function project(
     npcs: Object.entries(state.npcs)
       // Only who is in the current scene is at the table.
       .filter(([, npc]) => npc.scene === state.scene && (gm || npc.listed))
-      .map(([id, npc]) => npcView(id, npc, gm)),
+      .map(([id, npc]) => npcView(id, npc, gm, definition)),
     scenes:
       gm || !hasGm
         ? Object.entries(state.scenes)
@@ -200,13 +200,22 @@ function readByOthers(sections: BackgroundSection[]): BackgroundSection[] {
     });
 }
 
-function npcView(id: string, npc: NpcState, gm: boolean): NpcView {
+/** In the definition's order: a state read back from a stored snapshot has lost the order its keys were set in. */
+function inOrder(pools: NpcState["pools"], definition: SystemDefinition): NpcState["pools"] {
+  const at = new Map(definition.pools.map((pool, index) => [pool.id, index]));
+  const last = definition.pools.length;
+  return Object.fromEntries(
+    Object.entries(pools).sort(([a], [b]) => (at.get(a) ?? last) - (at.get(b) ?? last) || a.localeCompare(b)),
+  );
+}
+
+function npcView(id: string, npc: NpcState, gm: boolean, definition: SystemDefinition): NpcView {
   if (!gm) return { id, label: npc.label };
   return {
     id,
     label: npc.label,
     listed: npc.listed,
-    pools: structuredClone(npc.pools),
+    pools: inOrder(structuredClone(npc.pools), definition),
     conditions: structuredClone(npc.conditions),
     down: npc.down,
     suggestDown: !npc.down && Object.values(npc.pools).some((pool) => pool.value >= pool.max),

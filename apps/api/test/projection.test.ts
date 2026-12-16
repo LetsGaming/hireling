@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { apply, type SessionState } from "../src/session/state.js";
-import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
+import { definition, gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
 
 const json = (value: unknown) => JSON.stringify(value);
 const addNpcs = (state: SessionState, listed = true) =>
@@ -45,6 +45,16 @@ describe("characters", () => {
 });
 
 describe("NPCs", () => {
+  test("keep their pools in the definition's order, whatever order the stored state came back in", () => {
+    const state = newGame();
+    const [first] = addNpcs(state);
+    const npc = state.npcs[first as string];
+    const [one, two] = definition.pools.map((pool) => pool.id);
+    if (!npc || !one || !two) throw new Error("fixture");
+    npc.pools = { [two]: { value: 0, max: 3 }, extra: { value: 0, max: 1 }, [one]: { value: 0, max: 3 } };
+    expect(Object.keys(view(state, gm).npcs[0]?.pools ?? {})).toEqual([one, two, "extra"]);
+  });
+
   test("players see the names of listed ones and nothing else", () => {
     const state = newGame();
     const [first] = addNpcs(state);
