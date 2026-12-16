@@ -129,6 +129,7 @@ export const VIEWS: Record<string, View> = {
     url: "/admin/import",
     scenario: { stuck: true },
     act: async (page) => {
+      await page.locator("select[name=profile]").selectOption("synthetic");
       await page.locator("input[name=file]").setInputFiles({
         name: "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf",
         mimeType: "application/pdf",
