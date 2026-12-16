@@ -13,7 +13,8 @@ const gm = computed(() => store.view?.me.kind === "gm");
 /** The journal note a name is being taken from. */
 const from = computed(() => String(route.query["from"] ?? ""));
 const source = computed(() => store.view?.notes.find((note) => note.id === from.value));
-const back = computed(() => (gm.value && !from.value ? "/gm" : "/journal"));
+/** The GM comes from the table unless the journal sent them; a player only from the journal. */
+const back = computed(() => (gm.value && !from.value && route.query["back"] !== "journal" ? "/gm" : "/journal"));
 /** A player's saved note is read by everyone, so only words the party already reads are copied by themselves. */
 const copied = computed(() => gm.value || source.value?.audience === "party");
 
@@ -209,6 +210,13 @@ async function remove(asset: Asset) {
       Only {{ MAX_ASSETS }} are shown. Type part of a name to find another.
     </p>
     <p
+      v-if="!found && !problem && store.online"
+      class="table-notice sub"
+      role="status"
+    >
+      Loading the saved names.
+    </p>
+    <p
       v-if="found && !found.length"
       class="table-notice sub"
     >
@@ -394,6 +402,13 @@ async function remove(asset: Asset) {
   flex: 1 1 10rem;
   flex-direction: column;
   min-width: 0;
+}
+.saved-confirm {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  background: var(--paper-raised);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-sheet);
 }
 .saved-confirm p {
   flex: 1 1 100%;

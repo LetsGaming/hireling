@@ -112,7 +112,7 @@ function leave(event: FocusEvent) {
     <div class="journal-links">
       <RouterLink
         class="link"
-        to="/saved"
+        to="/saved?back=journal"
       >
         Saved names
       </RouterLink>

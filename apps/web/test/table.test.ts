@@ -2844,3 +2844,32 @@ describe("why a button cannot be pressed", () => {
     expect(app.get(".dock").text()).toContain("Tests and conditions need a connection.");
   });
 });
+
+describe("the saved names screen", () => {
+  test("says that it is loading, and boxes the removal question", async () => {
+    replies["GET /api/table/assets?saved=true"] = { body: [{ id: "a1", kind: "item", name: "Lamp", version: 1 }] };
+    const { app } = await open("/saved");
+    expect(app.text()).not.toContain("Loading the saved names.");
+    socket().receive({ type: "view", revision: 1, view: playerView() });
+    await app.vm.$nextTick();
+    expect(app.text()).toContain("Loading the saved names.");
+    await flushPromises();
+    expect(app.text()).not.toContain("Loading the saved names.");
+    await button(app, "Remove Lamp").trigger("click");
+    expect(app.get(".saved-list [role=group]").classes()).toContain("saved-confirm");
+  });
+
+  test("leads back to the journal when it was opened from there", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table/assets?saved=true"] = { body: [] };
+    const { app, router } = await open("/journal");
+    await arrive(gmView());
+    await link(app, "Saved names").trigger("click");
+    await flushPromises();
+    expect(app.get(".screen-head a").attributes("href")).toBe("/journal");
+    await router.push("/gm");
+    await router.push("/saved");
+    await flushPromises();
+    expect(app.get(".screen-head a").attributes("href")).toBe("/gm");
+  });
+});
