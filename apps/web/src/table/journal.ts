@@ -68,9 +68,9 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         const label = poolName();
         const amount = entry.amount ?? 0;
         const harm = definition?.pools.find((p) => p.id === ref)?.role === "harm";
-        if (!entry.who) return `${label} ${harm ? `${amount < 0 ? "heal" : "hurt"} ${Math.abs(amount)}` : signed(amount)}`;
-        const verb = harm ? (amount < 0 ? "healed" : "took") : amount < 0 ? "lost" : "gained";
-        return `${entry.who} ${verb} ${Math.abs(amount)} ${label}`;
+        // No verb with a count: a pool's name is the system's, plural or not.
+        const change = harm ? `${amount < 0 ? "healed" : "hurt"} ${Math.abs(amount)}` : signed(amount);
+        return entry.who ? `${entry.who}: ${label} ${change}` : `${label} ${change}`;
       }
       // What follows the colon is a name or a sentence of somebody's own, and ends as it was written.
       case "condition": {

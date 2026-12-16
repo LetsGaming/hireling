@@ -1945,7 +1945,7 @@ describe("the journal", () => {
     const today = app.get(".entries").text();
     expect(today).toContain("Session 2 started");
     expect(today).toContain("Wren Aldous gained: Shaken");
-    expect(today).toContain("Wren Aldous took 2 Vigour");
+    expect(today).toContain("Wren Aldous: Vigour hurt 2");
     expect(today).not.toContain("Removed since.");
     expect(today).not.toContain("The keeper wants a token.");
     await link(app, /^Session 1/).trigger("click");
@@ -2313,7 +2313,7 @@ describe("closing the gaps", () => {
   test("says who changed a shared thing and undoes it from the journal in two taps", async () => {
     replies["GET /api/table/journal"] = { body: [line({ who: "Wren Aldous", by: "Osk Ferrow", undo: true })] };
     const { app } = await asGm("/journal");
-    expect(app.text()).toContain("Wren Aldous took 1 Vigour (by Osk Ferrow)");
+    expect(app.text()).toContain("Wren Aldous: Vigour hurt 1 (by Osk Ferrow)");
     await button(app, /^Undo:/).trigger("click");
     expect(commands()).toHaveLength(0);
     await button(app, "Undo it").trigger("click");
