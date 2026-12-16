@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import type { Command } from "@hireling/shared";
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, ref, type Ref, useId, useTemplateRef, watch } from "vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import { type Asset, tableApi } from "../api";
 import { maximaOf } from "../assets";
+import { useDraft } from "../build/drafts";
 import { useSession } from "../session";
 
 const emit = defineEmits<{ added: [] }>();
+/** The form as last left, so that Back or a tab tap loses nothing that was typed. */
+const draft = useDraft("enemy add");
 const store = useSession();
 const label = ref("");
 const count = ref<number | string>(1);
@@ -46,10 +49,21 @@ function choosePool(id: string) {
   poolId.value = id;
 }
 
+const fields = { label, count, max, poolId, listed, leader, leaderMax, more };
+if (draft.value) {
+  const kept = JSON.parse(draft.value) as Record<string, unknown>;
+  for (const [key, field] of Object.entries(fields)) (field as Ref<unknown>).value = kept[key];
+}
+watch(
+  () => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])),
+  (held) => (draft.value = JSON.stringify(held)),
+  { deep: true, flush: "sync" },
+);
+
 const SHOWN = 5;
 const offers = ref<Asset[]>([]);
 /** The name as last picked, which needs no further offers. */
-const picked = ref("");
+const picked = ref(label.value.trim());
 const filled = ref("");
 const status = useTemplateRef<HTMLElement>("status");
 let asked = 0;
@@ -130,6 +144,7 @@ function add() {
     done: chief ? `${added} and ${chief}` : added,
     short: name,
   });
+  draft.value = "";
   emit("added");
 }
 </script>

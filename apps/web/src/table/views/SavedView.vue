@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { type Asset, MAX_ASSETS, tableApi, words } from "../api";
 import { maximaOf } from "../assets";
+import { useDraft } from "../build/drafts";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
 
@@ -44,9 +45,14 @@ watch(
   { immediate: true },
 );
 
-const name = ref("");
-const kind = ref<Asset["kind"]>("enemy");
-const note = ref("");
+// Kept while the screen is left, per note it was taken from.
+const name = useDraft(`saved name ${from.value}`);
+const kindDraft = useDraft(`saved kind ${from.value}`);
+const kind = computed<Asset["kind"]>({
+  get: () => (kindDraft.value === "item" ? "item" : "enemy"),
+  set: (value) => (kindDraft.value = value),
+});
+const note = useDraft(`saved note ${from.value}`);
 const done = ref("");
 const removed = ref("");
 const busy = ref(false);

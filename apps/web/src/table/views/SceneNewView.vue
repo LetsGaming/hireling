@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, useId } from "vue";
+import { computed, useId } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import { useDraft } from "../build/drafts";
 import { focusNextScreen } from "../focus";
 import { mayRun } from "../running";
 import TableScreen from "../TableScreen.vue";
@@ -13,8 +14,9 @@ const store = useSession();
 const router = useRouter();
 const may = computed(() => Boolean(store.view && mayRun(store.view)));
 const back = computed(() => (store.view?.me.kind === "gm" ? "/gm" : "/party"));
-const name = ref("");
-const notes = ref("");
+/** Kept while the screen is left, so that what was typed is still there on return. */
+const name = useDraft("scene name");
+const notes = useDraft("scene notes");
 
 function add() {
   const value = name.value.trim();
@@ -22,6 +24,7 @@ function add() {
   const done = `Scene: ${value}`;
   const text = notes.value.trim();
   if (!store.send({ type: "scene.add", name: value, ...(text ? { notes: text } : {}) }, { done, short: done })) return;
+  name.value = notes.value = "";
   focusNextScreen(router);
   void router.push(back.value);
 }
