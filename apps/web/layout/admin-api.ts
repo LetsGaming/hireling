@@ -34,6 +34,7 @@ const CAMPAIGN = {
   version: 1,
   setting: { open: false, known: true, book: false },
   latest: 2,
+  adventure: false,
   seats: [
     { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
     { kind: "player", character: "wren", player: LONG, pin: true, held: true },
@@ -50,7 +51,7 @@ const CAMPAIGN = {
 function entries() {
   return reviewEntries().map((entry) => {
     if (entry.id === "frightened" && entry.list === "ruleEntries") {
-      return { ...entry, body: { ...entry.body, title: LONG, sourceAnchorIdentifier: "x".repeat(80) } };
+      return { ...entry, body: { ...entry.body, title: LONG, unbrokenFieldName: "x".repeat(80) } };
     }
     if (entry.id === "saving-throw-rule") return { ...entry, body: { ...entry.body, parent: "frightened" } };
     if (entry.id === "climb") return { ...entry, body: { ...entry.body, ruleEntry: "frightened" } };
@@ -74,7 +75,7 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     if (path === "setup") return reply({ error: "The setup code is wrong or already used." }, 403);
     if (path === "/api/systems") return reply(fresh ? [] : [{ id: "synthetic", name: CAMPAIGN.system }]);
     if (path === "campaigns") return reply(fresh ? [] : [{ id: "c1", name: LONG, roomCode: "ABC234" }]);
-    if (path === "campaigns/c1") return reply(CAMPAIGN);
+    if (path === "campaigns/c1") return reply({ ...CAMPAIGN, adventure });
     if (path === "adventure-profiles") return reply([{ id: "synthetic", name: "Synthetic adventure" }]);
     if (path === "campaigns/c1/adventure") {
       return adventure ? reply({ scenes: 14, threats: 37, tests: 52, facts: 120 }) : reply({ error: "Not found." }, 404);

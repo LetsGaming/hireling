@@ -125,6 +125,8 @@ const gmCounts = computed(() =>
   campaigns.value.map(({ name, seats }) => `${name}: ${seats.some((seat) => seat.kind === "gm") ? "has a GM" : "no GM"}`),
 );
 
+const adventured = computed(() => campaigns.value.filter((campaign) => campaign.adventure));
+
 const steps = computed<Step[]>(() => {
   const [newest] = campaigns.value;
   const any = Boolean(newest);
@@ -146,9 +148,10 @@ const steps = computed<Step[]>(() => {
     },
     {
       title: "Adventure",
-      done: false,
+      done: adventured.value.length > 0,
       optional: true,
-      text: "Optional. Upload an adventure PDF; the GM and the scenes use it.",
+      text: adventured.value.length ? "" : "Optional. Upload an adventure PDF; the GM and the scenes use it.",
+      lines: adventured.value.map(({ name }) => `${name}: has an adventure`),
       actions: newest
         ? [{ label: `Add an adventure to ${newest.name}`, to: { name: "campaign", params: { id: newest.id }, hash: "#adventure" } }]
         : [],

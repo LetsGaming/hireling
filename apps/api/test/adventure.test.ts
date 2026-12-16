@@ -64,6 +64,9 @@ test("the uploader learns only counts; the GM reads it, a player is told there i
   expect(done.body).not.toContain("SECRET");
   expect(await readdir(dataDir)).toEqual([]);
   expect((await call("GET", `/api/admin/campaigns/${id}/adventure`)).body).not.toContain("SECRET");
+  const detail = await call("GET", `/api/admin/campaigns/${id}`);
+  expect(detail.json()).toMatchObject({ adventure: true });
+  expect(detail.body).not.toContain("SECRET");
 
   const gm = cookieOf(created);
   const player = cookieOf(await call("POST", "/api/join", { roomCode }, ""));
@@ -75,6 +78,7 @@ test("the uploader learns only counts; the GM reads it, a player is told there i
 
   expect((await call("DELETE", `/api/admin/campaigns/${id}/adventure`)).statusCode).toBe(204);
   expect((await call("GET", "/api/table/adventure", undefined, gm)).statusCode).toBe(404);
+  expect((await call("GET", `/api/admin/campaigns/${id}`)).json()).toMatchObject({ adventure: false });
 });
 
 test("the server sets a scene up in one step, once, only for the GM, and makes no fact of its text", async () => {
