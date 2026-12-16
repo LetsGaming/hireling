@@ -13,45 +13,7 @@ import {
   type SessionEvent,
   type SessionState,
 } from "./state.js";
-
-/** Events that change only the record of play; a player may take back their own. */
-const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
-  "pool-changed",
-  "condition-added",
-  "condition-removed",
-  "damage-logged",
-  "note-added",
-  "note-shared",
-  "sharing-set",
-  "entry-added",
-  "entry-removed",
-  "pool-max-set",
-  "attribute-set",
-  "pool-removed",
-  "character-renamed",
-  "field-set",
-  "intro-set",
-  "background-set",
-  "skill-set",
-  "own-added",
-  "own-set",
-  "pool-added",
-  "tests-declared",
-  "test-outcome",
-  "reminder-answered",
-  "triggers-set",
-  "reminder-setting-set",
-  "character-placed",
-]);
-
-/** Whether this viewer may take back an event of this type that `actor` caused. */
-function mayUndo(viewer: Viewer, actor: string | null, type: SessionEvent["type"], hasGm: boolean): boolean {
-  // A note is its writer's alone, for the GM too: taking it back erases its words.
-  if (viewer.kind === "gm") return !type.startsWith("note-") || actor === viewer.seat;
-  if (actor !== viewer.seat) return false;
-  // At a table without a GM, whoever may mark sessions, scenes and zones may also take that back.
-  return PLAYER_UNDOABLE.has(type) || (!hasGm && ["session-", "scene-", "zone-"].some((kind) => type.startsWith(kind)));
-}
+import { undoRule } from "./undo.js";
 
 /**
  * An event without one character: the same object if it never named them, `null` if it was about
@@ -199,7 +161,7 @@ export function createSessions(db: Db) {
     }
     const event = target.payload as SessionEvent;
     if (viewer.kind !== "gm" && target.actor !== viewer.seat) throw new CommandError("not-found");
-    if (!mayUndo(viewer, target.actor, event.type, await hasGm(session.campaignId))) {
+    if (!undoRule(viewer, effective, await hasGm(session.campaignId))(target)) {
       throw new CommandError("not-allowed");
     }
     const result = await store.undo(sessionId, commandId, viewer.seat, target.position);
@@ -298,11 +260,12 @@ export function createSessions(db: Db) {
         const gm = await gmSeat(session.campaignId);
         const table = { hasGm: await hasGm(session.campaignId), gmSecrets: gm !== undefined, partyPools, definition };
         const notes = new Set(project(session.state, viewer, table).notes.map((note) => note.id));
-        return journal(await store.readEffective(sessionId), viewer, {
+        const events = await store.readEffective(sessionId);
+        return journal(events, viewer, {
           notes,
           partyPools,
           ...(gm !== undefined ? { gm } : {}),
-          undo: (actor, type) => mayUndo(viewer, actor, type, table.hasGm),
+          undo: undoRule(viewer, events, table.hasGm),
         });
       });
     },

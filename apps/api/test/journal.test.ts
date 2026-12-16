@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { journal } from "../src/session/journal.js";
 import { apply, emptyState, type SessionEvent } from "../src/session/state.js";
+import { undoRule } from "../src/session/undo.js";
 import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
 
 /** The events that set the fixture up, then what the commands add. */
@@ -43,7 +44,7 @@ const read = (viewer: typeof wren) => {
     notes,
     partyPools: new Set(["resolve-dice"]),
     gm: gm.seat,
-    undo: (actor) => viewer.kind === "gm" || actor === viewer.seat,
+    undo: ({ actor }) => viewer.kind === "gm" || actor === viewer.seat,
   });
 };
 
@@ -121,7 +122,7 @@ test("sheet edits and added enemies can be taken back by who may, and only reach
       notes: new Set(),
       partyPools: new Set(),
       gm: gm.seat,
-      undo: (actor) => viewer.kind === "gm" || actor === viewer.seat,
+      undo: undoRule(viewer, recorded, true),
     });
 
   const mine = lines(wren);
@@ -163,7 +164,7 @@ test("nothing of a past session can be taken back from the record", () => {
     actor: i < actors.length ? (actors[i] ?? null) : i < actors.length + next.length ? gm.seat : wren.seat,
     payload,
   }));
-  const lines = journal(recorded, gm, { notes: new Set(), partyPools: new Set(), undo: () => true });
+  const lines = journal(recorded, gm, { notes: new Set(), partyPools: new Set(), undo: undoRule(gm, recorded, true) });
   expect(lines.filter((l) => l.session === 1 && l.undo)).toEqual([]);
   expect(lines.filter((l) => l.session === 2 && l.undo).length).toBeGreaterThan(0);
 });

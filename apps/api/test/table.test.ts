@@ -644,3 +644,30 @@ test("deleting a character erases the notes only its player could read", async (
   expect(await record()).not.toContain("ONLY-MINE");
   expect(await record()).toContain("FOR-THE-TABLE");
 });
+
+test("refuses to take back what happened in a past session, whoever sends the command", async () => {
+  const { owner, roomCode } = await campaign();
+  await claim(owner, { gm: true });
+  const device = await join(roomCode);
+  await claim(device, newCharacter("Wren"));
+  const [gm, wren] = [await phone(owner), await phone(device)];
+  const id = wren.view().characters.find((c) => c.mine)?.id as string;
+
+  const hurt = await wren.send({ type: "pool.change", target: { kind: "character", id }, pool: "hit-points", delta: 1 });
+  const note = await wren.send({ type: "note.add", text: "FROM-LAST-TIME", audience: "owner" });
+  const scene = await gm.send({ type: "scene.add", name: "Ford" });
+  const told = await gm.send({ type: "fact.add", text: "The ford is deep.", to: [wren.view().me.seat] });
+  await gm.send({ type: "session.end" });
+  await gm.send({ type: "session.start", reset: [] });
+
+  for (const [who, made] of [[wren, hurt], [gm, hurt], [wren, note], [gm, scene], [gm, told]] as const) {
+    expect(await who.send({ type: "undo", event: made.events?.at(-1) as string })).toMatchObject({
+      type: "refused",
+      reason: "not-allowed",
+    });
+  }
+
+  // What the new session holds can still be taken back.
+  const again = await wren.send({ type: "pool.change", target: { kind: "character", id }, pool: "hit-points", delta: 1 });
+  expect((await gm.send({ type: "undo", event: again.events?.[0] as string })).type).toBe("ack");
+});

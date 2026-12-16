@@ -46,7 +46,7 @@ export interface May {
   partyPools: ReadonlySet<string>;
   /** The GM's seat, if the table has one. */
   gm?: string;
-  undo: (actor: string | null, type: SessionEvent["type"]) => boolean;
+  undo: (event: Recorded) => boolean;
 }
 
 /**
@@ -58,7 +58,8 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const state = emptyState();
   const gm = viewer.kind === "gm";
   const entries: JournalEntry[] = [];
-  for (const { id, at, actor, payload } of events) {
+  for (const recorded of events) {
+    const { id, at, actor, payload } = recorded;
     const event = payload as SessionEvent;
     // Read before applying: a removed condition is named by what was there.
     const lines = read(event, state, viewer, gm, may);
@@ -73,13 +74,11 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
         session: state.session.number,
         ...line,
         ...(by !== undefined ? { by } : {}),
-        // Undoing a note would remove it for good; its author does that where it is shown.
-        ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(actor, event.type) ? { undo: true as const } : {}),
+        // Notes, reveals and scenes are taken back only right after they were done, not from the record.
+        ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(recorded) ? { undo: true as const } : {}),
       });
     }
   }
-  // A session that is over stays as it was.
-  for (const entry of entries) if (entry.session !== state.session.number) delete entry.undo;
   return entries;
 }
 
