@@ -107,7 +107,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     last: null as LastChange | null,
     notice: "",
     /** What somebody else just did to something shared. */
-    heard: null as { pool: string; value: number; by: string } | null,
+    heard: null as string | null,
     /** What somebody else changed that is not named above, for a screen reader. */
     told: "",
     /** Said once everything on its way has arrived. */
@@ -336,13 +336,39 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     pump();
   }
 
+  function say(message: string): void {
+    state.heard = message;
+    clearTimeout(heardTimer);
+    heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
+  }
+
+  /** Another scene, or a character moved within the same one, by somebody else. */
+  function hearPlaces(before: SessionView, next: SessionView): void {
+    const scene = next.sceneChange;
+    if (scene?.scene !== before.sceneChange?.scene) {
+      if (!scene || scene.mine) return;
+      const name = next.scenes.find((s) => s.current)?.name;
+      say(`${name ? `Scene now ${name}` : scene.scene ? "New scene" : "No scene now"}, by ${scene.by}.`);
+      return;
+    }
+    const zoneOf = (view: SessionView, id: string) => view.zones.find((z) => z.characters.includes(id));
+    for (const [id, { by, mine }] of Object.entries(next.placeChanges ?? {})) {
+      const zone = zoneOf(next, id);
+      const character = next.characters.find((c) => c.id === id);
+      if (mine || !character || zone?.id === zoneOf(before, id)?.id) continue;
+      const who = character.mine ? "You are" : `${character.name} is`;
+      // Who moved themselves is named once.
+      say(`${who} now ${zone ? `in ${zone.name}` : "in no zone"}${by === character.name ? "" : `, by ${by}`}.`);
+    }
+  }
+
   function hear(before: SessionView, next: SessionView): void {
+    hearPlaces(before, next);
     for (const [pool, { by, mine }] of Object.entries(next.sharedChanges ?? {})) {
       const value = next.sharedPools[pool]?.value;
       if (mine || value === undefined || value === before.sharedPools[pool]?.value) continue;
-      state.heard = { pool, value, by };
-      clearTimeout(heardTimer);
-      heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
+      const label = state.definition?.pools.find((p) => p.id === pool)?.label ?? "A pool";
+      say(`${label} now ${value}, by ${by}.`);
     }
     // With nothing of this phone's on its way, and none lately, a change to the own sheet is somebody else's.
     if (inflight || state.queue.length || Date.now() < ownUntil) return;

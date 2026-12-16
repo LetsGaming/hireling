@@ -55,11 +55,7 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
   // Whatever the line says, what was just done here can still be taken back.
   const undo = store.last ? [UNDO] : [];
   if (store.notice) return { message: store.notice, tone: "ok", icon: "ok", actions: undo };
-  const heard = store.heard;
-  if (heard) {
-    const pool = store.definition?.pools.find((p) => p.id === heard.pool)?.label ?? "A pool";
-    return { message: `${pool} now ${heard.value}, by ${heard.by}.`, tone: "plain", icon: "note", actions: undo };
-  }
+  if (store.heard) return { message: store.heard, tone: "plain", icon: "note", actions: undo };
   if (store.last) return { message: store.last.label, tone: "ok", icon: "ok", actions: [UNDO] };
   return { message: "", tone: "plain", actions: [] };
 });

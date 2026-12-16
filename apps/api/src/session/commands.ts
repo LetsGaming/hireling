@@ -39,6 +39,8 @@ export function resolve(
   newId: () => string = () => crypto.randomUUID(),
 ): SessionEvent[] {
   const gm = viewer.kind === "gm";
+  /** How an event names who made a change that others are told about. */
+  const by = gm ? "gm" : viewer.seat;
   const gmOnly = (): void => {
     if (!gm) fail("not-allowed");
   };
@@ -96,7 +98,7 @@ export function resolve(
         target: command.target,
         pool: command.pool,
         delta: command.delta,
-        ...(command.target.kind === "shared" ? { by: gm ? "gm" : viewer.seat } : {}),
+        ...(command.target.kind === "shared" ? { by } : {}),
       };
       if (command.target.kind !== "character" || !crossed(definition, command.pool, pool.value, next)) return [changed];
       const happened = { threshold: command.pool, actor: command.target.id };
@@ -155,10 +157,10 @@ export function resolve(
       if (command.type === "scene.add") {
         const { name, notes } = command;
         const table = gm ? {} : { table: true as const };
-        return [{ type: "scene-added", id: newId(), name, ...table, ...(notes !== undefined ? { notes } : {}) }];
+        return [{ type: "scene-added", id: newId(), name, by, ...table, ...(notes !== undefined ? { notes } : {}) }];
       }
       if (!own(state.scenes, command.scene)) fail("not-found");
-      return [{ type: "scene-opened", scene: command.scene }];
+      return [{ type: "scene-opened", scene: command.scene, by }];
     }
 
     case "scene.rename":
@@ -177,7 +179,7 @@ export function resolve(
               ...(command.notes !== undefined ? { notes: command.notes } : {}),
             },
           ]
-        : [{ type: "scene-removed", scene: command.scene }];
+        : [{ type: "scene-removed", scene: command.scene, by }];
     }
 
     case "zone.add":
@@ -206,7 +208,7 @@ export function resolve(
       const current = state.scene;
       const scene = current === null ? undefined : own(state.scenes, current);
       if (current === null || !scene || (command.zone !== null && !own(scene.zones, command.zone))) return fail("not-found");
-      return [{ type: "character-placed", scene: current, character: command.character, zone: command.zone }];
+      return [{ type: "character-placed", scene: current, character: command.character, zone: command.zone, by }];
     }
 
     case "npc.rename":

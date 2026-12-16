@@ -2323,6 +2323,21 @@ describe("closing the gaps", () => {
     expect(app.get(".dock").text()).toContain("Resolve dice now 2, by Osk Ferrow.");
   });
 
+  test("says what somebody else did to the scene and to where a character is", async () => {
+    const zones = (at: string) => [
+      { id: "z1", name: "Dock", characters: at === "z1" ? ["wren"] : [] },
+      { id: "z2", name: "Loft", characters: at === "z2" ? ["wren"] : [] },
+    ];
+    const gm = { by: "GM", mine: false };
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), zones: zones("z1"), sceneChange: { scene: "s1", ...gm } });
+    expect(app.get(".dock").text()).not.toContain("by GM");
+    await arrive({ ...playerView(), zones: zones("z2"), sceneChange: { scene: "s1", ...gm }, placeChanges: { wren: gm } });
+    expect(app.get(".dock").text()).toContain("You are now in Loft, by GM.");
+    await arrive({ ...playerView(), sceneChange: { scene: "s2", ...gm } });
+    expect(app.get(".dock").text()).toContain("New scene, by GM.");
+  });
+
   test("saves an enemy that has left the table", async () => {
     replies["GET /api/table/journal"] = { body: [line({ kind: "npc", what: "removed", text: "Wight 1", npc: "w1" })] };
     replies["POST /api/table/assets"] = { status: 201, body: { id: "a" } };

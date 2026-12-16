@@ -31,6 +31,14 @@ export function project(
   { hasGm, gmSecrets, gm: gmSeat, partyPools, definition }: Table,
 ): SessionView {
   const gm = viewer.kind === "gm";
+  /** Who made a change, as the others are told; nobody for somebody who has left the table. */
+  const changedBy = (by: string): { by: string; mine: boolean } | undefined => {
+    const name = by === "gm" ? "GM" : Object.values(state.characters).find((c) => c.seat === by)?.data.name;
+    const mine = by === (gm ? "gm" : viewer.seat);
+    return name === undefined && !mine ? undefined : { by: name ?? "GM", mine };
+  };
+  const moved = state.scene === null ? undefined : own(state.scenes, state.scene)?.movedBy;
+  const sceneChange = state.sceneBy === undefined ? undefined : changedBy(state.sceneBy);
   return {
     me: { seat: viewer.seat, kind: viewer.kind },
     hasGm,
@@ -106,10 +114,16 @@ export function project(
       Object.entries(state.sharedBy)
         .filter(([pool]) => gm || partyPools.has(pool))
         .flatMap(([pool, by]) => {
-          const name = by === "gm" ? "GM" : Object.values(state.characters).find((c) => c.seat === by)?.data.name;
-          const mine = by === (gm ? "gm" : viewer.seat);
-          return name === undefined && !mine ? [] : [[pool, { by: name ?? "GM", mine }] as const];
+          const change = changedBy(by);
+          return change ? [[pool, change] as const] : [];
         }),
+    ),
+    ...(sceneChange ? { sceneChange: { ...sceneChange, scene: state.scene } } : {}),
+    placeChanges: Object.fromEntries(
+      Object.entries(moved ?? {}).flatMap(([character, by]) => {
+        const change = changedBy(by);
+        return change ? [[character, change] as const] : [];
+      }),
     ),
     tally: tally(state, viewer, gmSecrets),
     facts: Object.entries(state.facts)

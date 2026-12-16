@@ -192,6 +192,26 @@ test("a skill the book does not name can be declared by who holds that sheet", (
   expect(JSON.stringify(view(state, osk))).not.toContain("Whistling");
 });
 
+test("says who changed the scene and who moved a character, and nothing for an older record", () => {
+  const state = newGame();
+  run(state, gm, { type: "scene.add", name: "Ford" });
+  const scene = state.scene ?? "";
+  run(state, gm, { type: "zone.add", scene, name: "Bank" });
+  const zone = Object.keys(state.scenes[scene]?.zones ?? {})[0] ?? "";
+  run(state, gm, { type: "character.place", character: "wren", zone });
+  const seen = view(state, wren);
+  expect(seen.sceneChange).toEqual({ scene, by: "GM", mine: false });
+  expect(seen.placeChanges).toEqual({ wren: { by: "GM", mine: false } });
+  // Players learn who, never what the scene is called.
+  expect(JSON.stringify(seen)).not.toContain("Ford");
+  expect(view(state, gm).sceneChange?.mine).toBe(true);
+  run(state, gm, { type: "zone.remove", scene, zone });
+  expect(view(state, wren).placeChanges).toEqual({});
+
+  apply(state, { type: "scene-added", id: "old", name: "Older" });
+  expect(view(state, wren).sceneChange).toBeUndefined();
+});
+
 test("starts from nothing", () => {
   const state = emptyState();
   apply(state, { type: "session-paused" });

@@ -47,11 +47,11 @@ function setUp(
   // The title too: a replaced adventure has other scenes at the same places.
   const own = `${source}:${name}`;
   const there = Object.entries(state.scenes).find(([, held]) => held.source === own || held.source === source);
-  if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0] }];
+  if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0], by: "gm" }];
 
   const notes = scene.text.trim().slice(0, MAX_NOTES);
   const events: SessionEvent[] = [
-    { type: "scene-added", id: crypto.randomUUID(), name, source: own, ...(notes ? { notes } : {}) },
+    { type: "scene-added", id: crypto.randomUUID(), name, by: "gm", source: own, ...(notes ? { notes } : {}) },
   ];
   for (const npc of scene.npcs) {
     const label = npc.name.trim().slice(0, MAX_NAME);
