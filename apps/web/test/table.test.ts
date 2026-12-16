@@ -1000,7 +1000,8 @@ describe("declaring a test", () => {
 
   test("says how many tests wait after this one, as a sentence of its own", async () => {
     const { app } = await open("/play");
-    await arrive({ ...playerView(), tests: [declared(), { ...declared(), id: "t2" }] });
+    await arrive({ ...playerView(), tests: [declared(), declared({ id: "t2" })] });
+    if (!app.find(".over").exists()) await button(app, "Open tests: 2").trigger("click");
     expect(app.get(".over").text()).toContain(". 1 more after this.");
   });
 
