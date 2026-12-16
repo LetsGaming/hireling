@@ -93,8 +93,8 @@ def _cuts(text: str) -> tuple[str | None, str | None]:
     # A list item or a table row, or a figure or a name, may end without a full stop.
     open_end = "|" in last or last.lstrip().startswith(("•", "-", "*")) or last[-1].isdigit()
     return (
-        "starts in the middle of a sentence" if text[0].islower() else None,
-        None if open_end or last[-1] in '.!?:;)]”"’…' else "stops without ending its sentence",
+        "the text starts in the middle of a sentence" if text[0].islower() else None,
+        None if open_end or last[-1] in '.!?:;)]”"’…' else "the text stops in the middle of a sentence",
     )
 
 
@@ -128,7 +128,7 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
         unlisted = not node.bookmarked and bool(node.pages)
         confidence, reason = doubts(*(_cuts(node.text) if unlisted else ()))
         if not node.text and node.id not in sectioned:
-            confidence, reason = Confidence.low, "a heading without text"
+            confidence, reason = Confidence.low, "a heading with no text under it"
         yield Found("ruleEntries", record, node.pages[0] if node.pages else None, confidence, reason)
 
 
@@ -212,7 +212,10 @@ def _drop_unknown_pools(entities: list[Found], pools: set[str]) -> None:
         maxima = entity.record.get("pools", {})
         for name in set(maxima) - pools:
             del maxima[name]
-            entity.confidence, entity.reason = Confidence.check, "a pool of the card is not in the vocabulary"
+            entity.confidence, entity.reason = (
+                Confidence.check,
+                "the card names a pool that was not found in the book",
+            )
 
 
 def _mark_setting(records: list[Found], profile: Profile, setting_only: set[str]) -> None:
