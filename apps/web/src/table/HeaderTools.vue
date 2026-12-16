@@ -153,6 +153,17 @@ function left(event: FocusEvent) {
         </li>
         <li>
           <RouterLink
+            to="/help"
+            @click="choose"
+          >
+            <AppIcon
+              name="query"
+              :size="20"
+            />Help
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink
             to="/leave"
             @click="choose"
           >

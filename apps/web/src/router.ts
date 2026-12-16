@@ -3,18 +3,6 @@ import { nextTick } from "vue";
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
-import AdminHomeView from "./admin/views/AdminHomeView.vue";
-import CampaignView from "./admin/views/CampaignView.vue";
-import CharactersView from "./admin/views/CharactersView.vue";
-import ImportView from "./admin/views/ImportView.vue";
-import InviteView from "./admin/views/InviteView.vue";
-import PasswordView from "./admin/views/PasswordView.vue";
-import ProgressView from "./admin/views/ProgressView.vue";
-import ReviewView from "./admin/views/ReviewView.vue";
-import SetupView from "./admin/views/SetupView.vue";
-import SignInView from "./admin/views/SignInView.vue";
-import SystemsView from "./admin/views/SystemsView.vue";
-import UnreachableView from "./admin/views/UnreachableView.vue";
 import AdventureSceneView from "./table/views/AdventureSceneView.vue";
 import AdventureView from "./table/views/AdventureView.vue";
 import CharacterSheetView from "./table/views/CharacterSheetView.vue";
@@ -22,6 +10,7 @@ import ChoicesView from "./table/views/ChoicesView.vue";
 import ClaimView from "./table/views/ClaimView.vue";
 import EditView from "./table/views/EditView.vue";
 import GmView from "./table/views/GmView.vue";
+import HelpView from "./table/views/HelpView.vue";
 import GiveUpView from "./table/views/GiveUpView.vue";
 import EnemyAddView from "./table/views/EnemyAddView.vue";
 import HandoverView from "./table/views/HandoverView.vue";
@@ -78,21 +67,22 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/adventure/:index(\\d+)", component: AdventureSceneView, props: true, meta: { seat: "gm", title: "Adventure scene" } },
       { path: "/enemies/add", component: EnemyAddView, meta: { seat: "gm", title: "Add enemies" } },
       { path: "/leave/handover", component: HandoverView, meta: { seat: "gm", title: "Hand over" } },
+      { path: "/help", component: HelpView, meta: { title: "Help" } },
       { path: "/settings", component: SettingsView, meta: { title: "Settings" } },
       { path: "/leave", component: LeaveView, meta: { title: "Leave" } },
       { path: "/leave/free", component: GiveUpView, meta: { title: "Leave" } },
-      { path: "/admin", name: "admin", component: AdminHomeView, meta: { gate: "admin", title: "Admin" } },
-      { path: "/admin/password", name: "password", component: PasswordView, meta: { gate: "admin", title: "Change the password" } },
-      { path: "/admin/invite", name: "invite", component: InviteView, meta: { gate: "admin", title: "Invite code" } },
-      { path: "/admin/campaigns/:id", name: "campaign", component: CampaignView, props: true, meta: { gate: "admin", title: "Manage a campaign" } },
-      { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup", title: "Set up this server" } },
-      { path: "/admin/sign-in", name: "sign-in", component: SignInView, meta: { gate: "sign-in", title: "Admin sign-in" } },
-      { path: "/admin/unreachable", name: "unreachable", component: UnreachableView, meta: { title: "Server not reachable" } },
-      { path: "/admin/import", name: "import", component: ImportView, meta: { gate: "admin", title: "Add a rulebook" } },
-      { path: "/admin/systems", name: "systems", component: SystemsView, meta: { gate: "admin", title: "Try without a book" } },
-      { path: "/admin/characters", name: "characters", component: CharactersView, meta: { gate: "admin", title: "Import character sheets" } },
-      { path: "/admin/imports/:id", name: "progress", component: ProgressView, props: true, meta: { gate: "admin", title: "Reading the book" } },
-      { path: "/admin/imports/:id/review", name: "review", component: ReviewView, props: true, meta: { gate: "admin", title: "Review the book" } },
+      { path: "/admin", name: "admin", component: () => import("./admin/views/AdminHomeView.vue"), meta: { gate: "admin", title: "Admin" } },
+      { path: "/admin/password", name: "password", component: () => import("./admin/views/PasswordView.vue"), meta: { gate: "admin", title: "Change the password" } },
+      { path: "/admin/invite", name: "invite", component: () => import("./admin/views/InviteView.vue"), meta: { gate: "admin", title: "Invite code" } },
+      { path: "/admin/campaigns/:id", name: "campaign", component: () => import("./admin/views/CampaignView.vue"), props: true, meta: { gate: "admin", title: "Manage a campaign" } },
+      { path: "/admin/setup", name: "setup", component: () => import("./admin/views/SetupView.vue"), meta: { gate: "setup", title: "Set up this server" } },
+      { path: "/admin/sign-in", name: "sign-in", component: () => import("./admin/views/SignInView.vue"), meta: { gate: "sign-in", title: "Admin sign-in" } },
+      { path: "/admin/unreachable", name: "unreachable", component: () => import("./admin/views/UnreachableView.vue"), meta: { title: "Server not reachable" } },
+      { path: "/admin/import", name: "import", component: () => import("./admin/views/ImportView.vue"), meta: { gate: "admin", title: "Add a rulebook" } },
+      { path: "/admin/systems", name: "systems", component: () => import("./admin/views/SystemsView.vue"), meta: { gate: "admin", title: "Try without a book" } },
+      { path: "/admin/characters", name: "characters", component: () => import("./admin/views/CharactersView.vue"), meta: { gate: "admin", title: "Import character sheets" } },
+      { path: "/admin/imports/:id", name: "progress", component: () => import("./admin/views/ProgressView.vue"), props: true, meta: { gate: "admin", title: "Reading the book" } },
+      { path: "/admin/imports/:id/review", name: "review", component: () => import("./admin/views/ReviewView.vue"), props: true, meta: { gate: "admin", title: "Review the book" } },
       { path: "/:rest(.*)*", redirect: { path: "/", query: { missing: "1" } } },
     ],
   });
@@ -113,6 +103,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       return { name: "sign-in", query: gate === "admin" ? { next: to.fullPath } : {} };
     }
     return gate === "admin" ? true : (safeNext(to.query["next"]) ?? { name: "admin" });
+  });
+
+  // A screen loaded on demand is gone once a newer version has replaced it: the whole page is loaded anew.
+  router.onError((error: Error, to) => {
+    if (/dynamically imported module|Importing a module script failed/.test(error.message)) location.assign(to.fullPath);
   });
 
   router.afterEach((to) => {
