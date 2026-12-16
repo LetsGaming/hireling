@@ -1013,7 +1013,7 @@ describe("declaring a test", () => {
       ],
     });
     const rows = app.findAll(".declared").map((row) => row.get(".declared-head").text());
-    expect(rows).toEqual(["Wren Aldous: Saving ThrowDeclared", "Osk Ferrow: Saving ThrowFailed", "Wren Aldous: Saving ThrowPassed"]);
+    expect(rows).toEqual(["Wren Aldous", "Osk Ferrow: Saving ThrowFailed", "Wren Aldous: Saving ThrowPassed"]);
     await button(app, "Declare a test").trigger("click");
     await app.get(".over input[value=chosen]").setValue(true);
     await app.get(".over input[value=osk]").setValue(true);
@@ -2632,5 +2632,40 @@ describe("the enemy rows", () => {
   test("name their checkbox as selecting the enemy", async () => {
     const { app } = await asGm();
     expect(app.findAll(".npc .pick").map((pick) => pick.text())).toContain("Select Wight 2");
+  });
+});
+
+describe("open tests on the GM table", () => {
+  const declared = (id: string, character: string, test: string, outcome?: "passed"): SessionView["tests"][number] => ({
+    id,
+    character,
+    test,
+    mine: false,
+    ...(outcome ? { outcome } : {}),
+  });
+
+  test("are grouped by test, and one group is skipped as one change", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({
+      ...gmView(),
+      tests: [
+        declared("t1", "wren", "saving-throw"),
+        declared("t2", "osk", "saving-throw"),
+        declared("t3", "wren", "skill-test"),
+        declared("t4", "osk", "skill-test", "passed"),
+      ],
+    });
+    const groups = app.findAll(".test-group");
+    expect(groups.map((group) => group.get("h3").text())).toEqual(["Skill Test", "Saving Throw"]);
+    expect(groups[1]?.findAll(".declared-head").map((row) => row.text())).toEqual(["Osk Ferrow", "Wren Aldous"]);
+    expect(groups[0]?.findAll("button").map((b) => b.text())).not.toContain("Skip all");
+    await button(app, "Skip all: Saving Throw").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "test.outcome", declared: "t2", outcome: "skipped" },
+      { type: "test.outcome", declared: "t1", outcome: "skipped" },
+    ]);
   });
 });
