@@ -29,14 +29,21 @@ const choices = computed<Choice[]>(() => {
   const look: Choice[] = onHome
     ? [{ id: "look", label: gm.value ? "Open the table" : "Open the sheet", hint: "Look things up. The session stays as it is" }]
     : [];
-  const start: Choice = { id: "home", label: "Start page", hint: "Close up" };
+  const start: Choice = { id: "home", label: "Start page", hint: "Leave this screen. Your seat is kept" };
   if (status === "paused") {
     return [...run("resume", "Resume session", "Carry on where you stopped", true), ...end, ...look, read, start];
   }
-  if (status === "ended") {
-    return [...run("start", `Start session ${number + 1}`, "Next time. You check the refills first", true), read, ...look, start];
-  }
-  return [...run("pause", "Pause", "A break. Nothing is reset, and you can still make changes"), ...end];
+  // Starting the next one is in the dock.
+  if (status === "ended") return [read, ...look, start];
+  return [...run("pause", "Pause session", "A break. Nothing is reset, and you can still make changes"), ...end];
+});
+
+/** What a person who cannot change it reads about the session. */
+const state = computed(() => {
+  const { number, status } = session.value;
+  if (status === "paused") return `Session ${number} is paused. The GM resumes it.`;
+  if (status === "ended") return `Session ${number} has ended. The GM starts the next one.`;
+  return `Session ${number} is running. The GM pauses or ends it.`;
 });
 
 function send(command: Command, done: string) {
@@ -53,7 +60,7 @@ function choose(id: string) {
     peek.key = peekKey(session.value);
     void nextTick(() => document.querySelector<HTMLElement>("h1")?.focus());
   } else {
-    const to = { end: "/session/end", start: "/session/start", journal: "/journal", home: "/" }[id];
+    const to = { end: "/session/end", journal: "/journal", home: "/" }[id];
     if (!to) return;
     focusNextScreen(router);
     void router.push(to);
@@ -63,6 +70,12 @@ function choose(id: string) {
 
 <template>
   <div class="session-choices">
+    <p
+      v-if="!may"
+      class="session-state"
+    >
+      {{ state }}
+    </p>
     <p v-if="session.status === 'paused'">
       Sheets, scene and journal are kept. You can still read the rules and write notes.
     </p>
@@ -77,13 +90,7 @@ function choose(id: string) {
       @choose="choose"
     />
     <p
-      v-if="!may"
-      class="sub"
-    >
-      Only the GM can pause, resume, end or start a session. You can still leave from the menu.
-    </p>
-    <p
-      v-else-if="!store.view?.hasGm"
+      v-if="may && !store.view?.hasGm"
       class="sub"
     >
       This table has no GM, so any player can do this.
@@ -92,6 +99,9 @@ function choose(id: string) {
 </template>
 
 <style>
+.session-state {
+  font-weight: 700;
+}
 .session-choices {
   display: flex;
   flex-direction: column;

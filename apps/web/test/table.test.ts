@@ -1787,7 +1787,7 @@ describe("a session", () => {
     const { app, router } = await open("/play");
     await arrive(paused(playerView()));
     expect(app.get("h1").text()).toBe("Paused");
-    expect(app.text()).toContain("Only the GM can pause, resume, end or start a session.");
+    expect(app.get(".session-state").text()).toBe("Session 4 is paused. The GM resumes it.");
     expect(app.text()).not.toContain("Resume session");
     expect(app.find(".pool").exists()).toBe(false);
     await button(app, /^Open the sheet/).trigger("click");
@@ -1861,7 +1861,7 @@ describe("a session", () => {
     const note = "Ask about the beacon.";
     const lastPlayed = "2026-02-23T19:30:00.000Z";
     await arrive({ ...gmView(), session: { number: 4, status: "ended", since, lastPlayed, note } });
-    expect(app.get(".choice.primary").text()).toContain("Start session 5");
+    expect(app.get(".dock .btn.primary").text()).toBe("Start session 5");
     await router.push("/session/start");
     await flushPromises();
     expect(app.get(".screen-subtitle").text()).toBe(`Last time: ${dayOf(since)}`);
@@ -2915,5 +2915,24 @@ describe("the party", () => {
     const osk = app.findAll(".mates > li")[1]!;
     expect(osk.text()).toContain("Not on a phone yet");
     expect(osk.text()).not.toContain("Private");
+  });
+});
+
+describe("the session screen", () => {
+  test("tells a player how the session stands", async () => {
+    const { app } = await open("/session");
+    await arrive(playerView());
+    expect(app.get(".session-state").text()).toBe("Session 1 is running. The GM pauses or ends it.");
+  });
+
+  test("has the start of the next session in the dock once this one ended", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app, router } = await open("/session");
+    await arrive({ ...gmView(), session: { number: 2, status: "ended" } });
+    expect(app.find(".session-state").exists()).toBe(false);
+    expect(app.findAll(".choice").map((c) => c.text()).join()).not.toContain("Start session");
+    await app.get(".dock .btn.primary").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/session/start");
   });
 });

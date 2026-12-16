@@ -13,8 +13,9 @@ import ReminderList from "./ReminderList.vue";
 import ResultPanel from "./ResultPanel.vue";
 import SessionChoices from "./SessionChoices.vue";
 import SidePanel from "./SidePanel.vue";
+import StartNext from "./StartNext.vue";
 import { answer, slipFor } from "./reminders";
-import { peek, peekKey, sessionSince, sessionState } from "./running";
+import { mayRun, peek, peekKey, sessionSince, sessionState } from "./running";
 import { useSession } from "./session";
 import { arrival } from "../arrival";
 import { testName } from "./tests";
@@ -52,12 +53,16 @@ const stopped = computed(() => {
   return session && session.status !== "open" ? session : undefined;
 });
 const covered = computed(() => home && stopped.value !== undefined && peek.key !== peekKey(stopped.value));
+const startsNext = computed(() => covered.value && stopped.value?.status === "ended" && Boolean(store.view && mayRun(store.view)));
 const heading = computed(() => {
   // A phone without a seat is on no screen of the table, whatever its address says.
   if (store.status === "unseated") return "Not at the table";
   if (!covered.value || !stopped.value) return title;
   return stopped.value.status === "paused" ? "Paused" : `Session ${stopped.value.number} ended`;
 });
+
+/** A covered screen has its action in the dock at every width. */
+const inHead = computed(() => stripInHead && !covered.value);
 
 const coveredSubtitle = computed(() => {
   if (!stopped.value) return undefined;
@@ -164,7 +169,7 @@ watch(
     :anchor-bottom="anchorBottom"
     :announcement="said"
     :modal="store.reading || (!covered && Boolean($slots['overlay']))"
-    :sticky-head="stripInHead"
+    :sticky-head="inHead"
     skip-label="Go to the open panel"
     @focusin="focusMoved($event.target)"
     @focusout="focusMoved($event.relatedTarget)"
@@ -182,7 +187,7 @@ watch(
       <slot name="back" />
     </template>
     <template
-      v-if="!stripInHead && store.status !== 'unseated'"
+      v-if="!inHead && store.status !== 'unseated'"
       #meta
     >
       <span
@@ -198,7 +203,7 @@ watch(
         <slot name="actions" />
         <!-- Where the strip is beside it, the strip already says "Offline". -->
         <span
-          v-if="stripInHead && store.status !== 'unseated' && !(store.status === 'offline' && !store.failed.length)"
+          v-if="inHead && store.status !== 'unseated' && !(store.status === 'offline' && !store.failed.length)"
           class="tag"
           :class="`tone-${status.tone}`"
         ><AppIcon
@@ -206,7 +211,7 @@ watch(
           :size="16"
         />{{ status.word }}</span>
         <ChangeStrip
-          v-if="stripInHead && store.status !== 'unseated'"
+          v-if="inHead && store.status !== 'unseated'"
           class="head-strip"
         />
         <HeaderTools v-if="store.view && store.status !== 'unseated'" />
@@ -317,7 +322,7 @@ watch(
       />
     </template>
     <template
-      v-if="!stripInHead && store.status !== 'unseated'"
+      v-if="!inHead && store.status !== 'unseated'"
       #dock
     >
       <ScreenDock>
@@ -325,10 +330,14 @@ watch(
           <ChangeStrip />
         </template>
         <template
-          v-if="$slots['action'] && !covered"
+          v-if="startsNext || ($slots['action'] && !covered)"
           #default
         >
-          <slot name="action" />
+          <StartNext v-if="startsNext" />
+          <slot
+            v-else
+            name="action"
+          />
         </template>
       </ScreenDock>
     </template>
