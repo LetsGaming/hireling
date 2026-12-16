@@ -223,7 +223,7 @@ onUnmounted(cancel);
             :id="hintId2"
             class="hint"
             aria-hidden="true"
-          >A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+          >A PDF of at most 150 MB. The file is read, then deleted from the server.</span>
         </label>
         <p
           v-if="fileProblem"
@@ -287,7 +287,7 @@ onUnmounted(cancel);
         v-else-if="asking === 'delete'"
         class="part"
       >
-        <p>Delete the adventure? Scenes already set up at the table stay.</p>
+        <p>Delete the adventure? Scenes already set up at the table stay. This cannot be undone.</p>
         <div class="actions">
           <button
             type="button"

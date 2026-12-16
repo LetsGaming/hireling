@@ -458,18 +458,18 @@ describe("what a player can tell from the sheet", () => {
     expect(app.findAll(".dock .strip button").map((b) => b.text())).toEqual(["Retry", "Discard"]);
   });
 
-  test("removes a note only after a second step", async () => {
+  test("deletes a note only after a second step", async () => {
     const view = playerView();
     view.notes = [{ id: "n", text: "Mine.", author: "seat-wren", mine: true, audience: "owner" }];
     const { app } = await open("/journal");
     await arrive(view);
-    await button(app, "Remove note").trigger("click");
+    await button(app, "Delete note").trigger("click");
     expect(commands()).toHaveLength(0);
-    expect(app.text()).toContain("Remove this note?");
+    expect(app.text()).toContain("Delete this note? This cannot be undone.");
     await button(app, "Keep it").trigger("click");
-    expect(app.text()).not.toContain("Remove this note?");
-    await button(app, "Remove note").trigger("click");
-    await button(app, "Remove").trigger("click");
+    expect(app.text()).not.toContain("Delete this note? This cannot be undone.");
+    await button(app, "Delete note").trigger("click");
+    await button(app, "Delete").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "note.remove", note: "n" });
   });
 
@@ -1446,7 +1446,7 @@ describe("looking up a rule", () => {
     await arrive(gmView());
     await button(app, "Use the book text again").trigger("click");
     await flushPromises();
-    expect(app.text()).toContain("Your table's text will be lost.");
+    expect(app.text()).toContain("Your table's text is deleted. This cannot be undone.");
     expect(document.activeElement?.textContent?.trim()).toBe("Keep ours");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await button(app, "Keep ours").trigger("click");
@@ -2009,7 +2009,7 @@ describe("saved names", () => {
     });
   });
 
-  test("a player notes a name and removes one only after asking", async () => {
+  test("a player notes a name and deletes one only after asking", async () => {
     replies["GET /api/table/assets?saved=true"] = {
       body: [{ id: "a2", kind: "enemy", name: "Marsh thing", version: 1, by: "Wren", mine: true }],
     };
@@ -2022,9 +2022,9 @@ describe("saved names", () => {
     await app.get(".saved-new").trigger("submit");
     await flushPromises();
     expect(posted()).toEqual([{ kind: "enemy", name: "Reed walker", note: "Came from the reeds." }]);
-    await button(app, "Remove Marsh thing").trigger("click");
+    await button(app, "Delete Marsh thing").trigger("click");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    await button(app, "Remove").trigger("click");
+    await button(app, "Delete").trigger("click");
     await flushPromises();
     expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/table/assets/a2")).toBe(true);
     await offline();
@@ -2032,7 +2032,7 @@ describe("saved names", () => {
     expect(button(app, "Save the name").element.disabled).toBe(true);
   });
 
-  test("a player cannot remove a name another player saved, and sees who did", async () => {
+  test("a player cannot delete a name another player saved, and sees who did", async () => {
     replies["GET /api/table/assets?saved=true"] = {
       body: [{ id: "a4", kind: "enemy", name: "Bog troll", version: 1, by: "Osk" }, { id: "a5", kind: "item", name: "Lamp", version: 1, by: "Wren", mine: true }],
     };
@@ -2041,8 +2041,8 @@ describe("saved names", () => {
     await flushPromises();
     expect(app.text()).toContain("Saved by Osk");
     expect(app.text()).toContain("Saved by you");
-    expect(app.findAll("button").some((b) => b.text() === "Remove Bog troll")).toBe(false);
-    expect(app.findAll("button").some((b) => b.text() === "Remove Lamp")).toBe(true);
+    expect(app.findAll("button").some((b) => b.text() === "Delete Bog troll")).toBe(false);
+    expect(app.findAll("button").some((b) => b.text() === "Delete Lamp")).toBe(true);
   });
 
   test("copies the words of a journal note only when the party already reads them", async () => {
@@ -2855,7 +2855,7 @@ describe("the saved names screen", () => {
     expect(app.text()).toContain("Loading the saved names.");
     await flushPromises();
     expect(app.text()).not.toContain("Loading the saved names.");
-    await button(app, "Remove Lamp").trigger("click");
+    await button(app, "Delete Lamp").trigger("click");
     expect(app.get(".saved-list [role=group]").classes()).toContain("saved-confirm");
   });
 

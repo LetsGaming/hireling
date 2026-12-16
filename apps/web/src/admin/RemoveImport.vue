@@ -64,7 +64,7 @@ async function remove() {
     </ProblemNote>
     <template v-if="asking">
       <p :id="`warning-${id}`">
-        {{ running ? `Cancel the import of "${name}"?` : `Remove "${name}"?` }}
+        {{ running ? `Cancel the import of "${name}"?` : `Delete "${name}"?` }}
         {{ finished ? "The book, its draft and all review work are deleted." : "The book and its draft are deleted." }}
         This cannot be undone.
       </p>
@@ -92,7 +92,7 @@ async function remove() {
           :disabled="busy || !confirmed"
           @click="remove"
         >
-          <AppIcon name="no" />{{ running ? "Cancel import" : "Remove import" }}
+          <AppIcon name="no" />{{ running ? "Cancel import" : "Delete import" }}
         </button>
         <button
           type="button"
@@ -113,10 +113,10 @@ async function remove() {
         type="button"
         class="link harm"
         data-safe
-        :aria-label="`${running ? 'Cancel' : 'Remove'} import of ${name}`"
+        :aria-label="`${running ? 'Cancel' : 'Delete'} import of ${name}`"
         @click="ask(true)"
       >
-        <AppIcon name="no" />{{ running ? "Cancel import" : "Remove import" }}
+        <AppIcon name="no" />{{ running ? "Cancel import" : "Delete import" }}
       </button>
     </div>
   </div>

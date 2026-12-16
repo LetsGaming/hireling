@@ -124,7 +124,7 @@ export const VIEWS: Record<string, View> = {
       await expect(page.getByText("This profile cannot be used.")).toBeVisible();
     },
   },
-  "removing an earlier import": { url: "/admin/import", act: (page) => click(page, "Remove import") },
+  "removing an earlier import": { url: "/admin/import", act: (page) => click(page, "Delete import") },
   "sending a book": {
     url: "/admin/import",
     scenario: { stuck: true },

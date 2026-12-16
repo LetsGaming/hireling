@@ -132,7 +132,7 @@ async function remove(asset: Asset) {
   removed.value = "";
   try {
     await tableApi.removeAsset(asset.id);
-    removed.value = `${asset.name} removed.`;
+    removed.value = `${asset.name} deleted.`;
     removing.value = "";
     await load();
   } catch (error) {
@@ -257,18 +257,18 @@ async function remove(asset: Asset) {
             :data-remove="asset.id"
             @click="ask(asset.id!)"
           >
-            Remove<span class="sr">{{ ` ${asset.name}` }}</span>
+            Delete<span class="sr">{{ ` ${asset.name}` }}</span>
           </button>
         </div>
         <div
           v-if="removing === asset.id"
           class="saved-confirm"
           role="group"
-          :aria-label="`Remove ${asset.name}?`"
+          :aria-label="`Delete ${asset.name}?`"
         >
           <p>
-            Remove {{ asset.name }}{{ asset.by && !asset.mine ? `, saved by ${asset.by},` : "" }} from the saved names for
-            everyone? It cannot be brought back. What is already on the table stays.
+            Delete {{ asset.name }}{{ asset.by && !asset.mine ? `, saved by ${asset.by},` : "" }} from the saved names for
+            everyone? This cannot be undone. What is already on the table stays.
           </p>
           <button
             type="button"
@@ -276,7 +276,7 @@ async function remove(asset: Asset) {
             :disabled="!store.online || busy"
             @click="remove(asset)"
           >
-            Remove
+            Delete
           </button>
           <button
             type="button"

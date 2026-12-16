@@ -182,7 +182,7 @@ onUnmounted(cancel);
           v-if="asking?.what === 'delete' && asking.document?.id === item.id"
           class="actions"
         >
-          <p>Delete {{ item.name }}? {{ KINDS[item.kind].gone }} To have it back, upload the file again.</p>
+          <p>Delete {{ item.name }}? {{ KINDS[item.kind].gone }} This cannot be undone. You can upload the file again.</p>
           <button
             type="button"
             class="btn destructive"
@@ -287,7 +287,7 @@ onUnmounted(cancel);
             :id="hintId3"
             class="hint"
             aria-hidden="true"
-          >A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+          >A PDF of at most 150 MB. The file is read, then deleted from the server.</span>
         </label>
         <p
           v-if="fileProblem"

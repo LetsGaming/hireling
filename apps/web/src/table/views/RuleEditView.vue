@@ -279,7 +279,7 @@ const remove = () =>
           role="group"
           aria-label="Use the book text again?"
         >
-          <p>Use {{ entry.source ? `the text of ${entry.source.name}` : "the book text" }} again? Your table's text will be lost.</p>
+          <p>Use {{ entry.source ? `the text of ${entry.source.name}` : "the book text" }} again? Your table's text is deleted. This cannot be undone.</p>
           <button
             type="button"
             class="btn destructive"
@@ -312,16 +312,16 @@ const remove = () =>
           v-if="confirming === 'remove'"
           class="confirm-step"
           role="group"
-          aria-label="Remove this rule?"
+          aria-label="Delete this rule?"
         >
-          <p>Remove this rule? It cannot be brought back.</p>
+          <p>Delete this rule? This cannot be undone.</p>
           <button
             type="button"
             class="btn destructive"
             :disabled="busy || offline"
             @click="remove"
           >
-            Remove
+            Delete
           </button>
           <button
             type="button"
@@ -338,7 +338,7 @@ const remove = () =>
           data-ask="remove"
           @click="ask('remove')"
         >
-          Remove this rule
+          Delete this rule
         </button>
       </template>
       <p role="alert">

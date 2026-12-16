@@ -429,7 +429,7 @@ describe("upload", () => {
 
 describe("earlier imports", () => {
   const listed = [
-    { id: "j2", profile: "synthetic", status: "running", createdAt: "2026-12-12T10:00:00Z" },
+    { id: "j2", profile: "synthetic", status: "running", createdAt: "2026-12-12T10:00:00Z", fileName: null },
     { id: "j1", profile: "synthetic", status: "done", createdAt: "2026-12-11T10:00:00Z", fileName: "rules.pdf" },
   ];
   const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> => ({
@@ -453,19 +453,19 @@ describe("earlier imports", () => {
   test("removes a finished draft only once its file name is typed", async () => {
     const { app } = await open("/admin/import", routes({ "DELETE /api/admin/imports/j1": {} }));
     expect(items(app)[1]?.get("b").text()).toBe("rules.pdf");
-    await click(app, "Remove import");
+    await click(app, "Delete import");
     await click(app, "Keep it");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(0);
     await items(app)[1]?.get("button").trigger("click");
     await flushPromises();
-    expect(items(app)[1]?.text()).toContain('Remove "rules.pdf"?');
+    expect(items(app)[1]?.text()).toContain('Delete "rules.pdf"?');
     expect(items(app)[1]?.text()).toContain("review work");
     expect(items(app)[1]?.text()).toContain("A rulebook saved from it is deleted too");
-    expect(button(app, "Remove import").element.disabled).toBe(true);
+    expect(button(app, "Delete import").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules");
-    expect(button(app, "Remove import").element.disabled).toBe(true);
+    expect(button(app, "Delete import").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules.pdf");
-    await click(app, "Remove import");
+    await click(app, "Delete import");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(1);
     expect(items(app)).toHaveLength(1);
   });

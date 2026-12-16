@@ -15,10 +15,10 @@ const message = ref("");
 const picture = computed(() => ownPicture(character.portrait));
 
 async function remove() {
-  message.value = "Removing the picture.";
+  message.value = "Deleting the picture.";
   try {
     await tableApi.removePortrait(character.id);
-    message.value = "Picture removed.";
+    message.value = "Picture deleted.";
   } catch (error) {
     message.value = words(error);
   }
@@ -75,7 +75,7 @@ async function upload(event: Event) {
       class="link"
       @click="remove"
     >
-      Remove the picture
+      Delete the picture
     </button>
     <p role="status">
       {{ message }}

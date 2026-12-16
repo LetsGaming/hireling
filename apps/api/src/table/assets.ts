@@ -143,7 +143,7 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
           who.viewer.seat,
         ]);
         if ((rows[0]?.count ?? 0) >= MAX_SAVED)
-          return reply.code(409).send({ error: "You have saved too many names. Remove some first." });
+          return reply.code(409).send({ error: "You have saved too many names. Delete some first." });
       }
       const id = crypto.randomUUID();
       await db.query(
