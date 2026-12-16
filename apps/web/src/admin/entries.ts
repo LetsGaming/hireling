@@ -174,6 +174,8 @@ const CHOICES: Record<string, NonNullable<Field["choices"]>> = {
   role: [["harm", "Harm"], ["resource", "Spent and regained"], ["counter", "Counter"]],
   start: [["empty", "Empty"], ["full", "Full"]],
   maxFrom: [["sheet", "Read from the sheet"]],
+  mark: [["slash", "A slash"], ["cross", "A cross"]],
+  reset: [["none", "Never by itself"], ["session-start", "When a session starts"], ["rest", "After a rest"]],
 };
 
 /** An entry's own page numbers are the ones printed in the book; `ReviewEntry.page` counts PDF pages. */
@@ -195,6 +197,22 @@ export function fieldLabel(key: string): string {
   const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** What a pool's settings mean at the table. */
+export const POOL_HINTS: Readonly<Record<string, string>> = {
+  label: "What the sheet calls this pool.",
+  scope: "Who has one: each character, the whole party, or the GM.",
+  role: "Harm counts damage, something spent and regained goes down with use, a counter only counts.",
+  mark: "How a box of this pool is marked on the sheet.",
+  valueWord: "The word shown beside the number, such as lost or held.",
+  min: "The lowest the number can be.",
+  max: "The highest the number can be.",
+  maxFrom: "Each character brings its own maximum from its sheet.",
+  thresholds: "Points above which something applies, each with a name.",
+  ruleEntry: "The rule that opens from the pool's name.",
+  start: "Whether a new character begins with it empty or full.",
+  reset: "When it goes back to where it starts.",
+};
 
 export const PROSE_KEYS: ReadonlySet<string> = new Set(["summary", "text"]);
 

@@ -9,6 +9,7 @@ import {
   fieldLabel,
   fromFields,
   type NameOf,
+  POOL_HINTS,
   PROSE_KEYS,
   type ReviewEntry,
   toFields,
@@ -120,6 +121,8 @@ defineExpose({
   discard: () => (fields.value = null),
   focusForm: () => focusOn(FIRST_CONTROL, root.value),
 });
+
+const hintFor = (key: string): string => (entry.list === "pools" && Object.hasOwn(POOL_HINTS, key) ? (POOL_HINTS[key] ?? "") : "");
 </script>
 
 <template>
@@ -278,7 +281,14 @@ defineExpose({
         Reason: {{ entry.reason }}
       </p>
       <p
-        v-if="entry.page"
+        v-if="entry.list === 'pools'"
+        class="sub"
+      >
+        The book gives the name. The settings below come from the book profile, so check them against how your table
+        uses this pool.
+      </p>
+      <p
+        v-else-if="entry.page"
         class="sub"
       >
         Accept if the text matches the book page.
@@ -301,19 +311,33 @@ defineExpose({
           v-for="field in fields"
           :key="field.key"
         >
-          <RowsEditor
+          <div
             v-if="field.shape && field.rows"
-            v-model:rows="field.rows"
-            :field-key="field.key"
-            :label="field.label"
-            :shape="field.shape"
-            :invalid="invalid"
-          />
+            class="field-rows"
+          >
+            <p
+              v-if="hintFor(field.key)"
+              class="hint"
+            >
+              {{ hintFor(field.key) }}
+            </p>
+            <RowsEditor
+              v-model:rows="field.rows"
+              :field-key="field.key"
+              :label="field.label"
+              :shape="field.shape"
+              :invalid="invalid"
+            />
+          </div>
           <label
             v-else
             class="field"
           >
             {{ field.label }}
+            <span
+              v-if="hintFor(field.key)"
+              class="hint"
+            >{{ hintFor(field.key) }}</span>
             <textarea
               v-if="field.kind === 'long' || field.kind === 'json'"
               v-model="field.value"
@@ -503,6 +527,11 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.field-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 .detail-entry textarea {
   field-sizing: content;

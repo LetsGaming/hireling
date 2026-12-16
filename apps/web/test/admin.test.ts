@@ -1068,6 +1068,18 @@ describe("review", () => {
     expect(all.text()).not.toContain("of the open entries");
   });
 
+  test("explains a pool's settings and does not send the reader to the book page for them", async () => {
+    const at = reviewEntries().findIndex((e) => e.list === "pools");
+    const { app } = await review(`?entry=${at}`);
+    expect(detail(app).text()).toContain("come from the book profile");
+    expect(detail(app).text()).not.toContain("matches the book page");
+    await click(app, "Edit");
+    const form = detail(app).get("form").text();
+    expect(form).toContain("Who has one: each character, the whole party, or the GM.");
+    expect(form).toContain("When it goes back to where it starts.");
+    expect(form).toContain("Never by itself");
+  });
+
   test("says in plain words what was saved, and offers the next step", async () => {
     const entries = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
     const { app } = await review(
