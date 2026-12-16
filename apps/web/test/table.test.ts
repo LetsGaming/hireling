@@ -2167,6 +2167,21 @@ describe("an adventure", () => {
     expect(commands().map((m) => m.command)).toEqual([{ type: "npc.pool", npc: "Marsh wight 1", pool: "vigour", max: 7 }]);
   });
 
+  test("declares a test the rulebook does not name as the type the GM picks", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    const declare = () => button(app, "Declare Juggling");
+    expect(declare().attributes("disabled")).toBeDefined();
+    await app.get("select[name=test-type]").setValue("skill-test");
+    expect(declare().attributes("disabled")).toBeDefined();
+    await app.get("select[name=test-skill]").setValue("rowing");
+    await declare().trigger("click");
+    await declare().trigger("click");
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "test.declare", who: { table: true }, test: "skill-test", skill: "rowing" },
+    ]);
+  });
+
   test("needs a connection", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());

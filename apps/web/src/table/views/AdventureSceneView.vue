@@ -7,6 +7,7 @@ import GmSeal from "../../components/GmSeal.vue";
 import { sceneName, scenePassages, setUp, testIds } from "../adventure";
 import RuleRows from "../RuleRows.vue";
 import AdventureStatus from "../AdventureStatus.vue";
+import DeclareAs from "../DeclareAs.vue";
 import { tableApi, words } from "../api";
 import ScenePassages from "../ScenePassages.vue";
 import TableScreen from "../TableScreen.vue";
@@ -40,6 +41,8 @@ const tests = computed(() =>
     const ids = testIds(store.definition, test);
     return {
       id: String(at),
+      category: test.category,
+      skill: test.skill,
       ids,
       label: ids
         ? testName(store.definition, ids.test, ids.skill)
@@ -64,15 +67,13 @@ const unknown = computed(() => tests.value.filter((t) => !t.ids));
 /** The last declaration, so that a second tap on it does not declare the test again. */
 let last = { id: "", at: 0 };
 
-function declare(id: string) {
-  const chosen = tests.value.find((t) => t.id === id);
-  if (!chosen?.ids) return;
-  if (last.id === id && Date.now() - last.at < 2000) return;
-  last = { id, at: Date.now() };
-  store.send(
-    { type: "test.declare", who: { table: true }, ...chosen.ids },
-    { done: `${chosen.label} declared`, short: chosen.label },
-  );
+function declare(id: string, ids = tests.value.find((t) => t.id === id)?.ids) {
+  if (!ids) return;
+  const key = `${id} ${ids.test} ${ids.skill ?? ""}`;
+  if (last.id === key && Date.now() - last.at < 2000) return;
+  last = { id: key, at: Date.now() };
+  const label = testName(store.definition, ids.test, ids.skill);
+  store.send({ type: "test.declare", who: { table: true }, ...ids }, { done: `${label} declared`, short: label });
 }
 
 /** Sent and not yet in the view, so that the button is not offered twice. */
@@ -156,12 +157,21 @@ async function openScene() {
           :choices="choices"
           @choose="declare"
         />
-        <p
+        <template
           v-for="test in unknown"
-          :key="test.id"
+          :key="`${index}-${test.id}`"
         >
-          {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook, so it cannot be declared here.
-        </p>
+          <p>
+            {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook{{ store.definition?.testCategories.length ? ": pick the test type to declare it." : ", so it cannot be declared here." }}
+          </p>
+          <DeclareAs
+            v-if="store.definition?.testCategories.length"
+            :category="test.category"
+            :skill="test.skill"
+            :disabled="!store.online || nobody"
+            @declare="(ids) => declare(test.id, ids)"
+          />
+        </template>
       </section>
 
       <section
