@@ -76,7 +76,7 @@ onBeforeUnmount(commit);
 </script>
 
 <template>
-  <label class="field">
+  <label class="field saved-field">
     <span
       :id="`${wrong}-label`"
       class="field-label"

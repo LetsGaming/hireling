@@ -76,7 +76,7 @@ useStepCommit(add);
       type="search"
     >
   </label>
-  <ul>
+  <ul class="value-rows">
     <li
       v-for="entry in shown"
       :key="entry.id"

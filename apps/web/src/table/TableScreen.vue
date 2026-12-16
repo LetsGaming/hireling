@@ -307,6 +307,7 @@ watch(
     >
       <SidePanel
         v-if="store.reading"
+        class="facts-panel"
         title="What you know"
         close-label="Close"
         @close="store.read(false)"

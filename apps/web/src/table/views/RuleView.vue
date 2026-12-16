@@ -207,6 +207,7 @@ async function toggle() {
       </details>
       <section
         v-if="entry.sections.length"
+        data-part="sections"
         class="section"
         aria-labelledby="sections"
       >
@@ -217,6 +218,7 @@ async function toggle() {
       </section>
       <section
         v-if="connected.length"
+        data-part="connected"
         class="section"
         aria-labelledby="connected"
       >

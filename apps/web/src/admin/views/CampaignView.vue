@@ -274,6 +274,7 @@ async function remove() {
     >
       <section
         id="room-code"
+        data-part="room-code"
         class="part"
       >
         <h2>Room code</h2>
@@ -286,6 +287,7 @@ async function remove() {
 
       <section
         id="rulebook"
+        data-part="rulebook"
         class="part"
       >
         <h2>Rulebook</h2>
@@ -337,6 +339,7 @@ async function remove() {
 
       <section
         id="players"
+        data-part="players"
         class="part"
       >
         <h2>Characters and players</h2>
@@ -570,6 +573,7 @@ async function remove() {
 
       <section
         id="more"
+        data-part="more"
         class="part"
       >
         <h2>More</h2>
@@ -630,6 +634,7 @@ async function remove() {
 
       <section
         id="delete"
+        data-part="delete"
         class="part danger"
       >
         <h2>Delete</h2>

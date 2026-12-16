@@ -235,6 +235,7 @@ const summary = (campaign: CampaignDetail) => {
     <template v-if="loaded">
       <section
         v-if="campaigns.length"
+        data-part="campaigns"
         aria-labelledby="campaigns"
         class="campaigns"
       >

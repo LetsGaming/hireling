@@ -147,6 +147,7 @@ async function openScene() {
         <div>
           <section
             v-if="tests.length"
+            data-part="tests"
             class="section"
           >
             <h2>Tests</h2>
@@ -179,6 +180,7 @@ async function openScene() {
 
           <section
             v-if="threats.length"
+            data-part="threats"
             class="section"
           >
             <h2>Threats</h2>
@@ -212,6 +214,7 @@ async function openScene() {
 
           <section
             v-if="scene.links?.length"
+            data-part="links"
             class="section"
           >
             <h2>Named here</h2>
@@ -221,6 +224,7 @@ async function openScene() {
         <div>
           <section
             v-if="scene.text"
+            data-part="text"
             class="section"
           >
             <h2>Text</h2>
@@ -231,6 +235,7 @@ async function openScene() {
 
           <section
             v-if="passages.length"
+            data-part="passages"
             class="section"
           >
             <h2>Passages</h2>

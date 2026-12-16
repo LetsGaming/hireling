@@ -103,6 +103,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
 
     <section
       v-if="pools.length"
+      data-part="symbols"
       class="section"
       aria-labelledby="help-marks"
     >
@@ -141,6 +142,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
     </section>
 
     <section
+      data-part="actions"
       class="section"
       aria-labelledby="help-do"
     >
@@ -162,6 +164,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
     <section
       v-for="(task, at) in tasks"
       :key="task.title"
+      data-part="tasks"
       class="section"
       :aria-labelledby="`help-task-${at}`"
     >
@@ -179,6 +182,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
     </section>
 
     <section
+      data-part="keys"
       class="section"
       aria-labelledby="help-keys"
     >

@@ -56,7 +56,7 @@ useStepCommit(add);
 </script>
 
 <template>
-  <div class="form">
+  <div class="form card-step">
     <SavedField
       label="Name"
       :value="character.name"

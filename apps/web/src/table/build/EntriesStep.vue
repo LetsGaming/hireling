@@ -56,7 +56,10 @@ function remove(index: number, label: string) {
 </script>
 
 <template>
-  <ul v-if="list.length">
+  <ul
+    v-if="list.length"
+    class="sheet-entries"
+  >
     <li
       v-for="(entry, index) in list"
       :key="`${index} ${entry.label}`"
@@ -98,7 +101,7 @@ function remove(index: number, label: string) {
   </p>
   <section
     v-if="known.length"
-    class="section"
+    class="section known-entries"
     aria-label="From the rules"
   >
     <label class="field">
@@ -136,7 +139,7 @@ function remove(index: number, label: string) {
       {{ matches.length - SHOWN }} more. Type a name to find them.
     </p>
   </section>
-  <div class="section">
+  <div class="section add-entry">
     <form
       class="add-row"
       :data-add="kind"

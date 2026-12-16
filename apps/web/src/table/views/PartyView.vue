@@ -142,6 +142,7 @@ const subtitle = computed(() => {
         </p>
         <section
           v-if="!gm"
+          data-part="damage-dealt"
           class="section dealt"
           aria-labelledby="dealt"
         >
@@ -172,6 +173,7 @@ const subtitle = computed(() => {
       </div>
       <div>
         <section
+          data-part="party"
           class="section"
           aria-labelledby="mates"
         >

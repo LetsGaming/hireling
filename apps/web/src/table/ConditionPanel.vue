@@ -36,6 +36,7 @@ function addText() {
 
 <template>
   <SidePanel
+    class="condition-panel"
     :title="title"
     @close="emit('close')"
   >

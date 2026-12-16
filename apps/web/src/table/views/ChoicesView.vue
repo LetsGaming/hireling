@@ -46,6 +46,7 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
     </p>
     <template v-else>
       <section
+        data-part="picked"
         class="section picked"
         aria-labelledby="picked"
       >
@@ -75,6 +76,7 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
         </div>
       </section>
       <section
+        data-part="pickers"
         class="section pickers"
         aria-labelledby="options"
       >

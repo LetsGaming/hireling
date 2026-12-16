@@ -12,7 +12,7 @@ const state = computed(() => {
 </script>
 
 <template>
-  <span class="tag"><AppIcon
+  <span class="tag section-status"><AppIcon
     :name="state.icon"
     :size="16"
   />{{ state.words }}</span>

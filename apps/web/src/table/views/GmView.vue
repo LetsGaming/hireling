@@ -189,6 +189,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
     />
     <div class="gm-top">
       <section
+        data-part="scene"
         class="gm-panel"
         aria-labelledby="scene"
       >
@@ -232,6 +233,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       aria-labelledby="tab-enemies"
     >
       <section
+        data-part="enemies"
         class="gm-panel"
         aria-labelledby="enemies"
       >
@@ -340,6 +342,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       <div class="gm-column">
         <section
           v-if="store.definition?.testCategories.length"
+          data-part="tests"
           class="gm-panel"
           aria-labelledby="tests"
         >
@@ -352,6 +355,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           <TestList />
         </section>
         <section
+          data-part="shared-pools"
           class="gm-panel setup"
           aria-labelledby="shared"
         >
@@ -369,6 +373,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       </div>
       <div class="gm-column">
         <section
+          data-part="reveal"
           class="gm-panel setup"
           aria-labelledby="reveal"
         >
@@ -395,6 +400,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           :disabled="!nobody"
         >
           <section
+            data-part="codes"
             class="gm-panel setup"
             aria-labelledby="table"
           >

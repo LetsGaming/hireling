@@ -113,6 +113,7 @@ async function upload() {
 
     <section
       v-if="bundled?.length"
+      data-part="bundled"
       class="part"
     >
       <h2>Ready-made rulebooks</h2>

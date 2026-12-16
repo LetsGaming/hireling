@@ -40,6 +40,7 @@ function log() {
 
 <template>
   <SidePanel
+    class="damage-panel"
     title="Log damage"
     @close="emit('close')"
   >

@@ -63,6 +63,7 @@ onMounted(load);
   <section
     v-if="imports.length"
     ref="root"
+    class="earlier-imports"
     aria-labelledby="earlier"
   >
     <h2

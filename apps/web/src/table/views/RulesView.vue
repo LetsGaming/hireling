@@ -210,6 +210,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
     <template v-else>
       <section
         v-if="recent.length"
+        data-part="recent"
         class="section"
         aria-labelledby="recent"
       >
@@ -219,6 +220,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
         <RuleRows :items="recent" />
       </section>
       <section
+        data-part="browse"
         class="section"
         aria-labelledby="browse"
       >

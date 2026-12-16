@@ -12,7 +12,7 @@ const wrong = useId();
 </script>
 
 <template>
-  <div>
+  <div class="name-field">
     <label class="field">
       {{ label }}
       <input
