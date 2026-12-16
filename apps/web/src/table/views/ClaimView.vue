@@ -66,7 +66,16 @@ async function load() {
     else problem.value = words(error);
   }
 }
-function toGm(focus = true) {
+async function toGm(focus = true) {
+  // For whoever did not make the campaign, a code is the one way to the seat.
+  if (lobby.value && !lobby.value.owner) {
+    picked.value = CODE;
+    await nextTick();
+    const input = content.value?.querySelector<HTMLElement>('[data-field="code"]');
+    if (focus) input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center" });
+    return;
+  }
   const first = content.value?.querySelector<HTMLElement>(".gm-option input");
   if (focus) first?.focus({ preventScroll: true });
   first?.closest("li")?.scrollIntoView({ block: "center" });

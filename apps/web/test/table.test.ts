@@ -1989,6 +1989,14 @@ describe("taking the GM seat with a code", () => {
     expect(document.activeElement?.closest("li")?.textContent).toContain("Run the game as GM");
   });
 
+  test("picks the code at once where it is the only way to the GM seat", async () => {
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
+    const { app } = await open("/claim");
+    await button(app, "I am the GM").trigger("click");
+    await flushPromises();
+    expect(document.activeElement).toBe(app.get("input[name=gm-code]").element);
+  });
+
   test("sends the code, and says when it does not work", async () => {
     replies["GET /api/table"] = { body: lobby({ mine: null }) };
     replies["POST /api/table/claim"] = { status: 403, body: { error: "not-allowed" } };
