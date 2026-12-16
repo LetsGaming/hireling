@@ -1,22 +1,29 @@
 <script setup lang="ts">
+import type { PublicDefinition } from "@hireling/shared";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import RoleIcon from "../../components/RoleIcon.vue";
-import type { PoolRole } from "../../components/types";
+import { TOUCH_ONLY, useMedia } from "../media";
 import { device } from "../device";
 import { useSession } from "../session";
 import TableScreen from "../TableScreen.vue";
 
 const store = useSession();
+type Pool = PublicDefinition["pools"][number];
 const gm = computed(() => store.view?.me.kind === "gm");
 
-const MEANS: Record<PoolRole, string> = {
-  harm: "What is taken. More filled boxes is worse.",
-  own: "Yours to spend.",
-  party: "Shared by the whole table.",
-  gm: "The GM's own.",
-};
+const touch = useMedia(TOUCH_ONLY);
+
+/** In the sheet's own word for what a pool counts. */
+function means({ role, valueWord, start }: Pool): string {
+  if (role === "harm") return `Counts what is ${valueWord}. More filled boxes is worse.`;
+  if (role === "party") return `Shared by the whole table. The number is what is ${valueWord}.`;
+  if (role === "gm") return `The GM's own. The number is what is ${valueWord}.`;
+  return start === "empty"
+    ? `Yours. The number is what you have ${valueWord}.`
+    : `Yours to spend. The number is what is ${valueWord}.`;
+}
 /** The system names its pools; this only says what the shape of each stands for. */
 const pools = computed(() =>
   (store.definition?.pools ?? []).filter((pool) => gm.value || pool.role !== "gm"),
@@ -50,10 +57,18 @@ const TASKS: Record<"player" | "gm", { title: string; lines: string[] }[]> = {
   ],
   gm: [
     {
+      title: "Tests",
+      lines: [
+        "Declare a test: pick who takes it, then the test, and its skill where it takes one.",
+        "They roll their dice at the table and tap how it went. Tools lists the tests still open and counts them.",
+      ],
+    },
+    {
       title: "Scenes, zones and the adventure",
       lines: [
         "Open or add a scene on the Scene card. Zones say who is near whom, and players see their names.",
         "Where an adventure was uploaded, Adventure on the Scene card opens its scenes. Only you see them.",
+        "To make a fact from the adventure's text, open a passage there and tap Make a fact. Nobody sees it until you reveal it.",
       ],
     },
     {
@@ -120,7 +135,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
             :role="pool.role"
             :mark="pool.mark"
           />
-          <span><b>{{ pool.label }}</b><span class="sub">{{ MEANS[pool.role] }}</span></span>
+          <span><b>{{ pool.label }}</b><span class="sub">{{ means(pool) }}</span></span>
         </li>
       </ul>
       <ul class="help-key">
@@ -182,6 +197,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
     </section>
 
     <section
+      v-if="!touch"
       data-part="keys"
       class="section"
       aria-labelledby="help-keys"

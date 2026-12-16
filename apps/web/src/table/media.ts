@@ -9,3 +9,6 @@ export function useMedia(query: string): Ref<boolean> {
   onUnmounted(() => list?.removeEventListener("change", update));
   return matches;
 }
+
+/** A device worked by touch alone has no keys to name. */
+export const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";

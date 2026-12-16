@@ -6,6 +6,7 @@ import SourceLink from "../../components/SourceLink.vue";
 import TableScreen from "../TableScreen.vue";
 import { reasonOf, tableApi, words } from "../api";
 import { canKeepAwake, device } from "../device";
+import { TOUCH_ONLY, useMedia } from "../media";
 import { useSession } from "../session";
 
 const PIN_LENGTH = 6;
@@ -18,6 +19,7 @@ const hasPin = computed(() =>
 );
 const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
 const secure = window.isSecureContext;
+const touch = useMedia(TOUCH_ONLY);
 const someOnly = computed(() => Array.isArray(mine.value?.sharing?.["intro"]));
 
 const current = ref("");
@@ -136,7 +138,7 @@ async function setPin() {
       This page is open over plain HTTP, so it cannot work offline or be installed. Open it over HTTPS for that.
     </p>
     <label
-      v-if="gm"
+      v-if="gm && !touch"
       class="setting"
     >
       <span><b>Keyboard shortcuts</b><br><span

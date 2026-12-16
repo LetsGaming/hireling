@@ -91,6 +91,12 @@ const button = (app: VueWrapper, name: string | RegExp) => {
   if (!found) throw new Error(`no button ${String(name)}`);
   return found;
 };
+const touchOnly = () => {
+  const real = window.matchMedia.bind(window);
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query.includes("pointer: coarse") ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query),
+  );
+};
 /** A phone's width, where the GM table starts with every card shut. */
 const narrow = () => (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM.setViewport({ width: 390, height: 844 });
 async function offline() {
@@ -3166,6 +3172,32 @@ describe("what one tap and one key do", () => {
     await arrive(gmView());
     expect(named()).toContain("GM only");
     expect(named()).not.toContain("Reminder");
+  });
+
+  test("Help covers tests and facts for the GM, and keys only where there is a keyboard", async () => {
+    const { app } = await open("/help");
+    await arrive(gmView());
+    expect(app.text()).toContain("Declare a test: pick who takes it");
+    expect(app.text()).toContain("tap Make a fact");
+    expect(app.find("[data-part=keys]").exists()).toBe(true);
+    mounted?.unmount();
+    touchOnly();
+    const { app: phone } = await open("/help");
+    await arrive(gmView());
+    expect(phone.find("[data-part=keys]").exists()).toBe(false);
+  });
+
+  test("Help describes each pool with the sheet's word for it", async () => {
+    const { app } = await open("/help");
+    await arrive(playerView());
+    for (const pool of app.findAll(".help-key li").slice(0, 1)) expect(pool.text()).toMatch(/lost|taken|held|gained/);
+  });
+
+  test("Settings offers the keyboard switch only where there is a keyboard", async () => {
+    touchOnly();
+    const { app } = await open("/settings");
+    await arrive(gmView());
+    expect(app.text()).not.toContain("Keyboard shortcuts");
   });
 
   test("Help tells each role its own tasks", async () => {

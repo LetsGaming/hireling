@@ -6,6 +6,7 @@ import AdminScreen from "../AdminScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
 import { tableApi } from "../../table/api";
 import { device } from "../../table/device";
+import { TOUCH_ONLY, useMedia } from "../../table/media";
 import { TARGETS } from "../shapes";
 import { adminApi, ApiError } from "../api";
 import {
@@ -52,6 +53,7 @@ const problem = ref("");
 const entryProblem = ref("");
 const notice = ref("");
 const asking = ref<"bulk" | "finish" | null>(null);
+const touch = useMedia(TOUCH_ONLY);
 const refusal = ref<({ message: string } & ReturnType<typeof explainProblems>) | null>(null);
 /** Set once the accepted entries are saved as the rulebook. */
 const wasSaved = ref(false);
@@ -1089,7 +1091,7 @@ onMounted(load);
             @accept-section="acceptSection"
           />
           <label
-            v-if="current"
+            v-if="current && !touch"
             class="setting"
           >
             <span><b>Keyboard shortcuts</b><br><span class="sub">A accept, S skip, E edit, left and right arrows for the previous and next entry.</span></span>
@@ -1101,7 +1103,7 @@ onMounted(load);
             >
           </label>
           <p
-            v-else
+            v-else-if="!current"
             class="detail-empty sub"
           >
             Choose an entry to read it.

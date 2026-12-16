@@ -1080,6 +1080,15 @@ describe("review", () => {
     expect(form).toContain("Never by itself");
   });
 
+  test("offers no keyboard shortcut switch on a device worked by touch", async () => {
+    const real = window.matchMedia.bind(window);
+    vi.stubGlobal("matchMedia", (query: string) =>
+      query.includes("pointer: coarse") ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query),
+    );
+    const { app } = await review("?entry=1");
+    expect(app.find("input[name=shortcuts]").exists()).toBe(false);
+  });
+
   test("says in plain words what was saved, and offers the next step", async () => {
     const entries = reviewEntries().map((e) => ({ ...e, status: "accepted" as const }));
     const { app } = await review(
