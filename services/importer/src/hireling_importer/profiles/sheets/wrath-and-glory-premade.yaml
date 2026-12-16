@@ -14,7 +14,7 @@ cover:
   portrait: { box: [300, 90, 920, 800] }
 sheet:
   attributes: [360, 124, 610, 165]
-  skills: { box: [345, 228, 600, 436] }
+  skills: { box: [345, 228, 600, 436], optional: [Psychic Mastery] }
   pools:
     wrath: { box: [640, 168, 715, 200] }
     wounds: { box: [705, 225, 750, 262] }

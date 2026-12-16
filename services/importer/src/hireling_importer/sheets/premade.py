@@ -68,6 +68,8 @@ class Skills(Part):
     box: BBox
     color: int = 0
     """Skill names are told apart from other words in the block by their colour."""
+    optional: list[str] = []
+    """Skills only some characters have, so a sheet without one says nothing about it."""
 
 
 class Pool(Part):
@@ -366,6 +368,7 @@ def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet
     """Fills `parsed` from the sheet page and says whether it has the ability block."""
     parsed.attributes = _attributes(lines, rule.attributes)
     parsed.skills = _skills(lines, rule.skills)
+    parsed.optional_skills = frozenset(rule.skills.optional)
     parsed.pools = _pools(lines, rule.pools)
     parsed.optional_pools = frozenset(key for key, pool in rule.pools.items() if pool.optional)
     parsed.items = _items(lines, rule.items)

@@ -8,7 +8,7 @@ from difflib import SequenceMatcher
 from ..contract import Suggestion
 
 _LINK = 0.88
-_SUGGEST = 0.5
+_SUGGEST = 0.75
 _SAME = 0.8
 _MAX_SUGGESTIONS = 3
 _NOTE = re.compile(r"\([^)]*\)")
@@ -44,6 +44,12 @@ def _score(first: str, second: str) -> float:
     return score if marks[0] == marks[1] else min(score, _LINK - 0.01)
 
 
+def _close(first: str, second: str) -> bool:
+    """Alike enough to offer as a link: nearly the same, or one name of two words or more within the other."""
+    a, b = (set(normalise(name).split()) for name in (first, second))
+    return _score(first, second) >= _SUGGEST or (min(len(a), len(b)) > 1 and (a <= b or b <= a))
+
+
 def same_name(first: str, second: str) -> bool:
     return _score(first, second) >= _SAME
 
@@ -67,6 +73,6 @@ def match(name: str, known: Sequence[tuple[str, str]], prefixes: Sequence[str] =
     suggestions = [
         Suggestion(id=key, label=label, confidence=round(score, 2))
         for score, key, label in scored[:_MAX_SUGGESTIONS]
-        if score >= _SUGGEST
+        if _close(name, label)
     ]
     return Match(scored[0][1] if linked else None, round(best, 2), [] if linked else suggestions)

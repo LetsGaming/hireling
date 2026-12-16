@@ -48,8 +48,13 @@ class Definition(BaseModel):
 
 
 def _values(
-    printed: dict[str, int], records: list[Record], list_name: str, warnings: list[FieldWarning]
+    printed: dict[str, int],
+    records: list[Record],
+    list_name: str,
+    warnings: list[FieldWarning],
+    optional: frozenset[str] = frozenset(),
 ) -> dict[str, int]:
+    spare = {normalise(name) for name in optional}
     by_name = {normalise(name): value for name, value in printed.items()}
     values = {}
     used = set()
@@ -57,7 +62,10 @@ def _values(
         names = [normalise(name) for name in (getattr(record, "short", None), record.label) if name]
         found = next((name for name in names if name in by_name), None)
         if found is None:
-            warnings.append(FieldWarning(field=f"{list_name}.{record.id}", message="Not found on the sheet."))
+            if spare.isdisjoint(names):
+                warnings.append(
+                    FieldWarning(field=f"{list_name}.{record.id}", message="Not found on the sheet.")
+                )
         else:
             values[record.id] = by_name[found]
             used.add(found)
@@ -158,7 +166,7 @@ def character(parsed: ParsedSheet, definition: Definition) -> SheetCharacter:
     return SheetCharacter(
         pages=parsed.pages,
         data=data,
-        skills=_values(parsed.skills, definition.skills, "skills", warnings),
+        skills=_values(parsed.skills, definition.skills, "skills", warnings, parsed.optional_skills),
         matches=[*abilities, *items],
         warnings=warnings,
     )

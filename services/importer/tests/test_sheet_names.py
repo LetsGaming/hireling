@@ -48,3 +48,9 @@ def test_words_the_sheet_prints_before_a_name_are_passed_over() -> None:
     assert match("A copy of the Billhook", KNOWN, ("Trick:", "A copy of the")).id == "billhook"
     assert match("Trick: Second Wind", KNOWN, ("Trick:",)).id == "second-wind"
     assert match("Trick: Second Wind", KNOWN).id is None
+
+
+def test_a_name_that_only_shares_some_letters_gives_no_suggestion() -> None:
+    for name in ("Blanket", "Grooming Kit"):
+        result = match(name, KNOWN)
+        assert (result.id, result.suggestions) == (None, []), name

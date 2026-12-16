@@ -1,5 +1,6 @@
 import base64
 import json
+from dataclasses import replace
 
 import pymupdf
 import pytest
@@ -245,3 +246,11 @@ def test_test_profiles_are_not_offered(client) -> None:
 def test_a_list_mark_is_not_part_of_a_listed_name() -> None:
     span = Span("- Night Watch, Second Wind", "x", 8, 0, (0, 0, 100, 10), 1)
     assert _listed([Line((span,), (0, 0, 100, 10))], (0, 0, 200, 20)) == ["Night Watch", "Second Wind"]
+
+
+def test_a_skill_only_some_sheets_carry_is_not_reported_missing(parsed) -> None:
+    definition = Definition.model_validate(SHEET_DEFINITION)
+    sheet = replace(parsed[0], skills={}, optional_skills=frozenset({"Climb"}))
+    fields = [w.field for w in character(sheet, definition).warnings]
+    assert "skills.climb" not in fields
+    assert "skills.listen" in fields
