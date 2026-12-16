@@ -186,8 +186,20 @@ function read(event: MouseEvent) {
   .slip-answers {
     position: sticky;
     bottom: -10px;
+    margin-top: var(--space-3);
     padding-block: var(--space-1);
     background: var(--note);
+  }
+  /* The words fade out where they run under the answers, so that a cut line reads as more to scroll. */
+  .slip-answers::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: var(--space-3);
+    background: linear-gradient(transparent, var(--note));
+    pointer-events: none;
   }
   .slip-answers .btn {
     flex: 1 1 5rem;

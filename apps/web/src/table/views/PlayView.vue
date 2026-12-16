@@ -120,7 +120,10 @@ const party = computed(() =>
               name="note"
               :size="16"
               class="known-icon"
-            /><span class="known-words">What you know</span> <b>{{ store.view.facts.length }}</b>
+            /><span class="known-words">What you know</span> <span
+              class="known-short"
+              aria-hidden="true"
+            >Known</span> <b>{{ store.view.facts.length }}</b>
           </button>
         </div>
       </section>
@@ -314,6 +317,15 @@ const party = computed(() =>
   overflow: hidden;
   min-width: 0;
 }
+/* A small phone sets a long name smaller, so that three lines hold it and the pools stay in sight. */
+@media (20em <= width < 22em) {
+  .title-name {
+    font-size: 1.0625rem;
+    line-height: 1.05;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
 @media (width < 20em) {
   .title-name {
     -webkit-line-clamp: 4;
@@ -381,7 +393,8 @@ const party = computed(() =>
   border-radius: var(--radius-control);
   overflow: hidden;
 }
-.known-icon {
+.known-icon,
+.known-short {
   display: none;
 }
 /* A small phone gives the width to the condition names: the facts are a mark with their count. */
@@ -473,20 +486,14 @@ const party = computed(() =>
     overflow-wrap: normal;
     word-break: keep-all;
   }
+  /* A number alone would read as a count of something unnamed: each keeps its word, below the number. */
   .sheet-strip .chip.more {
     grid-area: 2 / 2;
+    flex-direction: column;
+    justify-content: center;
     min-width: var(--touch-min);
-    padding: 0 4px;
-  }
-  .sheet-strip .chip.more .plus {
-    display: inline;
-  }
-  .sheet-strip .chip.more .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    padding: 0 2px;
+    line-height: 1.1;
   }
   .known-slot {
     grid-area: 2 / 3;
@@ -500,8 +507,8 @@ const party = computed(() =>
     justify-content: center;
     line-height: 1.1;
   }
-  .known-icon {
-    display: block;
+  .known-short {
+    display: inline;
   }
   .known-words {
     position: absolute;

@@ -122,6 +122,19 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
           <span><b>{{ pool.label }}</b><span class="sub">{{ MEANS[pool.role] }}</span></span>
         </li>
       </ul>
+      <ul class="help-key">
+        <li v-if="gm">
+          <AppIcon
+            name="gm"
+            class="tone-gm"
+          />
+          <span><b>GM only</b><span class="sub">Players never see what carries this mark.</span></span>
+        </li>
+        <li v-else>
+          <span class="help-slip"><AppIcon name="note" /></span>
+          <span><b>Reminder</b><span class="sub">A cream slip: something on your sheet may apply.</span></span>
+        </li>
+      </ul>
       <p v-if="limits">
         A line after a box marks a limit. Past it, a note under the pool says what it means.
       </p>
@@ -210,6 +223,17 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
 }
 .help-key .role-gm .icon {
   color: var(--gm);
+}
+.help-slip {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--note);
+  color: var(--on-note);
+  border: 2px solid var(--on-note);
+  border-radius: 4px;
+}
+.help-key .help-slip .icon {
+  color: inherit;
 }
 .help-list li {
   padding: var(--space-2) 0;

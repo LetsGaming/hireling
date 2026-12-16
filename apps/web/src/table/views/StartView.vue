@@ -87,7 +87,10 @@ const resume = computed(() => {
           label="Admin"
           hint="Whoever runs this server: rulebook and invite codes"
         />
-        <p class="sub">
+        <p
+          v-if="!resume"
+          class="sub"
+        >
           First time on a new server? Choose Admin. It lists what to do in order.
         </p>
       </template>

@@ -115,7 +115,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
           maxlength="100"
           enterkeyhint="search"
           autocomplete="off"
-          placeholder="Try one or two words"
+          placeholder="A word or two"
         >
       </label>
     </form>

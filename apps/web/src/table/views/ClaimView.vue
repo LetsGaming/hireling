@@ -59,10 +59,17 @@ async function load() {
   problem.value = "";
   try {
     [lobby.value, definition.value] = await Promise.all([tableApi.lobby(), tableApi.definition()]);
+    // An address that picks the GM's seat shows it, though it stands after the characters.
+    if (picked.value === GM) await nextTick(() => toGm(false));
   } catch (error) {
     if (reasonOf(error) === "Join with a room code first.") await router.replace("/join");
     else problem.value = words(error);
   }
+}
+function toGm(focus = true) {
+  const first = content.value?.querySelector<HTMLElement>(".gm-option input");
+  if (focus) first?.focus({ preventScroll: true });
+  first?.closest("li")?.scrollIntoView({ block: "center" });
 }
 onMounted(load);
 /** An address naming a step or a character that does not exist leads back to the list. */
@@ -272,85 +279,22 @@ const subtitle = computed(() => {
           autocomplete="nickname"
           :problem="problemOf('player')"
         />
+        <button
+          type="button"
+          class="link to-gm"
+          @click="toGm()"
+        >
+          <AppIcon
+            name="gm"
+            :size="18"
+            class="tone-gm"
+          />I am the GM
+        </button>
         <fieldset class="choices">
           <legend class="sr">
             Who are you playing?
           </legend>
           <ul class="cards">
-            <li v-if="lobby.owner">
-              <label
-                class="card choice-card"
-                :class="{ checked: picked === GM }"
-              >
-                <input
-                  type="radio"
-                  name="character"
-                  :checked="picked === GM"
-                  @change="picked = GM"
-                >
-                <AppIcon
-                  name="gm"
-                  class="tone-gm"
-                />Run the game as GM
-              </label>
-              <PinField
-                v-if="picked === GM && lobby.gmPin"
-                v-model="pin"
-                class="claim-pin"
-                label="PIN"
-                autocomplete="current-password"
-                :problem="problemOf('pin')"
-              />
-            </li>
-            <li>
-              <label
-                class="card choice-card"
-                :class="{ checked: picked === CODE }"
-              >
-                <input
-                  type="radio"
-                  name="character"
-                  :checked="picked === CODE"
-                  @change="picked = CODE"
-                >
-                <AppIcon
-                  name="gm"
-                  class="tone-gm"
-                />Take the GM seat with a code
-              </label>
-              <div
-                v-if="picked === CODE"
-                class="claim-code"
-              >
-                <label class="field">
-                  GM code
-                  <span
-                    :id="hintId"
-                    class="hint"
-                    aria-hidden="true"
-                  >From the admin of this server or from the GM who has the seat now.</span>
-                  <input
-                    v-model="code"
-                    name="gm-code"
-                    data-field="code"
-                    maxlength="20"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                    :aria-invalid="problemOf('code') ? true : undefined"
-                    :aria-describedby="problemOf('code') ? `${hintId}-problem ${hintId}` : hintId"
-                  >
-                </label>
-                <p
-                  v-if="problemOf('code')"
-                  :id="`${hintId}-problem`"
-                  class="field-problem"
-                  role="alert"
-                >
-                  {{ problemOf("code") }}
-                </p>
-              </div>
-            </li>
             <li
               v-for="item in lobby.characters"
               :key="item.id"
@@ -400,6 +344,83 @@ const subtitle = computed(() => {
                 >
                 <AppIcon name="plus" />New blank character
               </label>
+            </li>
+            <li
+              v-if="lobby.owner"
+              class="gm-option"
+            >
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === GM }"
+              >
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === GM"
+                  @change="picked = GM"
+                >
+                <AppIcon
+                  name="gm"
+                  class="tone-gm"
+                />Run the game as GM
+              </label>
+              <PinField
+                v-if="picked === GM && lobby.gmPin"
+                v-model="pin"
+                class="claim-pin"
+                label="PIN"
+                autocomplete="current-password"
+                :problem="problemOf('pin')"
+              />
+            </li>
+            <li class="gm-option">
+              <label
+                class="card choice-card"
+                :class="{ checked: picked === CODE }"
+              >
+                <input
+                  type="radio"
+                  name="character"
+                  :checked="picked === CODE"
+                  @change="picked = CODE"
+                >
+                <AppIcon
+                  name="gm"
+                  class="tone-gm"
+                />Take the GM seat with a code
+              </label>
+              <div
+                v-if="picked === CODE"
+                class="claim-code"
+              >
+                <label class="field">
+                  GM code
+                  <span
+                    :id="hintId"
+                    class="hint"
+                    aria-hidden="true"
+                  >From the admin of this server or from the GM who has the seat now.</span>
+                  <input
+                    v-model="code"
+                    name="gm-code"
+                    data-field="code"
+                    maxlength="20"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    :aria-invalid="problemOf('code') ? true : undefined"
+                    :aria-describedby="problemOf('code') ? `${hintId}-problem ${hintId}` : hintId"
+                  >
+                </label>
+                <p
+                  v-if="problemOf('code')"
+                  :id="`${hintId}-problem`"
+                  class="field-problem"
+                  role="alert"
+                >
+                  {{ problemOf("code") }}
+                </p>
+              </div>
             </li>
           </ul>
         </fieldset>
@@ -569,6 +590,9 @@ const subtitle = computed(() => {
   gap: var(--space-4);
   padding-block: var(--space-3);
   overflow-wrap: anywhere;
+}
+.to-gm {
+  align-self: flex-start;
 }
 .choices {
   min-width: 0;

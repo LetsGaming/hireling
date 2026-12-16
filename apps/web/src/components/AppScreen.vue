@@ -182,6 +182,13 @@ html:has(.screen-head.sticky) {
   line-clamp: 2;
   overflow: hidden;
 }
+/* A small phone gives a long name one line more. */
+@media (width < 22em) {
+  .screen-titles .head-title {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
 /* Enlarged text holds few words to a line. */
 @media (width < 20em) {
   .screen-titles .head-title,
