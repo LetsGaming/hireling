@@ -330,9 +330,9 @@ export function resolve(
     }
 
     case "pool.max": {
-      // A pool of the definition, or one this sheet added for itself.
+      // A pool of the definition, or one the sheet already holds.
       const held = own(editable(command.character).data.pools, command.pool);
-      if (held?.label === undefined && poolScope(command.pool) !== "entity") fail("not-found");
+      if (!held && poolScope(command.pool) !== "entity") fail("not-found");
       const pool = definition.pools.find((p) => p.id === command.pool);
       // A pool new to the sheet starts where the definition says a character's pools start.
       const value = !held && pool && (pool.start ?? (pool.role === "harm" ? "empty" : "full")) === "full" ? command.max : 0;

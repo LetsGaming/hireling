@@ -329,3 +329,18 @@ test("a seat cannot add notes without end", () => {
   expect(refusal(wren, { type: "note.add", text: "one more", audience: "owner" }, state)).toBe("out-of-bounds");
   expect(run(state, osk, { type: "note.add", text: "mine", audience: "owner" })).toHaveLength(1);
 });
+
+test("a held pool that a newer definition no longer names stays on the sheet and can be changed", () => {
+  const state = newGame();
+  const newer = { ...definition, pools: definition.pools.filter((p: { id: string }) => p.id !== "spell-slots") };
+  const held = (viewer: Viewer) => view(state, viewer, { definition: newer }).characters[0]?.pools["spell-slots"];
+  expect(held(wren)).toMatchObject({ value: 1, label: "Spell slots" });
+  const change = (command: Exclude<Command, { type: "undo" }>) => {
+    for (const event of resolve(command, wren, state, { definition: newer, hasGm: true })) apply(state, event);
+  };
+  change({ type: "pool.change", target: own, pool: "spell-slots", delta: -1 });
+  change({ type: "pool.max", character: "wren", pool: "spell-slots", max: 4 });
+  expect(held(gm)).toMatchObject({ value: 0, max: 4 });
+  change({ type: "pool.remove", character: "wren", pool: "spell-slots" });
+  expect(held(wren)).toBeUndefined();
+});

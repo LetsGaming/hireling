@@ -46,7 +46,7 @@ export function project(
     session: { ...state.session },
     // Pools only the GM knows are not named to players.
     resets: resettable(definition).filter((pool) => gm || !definition.pools.some((p) => p.id === pool && p.scope === "gm")),
-    characters: Object.entries(state.characters).map(([id, character]) => characterView(id, character, viewer)),
+    characters: Object.entries(state.characters).map(([id, character]) => characterView(id, character, viewer, definition)),
     reminders: Object.values(state.reminders)
       .filter((reminder) => state.characters[reminder.owner]?.seat === viewer.seat)
       .map(({ id, ability, actor, type, text, range, cost, quiet }) => ({
@@ -145,7 +145,19 @@ export function project(
 const includes = (audience: ShareAudience | undefined, seat: string): boolean =>
   audience === "party" || (Array.isArray(audience) && audience.includes(seat));
 
-function characterView(id: string, character: CharacterState, viewer: Viewer): CharacterView {
+/** A newer definition may no longer name a pool a sheet holds. It then reads as one of the sheet's own. */
+function heldPools(pools: CharacterState["data"]["pools"], definition: SystemDefinition): CharacterState["data"]["pools"] {
+  const named = new Set(definition.pools.map((pool) => pool.id));
+  return Object.fromEntries(
+    Object.entries(pools).map(([id, held]) => {
+      const words = id.replaceAll("-", " ");
+      const label = words.charAt(0).toUpperCase() + words.slice(1);
+      return [id, held.label === undefined && !named.has(id) ? { ...held, label } : { ...held }];
+    }),
+  );
+}
+
+function characterView(id: string, character: CharacterState, viewer: Viewer, definition: SystemDefinition): CharacterView {
   const mine = character.seat === viewer.seat;
   const all = mine || viewer.kind === "gm";
   const { data, sharing } = character;
@@ -170,9 +182,7 @@ function characterView(id: string, character: CharacterState, viewer: Viewer): C
       ? { background: mine ? structuredClone(data.background) : readByOthers(data.background) }
       : {}),
     pools: Object.fromEntries(
-      Object.entries(data.pools)
-        .filter(([pool]) => may(`pool:${pool}`))
-        .map(([pool, value]) => [pool, { ...value }]),
+      Object.entries(heldPools(data.pools, definition)).filter(([pool]) => may(`pool:${pool}`)),
     ),
     ...(all ? { conditions: structuredClone(character.conditions) } : {}),
     ...(mine ? { sharing: structuredClone(sharing) } : {}),
