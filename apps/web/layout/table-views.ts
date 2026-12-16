@@ -198,7 +198,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   journal: {
     url: "/journal",
     act: async (page) => {
-      await page.getByText("Share or remove").first().click();
+      await page.getByText("Share or delete").first().click();
     },
   },
   settings: { url: "/settings", act: synced },
@@ -364,7 +364,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "saved, GM removing one": {
     url: "/saved",
     scenario: gm,
-    act: (page) => click(page, /^Remove Toll keeper/),
+    act: (page) => click(page, /^Delete Toll keeper/),
   },
   "saved, from a note": { url: "/saved?from=n2", act: synced },
   "party without a GM": { url: "/party", scenario: { noGm: true }, act: synced },
