@@ -21,10 +21,10 @@ const emit = defineEmits<{ toggle: []; condition: [] }>();
 const body = useId();
 
 const brief = computed(() => {
-  const harm = rows.find((row) => row.role === "harm");
+  const harm = rows.filter((row) => row.role === "harm");
   const conditions = character.conditions?.length ?? 0;
   return [
-    ...(harm ? [`${harm.label} ${harm.value}${harm.max === undefined ? "" : `/${harm.max}`}`] : []),
+    ...harm.map((row) => `${row.label} ${row.value}${row.max === undefined ? "" : `/${row.max}`}`),
     ...(conditions ? [`${conditions} ${conditions === 1 ? "condition" : "conditions"}`] : []),
   ].join(", ");
 });

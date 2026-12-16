@@ -27,7 +27,7 @@ const message = ref("");
 /** What is wrong, and the field it is wrong in. */
 const problem = ref<{ at: "current" | "pin" | "again"; text: string }>();
 const wrongId = useId();
-const hints = { awake: useId(), intro: useId() };
+const hints = { awake: useId(), intro: useId(), keys: useId() };
 const wrong = (at: "current" | "pin" | "again") => ({
   "aria-invalid": problem.value?.at === at ? true : undefined,
   "aria-describedby": problem.value?.at === at ? wrongId : undefined,
@@ -135,6 +135,22 @@ async function setPin() {
     >
       This page is open over plain HTTP, so it cannot work offline or be installed. Open it over HTTPS for that.
     </p>
+    <label
+      v-if="gm"
+      class="setting"
+    >
+      <span><b>Keyboard shortcuts</b><br><span
+        :id="hints.keys"
+        class="sub"
+        aria-hidden="true"
+      >Single keys on the table: D, A, 1 to 3.</span></span>
+      <input
+        v-model="device.keys"
+        :aria-describedby="hints.keys"
+        type="checkbox"
+        class="tick"
+      >
+    </label>
     <label class="field gap">
       Colours
       <select v-model="device.theme">

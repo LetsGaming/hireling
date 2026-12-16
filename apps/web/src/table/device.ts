@@ -8,10 +8,12 @@ interface DevicePrefs {
   theme: Theme;
   keepAwake: boolean;
   playerName: string;
+  /** Single letters and digits act on the GM table, which dictation and switch users may need off. */
+  keys: boolean;
 }
 
 function read(): DevicePrefs {
-  const prefs: DevicePrefs = { theme: "system", keepAwake: false, playerName: "" };
+  const prefs: DevicePrefs = { theme: "system", keepAwake: false, playerName: "", keys: true };
   try {
     return { ...prefs, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<DevicePrefs>) };
   } catch {
@@ -22,12 +24,12 @@ function read(): DevicePrefs {
 export const canKeepAwake = (): boolean => typeof navigator !== "undefined" && "wakeLock" in navigator;
 
 /** What belongs to this phone rather than to a seat. */
-export const device = reactive(typeof localStorage === "undefined" ? { theme: "system", keepAwake: false, playerName: "" } : read()) as DevicePrefs;
+export const device = reactive(typeof localStorage === "undefined" ? { theme: "system", keepAwake: false, playerName: "", keys: true } : read()) as DevicePrefs;
 
 /** The browser's own bar takes the colour of the page ground. */
 function colourBar(): void {
   const paper = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim();
-  if (paper) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", paper);
+  if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", paper));
 }
 
 function applyTheme(theme: Theme): void {

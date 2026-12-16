@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import { device } from "../device";
 import { useSession } from "../session";
 
 /** What the GM does most, in reach from every tab. */
@@ -13,6 +14,8 @@ const store = useSession();
     <RouterLink
       class="btn line"
       to="/enemies/add"
+      :title="device.keys ? 'Add enemies (A)' : undefined"
+      :aria-keyshortcuts="device.keys ? 'a' : undefined"
     >
       <AppIcon
         name="plus"
@@ -24,6 +27,8 @@ const store = useSession();
       type="button"
       class="btn line"
       :disabled="!store.online || !store.view?.characters.length"
+      :title="device.keys ? 'Declare a test (D)' : undefined"
+      :aria-keyshortcuts="device.keys ? 'd' : undefined"
       @click="emit('declare')"
     >
       Declare a test

@@ -2,7 +2,10 @@
 import { useTemplateRef } from "vue";
 
 /** The tabs of one screen. Each panel is `panel-<id>`, labelled by `tab-<id>`; only the selected one is shown. */
-const { tabs, label } = defineProps<{ tabs: readonly { id: string; label: string }[]; label: string }>();
+const { tabs, label } = defineProps<{
+  tabs: readonly { id: string; label: string; key?: string | undefined }[];
+  label: string;
+}>();
 const selected = defineModel<string>({ required: true });
 const list = useTemplateRef<HTMLElement>("list");
 
@@ -39,6 +42,8 @@ function move(event: KeyboardEvent, at: number) {
       :aria-selected="tab.id === selected"
       :aria-controls="`panel-${tab.id}`"
       :tabindex="tab.id === selected ? 0 : -1"
+      :title="tab.key ? `${tab.label} (${tab.key})` : undefined"
+      :aria-keyshortcuts="tab.key"
       @click="selected = tab.id"
       @keydown="move($event, at)"
     >

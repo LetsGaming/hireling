@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Target } from "@hireling/shared";
-import { computed, nextTick, ref, watch } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import GmSeal from "../../components/GmSeal.vue";
 import TabBar from "../../components/TabBar.vue";
@@ -23,6 +23,7 @@ import { useAdventure } from "../useAdventure";
 import { sessionAction } from "../running";
 import { useMedia } from "../media";
 import { useSession } from "../session";
+import { device } from "../device";
 import { playerName, poolItems } from "../sheet";
 
 const store = useSession();
@@ -41,6 +42,7 @@ const TABS = [
   { id: "characters", label: "Characters" },
   { id: "tools", label: "Tools" },
 ] as const;
+const tabs = computed(() => TABS.map((tab, at) => ({ ...tab, key: device.keys ? String(at + 1) : undefined })));
 
 /** The tab that holds each heading a link or a jump may name. */
 const TAB_OF: Record<string, string> = {
@@ -79,6 +81,32 @@ function toggle(id: string) {
   gmScreen.open = gmScreen.open.includes(id) ? gmScreen.open.filter((o) => o !== id) : [...gmScreen.open, id];
 }
 
+const listed = computed(() => groups.value.flatMap((group) => group.list.map((c) => c.character.id)));
+const allOpen = computed(() => listed.value.every((id) => gmScreen.open.includes(id)));
+const toggleAll = () => (gmScreen.open = allOpen.value ? [] : listed.value);
+
+const router = useRouter();
+const declarable = computed(
+  () => Boolean(store.definition?.testCategories.length) && store.online && Boolean(store.view?.characters.length),
+);
+
+/** D declares, A adds enemies, 1 to 3 change the tab. While enemies are ticked the digits are their amounts. */
+function keys(event: KeyboardEvent) {
+  const target = event.target as HTMLInputElement;
+  if (!device.keys || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^(TEXTAREA|SELECT)$/.test(target.tagName) || (target.tagName === "INPUT" && target.type !== "checkbox")) return;
+  if (adding.value || declaring.value || store.reading || store.reminding) return;
+  const key = event.key.toLowerCase();
+  const tab = TABS[Number(key) - 1];
+  if (tab && !(ticked.value && gmScreen.tab === "enemies")) gmScreen.tab = tab.id;
+  else if (key === "d" && declarable.value) declaring.value = true;
+  else if (key === "a") void router.push("/enemies/add");
+  else return;
+  event.preventDefault();
+}
+onMounted(() => window.addEventListener("keydown", keys));
+onUnmounted(() => window.removeEventListener("keydown", keys));
+
 const shared = computed(() =>
   store.definition && store.view
     ? poolItems(store.definition, store.view.sharedPools, {
@@ -106,7 +134,12 @@ const nobody = computed(() => !characters.value.some((c) => c.player));
 watch(
   () => Boolean(store.view && store.lobby),
   (known) => {
-    if (known && gmScreen.join === null) gmScreen.join = nobody.value;
+    if (!known || gmScreen.join !== null) return;
+    gmScreen.join = nobody.value;
+    // A wide screen has the room to show everybody at once.
+    if (window.matchMedia("(min-width: 53.75em)").matches) {
+      gmScreen.open = characters.value.map((c) => c.character.id);
+    }
   },
   { immediate: true },
 );
@@ -182,7 +215,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       </GmActions>
       <TabBar
         v-model="gmScreen.tab"
-        :tabs="TABS"
+        :tabs="tabs"
         label="Table"
       />
     </div>
@@ -241,6 +274,14 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       >
         Nobody has joined yet. Players join with the room code {{ store.lobby?.campaign.roomCode }}.
       </p>
+      <button
+        v-if="listed.length > 1"
+        type="button"
+        class="link gm-all"
+        @click="toggleAll"
+      >
+        {{ allOpen ? "Close all" : "Open all" }}
+      </button>
       <template
         v-for="group in groups"
         :key="group.id"
@@ -466,6 +507,9 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 }
 .gm-more {
   align-self: flex-start;
+}
+.gm-all {
+  align-self: flex-end;
 }
 .gm-more[aria-expanded="true"] .icon {
   transform: rotate(90deg);
