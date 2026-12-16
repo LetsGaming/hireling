@@ -533,9 +533,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     get waiting() {
       return state.queue.length;
     },
-    /** A confirmation belongs to the screen it was made on. */
+    /** A confirmation, and the offer to undo with it, belongs to the screen it was made on. */
     leftScreen(): void {
-      if (state.notice === "Undone.") state.notice = "";
+      state.notice = "";
+      state.last = null;
     },
 
     get last() {

@@ -203,6 +203,21 @@ describe("commands", () => {
     expect(store.notice).toBe("Undone.");
   });
 
+  test("leaves the offer to undo on the screen the change was made on", () => {
+    const store = start();
+    socket().view();
+    store.send(hurt(), label);
+    socket().ack(["e1"]);
+    store.leftScreen();
+    expect(store.last).toBeNull();
+    expect(store.notice).toBe("");
+    // A change still on its way belongs to the screen it arrives on.
+    store.send(hurt(), label);
+    store.leftScreen();
+    socket().ack(["e2"]);
+    expect(store.last).toMatchObject({ events: ["e2"] });
+  });
+
   test("undoes only the reveal of a fact that was typed and revealed at once", () => {
     const store = start();
     socket().view();

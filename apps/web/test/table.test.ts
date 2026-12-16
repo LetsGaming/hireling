@@ -2357,6 +2357,7 @@ describe("closing the gaps", () => {
     await app.get("input[name=npc-max]").setValue(3);
     await app.get("input[name=npc-leader]").setValue("Barrow lord");
     await app.get(".npc-add").trigger("submit");
+    await flushPromises();
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
