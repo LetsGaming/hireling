@@ -4,6 +4,43 @@
 @import "@fontsource/alegreya-sans/latin-500.css";
 @import "@fontsource/alegreya-sans/latin-700.css";
 
+/* Names with letters beyond Western Europe's. Loaded only where such a letter is on screen. */
+@font-face {
+  font-family: "Alegreya";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya/files/alegreya-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya/files/alegreya-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   color-scheme: dark;
 }
@@ -48,6 +85,12 @@ h2 {
   font-size: 1.25rem;
   line-height: 1.3;
 }
+/* Enlarged text: a title of the usual size would take the screen. */
+@media (max-width: 16em) {
+  h1 {
+    font-size: 1.375rem;
+  }
+}
 h3 {
   font-family: var(--font-sans);
   font-size: 1.0625rem;
@@ -56,6 +99,14 @@ h3 {
 p {
   margin: 0;
   text-wrap: pretty;
+}
+/* A laptop must not set a sentence across its whole width. */
+.sub,
+.book-text,
+.attribution,
+.written,
+[id$="-warning"] {
+  max-width: 70ch;
 }
 ul {
   list-style: none;
@@ -74,6 +125,11 @@ textarea {
   color: inherit;
   accent-color: var(--lantern);
   caret-color: var(--lantern-ink);
+}
+/* The browsers' own grey is too faint on a field's ground. */
+::placeholder {
+  color: var(--soot);
+  opacity: 1;
 }
 button {
   cursor: pointer;

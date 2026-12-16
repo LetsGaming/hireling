@@ -352,7 +352,7 @@ async function create() {
   padding: var(--space-1) var(--space-2);
   overflow-wrap: anywhere;
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.3;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
 }

@@ -67,7 +67,7 @@ const emit = defineEmits<{ choose: [id: string] }>();
   overflow-wrap: anywhere;
   font-weight: 700;
   font-size: 1.1875rem;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 .choice-hint {
   font-weight: 400;

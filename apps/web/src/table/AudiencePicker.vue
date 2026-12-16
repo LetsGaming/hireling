@@ -144,7 +144,7 @@ function toggle(seat: string, on: boolean) {
   min-height: 3rem;
   padding: 0 var(--space-1);
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.3;
   overflow-wrap: anywhere;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);

@@ -60,7 +60,7 @@ const { to, label, hint = undefined, next = false } = defineProps<{
   min-width: 0;
   font-weight: 700;
   font-size: 1.1875rem;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 .choice-link-hint {
   font-weight: 400;

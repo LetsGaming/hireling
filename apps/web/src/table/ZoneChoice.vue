@@ -93,7 +93,7 @@ function place({ id, name, chosen }: { id: string | null; name: string; chosen: 
   min-width: 0;
   min-height: 3rem;
   padding: var(--space-1) var(--space-2);
-  line-height: 1.2;
+  line-height: 1.3;
 }
 .zone-option-name {
   display: inline-flex;
