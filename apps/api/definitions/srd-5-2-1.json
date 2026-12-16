@@ -178,8 +178,96 @@
       "ruleEntry": "hit-point-dice"
     },
     {
-      "id": "spell-slots",
-      "label": "Spell Slots",
+      "id": "spell-slots-1",
+      "label": "Level 1 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-2",
+      "label": "Level 2 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-3",
+      "label": "Level 3 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-4",
+      "label": "Level 4 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-5",
+      "label": "Level 5 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-6",
+      "label": "Level 6 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-7",
+      "label": "Level 7 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-8",
+      "label": "Level 8 spell slots",
+      "scope": "entity",
+      "role": "own",
+      "valueWord": "left",
+      "min": 0,
+      "maxFrom": "sheet",
+      "reset": "rest",
+      "ruleEntry": "spell-slots"
+    },
+    {
+      "id": "spell-slots-9",
+      "label": "Level 9 spell slots",
       "scope": "entity",
       "role": "own",
       "valueWord": "left",
@@ -344,53 +432,50 @@
     {
       "id": "playing-the-game",
       "title": "Playing the game",
-      "audience": "player",
       "summary": "How the dice, difficulty and the d20 rolls work.",
+      "audience": "player",
       "edges": []
     },
     {
       "id": "combat",
       "title": "Combat",
-      "audience": "player",
       "summary": "The order of a fight, a turn, movement and the rolls that settle an attack.",
+      "audience": "player",
       "edges": []
     },
     {
       "id": "hit-points-and-healing",
       "title": "Hit points and healing",
-      "audience": "player",
       "summary": "Taking harm, falling, dying and getting better.",
+      "audience": "player",
       "edges": []
     },
     {
       "id": "things-you-can-do",
       "title": "Things you can do",
-      "audience": "player",
       "summary": "The actions, and the bonus action and reaction.",
+      "audience": "player",
       "edges": []
     },
     {
       "id": "conditions",
       "title": "Conditions",
-      "audience": "player",
       "summary": "What each condition does to a creature.",
+      "audience": "player",
       "edges": []
     },
     {
       "id": "rests-and-magic",
       "title": "Rests and magic",
-      "audience": "player",
       "summary": "Resting, spell slots and concentration.",
+      "audience": "player",
       "edges": []
     },
     {
       "id": "rhythm-of-play",
       "title": "Rhythm of Play",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "How play goes round: the GM describes a scene, the players say what they do, and the GM tells what happens.",
-      "text": "The three main pillars of D&D play are social interaction, exploration, and combat. Whichever one you’re experiencing, the game unfolds according to this basic pattern:\n\n1. The Game Master Describes a Scene. The GM tells the players where their adventurers are and what’s around them (how many doors lead out of a room, what’s on a table, and so on).\n\n2. The Players Describe What Their Characters Do. Typically, the characters stick together as they travel through a dungeon or another environment. Sometimes different adventurers do different things: one adventurer might search a treasure chest while a second examines a mysterious symbol engraved on a wall and a third keeps watch for monsters. Outside combat, the GM ensures that every character has a chance to act and decides how to resolve their activity. In combat, the characters take turns.\n\n3. The GM Narrates the Results of the Adventurers’ Actions. Sometimes resolving a task is easy. If an adventurer walks across a room and tries to open a door, the GM might say the door opens and describe what lies beyond. But the door might be locked, the floor might hide a trap, or some other circumstance might make it challenging for an adventurer to complete a task. In those cases, the GM might ask the player to roll a die to help determine what happens. Describing the results often leads to another decision point, which brings the game back to step 1.\nThis pattern holds during every game session (each time you sit down to play D&D), whether the adventurers are talking to a noble, exploring a ruin, or fighting a dragon. In certain situations—particularly combat—the action is more structured, and everyone takes turns.",
-      "page": 5,
       "edges": [
         {
           "type": "reference",
@@ -400,16 +485,16 @@
           "type": "reference",
           "to": "d20-tests"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "The three main pillars of D&D play are social interaction, exploration, and combat. Whichever one you’re experiencing, the game unfolds according to this basic pattern:\n1: The Game Master Describes a Scene. The GM tells the players where their adventurers are and what’s around them (how many doors lead out of a room, what’s on a table, and so on).\n2: The Players Describe What Their Characters Do. Typically, the characters stick together as they travel through a dungeon or another environment. Sometimes different adventurers do different things: one adventurer might search a treasure chest while a second examines a mysterious symbol engraved on a wall and a third keeps watch for monsters. Outside combat, the GM ensures that every character has a chance to act and decides how to resolve their activity. In combat, the characters take turns.\n3: The GM Narrates the Results of the Adventurers’ Actions. Sometimes resolving a task is easy. If an adventurer walks across a room and tries to open a door, the GM might say the door opens and describe what lies beyond. But the door might be locked, the floor might hide a trap, or some other circumstance might make it challenging for an adventurer to complete a task. In those cases, the GM might ask the player to roll a die to help determine what happens. Describing the results often leads to another decision point, which brings the game back to step 1.\nThis pattern holds during every game session (each time you sit down to play D&D), whether the adventurers are talking to a noble, exploring a ruin, or fighting a dragon. In certain situations—particularly combat—the action is more structured, and everyone takes turns.",
+      "page": 5
     },
     {
       "id": "the-six-abilities",
       "title": "The Six Abilities",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "All creatures—characters and monsters—have six abilities that measure physical and mental characteristics, as shown on the Ability Descriptions table.",
-      "text": "All creatures—characters and monsters—have six abilities that measure physical and mental characteristics, as shown on the Ability Descriptions table.",
-      "page": 5,
       "edges": [
         {
           "type": "reference",
@@ -419,16 +504,16 @@
           "type": "reference",
           "to": "d20-tests"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "All creatures—characters and monsters—have six abilities that measure physical and mental characteristics, as shown on the Ability Descriptions table.\nAbility Descriptions\nAbility | Score Measures …\nStrength | Physical might\nDexterity | Agility, reflexes, and balance\nConstitution | Health and stamina\nIntelligence | Reasoning and memory\nWisdom | Perceptiveness and mental fortitude\nCharisma | Confidence, poise, and charm",
+      "page": 5
     },
     {
       "id": "d20-tests",
       "title": "D20 Tests",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "How a d20 roll, its modifiers and a target number decide an uncertain action.",
-      "text": "When the outcome of an action is uncertain, the game uses a d20 roll to determine success or failure. These rolls are called D20 Tests, and they come in three kinds: ability checks, saving throws, and attack rolls. They follow these steps:\n\n1. Roll 1d20. You always want to roll high. If the roll has Advantage or Disadvantage (described later in “Playing the Game”), you roll two d20s, but you use the number from only one of them— the higher one if you have Advantage or the lower one if you have Disadvantage.\n\n2. Add Modifiers. Add these modifiers to the number rolled on the d20: •  The Relevant Ability Modifier. “Playing the\nGame” and “Rules Glossary” explain which ability modifiers to use for various D20 Tests. •  Your Proficiency Bonus If Relevant. Each creature has a Proficiency Bonus, a number added when making a D20 Test that uses something, such as a skill, in which the creature has proficiency. See “Proficiency” later in “Playing the Game.” •  Circumstantial Bonuses and Penalties. A class feature, a spell, or another rule might give a bonus or penalty to the die roll.\n\n3. Compare the Total to a Target Number. If the total of the d20 and its modifiers equals or exceeds the target number, the D20 Test succeeds. Otherwise, it fails. The Game Master determines target numbers and tells players whether their rolls are successful. The target number for an ability check or a saving throw is called a Difficulty Class (DC). The target number for an attack roll is called an Armor Class (AC), which appears on a character sheet or in a stat block (see “Rules Glossary”).",
-      "page": 6,
       "edges": [
         {
           "type": "reference",
@@ -446,16 +531,16 @@
           "type": "reference",
           "to": "proficiency"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "When the outcome of an action is uncertain, the game uses a d20 roll to determine success or failure. These rolls are called D20 Tests, and they come in three kinds: ability checks, saving throws, and attack rolls. They follow these steps:\n4: Roll 1d20. You always want to roll high. If the roll has Advantage or Disadvantage (described later in “Playing the Game”), you roll two d20s, but you use the number from only one of them— the higher one if you have Advantage or the lower one if you have Disadvantage.\n5: Add Modifiers. Add these modifiers to the number rolled on the d20: • The Relevant Ability Modifier. “Playing the Game” and “Rules Glossary” explain which ability modifiers to use for various D20 Tests. • Your Proficiency Bonus If Relevant. Each creature has a Proficiency Bonus, a number added when making a D20 Test that uses something, such as a skill, in which the creature has proficiency. See “Proficiency” later in “Playing the Game.” • Circumstantial Bonuses and Penalties. A class feature, a spell, or another rule might give a bonus or penalty to the die roll.\n6: Compare the Total to a Target Number. If the total of the d20 and its modifiers equals or exceeds the target number, the D20 Test succeeds. Otherwise, it fails. The Game Master determines target numbers and tells players whether their rolls are successful. The target number for an ability check or a saving throw is called a Difficulty Class (DC). The target number for an attack roll is called an Armor Class (AC), which appears on a character sheet or in a stat block (see “Rules Glossary”).",
+      "page": 6
     },
     {
       "id": "ability-checks",
       "title": "Ability Checks",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "An ability check represents a creature using talent and training to try to overcome a challenge, such as forcing open a stuck door, picking a lock, entertaining a crowd, or deciphering a cipher. The GM and the rules often call for an ability check when a creature attempts something other than an attack that has a chance of meaningful failure. When the outcome is uncertain and narratively interesting, the dice determine the result.",
-      "text": "An ability check represents a creature using talent and training to try to overcome a challenge, such as forcing open a stuck door, picking a lock, entertaining a crowd, or deciphering a cipher. The GM and the rules often call for an ability check when a creature attempts something other than an attack that has a chance of meaningful failure. When the outcome is uncertain and narratively interesting, the dice determine the result.",
-      "page": 6,
       "edges": [
         {
           "type": "reference",
@@ -469,16 +554,16 @@
           "type": "reference",
           "to": "proficiency"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "An ability check represents a creature using talent and training to try to overcome a challenge, such as forcing open a stuck door, picking a lock, entertaining a crowd, or deciphering a cipher. The GM and the rules often call for an ability check when a creature attempts something other than an attack that has a chance of meaningful failure. When the outcome is uncertain and narratively interesting, the dice determine the result.\nAbility Check Examples\nAbility | Make a Check To …\nStrength | Lift, push, pull, or break something\nDexterity | Move nimbly, quickly, or quietly\nConstitution | Push your body beyond normal limits\nIntelligence | Reason or remember\nWisdom | Notice things in the environment or in creatures’ behavior\nCharisma | Influence, entertain, or deceive",
+      "page": 6
     },
     {
       "id": "difficulty-class",
       "title": "Difficulty Class",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "The Difficulty Class of an ability check represents the task’s difficulty. The more difficult the task, the higher its DC. The rules provide DCs for certain checks, but the GM ultimately sets them. The Typical Difficulty Classes table presents a range of possible DCs for ability checks.",
-      "text": "The Difficulty Class of an ability check represents the task’s difficulty. The more difficult the task, the higher its DC. The rules provide DCs for certain checks, but the GM ultimately sets them. The Typical Difficulty Classes table presents a range of possible DCs for ability checks.",
-      "page": 6,
       "edges": [
         {
           "type": "reference",
@@ -492,16 +577,16 @@
           "type": "reference",
           "to": "saving-throws"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "The Difficulty Class of an ability check represents the task’s difficulty. The more difficult the task, the higher its DC. The rules provide DCs for certain checks, but the GM ultimately sets them. The Typical Difficulty Classes table presents a range of possible DCs for ability checks.\nTypical Difficulty Classes\nTask Difficulty | DC\nVery easy | 5\nEasy | 10\nMedium | 15\nHard | 20\nVery hard | 25\nNearly impossible | 30",
+      "page": 6
     },
     {
       "id": "saving-throws",
       "title": "Saving Throws",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "A saving throw—also called a save—represents an attempt to evade or resist a threat, such as a fiery explosion, a blast of poisonous gas, or a spell trying to invade your mind. You don’t normally choose to make a save; you must make one because your character or a monster (if you’re the GM) is at risk. A save’s result is detailed in the effect that caused it. If you don’t want to resist the effect, you can choose to fail the save without rolling.",
-      "text": "A saving throw—also called a save—represents an attempt to evade or resist a threat, such as a fiery explosion, a blast of poisonous gas, or a spell trying to invade your mind. You don’t normally choose to make a save; you must make one because your character or a monster (if you’re the GM) is at risk. A save’s result is detailed in the effect that caused it. If you don’t want to resist the effect, you can choose to fail the save without rolling.",
-      "page": 7,
       "edges": [
         {
           "type": "reference",
@@ -511,16 +596,16 @@
           "type": "reference",
           "to": "difficulty-class"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "A saving throw—also called a save—represents an attempt to evade or resist a threat, such as a fiery explosion, a blast of poisonous gas, or a spell trying to invade your mind. You don’t normally choose to make a save; you must make one because your character or a monster (if you’re the GM) is at risk. A save’s result is detailed in the effect that caused it. If you don’t want to resist the effect, you can choose to fail the save without rolling.\nSaving Throw Examples\nAbility | Make a Save To …\nStrength | Physically resist direct force\nDexterity | Dodge out of harm’s way\nConstitution | Endure a toxic hazard\nIntelligence | Recognize an illusion as fake\nWisdom | Resist a mental assault\nCharisma | Assert your identity",
+      "page": 7
     },
     {
       "id": "attack-rolls",
       "title": "Attack Rolls",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "An attack roll determines whether an attack hits a target. An attack roll hits if the roll equals or exceeds the target’s Armor Class. Attack rolls usually occur in battle, described in “Combat” later in “Playing the Game,” but the GM might also ask for an attack roll in other situations, such as an archery competition.",
-      "text": "An attack roll determines whether an attack hits a target. An attack roll hits if the roll equals or exceeds the target’s Armor Class. Attack rolls usually occur in battle, described in “Combat” later in “Playing the Game,” but the GM might also ask for an attack roll in other situations, such as an archery competition.",
-      "page": 7,
       "edges": [
         {
           "type": "reference",
@@ -534,31 +619,31 @@
           "type": "reference",
           "to": "rolling-20-or-1"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "An attack roll determines whether an attack hits a target. An attack roll hits if the roll equals or exceeds the target’s Armor Class. Attack rolls usually occur in battle, described in “Combat” later in “Playing the Game,” but the GM might also ask for an attack roll in other situations, such as an archery competition.\nAttack Roll Abilities\nAbility | Attack Type\nStrength | Melee attack with a weapon or an Unarmed Strike (see “Rules Glossary”)\nDexterity | Ranged attack with a weapon\nVaries | Spell attack (the ability used is determined by the spellcaster’s spellcasting feature, as explained in “Spells”)",
+      "page": 7
     },
     {
       "id": "armor-class",
       "title": "Armor Class",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "A creature’s Armor Class represents how well the creature avoids being wounded in combat. The AC of a character is determined at character creation (see “Character Creation”), whereas the AC of a monster appears in its stat block. Calculating AC. All creatures start with the same base AC calculation:",
-      "text": "A creature’s Armor Class represents how well the creature avoids being wounded in combat. The AC of a character is determined at character creation (see “Character Creation”), whereas the AC of a monster appears in its stat block. Calculating AC. All creatures start with the same base AC calculation:\nBase AC = 10 + the creature’s Dexterity modifier A creature’s AC can then be modified by armor, magic items, spells, and more. Only One Base AC. Some spells and class features give characters a different way to calculate their AC. A character with multiple features that give different ways to calculate AC must choose which one to use; only one base calculation can be in effect for a creature.",
-      "page": 7,
       "edges": [
         {
           "type": "reference",
           "to": "attack-rolls"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "A creature’s Armor Class represents how well the creature avoids being wounded in combat. The AC of a character is determined at character creation (see “Character Creation”), whereas the AC of a monster appears in its stat block. Calculating AC. All creatures start with the same base AC calculation:\nBase AC = 10 + the creature’s Dexterity modifier A creature’s AC can then be modified by armor, magic items, spells, and more. Only One Base AC. Some spells and class features give characters a different way to calculate their AC. A character with multiple features that give different ways to calculate AC must choose which one to use; only one base calculation can be in effect for a creature.",
+      "page": 7
     },
     {
       "id": "rolling-20-or-1",
       "title": "Rolling 20 or 1",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "If you roll a 20 on the d20 (called a “natural 20”) for an attack roll, the attack hits regardless of any modifiers or the target’s AC. This is called a Critical Hit (see “Combat” later in “Playing the Game”). If you roll a 1 on the d20 (a “natural 1”) for an attack roll, the attack misses regardless of any modifiers or the target’s AC.",
-      "text": "If you roll a 20 on the d20 (called a “natural 20”) for an attack roll, the attack hits regardless of any modifiers or the target’s AC. This is called a Critical Hit (see “Combat” later in “Playing the Game”). If you roll a 1 on the d20 (a “natural 1”) for an attack roll, the attack misses regardless of any modifiers or the target’s AC.",
-      "page": 7,
       "edges": [
         {
           "type": "reference",
@@ -568,111 +653,107 @@
           "type": "reference",
           "to": "critical-hits"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "If you roll a 20 on the d20 (called a “natural 20”) for an attack roll, the attack hits regardless of any modifiers or the target’s AC. This is called a Critical Hit (see “Combat” later in “Playing the Game”). If you roll a 1 on the d20 (a “natural 1”) for an attack roll, the attack misses regardless of any modifiers or the target’s AC.",
+      "page": 7
     },
     {
       "id": "advantage-disadvantage",
       "title": "Advantage/Disadvantage",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "Sometimes a D20 Test is modified by Advantage or Disadvantage. Advantage reflects the positive circumstances surrounding a d20 roll, while Disadvantage reflects negative circumstances. You usually acquire Advantage or Disadvantage through the use of special abilities and actions. The GM can also decide that circumstances grant Advantage or impose Disadvantage.",
-      "text": "Sometimes a D20 Test is modified by Advantage or Disadvantage. Advantage reflects the positive circumstances surrounding a d20 roll, while Disadvantage reflects negative circumstances. You usually acquire Advantage or Disadvantage through the use of special abilities and actions. The GM can also decide that circumstances grant Advantage or impose Disadvantage.",
-      "page": 7,
       "edges": [
         {
           "type": "reference",
           "to": "d20-tests"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "Sometimes a D20 Test is modified by Advantage or Disadvantage. Advantage reflects the positive circumstances surrounding a d20 roll, while Disadvantage reflects negative circumstances. You usually acquire Advantage or Disadvantage through the use of special abilities and actions. The GM can also decide that circumstances grant Advantage or impose Disadvantage.",
+      "page": 7
     },
     {
       "id": "roll-two-d20s",
       "title": "Roll Two D20s",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "When a roll has either Advantage or Disadvantage, roll a second d20 when you make the roll. Use the higher of the two rolls if you have Advantage, and use the lower roll if you have Disadvantage. For example, if you have Disadvantage and roll an 18 and a 3, use the 3. If you instead have Advantage and roll those numbers, use the 18.",
-      "text": "When a roll has either Advantage or Disadvantage, roll a second d20 when you make the roll. Use the higher of the two rolls if you have Advantage, and use the lower roll if you have Disadvantage. For example, if you have Disadvantage and roll an 18 and a 3, use the 3. If you instead have Advantage and roll those numbers, use the 18.",
-      "page": 8,
       "edges": [
         {
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "When a roll has either Advantage or Disadvantage, roll a second d20 when you make the roll. Use the higher of the two rolls if you have Advantage, and use the lower roll if you have Disadvantage. For example, if you have Disadvantage and roll an 18 and a 3, use the 3. If you instead have Advantage and roll those numbers, use the 18.",
+      "page": 8
     },
     {
       "id": "they-dont-stack",
       "title": "They Don’t Stack",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "If multiple situations affect a roll and they all grant Advantage on it, you still roll only two d20s. Similarly, if multiple situations impose Disadvantage on a roll, you roll only two d20s. If circumstances cause a roll to have both Advantage and Disadvantage, the roll has neither of them, and you roll one d20. This is true even if multiple circumstances impose Disadvantage and only one grants Advantage or vice versa. In such a situation, you have neither Advantage nor Disadvantage.",
-      "text": "If multiple situations affect a roll and they all grant Advantage on it, you still roll only two d20s. Similarly, if multiple situations impose Disadvantage on a roll, you roll only two d20s. If circumstances cause a roll to have both Advantage and Disadvantage, the roll has neither of them, and you roll one d20. This is true even if multiple circumstances impose Disadvantage and only one grants Advantage or vice versa. In such a situation, you have neither Advantage nor Disadvantage.",
-      "page": 8,
       "edges": [
         {
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "If multiple situations affect a roll and they all grant Advantage on it, you still roll only two d20s. Similarly, if multiple situations impose Disadvantage on a roll, you roll only two d20s. If circumstances cause a roll to have both Advantage and Disadvantage, the roll has neither of them, and you roll one d20. This is true even if multiple circumstances impose Disadvantage and only one grants Advantage or vice versa. In such a situation, you have neither Advantage nor Disadvantage.",
+      "page": 8
     },
     {
       "id": "proficiency",
       "title": "Proficiency",
       "audience": "player",
-      "parent": "playing-the-game",
-      "summary": "Characters and monsters are good at various things. Some are skilled with many weapons, while others can use only a few. Some are better at understanding people’s motives, and others are better at unlocking the secrets of the multiverse. All creatures have a Proficiency Bonus, which reflects the impact that training has on the creature’s capabilities. A character’s Proficiency Bonus increases as the character gains levels (described in “Character Creation”). A monster’s Proficiency Bonus is based on its Challenge Rating (see “Rules Glossary”). This bonus is applied to a D20 Test when the creature has proficiency in a skill, in a saving throw, or with an item that the creature uses to make the D20 Test. The bonus is also used for spell attacks and for calculating the DC of saving throws for spells.",
-      "text": "Characters and monsters are good at various things. Some are skilled with many weapons, while others can use only a few. Some are better at understanding people’s motives, and others are better at unlocking the secrets of the multiverse. All creatures have a Proficiency Bonus, which reflects the impact that training has on the creature’s capabilities. A character’s Proficiency Bonus increases as the character gains levels (described in “Character Creation”). A monster’s Proficiency Bonus is based on its Challenge Rating (see “Rules Glossary”). This bonus is applied to a D20 Test when the creature has proficiency in a skill, in a saving throw, or with an item that the creature uses to make the D20 Test. The bonus is also used for spell attacks and for calculating the DC of saving throws for spells.",
-      "page": 8,
+      "summary": "Characters and monsters are good at various things. Some are skilled with many weapons, while others can use only a few. Some are better at understanding people’s motives, and others are better at unlocking the secrets of the multiverse. All creatures have a Proficiency Bonus, which reflects the impact that training has on the creature’s capabilities. A character’s Proficiency Bonus increases as the character gains levels (described in “Character Creation”). A monster’s Proficiency Bonus is based on its Challenge Rating (see “Rules Glossary”). The Proficiency Bonus table shows how the bonus is determined. This bonus is applied to a D20 Test when the creature has proficiency in a skill, in a saving throw, or with an item that the creature uses to make the D20 Test. The bonus is also used for spell attacks and for calculating the DC of saving throws for spells.",
       "edges": [
         {
           "type": "reference",
           "to": "d20-tests"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "Characters and monsters are good at various things. Some are skilled with many weapons, while others can use only a few. Some are better at understanding people’s motives, and others are better at unlocking the secrets of the multiverse. All creatures have a Proficiency Bonus, which reflects the impact that training has on the creature’s capabilities. A character’s Proficiency Bonus increases as the character gains levels (described in “Character Creation”). A monster’s Proficiency Bonus is based on its Challenge Rating (see “Rules Glossary”). The Proficiency Bonus table shows how the bonus is determined. This bonus is applied to a D20 Test when the creature has proficiency in a skill, in a saving throw, or with an item that the creature uses to make the D20 Test. The bonus is also used for spell attacks and for calculating the DC of saving throws for spells.\nProficiency Bonus\nLevel or CR | Bonus\nUp to 4 | +2\n5–8 | +3\n9–12 | +4\n13–16 | +5\n17–20 | +6\n21–24 | +7\n25–28 | +8\n29–30 | +9",
+      "page": 8
     },
     {
       "id": "skill-proficiencies",
       "title": "Skill Proficiencies",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "Most ability checks involve using a skill, which represents a category of things creatures try to do with an ability check. The descriptions of the actions you take (see “Actions” later in “Playing the Game”) specify which skill applies if you make an ability check for that action, and many other rules note when a skill is relevant. The GM has the ultimate say on whether a skill is relevant in a situation. If a creature is proficient in a skill, the creature applies its Proficiency Bonus to ability checks involving that skill. Without proficiency in a skill, a creature can still make ability checks involving that skill but doesn’t add its Proficiency Bonus. For example, if a character tries to climb a cliff, the GM might ask for a Strength (Athletics) check. If the character has Athletics proficiency, the character adds their Proficiency Bonus to the Strength check. If the character lacks that proficiency, they make the check without adding their Proficiency Bonus.",
-      "text": "Most ability checks involve using a skill, which represents a category of things creatures try to do with an ability check. The descriptions of the actions you take (see “Actions” later in “Playing the Game”) specify which skill applies if you make an ability check for that action, and many other rules note when a skill is relevant. The GM has the ultimate say on whether a skill is relevant in a situation. If a creature is proficient in a skill, the creature applies its Proficiency Bonus to ability checks involving that skill. Without proficiency in a skill, a creature can still make ability checks involving that skill but doesn’t add its Proficiency Bonus. For example, if a character tries to climb a cliff, the GM might ask for a Strength (Athletics) check. If the character has Athletics proficiency, the character adds their Proficiency Bonus to the Strength check. If the character lacks that proficiency, they make the check without adding their Proficiency Bonus.",
-      "page": 8,
       "edges": [
         {
           "type": "reference",
           "to": "proficiency"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "Most ability checks involve using a skill, which represents a category of things creatures try to do with an ability check. The descriptions of the actions you take (see “Actions” later in “Playing the Game”) specify which skill applies if you make an ability check for that action, and many other rules note when a skill is relevant. The GM has the ultimate say on whether a skill is relevant in a situation. If a creature is proficient in a skill, the creature applies its Proficiency Bonus to ability checks involving that skill. Without proficiency in a skill, a creature can still make ability checks involving that skill but doesn’t add its Proficiency Bonus. For example, if a character tries to climb a cliff, the GM might ask for a Strength (Athletics) check. If the character has Athletics proficiency, the character adds their Proficiency Bonus to the Strength check. If the character lacks that proficiency, they make the check without adding their Proficiency Bonus.\nSkills\nSkill | Ability | Example Uses\nAcrobatics | Dexterity | Stay on your feet in a tricky situation, or perform an acrobatic stunt.\nAnimal Handling | Wisdom | Calm or train an animal, or get an animal to behave in a certain way.\nArcana | Intelligence | Recall lore about spells, magic items, and the planes of existence.\nAthletics | Strength | Jump farther than normal, stay afloat in rough water, or break something.\nDeception | Charisma | Tell a convincing lie, or wear a disguise convincingly.\nHistory | Intelligence | Recall lore about historical events, people, nations, and cultures.\nInsight | Wisdom | Discern a person’s mood and intentions.\nIntimidation | Charisma | Awe or threaten someone into doing what you want.\nInvestigation | Intelligence | Find obscure information in books, or deduce how something works.\nMedicine | Wisdom | Diagnose an illness, or determine what killed the recently slain.\nNature | Intelligence | Recall lore about terrain, plants, animals, and weather.\nPerception | Wisdom | Using a combination of senses, notice something that’s easy to miss.\nPerformance | Charisma | Act, tell a story, perform music, or dance.\nPersuasion | Charisma | Honestly and graciously convince someone of something.\nReligion | Intelligence | Recall lore about gods, religious rituals, and holy symbols.\nSleight of Hand | Dexterity | Pick a pocket, conceal a handheld object, or perform legerdemain.\nStealth | Dexterity | Escape notice by moving quietly and hiding behind things.\nSurvival | Wisdom | Follow tracks, forage, find a trail, or avoid natural hazards.",
+      "page": 8
     },
     {
       "id": "heroic-inspiration",
       "title": "Heroic Inspiration",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "Sometimes the GM or a rule gives you Heroic Inspiration. If you have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll. Only One at a Time. You can never have more than one instance of Heroic Inspiration. If something gives you Heroic Inspiration and you already have it, you can give it to a player character in your group who lacks it. Gaining Heroic Inspiration. Your GM can give you Heroic Inspiration for a variety of reasons. Typically, GMs award it when you do something particularly heroic, in character, or entertaining. It’s a reward for making the game more fun for everyone playing. Other rules might allow your character to gain Heroic Inspiration independent of the GM’s decision. For example, Human characters start each day with Heroic Inspiration.",
-      "text": "Sometimes the GM or a rule gives you Heroic Inspiration. If you have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll. Only One at a Time. You can never have more than one instance of Heroic Inspiration. If something gives you Heroic Inspiration and you already have it, you can give it to a player character in your group who lacks it. Gaining Heroic Inspiration. Your GM can give you Heroic Inspiration for a variety of reasons. Typically, GMs award it when you do something particularly heroic, in character, or entertaining. It’s a reward for making the game more fun for everyone playing. Other rules might allow your character to gain Heroic Inspiration independent of the GM’s decision. For example, Human characters start each day with Heroic Inspiration.",
-      "page": 8,
       "edges": [
         {
           "type": "reference",
           "to": "d20-tests"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "Sometimes the GM or a rule gives you Heroic Inspiration. If you have Heroic Inspiration, you can expend it to reroll any die immediately after rolling it, and you must use the new roll. Only One at a Time. You can never have more than one instance of Heroic Inspiration. If something gives you Heroic Inspiration and you already have it, you can give it to a player character in your group who lacks it. Gaining Heroic Inspiration. Your GM can give you Heroic Inspiration for a variety of reasons. Typically, GMs award it when you do something particularly heroic, in character, or entertaining. It’s a reward for making the game more fun for everyone playing. Other rules might allow your character to gain Heroic Inspiration independent of the GM’s decision. For example, Human characters start each day with Heroic Inspiration.",
+      "page": 8
     },
     {
       "id": "actions",
       "title": "Actions",
       "audience": "player",
-      "parent": "combat",
       "summary": "When you do something other than moving or communicating, you typically take an action. The game’s main actions are defined in more detail in “Rules Glossary.”",
-      "text": "When you do something other than moving or communicating, you typically take an action. The game’s main actions are defined in more detail in “Rules Glossary.”\nPlayer characters and monsters can also do things not covered by these actions. Many class features and other abilities provide additional action options, and you can improvise other actions. When you describe an action not detailed elsewhere in the rules, the Game Master tells you whether that action is possible and what kind of D20 Test you need to make, if any.",
-      "page": 9,
       "edges": [
-        {
-          "type": "triggers",
-          "to": "incapacitated"
-        },
         {
           "type": "reference",
           "to": "d20-tests"
@@ -716,32 +797,36 @@
         {
           "type": "reference",
           "to": "attack"
+        },
+        {
+          "type": "triggers",
+          "to": "incapacitated"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "When you do something other than moving or communicating, you typically take an action. The Action table lists the game’s main actions, which are defined in more detail in “Rules Glossary.” Player characters and monsters can also do things not covered by these actions. Many class features and other abilities provide additional action options, and you can improvise other actions. When you describe an action not detailed elsewhere in the rules, the Game Master tells you whether that action is possible and what kind of D20 Test you need to make, if any.\nActions\nAction | Summary\nAttack | Attack with a weapon or an Unarmed Strike.\nDash | For the rest of the turn, give yourself extra movement equal to your Speed.\nDisengage | Your movement doesn’t provoke Opportunity Attacks for the rest of the turn.\nDodge | Until the start of your next turn, attack rolls against you have Disadvantage, and you make Dexterity saving throws with Advantage. You lose this benefit if you have the Incapacitated condition or if your Speed is 0.\nHelp | Help another creature’s ability check or attack roll, or administer first aid.\nHide | Make a Dexterity (Stealth) check.\nInfluence | Make a Charisma (Deception, Intimidation, Performance, or Persuasion) or Wisdom (Animal Handling) check to alter a creature’s attitude.\nMagic | Cast a spell, use a magic item, or use a magical feature.\nReady | Prepare to take an action in response to a trigger you define.\nSearch | Make a Wisdom (Insight, Medicine, Perception, or Survival) check.\nStudy | Make an Intelligence (Arcana, History, Investigation, Nature, or Religion) check.\nUtilize | Use a nonmagical object.",
+      "page": 9
     },
     {
       "id": "bonus-actions",
       "title": "Bonus Actions",
       "audience": "player",
-      "parent": "combat",
       "summary": "Various class features, spells, and other abilities let you take an additional action on your turn called a Bonus Action. The Cunning Action feature, for example, allows a Rogue to take a Bonus Action. You can take a Bonus Action only when a special ability, a spell, or another feature of the game states that you can do something as a Bonus Action. You otherwise don’t have a Bonus Action to take. You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available. You choose when to take a Bonus Action during your turn unless the Bonus Action’s timing is specified. Anything that deprives you of your ability to take actions also prevents you from taking a Bonus Action.",
-      "text": "Various class features, spells, and other abilities let you take an additional action on your turn called a Bonus Action. The Cunning Action feature, for example, allows a Rogue to take a Bonus Action. You can take a Bonus Action only when a special ability, a spell, or another feature of the game states that you can do something as a Bonus Action. You otherwise don’t have a Bonus Action to take. You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available. You choose when to take a Bonus Action during your turn unless the Bonus Action’s timing is specified. Anything that deprives you of your ability to take actions also prevents you from taking a Bonus Action.",
-      "page": 10,
       "edges": [
         {
           "type": "reference",
           "to": "bonus-action"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Various class features, spells, and other abilities let you take an additional action on your turn called a Bonus Action. The Cunning Action feature, for example, allows a Rogue to take a Bonus Action. You can take a Bonus Action only when a special ability, a spell, or another feature of the game states that you can do something as a Bonus Action. You otherwise don’t have a Bonus Action to take. You can take only one Bonus Action on your turn, so you must choose which Bonus Action to use if you have more than one available. You choose when to take a Bonus Action during your turn unless the Bonus Action’s timing is specified. Anything that deprives you of your ability to take actions also prevents you from taking a Bonus Action.",
+      "page": 10
     },
     {
       "id": "reactions",
       "title": "Reactions",
       "audience": "player",
-      "parent": "combat",
       "summary": "Certain special abilities, spells, and situations allow you to take a special action called a Reaction. A Reaction is an instant response to a trigger of some kind, which can occur on your turn or on someone else’s. The Opportunity Attack, described later in “Playing the Game,” is the most common type of Reaction. When you take a Reaction, you can’t take another one until the start of your next turn. If the reaction interrupts another creature’s turn, that creature can continue its turn right after the Reaction. In terms of timing, a Reaction takes place immediately after its trigger unless the Reaction’s description says otherwise.",
-      "text": "Certain special abilities, spells, and situations allow you to take a special action called a Reaction. A Reaction is an instant response to a trigger of some kind, which can occur on your turn or on someone else’s. The Opportunity Attack, described later in “Playing the Game,” is the most common type of Reaction. When you take a Reaction, you can’t take another one until the start of your next turn. If the reaction interrupts another creature’s turn, that creature can continue its turn right after the Reaction. In terms of timing, a Reaction takes place immediately after its trigger unless the Reaction’s description says otherwise.",
-      "page": 10,
       "edges": [
         {
           "type": "reference",
@@ -751,16 +836,16 @@
           "type": "reference",
           "to": "opportunity-attacks"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Certain special abilities, spells, and situations allow you to take a special action called a Reaction. A Reaction is an instant response to a trigger of some kind, which can occur on your turn or on someone else’s. The Opportunity Attack, described later in “Playing the Game,” is the most common type of Reaction. When you take a Reaction, you can’t take another one until the start of your next turn. If the reaction interrupts another creature’s turn, that creature can continue its turn right after the Reaction. In terms of timing, a Reaction takes place immediately after its trigger unless the Reaction’s description says otherwise.",
+      "page": 10
     },
     {
       "id": "the-order-of-combat",
       "title": "The Order of Combat",
       "audience": "player",
-      "parent": "combat",
       "summary": "A typical combat encounter is a clash between two sides: a flurry of weapon swings, feints, parries, footwork, and spellcasting. The game organizes combat into a cycle of rounds and turns. A round represents about 6 seconds in the game world. During a round, each participant in a battle takes a turn. The order of turns is determined at the beginning of combat when everyone rolls Initiative. Once everyone has taken a turn, the fight continues to the next round if neither side is defeated.",
-      "text": "A typical combat encounter is a clash between two sides: a flurry of weapon swings, feints, parries, footwork, and spellcasting. The game organizes combat into a cycle of rounds and turns. A round represents about 6 seconds in the game world. During a round, each participant in a battle takes a turn. The order of turns is determined at the beginning of combat when everyone rolls Initiative. Once everyone has taken a turn, the fight continues to the next round if neither side is defeated.",
-      "page": 13,
       "edges": [
         {
           "type": "reference",
@@ -774,61 +859,61 @@
           "type": "reference",
           "to": "combat-step-by-step"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "A typical combat encounter is a clash between two sides: a flurry of weapon swings, feints, parries, footwork, and spellcasting. The game organizes combat into a cycle of rounds and turns. A round represents about 6 seconds in the game world. During a round, each participant in a battle takes a turn. The order of turns is determined at the beginning of combat when everyone rolls Initiative. Once everyone has taken a turn, the fight continues to the next round if neither side is defeated.",
+      "page": 13
     },
     {
       "id": "combat-step-by-step",
       "title": "Combat Step by Step",
       "audience": "player",
-      "parent": "combat",
       "summary": "The order of a fight: positions, Initiative, then turns until the fighting stops.",
-      "text": "Combat unfolds in these steps:\n\n1. Establish Positions. The Game Master determines where all the characters and monsters are located. Given the adventurers’ marching order or their stated positions in the room or other location, the GM figures out where the adversaries are—how far away and in what direction.\n\n2. Roll Initiative. Everyone involved in the combat encounter rolls Initiative, determining the order of combatants’ turns.\n\n3. Take Turns. Each participant in the battle takes a turn in Initiative order. When everyone involved in the combat has had a turn, the round ends. Repeat this step until the fighting stops.",
-      "page": 13,
       "edges": [
         {
           "type": "reference",
           "to": "initiative"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Combat unfolds in these steps:\n1: Establish Positions. The Game Master determines where all the characters and monsters are located. Given the adventurers’ marching order or their stated positions in the room or other location, the GM figures out where the adversaries are—how far away and in what direction.\n2: Roll Initiative. Everyone involved in the combat encounter rolls Initiative, determining the order of combatants’ turns.\n3: Take Turns. Each participant in the battle takes a turn in Initiative order. When everyone involved in the combat has had a turn, the round ends. Repeat this step until the fighting stops.",
+      "page": 13
     },
     {
       "id": "initiative",
       "title": "Initiative",
       "audience": "player",
-      "parent": "combat",
       "summary": "Initiative determines the order of turns during combat. When combat starts, every participant rolls Initiative; they make a Dexterity check that determines their place in the Initiative order. The GM rolls for monsters. For a group of identical creatures, the GM makes a single roll, so each member of the group has the same Initiative. Surprise. If a combatant is surprised by combat starting, that combatant has Disadvantage on their Initiative roll. For example, if an ambusher starts combat while hidden from a foe who is unaware that combat is starting, that foe is surprised. Initiative Order. A combatant’s check total is called their Initiative count, or Initiative for short. The GM ranks the combatants, from highest to lowest Initiative. This is the order in which they act during each round. The Initiative order remains the same from round to round. Ties. If a tie occurs, the GM decides the order among tied monsters, and the players decide the order among tied characters. The GM decides the order if the tie is between a monster and a player character.",
-      "text": "Initiative determines the order of turns during combat. When combat starts, every participant rolls Initiative; they make a Dexterity check that determines their place in the Initiative order. The GM rolls for monsters. For a group of identical creatures, the GM makes a single roll, so each member of the group has the same Initiative. Surprise. If a combatant is surprised by combat starting, that combatant has Disadvantage on their Initiative roll. For example, if an ambusher starts combat while hidden from a foe who is unaware that combat is starting, that foe is surprised. Initiative Order. A combatant’s check total is called their Initiative count, or Initiative for short. The GM ranks the combatants, from highest to lowest Initiative. This is the order in which they act during each round. The Initiative order remains the same from round to round. Ties. If a tie occurs, the GM decides the order among tied monsters, and the players decide the order among tied characters. The GM decides the order if the tie is between a monster and a player character.",
-      "page": 13,
       "edges": [
         {
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Initiative determines the order of turns during combat. When combat starts, every participant rolls Initiative; they make a Dexterity check that determines their place in the Initiative order. The GM rolls for monsters. For a group of identical creatures, the GM makes a single roll, so each member of the group has the same Initiative. Surprise. If a combatant is surprised by combat starting, that combatant has Disadvantage on their Initiative roll. For example, if an ambusher starts combat while hidden from a foe who is unaware that combat is starting, that foe is surprised. Initiative Order. A combatant’s check total is called their Initiative count, or Initiative for short. The GM ranks the combatants, from highest to lowest Initiative. This is the order in which they act during each round. The Initiative order remains the same from round to round. Ties. If a tie occurs, the GM decides the order among tied monsters, and the players decide the order among tied characters. The GM decides the order if the tie is between a monster and a player character.",
+      "page": 13
     },
     {
       "id": "your-turn",
       "title": "Your Turn",
       "audience": "player",
-      "parent": "combat",
       "summary": "On your turn, you can move a distance up to your Speed and take one action. You decide whether to move first or take your action first. The main actions you can take are listed in “Actions” earlier in “Playing the Game.” A character’s features and a monster’s stat block also provide action options. “Movement and Position” later in “Playing the Game” gives the rules for movement. Communicating. You can communicate however you are able—through brief utterances and gestures—as you take your turn. Doing so uses neither your action nor your move. Extended communication, such as a detailed explanation of something or an attempt to persuade a foe, requires an action. The Influence action is the main way you try to influence a monster. Interacting with Things. You can interact with one object or feature of the environment for free, during either your move or action. For example, you could open a door during your move as you stride toward a foe. If you want to interact with a second object, you need to take the Utilize action. Some magic items and other special objects always require an action to use, as stated in their descriptions. The GM might require you to use an action for any of these activities when it needs special care or when it presents an unusual obstacle. For instance, the GM might require you to take the Utilize action to open a stuck door or turn a crank to lower a drawbridge. Doing Nothing on Your Turn. You can forgo moving, taking an action, or doing anything at all on your turn. If you can’t decide what to do, consider taking the defensive Dodge action or the Ready action to delay acting.",
-      "text": "On your turn, you can move a distance up to your Speed and take one action. You decide whether to move first or take your action first. The main actions you can take are listed in “Actions” earlier in “Playing the Game.” A character’s features and a monster’s stat block also provide action options. “Movement and Position” later in “Playing the Game” gives the rules for movement. Communicating. You can communicate however you are able—through brief utterances and gestures—as you take your turn. Doing so uses neither your action nor your move. Extended communication, such as a detailed explanation of something or an attempt to persuade a foe, requires an action. The Influence action is the main way you try to influence a monster. Interacting with Things. You can interact with one object or feature of the environment for free, during either your move or action. For example, you could open a door during your move as you stride toward a foe. If you want to interact with a second object, you need to take the Utilize action. Some magic items and other special objects always require an action to use, as stated in their descriptions. The GM might require you to use an action for any of these activities when it needs special care or when it presents an unusual obstacle. For instance, the GM might require you to take the Utilize action to open a stuck door or turn a crank to lower a drawbridge. Doing Nothing on Your Turn. You can forgo moving, taking an action, or doing anything at all on your turn. If you can’t decide what to do, consider taking the defensive Dodge action or the Ready action to delay acting.",
-      "page": 13,
       "edges": [
         {
           "type": "reference",
           "to": "movement-and-position"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "On your turn, you can move a distance up to your Speed and take one action. You decide whether to move first or take your action first. The main actions you can take are listed in “Actions” earlier in “Playing the Game.” A character’s features and a monster’s stat block also provide action options. “Movement and Position” later in “Playing the Game” gives the rules for movement. Communicating. You can communicate however you are able—through brief utterances and gestures—as you take your turn. Doing so uses neither your action nor your move. Extended communication, such as a detailed explanation of something or an attempt to persuade a foe, requires an action. The Influence action is the main way you try to influence a monster. Interacting with Things. You can interact with one object or feature of the environment for free, during either your move or action. For example, you could open a door during your move as you stride toward a foe. If you want to interact with a second object, you need to take the Utilize action. Some magic items and other special objects always require an action to use, as stated in their descriptions. The GM might require you to use an action for any of these activities when it needs special care or when it presents an unusual obstacle. For instance, the GM might require you to take the Utilize action to open a stuck door or turn a crank to lower a drawbridge. Doing Nothing on Your Turn. You can forgo moving, taking an action, or doing anything at all on your turn. If you can’t decide what to do, consider taking the defensive Dodge action or the Ready action to delay acting.",
+      "page": 13
     },
     {
       "id": "movement-and-position",
       "title": "Movement and Position",
       "audience": "player",
-      "parent": "combat",
       "summary": "On your turn, you can move a distance equal to your Speed or less. Or you can decide not to move. Your movement can include climbing, crawling, jumping, and swimming (each explained in “Rules Glossary”). These different modes of movement can be combined with your regular movement, or they can constitute your entire move. However you’re moving with your Speed, you deduct the distance of each part of your move from it until it is used up or until you are done moving, whichever comes first. A character’s Speed is determined during character creation. A monster’s Speed is noted in the monster’s stat block. See “Rules Glossary” for more about Speed as well as about special speeds, such as a Climb Speed, Fly Speed, or Swim Speed.",
-      "text": "On your turn, you can move a distance equal to your Speed or less. Or you can decide not to move. Your movement can include climbing, crawling, jumping, and swimming (each explained in “Rules Glossary”). These different modes of movement can be combined with your regular movement, or they can constitute your entire move. However you’re moving with your Speed, you deduct the distance of each part of your move from it until it is used up or until you are done moving, whichever comes first. A character’s Speed is determined during character creation. A monster’s Speed is noted in the monster’s stat block. See “Rules Glossary” for more about Speed as well as about special speeds, such as a Climb Speed, Fly Speed, or Swim Speed.",
-      "page": 14,
       "edges": [
         {
           "type": "reference",
@@ -838,31 +923,31 @@
           "type": "reference",
           "to": "opportunity-attacks"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "On your turn, you can move a distance equal to your Speed or less. Or you can decide not to move. Your movement can include climbing, crawling, jumping, and swimming (each explained in “Rules Glossary”). These different modes of movement can be combined with your regular movement, or they can constitute your entire move. However you’re moving with your Speed, you deduct the distance of each part of your move from it until it is used up or until you are done moving, whichever comes first. A character’s Speed is determined during character creation. A monster’s Speed is noted in the monster’s stat block. See “Rules Glossary” for more about Speed as well as about special speeds, such as a Climb Speed, Fly Speed, or Swim Speed.",
+      "page": 14
     },
     {
       "id": "cover",
       "title": "Cover",
       "audience": "player",
-      "parent": "combat",
       "summary": "Cover provides a degree of protection to a target behind it. There are three degrees of cover, each of which provides a different benefit to a target: Half Cover (+2 bonus to AC and Dexterity saving throws), Three-Quarters Cover (+5 bonus to AC and Dexterity saving throws), and Total Cover (can’t be targeted directly). If behind more than one degree of cover, a target benefits only from the most protective degree. See also “Playing the Game” (“Combat”).",
-      "text": "Cover provides a degree of protection to a target behind it. There are three degrees of cover, each of which provides a different benefit to a target: Half Cover (+2 bonus to AC and Dexterity saving throws), Three-Quarters Cover (+5 bonus to AC and Dexterity saving throws), and Total Cover (can’t be targeted directly). If behind more than one degree of cover, a target benefits only from the most protective degree. See also “Playing the Game” (“Combat”).",
-      "page": 179,
       "edges": [
         {
           "type": "reference",
           "to": "movement-and-position"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Cover provides a degree of protection to a target behind it. There are three degrees of cover, each of which provides a different benefit to a target: Half Cover (+2 bonus to AC and Dexterity saving throws), Three-Quarters Cover (+5 bonus to AC and Dexterity saving throws), and Total Cover (can’t be targeted directly). If behind more than one degree of cover, a target benefits only from the most protective degree. See also “Playing the Game” (“Combat”).\nCover\nDegree | Benefit to Target | Offered By …\nHalf | +2 bonus to AC and Dexterity saving throws | Another creature or an object that covers at least half of the target\nThree-Quarters | +5 bonus to AC and Dexterity saving throws | An object that covers at least three-quarters of the target\nTotal | Can’t be targeted directly | An object that covers the whole target",
+      "page": 179
     },
     {
       "id": "opportunity-attacks",
       "title": "Opportunity Attacks",
       "audience": "player",
-      "parent": "combat",
       "summary": "Combatants watch for enemies to drop their guard. If you move heedlessly past your foes, you put yourself in danger by provoking an Opportunity Attack. Avoiding Opportunity Attacks. You can avoid provoking an Opportunity Attack by taking the Disengage action. You also don’t provoke an Opportunity Attack when you Teleport or when you are moved without using your movement, action, Bonus Action, or Reaction. For example, you don’t provoke an Opportunity Attack if an explosion hurls you out of a foe’s reach or if you fall past an enemy. Making an Opportunity Attack. You can make an Opportunity Attack when a creature that you can see leaves your reach. To make the attack, take a Reaction to make one melee attack with a weapon or an Unarmed Strike against that creature. The attack occurs right before it leaves your reach.",
-      "text": "Combatants watch for enemies to drop their guard. If you move heedlessly past your foes, you put yourself in danger by provoking an Opportunity Attack. Avoiding Opportunity Attacks. You can avoid provoking an Opportunity Attack by taking the Disengage action. You also don’t provoke an Opportunity Attack when you Teleport or when you are moved without using your movement, action, Bonus Action, or Reaction. For example, you don’t provoke an Opportunity Attack if an explosion hurls you out of a foe’s reach or if you fall past an enemy. Making an Opportunity Attack. You can make an Opportunity Attack when a creature that you can see leaves your reach. To make the attack, take a Reaction to make one melee attack with a weapon or an Unarmed Strike against that creature. The attack occurs right before it leaves your reach.",
-      "page": 15,
       "edges": [
         {
           "type": "reference",
@@ -872,16 +957,16 @@
           "type": "reference",
           "to": "movement-and-position"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Combatants watch for enemies to drop their guard. If you move heedlessly past your foes, you put yourself in danger by provoking an Opportunity Attack. Avoiding Opportunity Attacks. You can avoid provoking an Opportunity Attack by taking the Disengage action. You also don’t provoke an Opportunity Attack when you Teleport or when you are moved without using your movement, action, Bonus Action, or Reaction. For example, you don’t provoke an Opportunity Attack if an explosion hurls you out of a foe’s reach or if you fall past an enemy. Making an Opportunity Attack. You can make an Opportunity Attack when a creature that you can see leaves your reach. To make the attack, take a Reaction to make one melee attack with a weapon or an Unarmed Strike against that creature. The attack occurs right before it leaves your reach.",
+      "page": 15
     },
     {
       "id": "hit-points",
       "title": "Hit Points",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "Hit Points represent durability and the will to live. Creatures with more Hit Points are more difficult to kill. Your Hit Point maximum is the number of Hit Points you have when uninjured. Your current Hit Points can be any number from that maximum down to 0, which is the lowest Hit Points can go. Whenever you take damage, subtract it from your Hit Points. Hit Point loss has no effect on your capabilities until you reach 0 Hit Points. If you have half your Hit Points or fewer, you’re Bloodied, which has no game effect on its own but which might trigger other game effects.",
-      "text": "Hit Points represent durability and the will to live. Creatures with more Hit Points are more difficult to kill. Your Hit Point maximum is the number of Hit Points you have when uninjured. Your current Hit Points can be any number from that maximum down to 0, which is the lowest Hit Points can go. Whenever you take damage, subtract it from your Hit Points. Hit Point loss has no effect on your capabilities until you reach 0 Hit Points. If you have half your Hit Points or fewer, you’re Bloodied, which has no game effect on its own but which might trigger other game effects.",
-      "page": 16,
       "edges": [
         {
           "type": "reference",
@@ -903,16 +988,16 @@
           "type": "reference",
           "to": "instant-death"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "Hit Points represent durability and the will to live. Creatures with more Hit Points are more difficult to kill. Your Hit Point maximum is the number of Hit Points you have when uninjured. Your current Hit Points can be any number from that maximum down to 0, which is the lowest Hit Points can go. Whenever you take damage, subtract it from your Hit Points. Hit Point loss has no effect on your capabilities until you reach 0 Hit Points. If you have half your Hit Points or fewer, you’re Bloodied, which has no game effect on its own but which might trigger other game effects.",
+      "page": 16
     },
     {
       "id": "damage-rolls",
       "title": "Damage Rolls",
       "audience": "player",
-      "parent": "combat",
       "summary": "Each weapon, spell, and damaging monster ability specifies the damage it deals. You roll the damage dice, add any modifiers, and deal the damage to your target. If there’s a penalty to the damage, it’s possible to deal 0 damage but not negative damage. When attacking with a weapon, you add your ability modifier—the same modifier used for the attack roll—to the damage roll. A spell tells you which dice to roll for damage and whether to add any modifiers. Unless a rule says otherwise, you don’t add your ability modifier to a fixed damage amount that doesn’t use a roll, such as the damage of a Blowgun. See “Equipment” for weapons’ damage dice and “Spells” for spells’ damage dice.",
-      "text": "Each weapon, spell, and damaging monster ability specifies the damage it deals. You roll the damage dice, add any modifiers, and deal the damage to your target. If there’s a penalty to the damage, it’s possible to deal 0 damage but not negative damage. When attacking with a weapon, you add your ability modifier—the same modifier used for the attack roll—to the damage roll. A spell tells you which dice to roll for damage and whether to add any modifiers. Unless a rule says otherwise, you don’t add your ability modifier to a fixed damage amount that doesn’t use a roll, such as the damage of a Blowgun. See “Equipment” for weapons’ damage dice and “Spells” for spells’ damage dice.",
-      "page": 16,
       "edges": [
         {
           "type": "reference",
@@ -922,16 +1007,16 @@
           "type": "reference",
           "to": "hit-points"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Each weapon, spell, and damaging monster ability specifies the damage it deals. You roll the damage dice, add any modifiers, and deal the damage to your target. If there’s a penalty to the damage, it’s possible to deal 0 damage but not negative damage. When attacking with a weapon, you add your ability modifier—the same modifier used for the attack roll—to the damage roll. A spell tells you which dice to roll for damage and whether to add any modifiers. Unless a rule says otherwise, you don’t add your ability modifier to a fixed damage amount that doesn’t use a roll, such as the damage of a Blowgun. See “Equipment” for weapons’ damage dice and “Spells” for spells’ damage dice.",
+      "page": 16
     },
     {
       "id": "critical-hits",
       "title": "Critical Hits",
       "audience": "player",
-      "parent": "combat",
       "summary": "When you score a Critical Hit, you deal extra damage. Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal. For example, if you score a Critical Hit with a Dagger, roll 2d4 for the damage rather than 1d4, and add your relevant ability modifier. If the attack involves other damage dice, such as from the Rogue’s Sneak Attack feature, you also roll those dice twice.",
-      "text": "When you score a Critical Hit, you deal extra damage. Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal. For example, if you score a Critical Hit with a Dagger, roll 2d4 for the damage rather than 1d4, and add your relevant ability modifier. If the attack involves other damage dice, such as from the Rogue’s Sneak Attack feature, you also roll those dice twice.",
-      "page": 16,
       "edges": [
         {
           "type": "reference",
@@ -941,35 +1026,35 @@
           "type": "reference",
           "to": "damage-rolls"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "When you score a Critical Hit, you deal extra damage. Roll the attack’s damage dice twice, add them together, and add any relevant modifiers as normal. For example, if you score a Critical Hit with a Dagger, roll 2d4 for the damage rather than 1d4, and add your relevant ability modifier. If the attack involves other damage dice, such as from the Rogue’s Sneak Attack feature, you also roll those dice twice.",
+      "page": 16
     },
     {
       "id": "healing",
       "title": "Healing",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "Hit Points can be restored by magic, such as the Cure Wounds spell or a Potion of Healing, or by a Short or Long Rest (see “Rules Glossary”). When you receive healing, add the restored Hit Points to your current Hit Points. Your Hit Points can’t exceed your Hit Point maximum, so any Hit Points regained in excess of the maximum are lost. For example, if you receive 8 Hit Points of healing and have 14 Hit Points and a Hit Point maximum of 20, you regain 6 Hit Points, not 8.",
-      "text": "Hit Points can be restored by magic, such as the Cure Wounds spell or a Potion of Healing, or by a Short or Long Rest (see “Rules Glossary”). When you receive healing, add the restored Hit Points to your current Hit Points. Your Hit Points can’t exceed your Hit Point maximum, so any Hit Points regained in excess of the maximum are lost. For example, if you receive 8 Hit Points of healing and have 14 Hit Points and a Hit Point maximum of 20, you regain 6 Hit Points, not 8.",
-      "page": 17,
       "edges": [
-        {
-          "type": "triggers",
-          "to": "hit-points"
-        },
         {
           "type": "reference",
           "to": "long-rest"
+        },
+        {
+          "type": "triggers",
+          "to": "hit-points"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "Hit Points can be restored by magic, such as the Cure Wounds spell or a Potion of Healing, or by a Short or Long Rest (see “Rules Glossary”). When you receive healing, add the restored Hit Points to your current Hit Points. Your Hit Points can’t exceed your Hit Point maximum, so any Hit Points regained in excess of the maximum are lost. For example, if you receive 8 Hit Points of healing and have 14 Hit Points and a Hit Point maximum of 20, you regain 6 Hit Points, not 8.",
+      "page": 17
     },
     {
       "id": "instant-death",
       "title": "Instant Death",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "Here are the main ways a creature can die instantly. Monster Death. A monster dies the instant it drops to 0 Hit Points, although a Game Master can ignore this rule for an individual monster and treat it like a character. Hit Point Maximum of 0. A creature dies if its Hit Point maximum reaches 0. Certain effects drain life energy, reducing a creature’s Hit Point maximum. Massive Damage. When damage reduces a character to 0 Hit Points and damage remains, the character dies if the remainder equals or exceeds their Hit Point maximum. For example, if your character has a Hit Point maximum of 12, currently has 6 Hit Points, and takes 18 damage, the character drops to 0 Hit Points, but 12 damage remains. The character then dies, since 12 equals their Hit Point maximum.",
-      "text": "Here are the main ways a creature can die instantly. Monster Death. A monster dies the instant it drops to 0 Hit Points, although a Game Master can ignore this rule for an individual monster and treat it like a character. Hit Point Maximum of 0. A creature dies if its Hit Point maximum reaches 0. Certain effects drain life energy, reducing a creature’s Hit Point maximum. Massive Damage. When damage reduces a character to 0 Hit Points and damage remains, the character dies if the remainder equals or exceeds their Hit Point maximum. For example, if your character has a Hit Point maximum of 12, currently has 6 Hit Points, and takes 18 damage, the character drops to 0 Hit Points, but 12 damage remains. The character then dies, since 12 equals their Hit Point maximum.",
-      "page": 17,
       "edges": [
         {
           "type": "reference",
@@ -979,21 +1064,17 @@
           "type": "reference",
           "to": "death-saving-throws"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "Here are the main ways a creature can die instantly. Monster Death. A monster dies the instant it drops to 0 Hit Points, although a Game Master can ignore this rule for an individual monster and treat it like a character. Hit Point Maximum of 0. A creature dies if its Hit Point maximum reaches 0. Certain effects drain life energy, reducing a creature’s Hit Point maximum. Massive Damage. When damage reduces a character to 0 Hit Points and damage remains, the character dies if the remainder equals or exceeds their Hit Point maximum. For example, if your character has a Hit Point maximum of 12, currently has 6 Hit Points, and takes 18 damage, the character drops to 0 Hit Points, but 12 damage remains. The character then dies, since 12 equals their Hit Point maximum.",
+      "page": 17
     },
     {
       "id": "falling-unconscious",
       "title": "Falling Unconscious",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "If you reach 0 Hit Points and don’t die instantly, you have the Unconscious condition (see “Rules Glossary”) until you regain any Hit Points, and you now face making Death Saving Throws (see below).",
-      "text": "If you reach 0 Hit Points and don’t die instantly, you have the Unconscious condition (see “Rules Glossary”) until you regain any Hit Points, and you now face making Death Saving Throws (see below).",
-      "page": 17,
       "edges": [
-        {
-          "type": "triggers",
-          "to": "hit-points"
-        },
         {
           "type": "reference",
           "to": "unconscious"
@@ -1005,22 +1086,22 @@
         {
           "type": "reference",
           "to": "death-saving-throws"
+        },
+        {
+          "type": "triggers",
+          "to": "hit-points"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "If you reach 0 Hit Points and don’t die instantly, you have the Unconscious condition (see “Rules Glossary”) until you regain any Hit Points, and you now face making Death Saving Throws (see below).",
+      "page": 17
     },
     {
       "id": "death-saving-throws",
       "title": "Death Saving Throws",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "Whenever you start your turn with 0 Hit Points, you must make a Death Saving Throw to determine whether you creep closer to death or hang on to life. Unlike other saving throws, this one isn’t tied to an ability score. You’re in the hands of fate now. Three Successes/Failures. Roll 1d20. If the roll is 10 or higher, you succeed. Otherwise, you fail. A success or failure has no effect by itself. On your third success, you become Stable (see “Stabilizing a Character” below). On your third failure, you die. The successes and failures don’t need to be consecutive; keep track of both until you collect three of a kind. The number of both is reset to zero when you regain any Hit Points or become Stable. Rolling a 1 or 20. When you roll a 1 on the d20 for a Death Saving Throw, you suffer two failures. If you roll a 20 on the d20, you regain 1 Hit Point. Damage at 0 Hit Points. If you take any damage while you have 0 Hit Points, you suffer a Death Saving Throw failure. If the damage is from a Critical Hit, you suffer two failures instead. If the damage equals or exceeds your Hit Point maximum, you die.",
-      "text": "Whenever you start your turn with 0 Hit Points, you must make a Death Saving Throw to determine whether you creep closer to death or hang on to life. Unlike other saving throws, this one isn’t tied to an ability score. You’re in the hands of fate now. Three Successes/Failures. Roll 1d20. If the roll is 10 or higher, you succeed. Otherwise, you fail. A success or failure has no effect by itself. On your third success, you become Stable (see “Stabilizing a Character” below). On your third failure, you die. The successes and failures don’t need to be consecutive; keep track of both until you collect three of a kind. The number of both is reset to zero when you regain any Hit Points or become Stable. Rolling a 1 or 20. When you roll a 1 on the d20 for a Death Saving Throw, you suffer two failures. If you roll a 20 on the d20, you regain 1 Hit Point. Damage at 0 Hit Points. If you take any damage while you have 0 Hit Points, you suffer a Death Saving Throw failure. If the damage is from a Critical Hit, you suffer two failures instead. If the damage equals or exceeds your Hit Point maximum, you die.",
-      "page": 17,
       "edges": [
-        {
-          "type": "triggers",
-          "to": "hit-points"
-        },
         {
           "type": "reference",
           "to": "saving-throws"
@@ -1028,17 +1109,21 @@
         {
           "type": "reference",
           "to": "stabilizing-a-character"
+        },
+        {
+          "type": "triggers",
+          "to": "hit-points"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "Whenever you start your turn with 0 Hit Points, you must make a Death Saving Throw to determine whether you creep closer to death or hang on to life. Unlike other saving throws, this one isn’t tied to an ability score. You’re in the hands of fate now. Three Successes/Failures. Roll 1d20. If the roll is 10 or higher, you succeed. Otherwise, you fail. A success or failure has no effect by itself. On your third success, you become Stable (see “Stabilizing a Character” below). On your third failure, you die. The successes and failures don’t need to be consecutive; keep track of both until you collect three of a kind. The number of both is reset to zero when you regain any Hit Points or become Stable. Rolling a 1 or 20. When you roll a 1 on the d20 for a Death Saving Throw, you suffer two failures. If you roll a 20 on the d20, you regain 1 Hit Point. Damage at 0 Hit Points. If you take any damage while you have 0 Hit Points, you suffer a Death Saving Throw failure. If the damage is from a Critical Hit, you suffer two failures instead. If the damage equals or exceeds your Hit Point maximum, you die.",
+      "page": 17
     },
     {
       "id": "stabilizing-a-character",
       "title": "Stabilizing a Character",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "You can take the Help action to try to stabilize a creature with 0 Hit Points, which requires a successful DC 10 Wisdom (Medicine) check. A Stable creature doesn’t make Death Saving Throws even though it has 0 Hit Points, but it still has the Unconscious condition. If the creature takes damage, it stops being Stable and starts making Death Saving Throws again. A Stable creature that isn’t healed regains 1 Hit Point after 1d4 hours.",
-      "text": "You can take the Help action to try to stabilize a creature with 0 Hit Points, which requires a successful DC 10 Wisdom (Medicine) check. A Stable creature doesn’t make Death Saving Throws even though it has 0 Hit Points, but it still has the Unconscious condition. If the creature takes damage, it stops being Stable and starts making Death Saving Throws again. A Stable creature that isn’t healed regains 1 Hit Point after 1d4 hours.",
-      "page": 18,
       "edges": [
         {
           "type": "reference",
@@ -1056,16 +1141,16 @@
           "type": "reference",
           "to": "death-saving-throws"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "You can take the Help action to try to stabilize a creature with 0 Hit Points, which requires a successful DC 10 Wisdom (Medicine) check. A Stable creature doesn’t make Death Saving Throws even though it has 0 Hit Points, but it still has the Unconscious condition. If the creature takes damage, it stops being Stable and starts making Death Saving Throws again. A Stable creature that isn’t healed regains 1 Hit Point after 1d4 hours.",
+      "page": 18
     },
     {
       "id": "spell-slots",
       "title": "Spell Slots",
       "audience": "player",
-      "parent": "rests-and-magic",
       "summary": "Spellcasting is taxing, so a spellcaster can cast only a limited number of level 1+ spells before resting. Spell slots are the main way a spellcaster’s magical potential is represented. Each spellcasting class gives its members a limited number of spell slots of certain spell levels. For example, a level 3 Wizard has four level 1 spell slots and two level 2 slots. When you cast a spell, you expend a slot of that spell’s level or higher, effectively “filling” a slot with the spell. Imagine a spell slot is a groove of a certain size—small for a level 1 slot and larger for a higher-level spell. A level 1 spell fits into a slot of any size, but a level 2 spell fits only into a slot that’s at least level 2. So when a level 3 Wizard casts Magic Missile, a level 1 spell, that Wizard spends one of four level 1 slots and has three remaining. Finishing a Long Rest restores any expended spell slots.",
-      "text": "Spellcasting is taxing, so a spellcaster can cast only a limited number of level 1+ spells before resting. Spell slots are the main way a spellcaster’s magical potential is represented. Each spellcasting class gives its members a limited number of spell slots of certain spell levels. For example, a level 3 Wizard has four level 1 spell slots and two level 2 slots. When you cast a spell, you expend a slot of that spell’s level or higher, effectively “filling” a slot with the spell. Imagine a spell slot is a groove of a certain size—small for a level 1 slot and larger for a higher-level spell. A level 1 spell fits into a slot of any size, but a level 2 spell fits only into a slot that’s at least level 2. So when a level 3 Wizard casts Magic Missile, a level 1 spell, that Wizard spends one of four level 1 slots and has three remaining. Finishing a Long Rest restores any expended spell slots.",
-      "page": 104,
       "edges": [
         {
           "type": "reference",
@@ -1075,16 +1160,16 @@
           "type": "reference",
           "to": "short-rest"
         }
-      ]
+      ],
+      "parent": "rests-and-magic",
+      "text": "Spellcasting is taxing, so a spellcaster can cast only a limited number of level 1+ spells before resting. Spell slots are the main way a spellcaster’s magical potential is represented. Each spellcasting class gives its members a limited number of spell slots of certain spell levels. For example, a level 3 Wizard has four level 1 spell slots and two level 2 slots. When you cast a spell, you expend a slot of that spell’s level or higher, effectively “filling” a slot with the spell. Imagine a spell slot is a groove of a certain size—small for a level 1 slot and larger for a higher-level spell. A level 1 spell fits into a slot of any size, but a level 2 spell fits only into a slot that’s at least level 2. So when a level 3 Wizard casts Magic Missile, a level 1 spell, that Wizard spends one of four level 1 slots and has three remaining. Finishing a Long Rest restores any expended spell slots.",
+      "page": 104
     },
     {
       "id": "action",
       "title": "Action",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "On your turn, you can take one action. Choose which action to take from those below or from the special actions provided by your features. See also “Playing the Game” (“Actions”). These actions are defined elsewhere in this glossary:",
-      "text": "On your turn, you can take one action. Choose which action to take from those below or from the special actions provided by your features. See also “Playing the Game” (“Actions”). These actions are defined elsewhere in this glossary:\nAttack Dodge Influence Search Dash Help Magic Study Disengage Hide Ready Utilize",
-      "page": 176,
       "edges": [
         {
           "type": "reference",
@@ -1094,16 +1179,16 @@
           "type": "reference",
           "to": "reaction"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "On your turn, you can take one action. Choose which action to take from those below or from the special actions provided by your features. See also “Playing the Game” (“Actions”). These actions are defined elsewhere in this glossary:\nAttack Dodge Influence Search Dash Help Magic Study Disengage Hide Ready Utilize",
+      "page": 176
     },
     {
       "id": "attack",
       "title": "Attack",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "When you take the Attack action, you can make one attack roll with a weapon or an Unarmed Strike. Equipping and Unequipping Weapons. You can either equip or unequip one weapon when you make an attack as part of this action. You do so either before or after the attack. If you equip a weapon before an attack, you don’t need to use it for that attack. Equipping a weapon includes drawing it from a sheath or picking it up. Unequipping a weapon includes sheathing, stowing, or dropping it. Moving between Attacks. If you move on your turn and have a feature, such as Extra Attack, that gives you more than one attack as part of the Attack action, you can use some or all of that movement to move between those attacks.",
-      "text": "When you take the Attack action, you can make one attack roll with a weapon or an Unarmed Strike. Equipping and Unequipping Weapons. You can either equip or unequip one weapon when you make an attack as part of this action. You do so either before or after the attack. If you equip a weapon before an attack, you don’t need to use it for that attack. Equipping a weapon includes drawing it from a sheath or picking it up. Unequipping a weapon includes sheathing, stowing, or dropping it. Moving between Attacks. If you move on your turn and have a feature, such as Extra Attack, that gives you more than one attack as part of the Attack action, you can use some or all of that movement to move between those attacks.",
-      "page": 177,
       "edges": [
         {
           "type": "reference",
@@ -1113,31 +1198,31 @@
           "type": "reference",
           "to": "action"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "When you take the Attack action, you can make one attack roll with a weapon or an Unarmed Strike. Equipping and Unequipping Weapons. You can either equip or unequip one weapon when you make an attack as part of this action. You do so either before or after the attack. If you equip a weapon before an attack, you don’t need to use it for that attack. Equipping a weapon includes drawing it from a sheath or picking it up. Unequipping a weapon includes sheathing, stowing, or dropping it. Moving between Attacks. If you move on your turn and have a feature, such as Extra Attack, that gives you more than one attack as part of the Attack action, you can use some or all of that movement to move between those attacks.",
+      "page": 177
     },
     {
       "id": "blinded",
       "title": "Blinded",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Blinded condition, you experience the following effects. Can’t See. You can’t see and automatically fail any ability check that requires sight. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage.",
-      "text": "While you have the Blinded condition, you experience the following effects. Can’t See. You can’t see and automatically fail any ability check that requires sight. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage.",
-      "page": 177,
       "edges": [
         {
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Blinded condition, you experience the following effects. Can’t See. You can’t see and automatically fail any ability check that requires sight. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage.",
+      "page": 177
     },
     {
       "id": "bloodied",
       "title": "Bloodied",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "A creature is Bloodied while it has half its Hit Points or fewer remaining.",
-      "text": "A creature is Bloodied while it has half its Hit Points or fewer remaining.",
-      "page": 177,
       "edges": [
         {
           "type": "reference",
@@ -1147,51 +1232,47 @@
           "type": "reference",
           "to": "damage-rolls"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "A creature is Bloodied while it has half its Hit Points or fewer remaining.",
+      "page": 177
     },
     {
       "id": "bonus-action",
       "title": "Bonus Action",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "A Bonus Action is a special action that you can take on the same turn that you take an action. You can’t take more than one Bonus Action on a turn, and you have a Bonus Action to take only if a rule explicitly says so. See also “Playing the Game” (“Actions”).",
-      "text": "A Bonus Action is a special action that you can take on the same turn that you take an action. You can’t take more than one Bonus Action on a turn, and you have a Bonus Action to take only if a rule explicitly says so. See also “Playing the Game” (“Actions”).",
-      "page": 177,
       "edges": [
         {
           "type": "reference",
           "to": "action"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "A Bonus Action is a special action that you can take on the same turn that you take an action. You can’t take more than one Bonus Action on a turn, and you have a Bonus Action to take only if a rule explicitly says so. See also “Playing the Game” (“Actions”).",
+      "page": 177
     },
     {
       "id": "charmed",
       "title": "Charmed",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Charmed condition, you experience the following effects. Can’t Harm the Charmer. You can’t attack the charmer or target the charmer with damaging abilities or magical effects. Social Advantage. The charmer has Advantage on any ability check to interact with you socially.",
-      "text": "While you have the Charmed condition, you experience the following effects. Can’t Harm the Charmer. You can’t attack the charmer or target the charmer with damaging abilities or magical effects. Social Advantage. The charmer has Advantage on any ability check to interact with you socially.",
-      "page": 178,
       "edges": [
         {
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Charmed condition, you experience the following effects. Can’t Harm the Charmer. You can’t attack the charmer or target the charmer with damaging abilities or magical effects. Social Advantage. The charmer has Advantage on any ability check to interact with you socially.",
+      "page": 178
     },
     {
       "id": "concentration",
       "title": "Concentration",
       "audience": "player",
-      "parent": "rests-and-magic",
       "summary": "Some spells and other effects require Concentration to remain active, as specified in their descriptions. If the effect’s creator loses Concentration, the effect ends. If the effect has a maximum duration, the effect’s description specifies how long the creator can concentrate on it: up to 1 minute, 1 hour, or some other duration. The creator can end Concentration at any time (no action required). The following factors break Concentration. Another Concentration Effect. You lose Concentration on an effect the moment you start casting a spell that requires Concentration or activate another effect that requires Concentration. Damage. If you take damage, you must succeed on a Constitution saving throw to maintain Concentration. The DC equals 10 or half the damage taken (round down), whichever number is higher, up to a maximum DC of 30. Incapacitated or Dead. Your Concentration ends if you have the Incapacitated condition or you die.",
-      "text": "Some spells and other effects require Concentration to remain active, as specified in their descriptions. If the effect’s creator loses Concentration, the effect ends. If the effect has a maximum duration, the effect’s description specifies how long the creator can concentrate on it: up to 1 minute, 1 hour, or some other duration. The creator can end Concentration at any time (no action required). The following factors break Concentration. Another Concentration Effect. You lose Concentration on an effect the moment you start casting a spell that requires Concentration or activate another effect that requires Concentration. Damage. If you take damage, you must succeed on a Constitution saving throw to maintain Concentration. The DC equals 10 or half the damage taken (round down), whichever number is higher, up to a maximum DC of 30. Incapacitated or Dead. Your Concentration ends if you have the Incapacitated condition or you die.",
-      "page": 179,
       "edges": [
-        {
-          "type": "triggers",
-          "to": "incapacitated"
-        },
         {
           "type": "reference",
           "to": "magic"
@@ -1199,17 +1280,21 @@
         {
           "type": "reference",
           "to": "spell-slots"
+        },
+        {
+          "type": "triggers",
+          "to": "incapacitated"
         }
-      ]
+      ],
+      "parent": "rests-and-magic",
+      "text": "Some spells and other effects require Concentration to remain active, as specified in their descriptions. If the effect’s creator loses Concentration, the effect ends. If the effect has a maximum duration, the effect’s description specifies how long the creator can concentrate on it: up to 1 minute, 1 hour, or some other duration. The creator can end Concentration at any time (no action required). The following factors break Concentration. Another Concentration Effect. You lose Concentration on an effect the moment you start casting a spell that requires Concentration or activate another effect that requires Concentration. Damage. If you take damage, you must succeed on a Constitution saving throw to maintain Concentration. The DC equals 10 or half the damage taken (round down), whichever number is higher, up to a maximum DC of 30. Incapacitated or Dead. Your Concentration ends if you have the Incapacitated condition or you die.",
+      "page": 179
     },
     {
       "id": "condition",
       "title": "Condition",
       "audience": "player",
-      "parent": "conditions",
       "summary": "A condition is a temporary game state. The definition of a condition says how it affects its recipient, and various rules define how to end a condition. This glossary defines these conditions:",
-      "text": "A condition is a temporary game state. The definition of a condition says how it affects its recipient, and various rules define how to end a condition. This glossary defines these conditions:\nBlinded Grappled Poisoned Charmed Incapacitated Prone Deafened Invisible Restrained Exhaustion Paralyzed Stunned Frightened Petrified Unconscious\nA condition doesn’t stack with itself; a recipient either has a condition or doesn’t. The Exhaustion condition is an exception to that rule.",
-      "page": 179,
       "edges": [
         {
           "type": "reference",
@@ -1271,16 +1356,16 @@
           "type": "reference",
           "to": "unconscious"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "A condition is a temporary game state. The definition of a condition says how it affects its recipient, and various rules define how to end a condition. This glossary defines these conditions:\nBlinded Grappled Poisoned Charmed Incapacitated Prone Deafened Invisible Restrained Exhaustion Paralyzed Stunned Frightened Petrified Unconscious\nA condition doesn’t stack with itself; a recipient either has a condition or doesn’t. The Exhaustion condition is an exception to that rule.",
+      "page": 179
     },
     {
       "id": "dash",
       "title": "Dash",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "When you take the Dash action, you gain extra movement for the current turn. The increase equals your Speed after applying any modifiers. With a Speed of 30 feet, for example, you can move up to 60 feet on your turn if you Dash. If your Speed of 30 feet is reduced to 15 feet, you can move up to 30 feet this turn if you Dash. If you have a special speed, such as a Fly Speed or Swim Speed, you can use that speed instead of your Speed when you take this action. You choose which speed to use each time you take it. See also “Speed.”",
-      "text": "When you take the Dash action, you gain extra movement for the current turn. The increase equals your Speed after applying any modifiers. With a Speed of 30 feet, for example, you can move up to 60 feet on your turn if you Dash. If your Speed of 30 feet is reduced to 15 feet, you can move up to 30 feet this turn if you Dash. If you have a special speed, such as a Fly Speed or Swim Speed, you can use that speed instead of your Speed when you take this action. You choose which speed to use each time you take it. See also “Speed.”",
-      "page": 180,
       "edges": [
         {
           "type": "reference",
@@ -1290,41 +1375,41 @@
           "type": "reference",
           "to": "movement-and-position"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "When you take the Dash action, you gain extra movement for the current turn. The increase equals your Speed after applying any modifiers. With a Speed of 30 feet, for example, you can move up to 60 feet on your turn if you Dash. If your Speed of 30 feet is reduced to 15 feet, you can move up to 30 feet this turn if you Dash. If you have a special speed, such as a Fly Speed or Swim Speed, you can use that speed instead of your Speed when you take this action. You choose which speed to use each time you take it. See also “Speed.”",
+      "page": 180
     },
     {
       "id": "deafened",
       "title": "Deafened",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Deafened condition, you experience the following effect. Can’t Hear. You can’t hear and automatically fail any ability check that requires hearing.",
+      "edges": [],
+      "parent": "conditions",
       "text": "While you have the Deafened condition, you experience the following effect. Can’t Hear. You can’t hear and automatically fail any ability check that requires hearing.",
-      "page": 181,
-      "edges": []
+      "page": 181
     },
     {
       "id": "difficult-terrain",
       "title": "Difficult Terrain",
       "audience": "player",
-      "parent": "combat",
       "summary": "If a space is Difficult Terrain, every foot of movement in that space costs 1 extra foot. For example, moving 5 feet through Difficult Terrain costs 10 feet of movement. Difficult Terrain isn’t cumulative; either a space is Difficult Terrain or it isn’t. A space is Difficult Terrain if the space contains any of the following or something similar: • A creature that isn’t Tiny or your ally • Furniture that is sized for creatures of your size or larger • Heavy snow, ice, rubble, or undergrowth • Liquid that’s between shin- and waist-deep • A narrow opening sized for a creature one size smaller than you • A slope of 20 degrees or more",
-      "text": "If a space is Difficult Terrain, every foot of movement in that space costs 1 extra foot. For example, moving 5 feet through Difficult Terrain costs 10 feet of movement. Difficult Terrain isn’t cumulative; either a space is Difficult Terrain or it isn’t. A space is Difficult Terrain if the space contains any of the following or something similar: • A creature that isn’t Tiny or your ally • Furniture that is sized for creatures of your size or larger • Heavy snow, ice, rubble, or undergrowth • Liquid that’s between shin- and waist-deep • A narrow opening sized for a creature one size smaller than you • A slope of 20 degrees or more",
-      "page": 181,
       "edges": [
         {
           "type": "reference",
           "to": "movement-and-position"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "If a space is Difficult Terrain, every foot of movement in that space costs 1 extra foot. For example, moving 5 feet through Difficult Terrain costs 10 feet of movement. Difficult Terrain isn’t cumulative; either a space is Difficult Terrain or it isn’t. A space is Difficult Terrain if the space contains any of the following or something similar: • A creature that isn’t Tiny or your ally • Furniture that is sized for creatures of your size or larger • Heavy snow, ice, rubble, or undergrowth • Liquid that’s between shin- and waist-deep • A narrow opening sized for a creature one size smaller than you • A slope of 20 degrees or more",
+      "page": 181
     },
     {
       "id": "disengage",
       "title": "Disengage",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "If you take the Disengage action, your movement doesn’t provoke Opportunity Attacks for the rest of the current turn.",
-      "text": "If you take the Disengage action, your movement doesn’t provoke Opportunity Attacks for the rest of the current turn.",
-      "page": 181,
       "edges": [
         {
           "type": "reference",
@@ -1338,21 +1423,17 @@
           "type": "reference",
           "to": "movement-and-position"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "If you take the Disengage action, your movement doesn’t provoke Opportunity Attacks for the rest of the current turn.",
+      "page": 181
     },
     {
       "id": "dodge",
       "title": "Dodge",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "If you take the Dodge action, you gain the following benefits: until the start of your next turn, any attack roll made against you has Disadvantage if you can see the attacker, and you make Dexterity saving throws with Advantage. You lose these benefits if you have the Incapacitated condition or if your Speed is 0.",
-      "text": "If you take the Dodge action, you gain the following benefits: until the start of your next turn, any attack roll made against you has Disadvantage if you can see the attacker, and you make Dexterity saving throws with Advantage. You lose these benefits if you have the Incapacitated condition or if your Speed is 0.",
-      "page": 181,
       "edges": [
-        {
-          "type": "triggers",
-          "to": "incapacitated"
-        },
         {
           "type": "reference",
           "to": "advantage-disadvantage"
@@ -1360,17 +1441,21 @@
         {
           "type": "reference",
           "to": "action"
+        },
+        {
+          "type": "triggers",
+          "to": "incapacitated"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "If you take the Dodge action, you gain the following benefits: until the start of your next turn, any attack roll made against you has Disadvantage if you can see the attacker, and you make Dexterity saving throws with Advantage. You lose these benefits if you have the Incapacitated condition or if your Speed is 0.",
+      "page": 181
     },
     {
       "id": "exhaustion",
       "title": "Exhaustion",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Exhaustion condition, you experience the following effects. Exhaustion Levels. This condition is cumulative. Each time you receive it, you gain 1 Exhaustion level. You die if your Exhaustion level is 6. D20 Tests Affected. When you make a D20 Test, the roll is reduced by 2 times your Exhaustion level. Speed Reduced. Your Speed is reduced by a number of feet equal to 5 times your Exhaustion level. Removing Exhaustion Levels. Finishing a Long Rest removes 1 of your Exhaustion levels. When your Exhaustion level reaches 0, the condition ends.",
-      "text": "While you have the Exhaustion condition, you experience the following effects. Exhaustion Levels. This condition is cumulative. Each time you receive it, you gain 1 Exhaustion level. You die if your Exhaustion level is 6. D20 Tests Affected. When you make a D20 Test, the roll is reduced by 2 times your Exhaustion level. Speed Reduced. Your Speed is reduced by a number of feet equal to 5 times your Exhaustion level. Removing Exhaustion Levels. Finishing a Long Rest removes 1 of your Exhaustion levels. When your Exhaustion level reaches 0, the condition ends.",
-      "page": 181,
       "edges": [
         {
           "type": "reference",
@@ -1380,16 +1465,16 @@
           "type": "reference",
           "to": "long-rest"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Exhaustion condition, you experience the following effects. Exhaustion Levels. This condition is cumulative. Each time you receive it, you gain 1 Exhaustion level. You die if your Exhaustion level is 6. D20 Tests Affected. When you make a D20 Test, the roll is reduced by 2 times your Exhaustion level. Speed Reduced. Your Speed is reduced by a number of feet equal to 5 times your Exhaustion level. Removing Exhaustion Levels. Finishing a Long Rest removes 1 of your Exhaustion levels. When your Exhaustion level reaches 0, the condition ends.",
+      "page": 181
     },
     {
       "id": "frightened",
       "title": "Frightened",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Frightened condition, you experience the following effects. Ability Checks and Attacks Affected. You have Disadvantage on ability checks and attack rolls while the source of fear is within line of sight. Can’t Approach. You can’t willingly move closer to the source of fear.",
-      "text": "While you have the Frightened condition, you experience the following effects. Ability Checks and Attacks Affected. You have Disadvantage on ability checks and attack rolls while the source of fear is within line of sight. Can’t Approach. You can’t willingly move closer to the source of fear.",
-      "page": 182,
       "edges": [
         {
           "type": "reference",
@@ -1399,31 +1484,31 @@
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Frightened condition, you experience the following effects. Ability Checks and Attacks Affected. You have Disadvantage on ability checks and attack rolls while the source of fear is within line of sight. Can’t Approach. You can’t willingly move closer to the source of fear.",
+      "page": 182
     },
     {
       "id": "grappled",
       "title": "Grappled",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Grappled condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. You have Disadvantage on attack rolls against any target other than the grappler. Movable. The grappler can drag or carry you when it moves, but every foot of movement costs it 1 extra foot unless you are Tiny or two or more sizes smaller than it.",
-      "text": "While you have the Grappled condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. You have Disadvantage on attack rolls against any target other than the grappler. Movable. The grappler can drag or carry you when it moves, but every foot of movement costs it 1 extra foot unless you are Tiny or two or more sizes smaller than it.",
-      "page": 182,
       "edges": [
         {
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Grappled condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. You have Disadvantage on attack rolls against any target other than the grappler. Movable. The grappler can drag or carry you when it moves, but every foot of movement costs it 1 extra foot unless you are Tiny or two or more sizes smaller than it.",
+      "page": 182
     },
     {
       "id": "grappling",
       "title": "Grappling",
       "audience": "player",
-      "parent": "combat",
       "summary": "A creature can grapple another creature. Characters typically grapple by using an Unarmed Strike. Many monsters have special attacks that allow them to quickly grapple prey. However a grapple is initiated, it follows these rules. See also “Unarmed Strike” and “Grappled.” Grappled Condition. Successfully grappling a creature gives it the Grappled condition. One Grapple per Hand. A creature must have a hand free to grapple another creature. Some stat blocks and game effects allow a creature to grapple using a tentacle, a maw, or another body part. Whatever part a grappler uses, it can grapple only one creature at a time with that part, and the grappler can’t use that part to target another creature unless it ends the grapple. Ending a Grapple. A Grappled creature can use its action to make a Strength (Athletics) or Dexterity (Acrobatics) check against the grapple’s escape DC, ending the condition on itself on a success. The condition also ends if the grappler has the Incapacitated condition or if the distance between the Grappled target and the grappler exceeds the grapple’s range. In addition, the grappler can release the target at any time (no action required).",
-      "text": "A creature can grapple another creature. Characters typically grapple by using an Unarmed Strike. Many monsters have special attacks that allow them to quickly grapple prey. However a grapple is initiated, it follows these rules. See also “Unarmed Strike” and “Grappled.” Grappled Condition. Successfully grappling a creature gives it the Grappled condition. One Grapple per Hand. A creature must have a hand free to grapple another creature. Some stat blocks and game effects allow a creature to grapple using a tentacle, a maw, or another body part. Whatever part a grappler uses, it can grapple only one creature at a time with that part, and the grappler can’t use that part to target another creature unless it ends the grapple. Ending a Grapple. A Grappled creature can use its action to make a Strength (Athletics) or Dexterity (Acrobatics) check against the grapple’s escape DC, ending the condition on itself on a success. The condition also ends if the grappler has the Incapacitated condition or if the distance between the Grappled target and the grappler exceeds the grapple’s range. In addition, the grappler can release the target at any time (no action required).",
-      "page": 182,
       "edges": [
         {
           "type": "reference",
@@ -1437,16 +1522,16 @@
           "type": "reference",
           "to": "unarmed-strike"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "A creature can grapple another creature. Characters typically grapple by using an Unarmed Strike. Many monsters have special attacks that allow them to quickly grapple prey. However a grapple is initiated, it follows these rules. See also “Unarmed Strike” and “Grappled.” Grappled Condition. Successfully grappling a creature gives it the Grappled condition. One Grapple per Hand. A creature must have a hand free to grapple another creature. Some stat blocks and game effects allow a creature to grapple using a tentacle, a maw, or another body part. Whatever part a grappler uses, it can grapple only one creature at a time with that part, and the grappler can’t use that part to target another creature unless it ends the grapple. Ending a Grapple. A Grappled creature can use its action to make a Strength (Athletics) or Dexterity (Acrobatics) check against the grapple’s escape DC, ending the condition on itself on a success. The condition also ends if the grappler has the Incapacitated condition or if the distance between the Grappled target and the grappler exceeds the grapple’s range. In addition, the grappler can release the target at any time (no action required).",
+      "page": 182
     },
     {
       "id": "help",
       "title": "Help",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "When you take the Help action, you do one of the following. Assist an Ability Check. Choose one of your skill or tool proficiencies and one ally who is near enough for you to assist verbally or physically when they make an ability check. That ally has Advantage on the next ability check they make with the chosen skill or tool. This benefit expires if the ally doesn’t use it before the start of your next turn. The GM has final say on whether your assistance is possible. Assist an Attack Roll. You momentarily distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against that enemy. This benefit expires at the start of your next turn.",
-      "text": "When you take the Help action, you do one of the following. Assist an Ability Check. Choose one of your skill or tool proficiencies and one ally who is near enough for you to assist verbally or physically when they make an ability check. That ally has Advantage on the next ability check they make with the chosen skill or tool. This benefit expires if the ally doesn’t use it before the start of your next turn. The GM has final say on whether your assistance is possible. Assist an Attack Roll. You momentarily distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against that enemy. This benefit expires at the start of your next turn.",
-      "page": 182,
       "edges": [
         {
           "type": "reference",
@@ -1464,16 +1549,16 @@
           "type": "reference",
           "to": "action"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "When you take the Help action, you do one of the following. Assist an Ability Check. Choose one of your skill or tool proficiencies and one ally who is near enough for you to assist verbally or physically when they make an ability check. That ally has Advantage on the next ability check they make with the chosen skill or tool. This benefit expires if the ally doesn’t use it before the start of your next turn. The GM has final say on whether your assistance is possible. Assist an Attack Roll. You momentarily distract an enemy within 5 feet of you, giving Advantage to the next attack roll by one of your allies against that enemy. This benefit expires at the start of your next turn.",
+      "page": 182
     },
     {
       "id": "hide",
       "title": "Hide",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "With the Hide action, you try to hide yourself. To do so, you must succeed on a DC 15 Dexterity (Stealth) check while you’re Heavily Obscured or behind Three-Quarters Cover or Total Cover, and you must be out of any enemy’s line of sight; if you can see a creature, you can discern whether it can see you. On a successful check, you have the Invisible condition while hidden. Make note of your check’s total, which is the DC for a creature to find you with a Wisdom (Perception) check. You stop being hidden immediately after any of the following occurs: you make a sound louder than a whisper, an enemy finds you, you make an attack roll, or you cast a spell with a Verbal component.",
-      "text": "With the Hide action, you try to hide yourself. To do so, you must succeed on a DC 15 Dexterity (Stealth) check while you’re Heavily Obscured or behind Three-Quarters Cover or Total Cover, and you must be out of any enemy’s line of sight; if you can see a creature, you can discern whether it can see you. On a successful check, you have the Invisible condition while hidden. Make note of your check’s total, which is the DC for a creature to find you with a Wisdom (Perception) check. You stop being hidden immediately after any of the following occurs: you make a sound louder than a whisper, an enemy finds you, you make an attack roll, or you cast a spell with a Verbal component.",
-      "page": 183,
       "edges": [
         {
           "type": "reference",
@@ -1491,16 +1576,16 @@
           "type": "reference",
           "to": "passive-perception"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "With the Hide action, you try to hide yourself. To do so, you must succeed on a DC 15 Dexterity (Stealth) check while you’re Heavily Obscured or behind Three-Quarters Cover or Total Cover, and you must be out of any enemy’s line of sight; if you can see a creature, you can discern whether it can see you. On a successful check, you have the Invisible condition while hidden. Make note of your check’s total, which is the DC for a creature to find you with a Wisdom (Perception) check. You stop being hidden immediately after any of the following occurs: you make a sound louder than a whisper, an enemy finds you, you make an attack roll, or you cast a spell with a Verbal component.",
+      "page": 183
     },
     {
       "id": "hit-point-dice",
       "title": "Hit Point Dice",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "Hit Point Dice, or Hit Dice for short, help determine a player character’s Hit Point maximum, as explained in “Character Creation.” Most monsters also have Hit Dice. A creature can spend Hit Dice during a Short Rest to regain Hit Points. See also “Short Rest.”",
-      "text": "Hit Point Dice, or Hit Dice for short, help determine a player character’s Hit Point maximum, as explained in “Character Creation.” Most monsters also have Hit Dice. A creature can spend Hit Dice during a Short Rest to regain Hit Points. See also “Short Rest.”",
-      "page": 183,
       "edges": [
         {
           "type": "reference",
@@ -1510,16 +1595,16 @@
           "type": "reference",
           "to": "short-rest"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "Hit Point Dice, or Hit Dice for short, help determine a player character’s Hit Point maximum, as explained in “Character Creation.” Most monsters also have Hit Dice. A creature can spend Hit Dice during a Short Rest to regain Hit Points. See also “Short Rest.”",
+      "page": 183
     },
     {
       "id": "immunity",
       "title": "Immunity",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "If you have Immunity to a damage type or a condition, it doesn’t affect you in any way.",
-      "text": "If you have Immunity to a damage type or a condition, it doesn’t affect you in any way.",
-      "page": 183,
       "edges": [
         {
           "type": "reference",
@@ -1529,16 +1614,16 @@
           "type": "reference",
           "to": "vulnerability"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "If you have Immunity to a damage type or a condition, it doesn’t affect you in any way.",
+      "page": 183
     },
     {
       "id": "incapacitated",
       "title": "Incapacitated",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Incapacitated condition, you experience the following effects. Inactive. You can’t take any action, Bonus Action, or Reaction. No Concentration. Your Concentration is broken. Speechless. You can’t speak. Surprised. If you’re Incapacitated when you roll Initiative, you have Disadvantage on the roll.",
-      "text": "While you have the Incapacitated condition, you experience the following effects. Inactive. You can’t take any action, Bonus Action, or Reaction. No Concentration. Your Concentration is broken. Speechless. You can’t speak. Surprised. If you’re Incapacitated when you roll Initiative, you have Disadvantage on the roll.",
-      "page": 184,
       "edges": [
         {
           "type": "reference",
@@ -1552,16 +1637,16 @@
           "type": "reference",
           "to": "concentration"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Incapacitated condition, you experience the following effects. Inactive. You can’t take any action, Bonus Action, or Reaction. No Concentration. Your Concentration is broken. Speechless. You can’t speak. Surprised. If you’re Incapacitated when you roll Initiative, you have Disadvantage on the roll.",
+      "page": 184
     },
     {
       "id": "invisible",
       "title": "Invisible",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Invisible condition, you experience the following effects. Surprise. If you’re Invisible when you roll Initiative, you have Advantage on the roll. Concealed. You aren’t affected by any effect that requires its target to be seen unless the effect’s creator can somehow see you. Any equipment you are wearing or carrying is also concealed. Attacks Affected. Attack rolls against you have Disadvantage, and your attack rolls have Advantage. If a creature can somehow see you, you don’t gain this benefit against that creature.",
-      "text": "While you have the Invisible condition, you experience the following effects. Surprise. If you’re Invisible when you roll Initiative, you have Advantage on the roll. Concealed. You aren’t affected by any effect that requires its target to be seen unless the effect’s creator can somehow see you. Any equipment you are wearing or carrying is also concealed. Attacks Affected. Attack rolls against you have Disadvantage, and your attack rolls have Advantage. If a creature can somehow see you, you don’t gain this benefit against that creature.",
-      "page": 184,
       "edges": [
         {
           "type": "reference",
@@ -1571,16 +1656,16 @@
           "type": "reference",
           "to": "initiative"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Invisible condition, you experience the following effects. Surprise. If you’re Invisible when you roll Initiative, you have Advantage on the roll. Concealed. You aren’t affected by any effect that requires its target to be seen unless the effect’s creator can somehow see you. Any equipment you are wearing or carrying is also concealed. Attacks Affected. Attack rolls against you have Disadvantage, and your attack rolls have Advantage. If a creature can somehow see you, you don’t gain this benefit against that creature.",
+      "page": 184
     },
     {
       "id": "long-rest",
       "title": "Long Rest",
       "audience": "player",
-      "parent": "rests-and-magic",
       "summary": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch. During sleep, you have the Unconscious condition. After you finish a Long Rest, you must wait at least 16 hours before starting another one. Benefits of the Rest. To start a Long Rest, you must have at least 1 Hit Point. When you finish the rest, you gain the following benefits: Regain All HP. You regain all lost Hit Points and all spent Hit Point Dice. If your Hit Point maximum was reduced, it returns to normal. Ability Scores Restored. If any of your ability scores were reduced, they return to normal. Exhaustion Reduced. If you have the Exhaustion condition, its level decreases by 1. Special Feature. Some features are recharged by a Long Rest. If you have such a feature, it recharges in the way specified in its description. Interrupting the Rest. A Long Rest is stopped by the following interruptions:",
-      "text": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch. During sleep, you have the Unconscious condition. After you finish a Long Rest, you must wait at least 16 hours before starting another one. Benefits of the Rest. To start a Long Rest, you must have at least 1 Hit Point. When you finish the rest, you gain the following benefits: Regain All HP. You regain all lost Hit Points and all spent Hit Point Dice. If your Hit Point maximum was reduced, it returns to normal. Ability Scores Restored. If any of your ability scores were reduced, they return to normal. Exhaustion Reduced. If you have the Exhaustion condition, its level decreases by 1. Special Feature. Some features are recharged by a Long Rest. If you have such a feature, it recharges in the way specified in its description. Interrupting the Rest. A Long Rest is stopped by the following interruptions:\n•  Rolling Initiative •  Casting a spell other than a cantrip •  Taking any damage •  1 hour of walking or other physical exertion\nIf you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest. See also “Short Rest.” You can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish.",
-      "page": 185,
       "edges": [
         {
           "type": "reference",
@@ -1595,27 +1680,27 @@
           "to": "hit-point-dice"
         },
         {
-          "type": "triggers",
-          "to": "exhaustion"
-        },
-        {
           "type": "reference",
           "to": "initiative"
         },
         {
           "type": "reference",
           "to": "short-rest"
+        },
+        {
+          "type": "triggers",
+          "to": "exhaustion"
         }
-      ]
+      ],
+      "parent": "rests-and-magic",
+      "text": "A Long Rest is a period of extended downtime—at least 8 hours—available to any creature. During a Long Rest, you sleep for at least 6 hours and perform no more than 2 hours of light activity, such as reading, talking, eating, or standing watch. During sleep, you have the Unconscious condition. After you finish a Long Rest, you must wait at least 16 hours before starting another one. Benefits of the Rest. To start a Long Rest, you must have at least 1 Hit Point. When you finish the rest, you gain the following benefits: Regain All HP. You regain all lost Hit Points and all spent Hit Point Dice. If your Hit Point maximum was reduced, it returns to normal. Ability Scores Restored. If any of your ability scores were reduced, they return to normal. Exhaustion Reduced. If you have the Exhaustion condition, its level decreases by 1. Special Feature. Some features are recharged by a Long Rest. If you have such a feature, it recharges in the way specified in its description. Interrupting the Rest. A Long Rest is stopped by the following interruptions:\n• Rolling Initiative • Casting a spell other than a cantrip • Taking any damage • 1 hour of walking or other physical exertion\nIf you rested at least 1 hour before the interruption, you gain the benefits of a Short Rest. See also “Short Rest.” You can resume a Long Rest immediately after an interruption. If you do so, the rest requires 1 additional hour per interruption to finish.",
+      "page": 185
     },
     {
       "id": "magic",
       "title": "Magic",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "When you take the Magic action, you cast a spell that has a casting time of an action or use a feature or magic item that requires a Magic action to be activated. If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you don’t expend a spell slot. See also “Concentration.”",
-      "text": "When you take the Magic action, you cast a spell that has a casting time of an action or use a feature or magic item that requires a Magic action to be activated. If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you don’t expend a spell slot. See also “Concentration.”",
-      "page": 185,
       "edges": [
         {
           "type": "reference",
@@ -1629,16 +1714,16 @@
           "type": "reference",
           "to": "spell-slots"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "When you take the Magic action, you cast a spell that has a casting time of an action or use a feature or magic item that requires a Magic action to be activated. If you cast a spell that has a casting time of 1 minute or longer, you must take the Magic action on each turn of that casting, and you must maintain Concentration while you do so. If your Concentration is broken, the spell fails, but you don’t expend a spell slot. See also “Concentration.”",
+      "page": 185
     },
     {
       "id": "paralyzed",
       "title": "Paralyzed",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Paralyzed condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you.",
-      "text": "While you have the Paralyzed condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you.",
-      "page": 186,
       "edges": [
         {
           "type": "reference",
@@ -1652,16 +1737,16 @@
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Paralyzed condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you.",
+      "page": 186
     },
     {
       "id": "passive-perception",
       "title": "Passive Perception",
       "audience": "player",
-      "parent": "playing-the-game",
       "summary": "Passive Perception is a score that reflects a creature’s general awareness of its surroundings. The GM uses this score when determining whether a creature notices something without consciously making a Wisdom (Perception) check. A creature’s Passive Perception equals 10 plus the creature’s Wisdom (Perception) check bonus. If the creature has Advantage on such checks, increase the score by 5. If the creature has Disadvantage on them, decrease the score by 5. For example, a level 1 character with a Wisdom of 15 and proficiency in Perception has a Passive Perception of 14 (10 + 2 + 2). If that character has Advantage on Wisdom (Perception) checks, the score becomes 19.",
-      "text": "Passive Perception is a score that reflects a creature’s general awareness of its surroundings. The GM uses this score when determining whether a creature notices something without consciously making a Wisdom (Perception) check. A creature’s Passive Perception equals 10 plus the creature’s Wisdom (Perception) check bonus. If the creature has Advantage on such checks, increase the score by 5. If the creature has Disadvantage on them, decrease the score by 5. For example, a level 1 character with a Wisdom of 15 and proficiency in Perception has a Passive Perception of 14 (10 + 2 + 2). If that character has Advantage on Wisdom (Perception) checks, the score becomes 19.",
-      "page": 186,
       "edges": [
         {
           "type": "reference",
@@ -1671,16 +1756,16 @@
           "type": "reference",
           "to": "ability-checks"
         }
-      ]
+      ],
+      "parent": "playing-the-game",
+      "text": "Passive Perception is a score that reflects a creature’s general awareness of its surroundings. The GM uses this score when determining whether a creature notices something without consciously making a Wisdom (Perception) check. A creature’s Passive Perception equals 10 plus the creature’s Wisdom (Perception) check bonus. If the creature has Advantage on such checks, increase the score by 5. If the creature has Disadvantage on them, decrease the score by 5. For example, a level 1 character with a Wisdom of 15 and proficiency in Perception has a Passive Perception of 14 (10 + 2 + 2). If that character has Advantage on Wisdom (Perception) checks, the score becomes 19.",
+      "page": 186
     },
     {
       "id": "petrified",
       "title": "Petrified",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Petrified condition, you experience the following effects. Turned to Inanimate Substance. You are transformed, along with any nonmagical objects you are wearing and carrying, into a solid inanimate substance (usually stone). Your weight increases by a factor of ten, and you cease aging. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Resist Damage. You have Resistance to all damage. Poison Immunity. You have Immunity to the Poisoned condition.",
-      "text": "While you have the Petrified condition, you experience the following effects. Turned to Inanimate Substance. You are transformed, along with any nonmagical objects you are wearing and carrying, into a solid inanimate substance (usually stone). Your weight increases by a factor of ten, and you cease aging. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Resist Damage. You have Resistance to all damage. Poison Immunity. You have Immunity to the Poisoned condition.",
-      "page": 186,
       "edges": [
         {
           "type": "reference",
@@ -1698,16 +1783,16 @@
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Petrified condition, you experience the following effects. Turned to Inanimate Substance. You are transformed, along with any nonmagical objects you are wearing and carrying, into a solid inanimate substance (usually stone). Your weight increases by a factor of ten, and you cease aging. Incapacitated. You have the Incapacitated condition. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Resist Damage. You have Resistance to all damage. Poison Immunity. You have Immunity to the Poisoned condition.",
+      "page": 186
     },
     {
       "id": "poisoned",
       "title": "Poisoned",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Poisoned condition, you experience the following effect. Ability Checks and Attacks Affected. You have Disadvantage on attack rolls and ability checks.",
-      "text": "While you have the Poisoned condition, you experience the following effect. Ability Checks and Attacks Affected. You have Disadvantage on attack rolls and ability checks.",
-      "page": 186,
       "edges": [
         {
           "type": "reference",
@@ -1717,31 +1802,31 @@
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Poisoned condition, you experience the following effect. Ability Checks and Attacks Affected. You have Disadvantage on attack rolls and ability checks.",
+      "page": 186
     },
     {
       "id": "prone",
       "title": "Prone",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Prone condition, you experience the following effects. Restricted Movement. Your only movement options are to crawl or to spend an amount of movement equal to half your Speed (round down) to right yourself and thereby end the condition. If your Speed is 0, you can’t right yourself. Attacks Affected. You have Disadvantage on attack rolls. An attack roll against you has Advantage if the attacker is within 5 feet of you. Otherwise, that attack roll has Disadvantage.",
-      "text": "While you have the Prone condition, you experience the following effects. Restricted Movement. Your only movement options are to crawl or to spend an amount of movement equal to half your Speed (round down) to right yourself and thereby end the condition. If your Speed is 0, you can’t right yourself. Attacks Affected. You have Disadvantage on attack rolls. An attack roll against you has Advantage if the attacker is within 5 feet of you. Otherwise, that attack roll has Disadvantage.",
-      "page": 186,
       "edges": [
         {
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Prone condition, you experience the following effects. Restricted Movement. Your only movement options are to crawl or to spend an amount of movement equal to half your Speed (round down) to right yourself and thereby end the condition. If your Speed is 0, you can’t right yourself. Attacks Affected. You have Disadvantage on attack rolls. An attack roll against you has Advantage if the attacker is within 5 feet of you. Otherwise, that attack roll has Disadvantage.",
+      "page": 186
     },
     {
       "id": "reaction",
       "title": "Reaction",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "A Reaction is a special action taken in response to a trigger defined in the Reaction’s description. You can take a Reaction on another creature’s turn, and if you take it on your turn, you can do so even if you also take an action, a Bonus Action, or both. Once you take a Reaction, you can’t take another one until the start of your next turn. The Opportunity Attack is a Reaction available to all creatures. See also “Opportunity Attacks” and “Playing the Game” (“Actions”).",
-      "text": "A Reaction is a special action taken in response to a trigger defined in the Reaction’s description. You can take a Reaction on another creature’s turn, and if you take it on your turn, you can do so even if you also take an action, a Bonus Action, or both. Once you take a Reaction, you can’t take another one until the start of your next turn. The Opportunity Attack is a Reaction available to all creatures. See also “Opportunity Attacks” and “Playing the Game” (“Actions”).",
-      "page": 186,
       "edges": [
         {
           "type": "reference",
@@ -1751,16 +1836,16 @@
           "type": "reference",
           "to": "action"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "A Reaction is a special action taken in response to a trigger defined in the Reaction’s description. You can take a Reaction on another creature’s turn, and if you take it on your turn, you can do so even if you also take an action, a Bonus Action, or both. Once you take a Reaction, you can’t take another one until the start of your next turn. The Opportunity Attack is a Reaction available to all creatures. See also “Opportunity Attacks” and “Playing the Game” (“Actions”).",
+      "page": 186
     },
     {
       "id": "ready",
       "title": "Ready",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "You take the Ready action to wait for a particular circumstance before you act. To do so, you take this action on your turn, which lets you act by taking a Reaction before the start of your next turn. First, you decide what perceivable circumstance will trigger your Reaction. Then, you choose the action you will take in response to that trigger, or you choose to move up to your Speed in response to it. Examples include “If the cultist steps on the trapdoor, I’ll pull the lever that opens it,” and “If the zombie steps next to me, I move away.” When the trigger occurs, you can either take your Reaction right after the trigger finishes or ignore the trigger. When you Ready a spell, you cast it as normal (expending any resources used to cast it) but hold its energy, which you release with your Reaction when the trigger occurs. To be readied, a spell must have a casting time of an action, and holding on to the spell’s magic requires Concentration, which you can maintain up to the start of your next turn. If your Concentration is broken, the spell dissipates without taking effect.",
-      "text": "You take the Ready action to wait for a particular circumstance before you act. To do so, you take this action on your turn, which lets you act by taking a Reaction before the start of your next turn. First, you decide what perceivable circumstance will trigger your Reaction. Then, you choose the action you will take in response to that trigger, or you choose to move up to your Speed in response to it. Examples include “If the cultist steps on the trapdoor, I’ll pull the lever that opens it,” and “If the zombie steps next to me, I move away.” When the trigger occurs, you can either take your Reaction right after the trigger finishes or ignore the trigger. When you Ready a spell, you cast it as normal (expending any resources used to cast it) but hold its energy, which you release with your Reaction when the trigger occurs. To be readied, a spell must have a casting time of an action, and holding on to the spell’s magic requires Concentration, which you can maintain up to the start of your next turn. If your Concentration is broken, the spell dissipates without taking effect.",
-      "page": 186,
       "edges": [
         {
           "type": "reference",
@@ -1774,16 +1859,16 @@
           "type": "reference",
           "to": "reaction"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "You take the Ready action to wait for a particular circumstance before you act. To do so, you take this action on your turn, which lets you act by taking a Reaction before the start of your next turn. First, you decide what perceivable circumstance will trigger your Reaction. Then, you choose the action you will take in response to that trigger, or you choose to move up to your Speed in response to it. Examples include “If the cultist steps on the trapdoor, I’ll pull the lever that opens it,” and “If the zombie steps next to me, I move away.” When the trigger occurs, you can either take your Reaction right after the trigger finishes or ignore the trigger. When you Ready a spell, you cast it as normal (expending any resources used to cast it) but hold its energy, which you release with your Reaction when the trigger occurs. To be readied, a spell must have a casting time of an action, and holding on to the spell’s magic requires Concentration, which you can maintain up to the start of your next turn. If your Concentration is broken, the spell dissipates without taking effect.",
+      "page": 186
     },
     {
       "id": "resistance",
       "title": "Resistance",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "If you have Resistance to a damage type, damage of that type is halved against you (round down). Resistance is applied only once to an instance of damage. See also “Playing the Game” (“Damage and Healing”).",
-      "text": "If you have Resistance to a damage type, damage of that type is halved against you (round down). Resistance is applied only once to an instance of damage. See also “Playing the Game” (“Damage and Healing”).",
-      "page": 187,
       "edges": [
         {
           "type": "reference",
@@ -1797,16 +1882,16 @@
           "type": "reference",
           "to": "damage-rolls"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "If you have Resistance to a damage type, damage of that type is halved against you (round down). Resistance is applied only once to an instance of damage. See also “Playing the Game” (“Damage and Healing”).",
+      "page": 187
     },
     {
       "id": "restrained",
       "title": "Restrained",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Restrained condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage. Saving Throws Affected. You have Disadvantage on Dexterity saving throws.",
-      "text": "While you have the Restrained condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage. Saving Throws Affected. You have Disadvantage on Dexterity saving throws.",
-      "page": 187,
       "edges": [
         {
           "type": "reference",
@@ -1816,16 +1901,16 @@
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Restrained condition, you experience the following effects. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage, and your attack rolls have Disadvantage. Saving Throws Affected. You have Disadvantage on Dexterity saving throws.",
+      "page": 187
     },
     {
       "id": "short-rest",
       "title": "Short Rest",
       "audience": "player",
-      "parent": "rests-and-magic",
       "summary": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point. Benefits of the Rest. When you finish the rest, you gain the following benefits: Spend Hit Point Dice. You can spend one or more of your Hit Point Dice to regain Hit Points. For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll. Special Feature. Some features are recharged by a Short Rest. If you have such a feature, it recharges in the way specified in its description. Interrupting the Rest. A Short Rest is stopped by the following interruptions:",
-      "text": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point. Benefits of the Rest. When you finish the rest, you gain the following benefits: Spend Hit Point Dice. You can spend one or more of your Hit Point Dice to regain Hit Points. For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll. Special Feature. Some features are recharged by a Short Rest. If you have such a feature, it recharges in the way specified in its description. Interrupting the Rest. A Short Rest is stopped by the following interruptions:\n•  Rolling Initiative •  Casting a spell other than a cantrip •  Taking any damage\nAn interrupted Short Rest confers no benefits.",
-      "page": 187,
       "edges": [
         {
           "type": "reference",
@@ -1839,16 +1924,16 @@
           "type": "reference",
           "to": "initiative"
         }
-      ]
+      ],
+      "parent": "rests-and-magic",
+      "text": "A Short Rest is a 1-hour period of downtime, during which a creature does nothing more strenuous than reading, talking, eating, or standing watch. To start a Short Rest, you must have at least 1 Hit Point. Benefits of the Rest. When you finish the rest, you gain the following benefits: Spend Hit Point Dice. You can spend one or more of your Hit Point Dice to regain Hit Points. For each Hit Point Die you spend in this way, roll the die and add your Constitution modifier to it. You regain Hit Points equal to the total (minimum of 1 Hit Point). You can decide to spend an additional Hit Point Die after each roll. Special Feature. Some features are recharged by a Short Rest. If you have such a feature, it recharges in the way specified in its description. Interrupting the Rest. A Short Rest is stopped by the following interruptions:\n• Rolling Initiative • Casting a spell other than a cantrip • Taking any damage\nAn interrupted Short Rest confers no benefits.",
+      "page": 187
     },
     {
       "id": "stable",
       "title": "Stable",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "A creature is Stable if it has 0 Hit Points but isn’t required to make Death Saving Throws. See also “Playing the Game” (“Damage and Healing”).",
-      "text": "A creature is Stable if it has 0 Hit Points but isn’t required to make Death Saving Throws. See also “Playing the Game” (“Damage and Healing”).",
-      "page": 188,
       "edges": [
         {
           "type": "reference",
@@ -1862,16 +1947,16 @@
           "type": "reference",
           "to": "death-saving-throws"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "A creature is Stable if it has 0 Hit Points but isn’t required to make Death Saving Throws. See also “Playing the Game” (“Damage and Healing”).",
+      "page": 188
     },
     {
       "id": "stunned",
       "title": "Stunned",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Stunned condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage.",
-      "text": "While you have the Stunned condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage.",
-      "page": 189,
       "edges": [
         {
           "type": "reference",
@@ -1885,31 +1970,31 @@
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Stunned condition, you experience the following effects. Incapacitated. You have the Incapacitated condition. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Attacks Affected. Attack rolls against you have Advantage.",
+      "page": 189
     },
     {
       "id": "temporary-hit-points",
       "title": "Temporary Hit Points",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "Temporary Hit Points are granted by certain effects and act as a buffer against losing real Hit Points. See also “Playing the Game” (“Damage and Healing”).",
-      "text": "Temporary Hit Points are granted by certain effects and act as a buffer against losing real Hit Points. See also “Playing the Game” (“Damage and Healing”).",
-      "page": 190,
       "edges": [
         {
           "type": "reference",
           "to": "hit-points"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "Temporary Hit Points are granted by certain effects and act as a buffer against losing real Hit Points. See also “Playing the Game” (“Damage and Healing”).",
+      "page": 190
     },
     {
       "id": "unarmed-strike",
       "title": "Unarmed Strike",
       "audience": "player",
-      "parent": "combat",
       "summary": "Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow. In game terms, this is an Unarmed Strike—a melee attack that involves you using your body to damage, grapple, or shove a target within 5 feet of you. Whenever you use your Unarmed Strike, choose one of the following options for its effect. Damage. You make an attack roll against the target. Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier. Grapple. The target must succeed on a Strength or Dexterity saving throw (it chooses which), or it has the Grappled condition. The DC for the saving throw and any escape attempts equals 8 plus your Strength modifier and Proficiency Bonus. This grapple is possible only if the target is no more than one size larger than you and if you have a hand free to grab it. See also “Grappling.” Shove. The target must succeed on a Strength or Dexterity saving throw (it chooses which), or you either push it 5 feet away or cause it to have the Prone condition. The DC for the saving throw equals 8 plus your Strength modifier and Proficiency Bonus. This shove is possible only if the target is no more than one size larger than you.",
-      "text": "Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow. In game terms, this is an Unarmed Strike—a melee attack that involves you using your body to damage, grapple, or shove a target within 5 feet of you. Whenever you use your Unarmed Strike, choose one of the following options for its effect. Damage. You make an attack roll against the target. Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier. Grapple. The target must succeed on a Strength or Dexterity saving throw (it chooses which), or it has the Grappled condition. The DC for the saving throw and any escape attempts equals 8 plus your Strength modifier and Proficiency Bonus. This grapple is possible only if the target is no more than one size larger than you and if you have a hand free to grab it. See also “Grappling.” Shove. The target must succeed on a Strength or Dexterity saving throw (it chooses which), or you either push it 5 feet away or cause it to have the Prone condition. The DC for the saving throw equals 8 plus your Strength modifier and Proficiency Bonus. This shove is possible only if the target is no more than one size larger than you.",
-      "page": 190,
       "edges": [
         {
           "type": "reference",
@@ -1931,16 +2016,16 @@
           "type": "reference",
           "to": "attack"
         }
-      ]
+      ],
+      "parent": "combat",
+      "text": "Instead of using a weapon to make a melee attack, you can use a punch, kick, headbutt, or similar forceful blow. In game terms, this is an Unarmed Strike—a melee attack that involves you using your body to damage, grapple, or shove a target within 5 feet of you. Whenever you use your Unarmed Strike, choose one of the following options for its effect. Damage. You make an attack roll against the target. Your bonus to the roll equals your Strength modifier plus your Proficiency Bonus. On a hit, the target takes Bludgeoning damage equal to 1 plus your Strength modifier. Grapple. The target must succeed on a Strength or Dexterity saving throw (it chooses which), or it has the Grappled condition. The DC for the saving throw and any escape attempts equals 8 plus your Strength modifier and Proficiency Bonus. This grapple is possible only if the target is no more than one size larger than you and if you have a hand free to grab it. See also “Grappling.” Shove. The target must succeed on a Strength or Dexterity saving throw (it chooses which), or you either push it 5 feet away or cause it to have the Prone condition. The DC for the saving throw equals 8 plus your Strength modifier and Proficiency Bonus. This shove is possible only if the target is no more than one size larger than you.",
+      "page": 190
     },
     {
       "id": "unconscious",
       "title": "Unconscious",
       "audience": "player",
-      "parent": "conditions",
       "summary": "While you have the Unconscious condition, you experience the following effects. Inert. You have the Incapacitated and Prone conditions, and you drop whatever you’re holding. When this condition ends, you remain Prone. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you. Unaware. You’re unaware of your surroundings.",
-      "text": "While you have the Unconscious condition, you experience the following effects. Inert. You have the Incapacitated and Prone conditions, and you drop whatever you’re holding. When this condition ends, you remain Prone. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you. Unaware. You’re unaware of your surroundings.",
-      "page": 191,
       "edges": [
         {
           "type": "reference",
@@ -1958,31 +2043,31 @@
           "type": "reference",
           "to": "advantage-disadvantage"
         }
-      ]
+      ],
+      "parent": "conditions",
+      "text": "While you have the Unconscious condition, you experience the following effects. Inert. You have the Incapacitated and Prone conditions, and you drop whatever you’re holding. When this condition ends, you remain Prone. Speed 0. Your Speed is 0 and can’t increase. Attacks Affected. Attack rolls against you have Advantage. Saving Throws Affected. You automatically fail Strength and Dexterity saving throws. Automatic Critical Hits. Any attack roll that hits you is a Critical Hit if the attacker is within 5 feet of you. Unaware. You’re unaware of your surroundings.",
+      "page": 191
     },
     {
       "id": "utilize",
       "title": "Utilize",
       "audience": "player",
-      "parent": "things-you-can-do",
       "summary": "You normally interact with an object while doing something else, such as when you draw a sword as part of the Attack action. When an object requires an action for its use, you take the Utilize action.",
-      "text": "You normally interact with an object while doing something else, such as when you draw a sword as part of the Attack action. When an object requires an action for its use, you take the Utilize action.",
-      "page": 191,
       "edges": [
         {
           "type": "reference",
           "to": "action"
         }
-      ]
+      ],
+      "parent": "things-you-can-do",
+      "text": "You normally interact with an object while doing something else, such as when you draw a sword as part of the Attack action. When an object requires an action for its use, you take the Utilize action.",
+      "page": 191
     },
     {
       "id": "vulnerability",
       "title": "Vulnerability",
       "audience": "player",
-      "parent": "hit-points-and-healing",
       "summary": "If you have Vulnerability to a damage type, damage of that type is doubled against you. Vulnerability is applied only once to an instance of damage. See also “Playing the Game” (“Damage and Healing”).",
-      "text": "If you have Vulnerability to a damage type, damage of that type is doubled against you. Vulnerability is applied only once to an instance of damage. See also “Playing the Game” (“Damage and Healing”).",
-      "page": 191,
       "edges": [
         {
           "type": "reference",
@@ -1992,7 +2077,10 @@
           "type": "reference",
           "to": "immunity"
         }
-      ]
+      ],
+      "parent": "hit-points-and-healing",
+      "text": "If you have Vulnerability to a damage type, damage of that type is doubled against you. Vulnerability is applied only once to an instance of damage. See also “Playing the Game” (“Damage and Healing”).",
+      "page": 191
     }
   ]
 }

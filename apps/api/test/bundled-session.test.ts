@@ -73,6 +73,8 @@ test("the bundled definition is valid and carries its attribution", () => {
   expect(definition.attributes).toHaveLength(6);
   expect(definition.skills).toHaveLength(18);
   expect(definition.conditions).toHaveLength(15);
+  const slots = definition.pools.filter((pool: { id: string }) => pool.id.startsWith("spell-slots"));
+  expect(slots.map((pool: { id: string }) => pool.id)).toEqual(Array.from({ length: 9 }, (_, n) => `spell-slots-${n + 1}`));
 });
 
 test("a session runs on the bundled definition with no book and no engine change", async () => {
@@ -82,7 +84,7 @@ test("a session runs on the bundled definition with no book and no engine change
   const joined = tableCookie(await post("/api/join", { roomCode: created.json().roomCode }));
   const claimed = await post(
     "/api/table/claim",
-    { playerName: "p", newCharacter: { name: "Wren", pools: { "hit-points": 12, "spell-slots": 3 } } },
+    { playerName: "p", newCharacter: { name: "Wren", pools: { "hit-points": 12, "spell-slots-1": 3 } } },
     joined,
   );
   expect(claimed.statusCode).toBe(204);
@@ -101,14 +103,14 @@ test("a session runs on the bundled definition with no book and no engine change
     { type: "skill.set", character: id, skill: "perception", value: 4 },
     { type: "condition.add", target, condition: "frightened" },
     { type: "pool.change", target, pool: "hit-points", delta: 5 },
-    { type: "pool.change", target, pool: "spell-slots", delta: -1 },
+    { type: "pool.change", target, pool: "spell-slots-1", delta: -1 },
     { type: "test.declare", who: { character: id }, test: "ability-check", skill: "perception" },
   ];
   for (const command of commands) expect((await wren.send(command)).type).toBe("ack");
 
   const [character] = (await wren.until(() => (wren.view().tests.length ? wren.view() : undefined))).characters;
   expect(character?.pools["hit-points"]).toMatchObject({ value: 5, max: 12 });
-  expect(character?.pools["spell-slots"]).toMatchObject({ value: 2, max: 3 });
+  expect(character?.pools["spell-slots-1"]).toMatchObject({ value: 2, max: 3 });
   expect(character?.conditions).toMatchObject([{ condition: "frightened" }]);
   const [declared] = wren.view().tests;
   expect(declared).toMatchObject({ test: "ability-check", skill: "perception" });

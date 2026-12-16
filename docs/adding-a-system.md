@@ -7,7 +7,9 @@ A system is one game: its attributes, pools, tests, abilities and rules. It is s
 
 ## Install a definition file
 
-Sign in at `/admin`, open `/admin/systems` (the **Try without a book** button on the start page is hidden once a rulebook is saved), then select **Install a definition file**. A file with the same `system.id` as an installed system becomes its next version. Running campaigns keep their version until you select **Update to the new version** on the campaign's admin page.
+Sign in at `/admin`, open `/admin/systems` (the **Try without a book** button on the start page is hidden once a rulebook is saved), then select **Install a definition file**. A file with the same `system.id` as an installed system becomes its next version. Running campaigns keep their version until you select **Update to the new version** on the campaign's admin page. A pool that the new version no longer names stays on each sheet that holds it, as a pool of that sheet. Its value can be changed, and it can be removed.
+
+The bundled System Reference Document definition is built from the PDF, not edited by hand. Its choices are in [srd-5-2-1.yaml](../services/importer/bundled/srd-5-2-1.yaml). In `services/importer`, run `python -m hireling_importer.bundle <SRD_CC_v5.2.1.pdf>`.
 
 A small complete example:
 

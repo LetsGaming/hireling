@@ -1,0 +1,491 @@
+# Choices made by hand for the bundled definition of the System Reference Document 5.2.1.
+# Build: python -m hireling_importer.bundle <SRD_CC_v5.2.1.pdf>
+# Text of the document is read from the PDF. `columns` are the left and right edge of a table.
+profile: srd-5-2-1
+notice: Only parts of it are included, rearranged and reformatted.
+shortNames: {strength: STR, dexterity: DEX, constitution: CON, intelligence: INT, wisdom: WIS, charisma: CHA}
+ruleFor:
+  attributes: the-six-abilities
+  skills: skill-proficiencies
+  testCategories: {ability-check: ability-checks, saving-throw: saving-throws, attack-roll: attack-rolls}
+pools:
+- {id: hit-points, label: Hit Points, scope: entity, role: harm, valueWord: lost, min: 0, mark: slash,
+  maxFrom: sheet, reset: rest, ruleEntry: hit-points}
+- {id: hit-point-dice, label: Hit Point Dice, scope: entity, role: own, valueWord: left, min: 0, maxFrom: sheet,
+  reset: rest, ruleEntry: hit-point-dice}
+- {id: spell-slots, label: 'Level {level} spell slots', scope: entity, role: own, valueWord: left, min: 0,
+  maxFrom: sheet, reset: rest, ruleEntry: spell-slots, levels: 9}
+- {id: heroic-inspiration, label: Heroic Inspiration, scope: entity, role: own, valueWord: held, min: 0,
+  max: 1, start: empty, reset: none, ruleEntry: heroic-inspiration}
+tables:
+- rule: the-six-abilities
+  parts:
+  - page: 5
+    caption: Ability Descriptions
+    columns: [310, 545]
+- rule: ability-checks
+  parts:
+  - page: 6
+    caption: Ability Check Examples
+    columns: [310, 545]
+- rule: difficulty-class
+  parts:
+  - page: 6
+    caption: Typical Difficulty Classes
+    columns: [310, 545]
+- rule: attack-rolls
+  parts:
+  - page: 7
+    caption: Attack Roll Abilities
+    columns: [310, 545]
+- rule: saving-throws
+  parts:
+  - page: 7
+    caption: Saving Throw Examples
+    columns: [60, 295]
+- rule: proficiency
+  parts:
+  - page: 8
+    caption: Proficiency Bonus
+    columns: [310, 545]
+- rule: skill-proficiencies
+  parts:
+  - page: 9
+    caption: Skills
+    columns: [60, 545]
+- rule: actions
+  parts:
+  - page: 9
+    caption: Actions
+    columns: [310, 545]
+  - page: 10
+    columns: [60, 295]
+- rule: cover
+  parts:
+  - page: 15
+    caption: Cover
+    columns: [60, 295]
+groups:
+- {id: playing-the-game, title: Playing the game, summary: 'How the dice, difficulty and the d20 rolls
+    work.'}
+- {id: combat, title: Combat, summary: 'The order of a fight, a turn, movement and the rolls that settle
+    an attack.'}
+- {id: hit-points-and-healing, title: Hit points and healing, summary: 'Taking harm, falling, dying and
+    getting better.'}
+- {id: things-you-can-do, title: Things you can do, summary: 'The actions, and the bonus action and reaction.'}
+- {id: conditions, title: Conditions, summary: What each condition does to a creature.}
+- {id: rests-and-magic, title: Rests and magic, summary: 'Resting, spell slots and concentration.'}
+rules:
+- id: rhythm-of-play
+  title: Rhythm of Play
+  page: 5
+  parent: playing-the-game
+  summary: 'How play goes round: the GM describes a scene, the players say what they do, and the GM tells
+    what happens.'
+  see: [the-order-of-combat, d20-tests]
+- id: the-six-abilities
+  title: The Six Abilities
+  page: 5
+  parent: playing-the-game
+  see: [ability-checks, d20-tests]
+- id: d20-tests
+  title: D20 Tests
+  page: 6
+  parent: playing-the-game
+  summary: How a d20 roll, its modifiers and a target number decide an uncertain action.
+  see: [difficulty-class, armor-class, advantage-disadvantage, proficiency]
+- id: ability-checks
+  title: Ability Checks
+  page: 6
+  parent: playing-the-game
+  see: [d20-tests, difficulty-class, proficiency]
+- id: difficulty-class
+  title: Difficulty Class
+  page: 6
+  parent: playing-the-game
+  see: [d20-tests, ability-checks, saving-throws]
+- id: saving-throws
+  title: Saving Throws
+  page: 7
+  parent: playing-the-game
+  see: [d20-tests, difficulty-class]
+- id: attack-rolls
+  title: Attack Rolls
+  page: 7
+  parent: playing-the-game
+  see: [armor-class, d20-tests, rolling-20-or-1]
+- id: armor-class
+  title: Armor Class
+  page: 7
+  parent: playing-the-game
+  see: [attack-rolls]
+- id: rolling-20-or-1
+  title: Rolling 20 or 1
+  page: 7
+  parent: playing-the-game
+  see: [d20-tests, critical-hits]
+- id: advantage-disadvantage
+  title: Advantage/Disadvantage
+  page: 7
+  parent: playing-the-game
+  see: [d20-tests]
+- id: roll-two-d20s
+  title: Roll Two D20s
+  page: 8
+  parent: playing-the-game
+  see: [advantage-disadvantage]
+- id: they-dont-stack
+  title: They Don’t Stack
+  page: 8
+  parent: playing-the-game
+  see: [advantage-disadvantage]
+- id: proficiency
+  title: Proficiency
+  page: 8
+  parent: playing-the-game
+  see: [d20-tests]
+- id: skill-proficiencies
+  title: Skill Proficiencies
+  page: 8
+  parent: playing-the-game
+  see: [proficiency]
+- id: heroic-inspiration
+  title: Heroic Inspiration
+  page: 8
+  parent: playing-the-game
+  see: [d20-tests]
+- id: actions
+  title: Actions
+  page: 9
+  summary: When you do something other than moving or communicating, you typically take an action.
+    The game’s main actions are defined in more detail in “Rules Glossary.”
+  parent: combat
+  see: [d20-tests, action, dash, disengage, dodge, help, hide, magic, ready, utilize, attack]
+  triggers: [incapacitated]
+- id: bonus-actions
+  title: Bonus Actions
+  page: 10
+  parent: combat
+  see: [bonus-action]
+- id: reactions
+  title: Reactions
+  page: 10
+  parent: combat
+  see: [reaction, opportunity-attacks]
+- id: the-order-of-combat
+  title: The Order of Combat
+  page: 13
+  parent: combat
+  see: [initiative, your-turn, combat-step-by-step]
+- id: combat-step-by-step
+  title: Combat Step by Step
+  page: 13
+  parent: combat
+  summary: 'The order of a fight: positions, Initiative, then turns until the fighting stops.'
+  see: [initiative]
+- id: initiative
+  title: Initiative
+  page: 13
+  parent: combat
+  see: [advantage-disadvantage]
+- id: your-turn
+  title: Your Turn
+  page: 13
+  parent: combat
+  see: [movement-and-position]
+- id: movement-and-position
+  title: Movement and Position
+  page: 14
+  parent: combat
+  see: [difficult-terrain, opportunity-attacks]
+- id: cover
+  title: Cover
+  page: 179
+  parent: combat
+  see: [movement-and-position]
+- id: opportunity-attacks
+  title: Opportunity Attacks
+  page: 15
+  parent: combat
+  see: [reaction, movement-and-position]
+- id: hit-points
+  title: Hit Points
+  page: 16
+  parent: hit-points-and-healing
+  see: [temporary-hit-points, healing, hit-point-dice, damage-rolls, instant-death]
+- id: damage-rolls
+  title: Damage Rolls
+  page: 16
+  parent: combat
+  see: [critical-hits, hit-points]
+- id: critical-hits
+  title: Critical Hits
+  page: 16
+  parent: combat
+  see: [rolling-20-or-1, damage-rolls]
+- id: healing
+  title: Healing
+  page: 17
+  parent: hit-points-and-healing
+  see: [long-rest]
+  triggers: [hit-points]
+- id: instant-death
+  title: Instant Death
+  page: 17
+  parent: hit-points-and-healing
+  see: [hit-points, death-saving-throws]
+- id: falling-unconscious
+  title: Falling Unconscious
+  page: 17
+  parent: hit-points-and-healing
+  see: [unconscious, saving-throws, death-saving-throws]
+  triggers: [hit-points]
+- id: death-saving-throws
+  title: Death Saving Throws
+  page: 17
+  parent: hit-points-and-healing
+  see: [saving-throws, stabilizing-a-character]
+  triggers: [hit-points]
+- id: stabilizing-a-character
+  title: Stabilizing a Character
+  page: 18
+  parent: hit-points-and-healing
+  see: [hit-points, unconscious, saving-throws, death-saving-throws]
+- id: spell-slots
+  title: Spell Slots
+  page: 104
+  parent: rests-and-magic
+  see: [long-rest, short-rest]
+- id: action
+  title: Action
+  page: 176
+  parent: things-you-can-do
+  see: [bonus-action, reaction]
+- id: attack
+  title: Attack
+  page: 177
+  parent: things-you-can-do
+  see: [attack-rolls, action]
+  heading: Attack [Action]
+- id: blinded
+  title: Blinded
+  page: 177
+  parent: conditions
+  see: [advantage-disadvantage]
+  heading: Blinded [Condition]
+- id: bloodied
+  title: Bloodied
+  page: 177
+  parent: hit-points-and-healing
+  see: [hit-points, damage-rolls]
+- id: bonus-action
+  title: Bonus Action
+  page: 177
+  parent: things-you-can-do
+  see: [action]
+- id: charmed
+  title: Charmed
+  page: 178
+  parent: conditions
+  see: [advantage-disadvantage]
+  heading: Charmed [Condition]
+- id: concentration
+  title: Concentration
+  page: 179
+  parent: rests-and-magic
+  see: [magic, spell-slots]
+  triggers: [incapacitated]
+- id: condition
+  title: Condition
+  page: 179
+  parent: conditions
+  see: [blinded, grappled, poisoned, charmed, incapacitated, prone, deafened, invisible, restrained, exhaustion,
+    paralyzed, stunned, frightened, petrified, unconscious]
+- id: dash
+  title: Dash
+  page: 180
+  parent: things-you-can-do
+  see: [action, movement-and-position]
+  heading: Dash [Action]
+- {id: deafened, title: Deafened, page: 181, parent: conditions, heading: 'Deafened [Condition]'}
+- id: difficult-terrain
+  title: Difficult Terrain
+  page: 181
+  parent: combat
+  see: [movement-and-position]
+- id: disengage
+  title: Disengage
+  page: 181
+  parent: things-you-can-do
+  see: [opportunity-attacks, action, movement-and-position]
+  heading: Disengage [Action]
+- id: dodge
+  title: Dodge
+  page: 181
+  parent: things-you-can-do
+  see: [advantage-disadvantage, action]
+  triggers: [incapacitated]
+  heading: Dodge [Action]
+- id: exhaustion
+  title: Exhaustion
+  page: 181
+  parent: conditions
+  see: [d20-tests, long-rest]
+  heading: Exhaustion [Condition]
+- id: frightened
+  title: Frightened
+  page: 182
+  parent: conditions
+  see: [ability-checks, advantage-disadvantage]
+  heading: Frightened [Condition]
+- id: grappled
+  title: Grappled
+  page: 182
+  parent: conditions
+  see: [advantage-disadvantage]
+  heading: Grappled [Condition]
+- id: grappling
+  title: Grappling
+  page: 182
+  parent: combat
+  see: [grappled, incapacitated, unarmed-strike]
+- id: help
+  title: Help
+  page: 182
+  parent: things-you-can-do
+  see: [ability-checks, attack-rolls, advantage-disadvantage, action]
+  heading: Help [Action]
+- id: hide
+  title: Hide
+  page: 183
+  parent: things-you-can-do
+  see: [invisible, cover, action, passive-perception]
+  heading: Hide [Action]
+- id: hit-point-dice
+  title: Hit Point Dice
+  page: 183
+  parent: hit-points-and-healing
+  see: [hit-points, short-rest]
+- id: immunity
+  title: Immunity
+  page: 183
+  parent: hit-points-and-healing
+  see: [resistance, vulnerability]
+- id: incapacitated
+  title: Incapacitated
+  page: 184
+  parent: conditions
+  see: [advantage-disadvantage, initiative, concentration]
+  heading: Incapacitated [Condition]
+- id: invisible
+  title: Invisible
+  page: 184
+  parent: conditions
+  see: [advantage-disadvantage, initiative]
+  heading: Invisible [Condition]
+- id: long-rest
+  title: Long Rest
+  page: 185
+  parent: rests-and-magic
+  see: [unconscious, hit-points, hit-point-dice, initiative, short-rest]
+  triggers: [exhaustion]
+- id: magic
+  title: Magic
+  page: 185
+  parent: things-you-can-do
+  see: [concentration, action, spell-slots]
+  heading: Magic [Action]
+- id: paralyzed
+  title: Paralyzed
+  page: 186
+  parent: conditions
+  see: [incapacitated, saving-throws, advantage-disadvantage]
+  heading: Paralyzed [Condition]
+- id: passive-perception
+  title: Passive Perception
+  page: 186
+  parent: playing-the-game
+  see: [advantage-disadvantage, ability-checks]
+- id: petrified
+  title: Petrified
+  page: 186
+  parent: conditions
+  see: [incapacitated, poisoned, saving-throws, advantage-disadvantage]
+  heading: Petrified [Condition]
+- id: poisoned
+  title: Poisoned
+  page: 186
+  parent: conditions
+  see: [ability-checks, advantage-disadvantage]
+  heading: Poisoned [Condition]
+- id: prone
+  title: Prone
+  page: 186
+  parent: conditions
+  see: [advantage-disadvantage]
+  heading: Prone [Condition]
+- id: reaction
+  title: Reaction
+  page: 186
+  parent: things-you-can-do
+  see: [opportunity-attacks, action]
+- id: ready
+  title: Ready
+  page: 186
+  parent: things-you-can-do
+  see: [concentration, action, reaction]
+  heading: Ready [Action]
+- id: resistance
+  title: Resistance
+  page: 187
+  parent: hit-points-and-healing
+  see: [immunity, vulnerability, damage-rolls]
+- id: restrained
+  title: Restrained
+  page: 187
+  parent: conditions
+  see: [saving-throws, advantage-disadvantage]
+  heading: Restrained [Condition]
+- id: short-rest
+  title: Short Rest
+  page: 187
+  parent: rests-and-magic
+  see: [hit-point-dice, hit-points, initiative]
+- id: stable
+  title: Stable
+  page: 188
+  parent: hit-points-and-healing
+  see: [hit-points, saving-throws, death-saving-throws]
+- id: stunned
+  title: Stunned
+  page: 189
+  parent: conditions
+  see: [incapacitated, saving-throws, advantage-disadvantage]
+  heading: Stunned [Condition]
+- id: temporary-hit-points
+  title: Temporary Hit Points
+  page: 190
+  parent: hit-points-and-healing
+  see: [hit-points]
+- id: unarmed-strike
+  title: Unarmed Strike
+  page: 190
+  parent: combat
+  see: [grappled, prone, proficiency, grappling, attack]
+- id: unconscious
+  title: Unconscious
+  page: 191
+  parent: conditions
+  see: [incapacitated, prone, saving-throws, advantage-disadvantage]
+  heading: Unconscious [Condition]
+- id: utilize
+  title: Utilize
+  page: 191
+  parent: things-you-can-do
+  see: [action]
+  heading: Utilize [Action]
+- id: vulnerability
+  title: Vulnerability
+  page: 191
+  parent: hit-points-and-healing
+  see: [resistance, immunity]

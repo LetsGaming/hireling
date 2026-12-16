@@ -12,6 +12,8 @@ layout:
   furniture:
     - { font: GillSans, size: 11 }
   field_fonts: [Optima-Bold]
+  # Two columns: a frame wider than one is a picture behind the text, not a sidebar.
+  boxes: { max_width_ratio: 0.44 }
 headings:
   - { font: GillSans-SemiBold, size: 26, level: 1 }
   - { font: GillSans-SemiBold, size: 18, level: 2 }
