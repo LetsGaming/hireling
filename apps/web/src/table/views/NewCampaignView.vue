@@ -24,7 +24,7 @@ const router = useRouter();
 const route = useRoute();
 const fromAdmin = route.query["from"] === "admin";
 /** Only decides what is offered first; a campaign can gain or lose a GM at any time. */
-const way = ref<(typeof WAYS)[number]["id"]>("alone");
+const way = ref<(typeof WAYS)[number]["id"] | "">("");
 const systems = ref<{ id: string; name: string; attribution?: string }[] | null>(null);
 const signedIn = ref(false);
 const name = ref("");
@@ -48,6 +48,7 @@ async function refuse(field: "invite" | "campaign", text: string) {
 
 /** Set once the campaign exists. */
 const roomCode = ref("");
+const created = ref("");
 // The form is replaced by the result: the heading says so to a screen reader and starts the new part.
 watch(roomCode, async (code) => {
   if (!code) return;
@@ -75,7 +76,10 @@ onMounted(async () => {
   held.value = lobby !== null;
   // The ready screen has an address, so Back and a reload come to it again while this phone is at that table.
   const ready = route.query["ready"];
-  if (typeof ready === "string" && lobby?.campaign.roomCode === ready) roomCode.value = ready;
+  if (typeof ready === "string" && lobby?.campaign.roomCode === ready) {
+    created.value = lobby.campaign.name;
+    roomCode.value = ready;
+  }
 });
 
 const seats = computed(() => {
@@ -90,14 +94,15 @@ async function create() {
   if (!signedIn.value && !invite.value.trim()) return refuse("invite", "Enter your invite code.");
   busy.value = true;
   try {
-    const created = await tableApi.createCampaign({
+    const made = await tableApi.createCampaign({
       name: name.value.trim(),
       systemId: system.value,
       ...(signedIn.value ? {} : { invite: invite.value.trim() }),
     });
     resetSession();
-    roomCode.value = created.roomCode;
-    await router.replace({ query: { ...route.query, ready: created.roomCode } });
+    created.value = name.value.trim();
+    roomCode.value = made.roomCode;
+    await router.replace({ query: { ...route.query, ready: made.roomCode } });
   } catch (error) {
     if (reasonOf(error) === "not-allowed") void refuse("invite", "The invite code is wrong or already used.");
     else problem.value = words(error);
@@ -108,8 +113,8 @@ async function create() {
 
 <template>
   <AppScreen
-    title="Start a campaign"
-    subtitle="This phone becomes the one that can take the GM seat."
+    :title="roomCode ? 'Campaign created' : 'Start a campaign'"
+    :subtitle="roomCode ? undefined : 'This device becomes the one that can take the GM seat.'"
     :anchor-bottom="false"
   >
     <template #back>
@@ -132,7 +137,7 @@ async function create() {
           class="created-title"
           tabindex="-1"
         >
-          Campaign ready
+          {{ created }} is ready
         </h2>
         <h3>Your character</h3>
         <button
@@ -197,7 +202,7 @@ async function create() {
           v-if="held"
           class="held"
         >
-          This phone is already at a table. Starting a new campaign gives that seat up, and with it
+          This device is already at a table. Starting a new campaign gives that seat up, and with it
           the right to take its GM seat.
         </p>
         <label
