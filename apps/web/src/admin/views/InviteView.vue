@@ -246,6 +246,14 @@ async function make() {
   overflow-wrap: anywhere;
   user-select: all;
 }
+/* Enlarged text: smaller, so that the code stays in one piece. */
+@media (max-width: 19em) {
+  .code {
+    padding-inline: var(--space-1);
+    font-size: 1.25rem;
+    letter-spacing: 0;
+  }
+}
 .warning {
   display: flex;
   align-items: flex-start;

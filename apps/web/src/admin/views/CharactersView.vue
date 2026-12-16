@@ -239,6 +239,11 @@ const warningText = (message: string): string =>
             :value="item.id"
           >{{ item.name }}, {{ item.roomCode }}</option>
         </select>
+        <!-- A phone's select cuts a long name. -->
+        <span
+          class="hint chosen-full"
+          aria-hidden="true"
+        >{{ campaigns.find((item) => item.id === campaign)?.name }}</span>
       </label>
       <label class="field">
         Sheet layout

@@ -264,6 +264,11 @@ onUnmounted(cancel);
             class="hint"
             aria-hidden="true"
           >Only the documents listed here are supported.</span>
+          <!-- A phone's select cuts a long name. -->
+          <span
+            class="hint chosen-full"
+            aria-hidden="true"
+          >{{ offered.find((item) => item.id === profile)?.name }}</span>
         </label>
         <label class="field">
           Name

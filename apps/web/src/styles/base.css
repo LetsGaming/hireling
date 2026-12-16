@@ -404,3 +404,23 @@ input.tick:disabled {
 .setting > span {
   min-width: 0;
 }
+
+/* Drawn from the tokens: the browser's own empty bar can look full on parchment. */
+progress {
+  appearance: none;
+  width: 100%;
+  height: var(--space-3);
+  overflow: hidden;
+  background: var(--paper-sunken);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+}
+progress::-webkit-progress-bar {
+  background: var(--paper-sunken);
+}
+progress::-webkit-progress-value {
+  background: var(--lantern);
+}
+progress::-moz-progress-bar {
+  background: var(--lantern);
+}

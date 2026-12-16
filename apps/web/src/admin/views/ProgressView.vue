@@ -33,7 +33,14 @@ const minutes = ref(0);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let gone = false;
 
-const age = computed(() => (minutes.value < 1 ? "less than a minute" : plural(minutes.value, "minute")));
+/** A stalled job is days old, which no one reads off a count of minutes. */
+const age = computed(() => {
+  const passed = minutes.value;
+  if (passed < 1) return "less than a minute";
+  if (passed < 60) return plural(passed, "minute");
+  if (passed < 24 * 60) return plural(Math.floor(passed / 60), "hour");
+  return plural(Math.floor(passed / (24 * 60)), "day");
+});
 const running = computed(() => job.value?.status === "queued" || job.value?.status === "running");
 const total = computed(() => Object.values(job.value?.counts ?? {}).reduce((sum, n) => sum + n, 0));
 const announcement = computed(() => {

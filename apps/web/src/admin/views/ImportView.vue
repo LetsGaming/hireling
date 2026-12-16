@@ -249,8 +249,3 @@ onUnmounted(cancel);
   </AdminScreen>
 </template>
 
-<style>progress {
-  width: 100%;
-  accent-color: var(--lantern);
-}
-</style>

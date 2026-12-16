@@ -195,6 +195,18 @@ async function leave() {
     display: flex;
   }
 }
+/* A laptop's narrow column has the links on their own line, so that neither they nor the title wrap. */
+@media (min-width: 64em) {
+  .screen:not(.wide) .admin-tools {
+    flex-basis: 100%;
+    order: 2;
+    justify-content: flex-start;
+  }
+  .screen:not(.wide) .admin-links {
+    justify-content: flex-start;
+    column-gap: var(--space-4);
+  }
+}
 /* The open menu lies over the page, as the table's does. */
 @media (max-width: 63.99em) {
   .admin-links.folds.open {
@@ -220,6 +232,12 @@ async function leave() {
   }
   .admin-links.folds.open > * + * {
     border-top: 1px solid var(--rule);
+  }
+}
+/* Where the select already has room for the whole name, it is not said twice. */
+@media (min-width: 30.0625em) {
+  .admin .chosen-full {
+    display: none;
   }
 }
 .admin .link.harm {
