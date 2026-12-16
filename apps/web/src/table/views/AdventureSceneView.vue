@@ -99,7 +99,7 @@ async function openScene() {
 <template>
   <TableScreen
     :title="name"
-    :subtitle="scene ? `Adventure, page ${scene.page}` : undefined"
+    :subtitle="scene ? (scene.title.trim() ? `Adventure, page ${scene.page}` : 'Adventure') : undefined"
     :anchor-bottom="false"
   >
     <template #back>

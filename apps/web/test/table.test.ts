@@ -149,7 +149,7 @@ describe("the sheet", () => {
   test("adds a condition from the panel, which lies over the dock", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
-    await button(app, "Add a condition").trigger("click");
+    await button(app, "Add condition").trigger("click");
     expect(app.find(".dockwrap.covered").exists()).toBe(true);
     await button(app, /Shaken/).trigger("click");
     expect(commands()[0]?.command).toMatchObject({ type: "condition.add", condition: "shaken" });
@@ -2667,5 +2667,48 @@ describe("open tests on the GM table", () => {
       { type: "test.outcome", declared: "t2", outcome: "skipped" },
       { type: "test.outcome", declared: "t1", outcome: "skipped" },
     ]);
+  });
+});
+
+describe("wording", () => {
+  const asGm = async (path: string) => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table/adventure"] = {
+      body: {
+        scenes: [
+          { title: "The toll house", page: 3, text: "", npcs: [], tests: [], facts: [] },
+          { title: "", page: 9, text: "", npcs: [], tests: [], facts: [] },
+        ],
+      },
+    };
+    const opened = await open(path);
+    await arrive(gmView());
+    return opened;
+  };
+
+  test("says which adventure scenes are not used yet, and numbers an untitled one once", async () => {
+    const { app } = await asGm("/adventure");
+    expect(app.text()).toContain("Not used yet, page 3");
+    expect(app.text()).not.toContain("Not set up");
+    expect(app.text().match(/[Pp]age 9/g)).toHaveLength(1);
+  });
+
+  test("does not repeat the page of an untitled scene on its own screen", async () => {
+    const { app } = await asGm("/adventure/1");
+    expect(app.get("h1").text()).toBe("Page 9");
+    expect(app.get(".screen-sub").text()).not.toContain("9");
+  });
+
+  test("calls the saved names by that name", async () => {
+    replies["GET /api/table/assets?saved=1"] = { body: [] };
+    const { app } = await asGm("/saved");
+    expect(app.get("h1").text()).toBe("Saved names");
+  });
+
+  test("says what the condition button adds", async () => {
+    const { app } = await asGm("/gm");
+    const add = app.get(".gm-character .chip.add");
+    expect(add.text().replace(/\s+/g, " ")).toBe("Add condition to Wren Aldous");
+    expect(add.find(".sr").text()).toBe("to Wren Aldous");
   });
 });

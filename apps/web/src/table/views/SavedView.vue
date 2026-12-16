@@ -144,7 +144,7 @@ async function remove(asset: Asset) {
 
 <template>
   <TableScreen
-    title="Saved"
+    title="Saved names"
     subtitle="Names to use again"
     :anchor-bottom="false"
   >

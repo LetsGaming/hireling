@@ -19,7 +19,10 @@ const items = computed(() =>
     return {
       id: String(index),
       label: sceneName(scene),
-      hint: `${found ? (found.current ? "Running" : "Set up") : "Not set up"}, page ${scene.page}`,
+      // An untitled scene is already named by its page.
+      hint: [found ? (found.current ? "Running" : "Used") : "Not used yet", scene.title.trim() ? `page ${scene.page}` : ""]
+        .filter(Boolean)
+        .join(", "),
       ...(found ? { icon: "ok" as const } : {}),
       href: `/adventure/${index}`,
     };

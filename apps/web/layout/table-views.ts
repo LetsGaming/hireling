@@ -64,7 +64,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
     },
   },
-  "sheet with the condition panel": { url: "/play", act: (page) => click(page, "Add a condition") },
+  "sheet with the condition panel": { url: "/play", act: (page) => click(page, "Add condition") },
   "sheet with what you know": { url: "/play", act: (page) => click(page, /What you know/) },
   "sheet with a failed send": {
     url: "/play",
@@ -377,7 +377,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: gm,
     act: async (page) => {
       await card(page, /^Osk/);
-      await click(page, /a condition to Osk/);
+      await click(page, /^Add condition to Osk/);
     },
   },
 };

@@ -181,10 +181,10 @@ function remove(held: ConditionInstance) {
         <AppIcon
           name="plus"
           :size="18"
-        /><span :class="{ sr: strip && conditions.length }">Add<span class="sr">{{ who ? ` a condition to ${who}` : " a" }}</span>{{ who ? "" : " " }}<span
-          v-if="!who"
-          :class="{ sr: !strip && conditions.length }"
-        >condition</span></span>
+        /><span :class="{ sr: strip && conditions.length }">Add condition<span
+          v-if="who"
+          class="sr"
+        >{{ ` to ${who}` }}</span></span>
       </template>
       <template v-else>
         <AppIcon
@@ -194,7 +194,7 @@ function remove(held: ConditionInstance) {
         <span
           v-if="!(strip && conditions.length)"
           aria-hidden="true"
-        >Add{{ who ? "" : " condition" }}</span>
+        >Add condition</span>
         <span class="sr">Adding a condition{{ who ? ` to ${who}` : "" }} needs a connection.</span>
       </template>
     </button>

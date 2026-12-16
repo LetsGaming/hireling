@@ -398,7 +398,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           <AppIcon
             name="paper"
             :size="18"
-          />Saved
+          />Saved names
         </RouterLink>
       </div>
     </div>

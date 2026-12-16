@@ -65,7 +65,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/edit", component: EditView, meta: { title: "Change the sheet" } },
       { path: "/share", component: ShareView, meta: { seat: "player", title: "What I share" } },
       { path: "/journal", component: JournalView, meta: { title: "Journal" } },
-      { path: "/saved", component: SavedView, meta: { title: "Saved" } },
+      { path: "/saved", component: SavedView, meta: { title: "Saved names" } },
       { path: "/gm", component: GmView, meta: { seat: "gm", title: "Table" } },
       { path: "/journal/:number(\\d+)", component: PastSessionView, meta: { title: "Past session" } },
       { path: "/session", component: SessionView, meta: { title: "Session" } },

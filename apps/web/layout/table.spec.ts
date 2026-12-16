@@ -25,7 +25,7 @@ for (const size of SIZES) {
     await mockTableApi(page);
     await open(page, "/play", size);
     const button = page.getByRole("button", { name: /Hurt.*Vigour/ });
-    const trigger = page.getByRole("button", { name: "Add a condition" });
+    const trigger = page.getByRole("button", { name: "Add condition" });
     await trigger.scrollIntoViewIfNeeded();
     const before = await button.boundingBox();
     await trigger.click();
@@ -159,7 +159,7 @@ for (const size of [
     await expect(page.locator(".over .chip").filter({ hasText: "Condition number 5" })).toBeVisible();
     await page.keyboard.press("Escape");
     expect(await hurt.boundingBox()).toEqual(before);
-    await expect(page.getByRole("button", { name: "Add a condition" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Add condition" })).toBeInViewport();
   });
 }
 
