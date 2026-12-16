@@ -293,16 +293,12 @@ async function remove() {
           Uses the newest saved version of {{ campaign.system }}.
         </p>
         <LicenceNotice :text="campaign.attribution ?? undefined" />
-        <p v-if="!campaign.setting.open || campaign.setting.known">
-          The setting chapter is the part of the book about the world and its story.
-        </p>
         <template v-if="!campaign.setting.open">
           <p>
-            The setting chapter is closed to players: they cannot search, open or follow links to it. The GM still reads
-            it.
+            The setting chapter is closed to players. The GM still reads it.
           </p>
           <p v-if="!campaign.setting.book">
-            Players have no book to open while it is closed, because there is no copy without those pages.
+            Players have no book to open while it is closed.
           </p>
           <button
             type="button"
@@ -316,7 +312,7 @@ async function remove() {
         <template v-else-if="campaign.setting.known">
           <p>Players can read the setting chapter.</p>
           <p v-if="!campaign.setting.book">
-            Closing it also takes the whole book from them: there is no copy without those pages.
+            Closing it also takes the whole book from them.
           </p>
           <button
             type="button"
@@ -328,8 +324,7 @@ async function remove() {
           </button>
         </template>
         <p v-else>
-          This rulebook does not mark a setting chapter, so there is nothing to close. If your book has one, import the
-          rulebook again.
+          This rulebook marks no setting chapter. If your book has one, import the rulebook again.
         </p>
       </section>
 
@@ -464,7 +459,7 @@ async function remove() {
             >
               <p id="free-warning">
                 Free the seat of {{ row.name ?? row.seat.player }}? The device it is played on is signed out of this campaign, and the PIN is
-                removed. The character and its sheet stay. Whoever takes it next reads its notes, also the private ones.
+                deleted. The character and its sheet stay. Whoever takes it next reads its notes, also the private ones.
               </p>
               <div class="actions">
                 <button
