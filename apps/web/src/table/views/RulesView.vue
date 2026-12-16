@@ -244,10 +244,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
       </section>
     </template>
 
-    <LicenceNotice
-      compact
-      :text="store.definition?.system.attribution"
-    />
+    <LicenceNotice :text="store.definition?.system.attribution" />
 
     <template
       v-if="may && !missing && !offline"
