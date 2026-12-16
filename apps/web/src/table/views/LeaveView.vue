@@ -30,10 +30,10 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
     : {
         to: "/leave/free",
         icon: "exit",
-        label: "Free this character",
+        label: "Let go of this character",
         hint: store.lobby?.characters.find((c) => c.mine)?.pin
-          ? "Others see it as needing a PIN. Your sheet is kept."
-          : "Others see it as free to take. Your sheet is kept.",
+          ? "This phone stops playing it. Whoever takes it next needs your PIN. The sheet is kept."
+          : "This phone stops playing it. Anyone at this table can then take it, and reads your private notes. The sheet is kept.",
       },
 ]);
 </script>

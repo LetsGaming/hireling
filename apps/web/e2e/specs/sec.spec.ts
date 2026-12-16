@@ -359,7 +359,7 @@ test("markup stays text, and leaving erases the phone's copy of the table", asyn
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("hireling.cache"))).not.toBeNull();
   await page.goto("/leave/free");
-  await page.getByRole("button", { name: /^Free / }).click();
+  await page.getByRole("button", { name: /^Let go of / }).click();
   await expect(page).toHaveURL(/\/$/);
   expect(await page.evaluate(() => ["hireling.cache", "hireling.unsent", "hireling.looked-up"].map((key) => localStorage.getItem(key)))).toEqual([
     null,

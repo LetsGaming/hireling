@@ -29,7 +29,7 @@ async function leave() {
 
 <template>
   <TableScreen
-    :title="mine ? `Free ${mine.name}?` : 'Leave the GM seat?'"
+    :title="mine ? `Let go of ${mine.name}?` : 'Leave the GM seat?'"
     :subtitle="mine ? 'The sheet stays in the campaign.' : 'Whoever started the campaign can take it again, or anyone with a new GM code.'"
   >
     <p v-if="unsent">
@@ -54,7 +54,7 @@ async function leave() {
           :disabled="busy || !store.online"
           @click="leave"
         >
-          {{ mine ? `Free ${mine.name}` : "Leave the GM seat" }}{{ unsent ? " and discard" : "" }}
+          {{ mine ? `Let go of ${mine.name}` : "Leave the GM seat" }}{{ unsent ? " and discard" : "" }}
         </button>
         <RouterLink
           class="btn primary"

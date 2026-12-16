@@ -1355,10 +1355,10 @@ describe("navigation", () => {
     const { app, router } = await open("/leave");
     await arrive(playerView());
     expect(app.text()).toContain("Back to the start page");
-    await link(app, /^Free this character/).trigger("click");
+    await link(app, /^Let go of this character/).trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/leave/free");
-    expect(app.text()).toContain("Free Wren Aldous?");
+    expect(app.text()).toContain("Let go of Wren Aldous?");
   });
 });
 

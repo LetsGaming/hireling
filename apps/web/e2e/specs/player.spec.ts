@@ -274,12 +274,12 @@ test("a journal entry can be seen at 320px with 200% text", async ({ browser }) 
 test("leaving asks first, and Stay changes nothing", async ({ browser }) => {
   const { wren } = await table(browser);
   await wren.page.goto("/leave");
-  await wren.page.getByRole("link", { name: /Free this character/ }).click();
+  await wren.page.getByRole("link", { name: /Let go of this character/ }).click();
   await wren.page.getByRole("link", { name: "Stay" }).click();
   await wren.page.goto("/play");
   await expect(wren.page.getByRole("heading", { level: 1, name: /Wren/ })).toBeVisible();
   await wren.page.goto("/leave/free");
-  await wren.page.getByRole("button", { name: /^Free / }).click();
+  await wren.page.getByRole("button", { name: /^Let go of / }).click();
   await expect(wren.page.getByRole("link", { name: /Join a table/ })).toBeVisible();
   await wren.page.goBack();
   await expect(wren.page.getByText("This phone holds no character")).toBeVisible();
