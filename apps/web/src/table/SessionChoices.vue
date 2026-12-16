@@ -40,7 +40,7 @@ const choices = computed<Choice[]>(() => {
 
 /** What a person who cannot change it reads about the session. */
 const state = computed(() => {
-  const { status } = session.value;
+  const { number, status } = session.value;
   if (status === "paused") return `Session ${number} is paused. The GM resumes it.`;
   if (status === "ended") return `Session ${number} has ended. The GM starts the next one.`;
   return `Session ${number} is running. The GM pauses or ends it.`;
