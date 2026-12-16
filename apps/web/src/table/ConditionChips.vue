@@ -7,13 +7,15 @@ import { useSession } from "./session";
 import { rulePath } from "./rules";
 import { conditionName } from "./sheet";
 
-const { conditions, target, who = "", strip = false } = defineProps<{
+const { conditions, target, who = "", strip = false, noAdd = false } = defineProps<{
   conditions: ConditionInstance[];
   target: Target;
   /** Named in the button labels when several people's chips share a screen. */
   who?: string;
   /** Rows that never grow: what does not fit is counted on a button that opens the list. */
   strip?: boolean;
+  /** Where conditions are given another way. */
+  noAdd?: boolean;
 }>();
 const emit = defineEmits<{ add: []; list: [] }>();
 const store = useSession();
@@ -85,7 +87,7 @@ function remove(held: ConditionInstance) {
   const name = conditionName(store.definition, held);
   store.send(
     { type: "condition.remove", target, instance: held.instance },
-    { done: `${name} removed`, short: `Removing ${name}` },
+    { done: `${name} removed${who ? ` from ${who}` : ""}`, short: `Removing ${name}` },
   );
 }
 </script>
@@ -168,9 +170,13 @@ function remove(held: ConditionInstance) {
       class="chip more"
       @click="emit('list')"
     >
-      {{ conditions.length - shown }} more<span class="sr"> conditions</span>
+      <span
+        class="plus"
+        aria-hidden="true"
+      >+</span>{{ conditions.length - shown }}<span class="word"> more</span><span class="sr"> conditions</span>
     </button>
     <button
+      v-if="!noAdd"
       type="button"
       class="chip add"
       :class="{ holds: conditions.length }"
@@ -181,7 +187,10 @@ function remove(held: ConditionInstance) {
         <AppIcon
           name="plus"
           :size="18"
-        /><span :class="{ sr: strip && conditions.length }">Add condition<span
+        /><span
+          v-if="strip && conditions.length"
+          aria-hidden="true"
+        >Add</span><span :class="{ sr: strip && conditions.length }">Add condition<span
           v-if="who"
           class="sr"
         >{{ ` to ${who}` }}</span></span>
@@ -191,15 +200,12 @@ function remove(held: ConditionInstance) {
           name="plus"
           :size="18"
         />
-        <span
-          v-if="!(strip && conditions.length)"
-          aria-hidden="true"
-        >Add condition</span>
+        <span aria-hidden="true">{{ strip && conditions.length ? "Add" : "Add condition" }}</span>
         <span class="sr">Adding a condition{{ who ? ` to ${who}` : "" }} needs a connection.</span>
       </template>
     </button>
     <p
-      v-if="!strip && !store.online"
+      v-if="!strip && !noAdd && !store.online"
       class="sub why"
     >
       Changing conditions needs a connection.
@@ -268,7 +274,9 @@ function remove(held: ConditionInstance) {
   gap: 0;
   padding: 0;
 }
+/* Room for a readable part of the name; what has none left is counted instead. */
 .chips.strip .fit .chip.linked {
+  min-width: min(8rem, 100%);
   max-width: min(12rem, 100%);
 }
 /* Over the border of the chip, so that each half is as tall as the chip itself. */
@@ -285,6 +293,8 @@ function remove(held: ConditionInstance) {
   padding: 0 4px 0 10px;
   color: inherit;
   text-decoration: none;
+  background: none;
+  border: 0;
 }
 .chip-remove {
   display: inline-grid;
@@ -296,11 +306,21 @@ function remove(held: ConditionInstance) {
   border: 0;
   border-left: 1px solid var(--rule-strong);
 }
+/* Offline the chips still say what applies, so only the way to remove one goes. */
 .chip-remove:disabled {
-  opacity: 1;
+  display: none;
 }
-.chip-remove:disabled .remove {
-  visibility: hidden;
+.chip-read:has(+ .chip-remove:disabled) {
+  padding-right: 10px;
+}
+.chips .chip.more {
+  gap: 0;
+}
+.chip.more .plus {
+  display: none;
+}
+.chip.more .word {
+  white-space: pre;
 }
 .chips.strip .fit .chip.unfit {
   position: absolute;
@@ -325,12 +345,8 @@ function remove(held: ConditionInstance) {
   background: none;
   border-style: dashed;
 }
-/* Offline the chips still say what applies, so only the way to remove one goes. */
 .chips .chip:disabled {
   opacity: 1;
-}
-.chips .chip:disabled .remove {
-  visibility: hidden;
 }
 .chips .chip.add:disabled {
   padding: 0 12px;

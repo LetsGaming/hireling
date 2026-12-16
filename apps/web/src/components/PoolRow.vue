@@ -383,6 +383,23 @@ a.pool-title {
     height: 1.125rem;
   }
 }
+/* The narrowest phones: smaller boxes and steps keep a pool of eight on one line, above the dock. */
+@media (min-width: 20em) and (max-width: 22em) and (max-height: 60em) {
+  .pool {
+    column-gap: var(--space-1);
+  }
+  .pool .box {
+    width: 1rem;
+    height: 1rem;
+  }
+  .pool-step {
+    gap: var(--space-1);
+  }
+  .pool .step-btn:not(.square) {
+    min-width: 4rem;
+    padding: 0 var(--space-1);
+  }
+}
 @media (forced-colors: active) {
   /* Keeps the fill, both harm marks and the threshold, which the system palette would drop. */
   .pool .boxes {

@@ -82,11 +82,10 @@ const party = computed(() =>
         to="/settings"
         :aria-label="`${character.name}, settings`"
       >
-        <span class="title-name">{{ character.name }}</span>
-        <AppIcon
+        <span class="title-name">{{ character.name }} <AppIcon
           name="go"
           :size="16"
-        />
+        /></span>
       </RouterLink>
     </template>
 
@@ -116,7 +115,11 @@ const party = computed(() =>
             class="known"
             @click="store.read(true)"
           >
-            <span>What you know</span> <b>{{ store.view.facts.length }}</b>
+            <AppIcon
+              name="note"
+              :size="16"
+              class="known-icon"
+            /><span class="known-words">What you know</span> <b>{{ store.view.facts.length }}</b>
           </button>
         </div>
       </section>
@@ -303,7 +306,6 @@ const party = computed(() =>
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   min-width: 3rem;
   min-height: 3rem;
   padding-block: 7px;
@@ -312,8 +314,10 @@ const party = computed(() =>
   text-decoration: none;
   overflow-wrap: break-word;
 }
+/* Inside the name, so that it follows the last word wherever the name breaks. */
 .title-link .icon {
-  flex: none;
+  display: inline;
+  vertical-align: middle;
 }
 .title-name {
   flex: 0 1 auto;
@@ -357,7 +361,16 @@ const party = computed(() =>
   line-clamp: 2;
   overflow: hidden;
   min-width: 0;
-  line-height: 1.15;
+  line-height: 1.3;
+}
+/* Once there are chips, the button that adds one is a narrow column: its mark over its word. */
+.sheet-strip .chips .chip.add.holds {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 0 2px;
+  line-height: 1.1;
+  text-align: center;
 }
 .sheet-strip .chip.more {
   justify-content: center;
@@ -375,11 +388,62 @@ const party = computed(() =>
   min-width: 2.75rem;
   padding: 0;
   font-weight: 700;
-  line-height: 1.15;
+  font-size: 1rem;
+  line-height: 1.3;
   background: var(--paper-raised);
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
   overflow: hidden;
+}
+.known-icon {
+  display: none;
+}
+/* A small phone gives the width to the condition names: the facts are a mark with their count. */
+@media (min-width: 19.01em) and (max-width: 24em) {
+  .known-slot {
+    flex-basis: 2.75rem;
+  }
+  .known-slot:empty {
+    display: none;
+  }
+  .known {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+  }
+  .known-icon {
+    display: block;
+  }
+  .known-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sheet-strip .chip-read {
+    padding: 0 2px 0 6px;
+  }
+  .sheet-strip .chip-read .icon {
+    display: none;
+  }
+  /* "+2" leaves the names more room than "2 more". */
+  .sheet-strip .chip.more .plus {
+    display: inline;
+  }
+  .sheet-strip .chip.more .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sheet-strip .chip-remove {
+    width: 2.75rem;
+  }
 }
 /* A tall screen has room for a second row of chips. */
 @media (min-width: 19em) and (min-height: 46em) {
