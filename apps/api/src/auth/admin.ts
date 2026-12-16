@@ -142,7 +142,7 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
 
     /**
      * Replaces the password. Every other sign-in ends, and every other browser loses its own failure
-     * count: whoever knew the old password keeps nothing.
+     * count, and unused invite and GM handover codes end: whoever knew the old password keeps nothing.
      */
     async changePassword(
       session: string,
@@ -159,6 +159,8 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
         await tx.query("UPDATE admin SET password_hash = $1", [passwordHash]);
         await tx.query("DELETE FROM admin_sessions WHERE token_hash <> $1", [digest(session)]);
         await tx.query("DELETE FROM admin_devices WHERE token_hash <> $1", [digest(device ?? "")]);
+        await tx.query("DELETE FROM invites");
+        await tx.query("DELETE FROM gm_handovers");
         return { ok: true } as const;
       });
     },

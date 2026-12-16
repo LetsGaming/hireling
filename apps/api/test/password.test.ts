@@ -3,7 +3,9 @@ import { beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
 import type { Db } from "../src/db/db.js";
+import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
+import { definition } from "./session-fixtures.js";
 
 let db: Db;
 let app: FastifyInstance;
@@ -45,6 +47,23 @@ test("the change ends every other sign-in and keeps this one", async () => {
   expect((await db.query("SELECT 1 FROM admin_devices")).rows).toHaveLength(1);
   expect((await post("/api/admin/login", { password })).statusCode).toBe(401);
   expect((await post("/api/admin/login", { password: next })).statusCode).toBe(204);
+});
+
+test("the change ends the invite codes and GM handover codes that were not used", async () => {
+  const here = await claimed();
+  await db.query("INSERT INTO invites (code_hash, expires_at) VALUES ('h', now() + interval '1 day')");
+  await createSystemStore(db).save(definition);
+  const started = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" }, here);
+  expect(started.statusCode).toBe(201);
+  await db.query(
+    "INSERT INTO gm_handovers (campaign_id, code_hash, expires_at) SELECT id, 'g', now() + interval '1 hour' FROM campaigns",
+  );
+  const left = async () =>
+    (await db.query("SELECT code_hash FROM invites UNION ALL SELECT code_hash FROM gm_handovers")).rows.length;
+  await change(here, { current: "not the password", password: next });
+  expect(await left()).toBe(2);
+  expect((await change(here)).statusCode).toBe(204);
+  expect(await left()).toBe(0);
 });
 
 test("a wrong current password changes nothing and is counted", async () => {
