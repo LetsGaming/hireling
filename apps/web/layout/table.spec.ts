@@ -244,7 +244,7 @@ for (const size of SIZES) {
         await putOff(page);
         // The result panel lies over the strip until it is closed.
         await page.getByRole("button", { name: "Close" }).dispatchEvent("click");
-        await page.getByRole("button", { name: "Open" }).click();
+        await page.getByRole("button", { name: "Open", exact: true }).click();
       },
     ],
     [
