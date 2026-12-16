@@ -78,6 +78,7 @@ export function conditionName(definition: PublicDefinition | null, held: Conditi
 export interface Person {
   seat: string;
   name: string;
+  gm?: true;
 }
 
 /** The other people at the table who can be named as readers, by their character. */
@@ -88,7 +89,7 @@ export function people(view: SessionView | null): Person[] {
 /** Who a note can be addressed to: the others, and the GM while somebody runs the game. */
 export function noteReaders(view: SessionView | null): Person[] {
   const gm = view?.gmSeat;
-  return [...(gm !== undefined && gm !== view?.me.seat ? [{ seat: gm, name: "GM" }] : []), ...people(view)];
+  return [...(gm !== undefined && gm !== view?.me.seat ? [{ seat: gm, name: "GM", gm: true as const }] : []), ...people(view)];
 }
 
 export function audienceName(audience: ShareAudience, names: Person[]): string {

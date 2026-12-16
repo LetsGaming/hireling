@@ -268,3 +268,36 @@ describe("a block of options", () => {
     expect(block.emitted("change")).toEqual([[[{ text: "One", kept: false }, { text: "Two", kept: true }]]]);
   });
 });
+
+describe("who can read", () => {
+  const people = [
+    { seat: "g", name: "GM", gm: true as const },
+    { seat: "o", name: "Osk" },
+  ];
+  const picker = (modelValue: "owner" | string[] = "owner", readers = people) =>
+    mount(AudiencePicker, { props: { modelValue, people: readers, legend: "Who?" } });
+  const option = (block: ReturnType<typeof picker>, name: string) =>
+    block.findAll(".segmented label").find((label) => label.text() === name);
+
+  test("the GM is picked directly, beside the others", async () => {
+    const block = picker();
+    await option(block, "GM")?.get("input").trigger("change");
+    expect(block.emitted("update:modelValue")).toEqual([[["g"]]]);
+    await block.setProps({ modelValue: ["g"] });
+    expect(option(block, "GM")?.get<HTMLInputElement>("input").element.checked).toBe(true);
+    expect(block.find(".checks").exists()).toBe(false);
+  });
+
+  test("ticking the GM alone in the list keeps the list open", async () => {
+    const block = picker();
+    await option(block, "Choose")?.get("input").trigger("change");
+    await block.findAll(".checks input")[0]?.setValue(true);
+    await block.setProps({ modelValue: ["g"] });
+    expect(block.find(".checks").exists()).toBe(true);
+  });
+
+  test("offers no list where the GM is the only other reader, and no GM without one", () => {
+    expect(option(picker("owner", people.slice(0, 1)), "Choose")).toBeUndefined();
+    expect(option(picker("owner", people.slice(1)), "GM")).toBeUndefined();
+  });
+});
