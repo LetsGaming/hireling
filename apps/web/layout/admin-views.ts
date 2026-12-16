@@ -38,6 +38,35 @@ export const VIEWS: Record<string, View> = {
   "adding a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Add a document") },
   "replacing a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Replace House rules") },
   "deleting a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete House rules") },
+  "freeing a seat": { url: "/admin/campaigns/c1", act: (page) => click(page, /Free the seat/) },
+  "freeing the GM seat": { url: "/admin/campaigns/c1", act: (page) => click(page, "Free the GM seat") },
+  "the QR code unfolded": { url: "/admin/campaigns/c1", act: (page) => page.locator(".join-qr summary").click() },
+  "change the password": { url: "/admin/password", act: (page) => click(page, "Change the password") },
+  "a new GM code": { url: "/admin/campaigns/c1", act: (page) => click(page, "Move the GM seat to another phone") },
+  "gaps and plain gear unfolded": {
+    url: "/admin/characters",
+    act: async (page) => {
+      await page.locator("input[name=file]").setInputFiles({ name: "sheets.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
+      await click(page, "Read the sheets");
+      await expect(page.getByRole("button", { name: "Add to the campaign" })).toBeVisible();
+      for (const summary of await page.locator("summary").all()) await summary.click();
+    },
+  },
+  "the filters unfolded": {
+    url: REVIEW,
+    act: async (page) => {
+      const filters = page.getByRole("button", { name: /^Filters/ });
+      if (await filters.isVisible()) await filters.click();
+    },
+  },
+  "the admin menu": {
+    url: "/admin",
+    act: async (page) => {
+      const menu = page.getByRole("button", { name: "Menu" });
+      if (await menu.isVisible()) await menu.click();
+    },
+  },
+  "revoking an invite code": { url: "/admin/invite", act: (page) => click(page, /^Revoke/) },
   "resetting a PIN": { url: "/admin/campaigns/c1", act: (page) => click(page, /Reset PIN/) },
   "deleting a character": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete Osk") },
   "deleting a campaign": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete this campaign") },

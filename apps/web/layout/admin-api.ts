@@ -35,9 +35,9 @@ const CAMPAIGN = {
   setting: { open: false, known: true, book: false },
   latest: 2,
   seats: [
-    { kind: "gm", character: null, player: "Gwen", pin: false },
-    { kind: "player", character: "wren", player: LONG, pin: true },
-    { kind: "player", character: "osk", player: "Mira", pin: false },
+    { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
+    { kind: "player", character: "wren", player: LONG, pin: true, held: true },
+    { kind: "player", character: "osk", player: "Mira", pin: false, held: false },
   ],
   characters: [
     { id: "wren", name: LONG, claimed: true },
@@ -97,9 +97,22 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
         { id: "other", name: "Another game", installed: true },
       ]);
     }
-    if (path === "invites") return reply({ invite: "K7M2Q9XDAB" });
+    if (path === "invites") {
+      return route.request().method() === "GET"
+        ? reply([
+            { id: "i1", expiresAt: "2026-12-20T10:00:00Z" },
+            { id: "i2", expiresAt: "2026-12-18T18:30:00Z" },
+          ])
+        : reply({ invite: "K7M2Q9XDAB" });
+    }
     if (path === "sheet-profiles") return reply([{ id: "synthetic", name: "Synthetic sheet" }]);
-    if (path === "campaigns/c1/characters/import") return reply(sheetImport);
+    if (path === "campaigns/c1/characters/import") {
+      const gap = { field: "attributes.willpower-of-a-very-long-name", message: "Not found on the sheet." };
+      const blanket = { kind: "item", index: 7, label: LONG, confidence: 0, suggestions: [] };
+      const characters = sheetImport.characters.map((c) => ({ ...c, warnings: [...c.warnings, gap], matches: [...c.matches, blanket] }));
+      return reply({ ...sheetImport, characters });
+    }
+    if (path === "campaigns/c1/gm-code") return reply({ code: "K7M2Q9XDAB" });
     if (path === "imports") {
       if (route.request().method() === "POST") return stuck ? undefined : reply({ id: "j1" }, 202);
       if (fresh) return reply([]);

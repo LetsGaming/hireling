@@ -314,7 +314,7 @@ describe("upload", () => {
     await press("Delete");
     await press("Delete profile");
     expect(app.text()).toContain("My Book is deleted.");
-    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("synthetic");
+    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("");
   });
 
   test("says what is wrong with a profile that cannot be used", async () => {
@@ -330,16 +330,23 @@ describe("upload", () => {
   });
 
   const choose = async (app: VueWrapper, file = new File(["%PDF-1.7"], "book.pdf", { type: "application/pdf" })) => {
+    await app.get("select[name=profile]").setValue("synthetic");
     const input = app.get<HTMLInputElement>("input[type=file]");
     Object.defineProperty(input.element, "files", { value: [file], configurable: true });
     await input.trigger("change");
   };
 
-  test("asks for a file first", async () => {
+  test("asks for the book and then for a file, each at its field", async () => {
     const { app } = await open("/admin/import", profiles);
-    expect(app.get("option").text()).toBe("Synthetic rules book");
+    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("");
+    expect(app.get("select[name=profile] option").text()).toBe("Choose your book");
+    await submit(app);
+    expect(app.get("[role=alert]").text()).toBe("Choose your book.");
+    expect(app.get("select[name=profile]").attributes("aria-invalid")).toBe("true");
+    await app.get("select[name=profile]").setValue("synthetic");
     await submit(app);
     expect(app.get("[role=alert]").text()).toContain("Choose a PDF");
+    expect(app.get("input[name=file]").attributes("aria-invalid")).toBe("true");
   });
 
   test("sends the profile before the file and follows the job", async () => {
@@ -577,10 +584,10 @@ describe("adding without a book", () => {
       "POST /api/admin/systems": { status: 422, body: { error: refused } },
     });
     await choose(app, "not json");
-    expect(app.get(".problem").text()).toContain("not JSON");
+    expect(app.get(".field-problem").text()).toContain("not JSON");
     expect(calls.filter((call) => call.method === "POST")).toEqual([]);
     await choose(app, `{"system":{}}`);
-    expect(app.get(".problem").text()).toContain(refused);
+    expect(app.get(".field-problem").text()).toContain(refused);
     expect(calls.find((call) => call.method === "POST")?.init.body).toBe(`{"system":{}}`);
   });
 });
@@ -1151,7 +1158,7 @@ describe("review", () => {
   test("shows sections with what they hold, and what they are part of", async () => {
     const { app, router } = await review("", { [`POST ${base}/entries/ruleEntries/travel/status`]: {}, [`POST ${base}/entries/ruleEntries/fords/status`]: {}, [`POST ${base}/entries/skills/wading/status`]: {} }, chapters());
     const sections = app.findAll(".section-row");
-    expect(sections.map((row) => row.text())).toEqual(["Travel3 to check", "For the GM1 to check"]);
+    expect(sections.map((row) => row.text())).toEqual(["Travel3 pending", "For the GM1 pending"]);
     await sections[0]?.trigger("click");
     await flushPromises();
     expect(detail(app).text()).toContain("Sub-sections");
@@ -1320,4 +1327,295 @@ describe("the setting chapter of a campaign", () => {
     expect(app.text()).toContain("import the rulebook again");
     expect(app.text()).not.toContain("Close the setting chapter");
   });
+});
+
+const table = (over: object = {}) => ({
+  name: "The causeway",
+  roomCode: "ABC234",
+  systemId: "emberdeep",
+  system: "Emberdeep",
+  version: 1,
+  latest: 1,
+  setting: { open: true, known: false, book: false },
+  seats: [
+    { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
+    { kind: "player", character: "c9", player: "Mira", pin: true, held: true },
+  ],
+  characters: [{ id: "c9", name: "Wren", claimed: true }],
+  ...over,
+});
+
+describe("the admin password", () => {
+  const routes = (reply: Reply = {}) => ({ ...signedIn, "POST /api/admin/password": reply });
+  const fill = async (app: VueWrapper, current: string, password: string, repeat = password) => {
+    await app.get("input[name=current]").setValue(current);
+    await app.get("input[name=password]").setValue(password);
+    await app.get("input[name=repeat]").setValue(repeat);
+    await submit(app);
+  };
+
+  test("is checked at its fields before anything is sent", async () => {
+    const { app } = await open("/admin/password", routes());
+    await fill(app, "old password", "short");
+    expect(app.get("[role=alert]").text()).toBe("Use at least 10 characters.");
+    await fill(app, "old password", "long enough one", "long enough two");
+    expect(app.get("[role=alert]").text()).toBe("The two passwords do not match.");
+    expect(sent("POST", "/api/admin/password")).toEqual([]);
+  });
+
+  test("says a wrong current password at that field, and confirms a change", async () => {
+    let reply: Reply = { status: 403, body: { error: "The current password is wrong." } };
+    const { app } = await open("/admin/password", { ...signedIn, "POST /api/admin/password": () => reply });
+    await fill(app, "not it", "long enough one");
+    expect(app.get("input[name=current]").attributes("aria-invalid")).toBe("true");
+    reply = {};
+    await fill(app, "old password", "long enough one");
+    expect(app.get(".notice").text()).toContain("Every other browser is signed out.");
+    expect(json(sent("POST", "/api/admin/password")[1])).toEqual({ current: "old password", password: "long enough one" });
+  });
+
+  test("is reached from the header, which folds into a menu", async () => {
+    const { app } = await open("/admin/password", routes());
+    const menu = button(app, "Menu");
+    expect(menu.attributes("aria-expanded")).toBe("false");
+    await menu.trigger("click");
+    expect(menu.attributes("aria-expanded")).toBe("true");
+    expect(app.get(".admin-links").text()).toContain("Change password");
+  });
+});
+
+describe("unused invite codes", () => {
+  test("are listed by date, without a code, and one is revoked after a question", async () => {
+    let invites = [{ id: "i1", expiresAt: "2026-12-20T10:00:00Z" }];
+    const { app } = await open("/admin/invite", {
+      ...signedIn,
+      "GET /api/admin/invites": () => ({ body: invites }),
+      "DELETE /api/admin/invites/i1": () => {
+        invites = [];
+        return {};
+      },
+    });
+    expect(app.get(".unused").text()).toContain("Made 13 Dec 2026");
+    await click(app, /^Revoke the|^Revoke/);
+    expect(sent("DELETE", "/api/admin/invites/i1")).toEqual([]);
+    await click(app, "Revoke this code");
+    expect(sent("DELETE", "/api/admin/invites/i1")).toHaveLength(1);
+    expect(app.get(".unused").text()).toContain("None.");
+  });
+});
+
+describe("freeing a seat", () => {
+  const routes = (): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/admin/campaigns/c1": { body: table() },
+    "POST /api/admin/campaigns/c1/free": {},
+  });
+
+  test("lists a character once, with who plays it, and frees it after a question", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes());
+    expect(app.findAll(".players li")).toHaveLength(1);
+    expect(app.get(".players li").text()).toContain("played by Mira");
+    await click(app, /^Free the seat of/);
+    expect(app.get("#free-warning").text()).toContain("reads its notes");
+    await click(app, "Free the seat");
+    expect(json(sent("POST", "/api/admin/campaigns/c1/free")[0])).toEqual({ character: "c9" });
+    expect(app.get(".notice").text()).toContain("Wren is free to take.");
+  });
+
+  test("frees the GM seat too", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes());
+    await click(app, "Free the GM seat");
+    await click(app, "Free the GM seat");
+    expect(json(sent("POST", "/api/admin/campaigns/c1/free")[0])).toEqual({ gm: true });
+  });
+
+  test("folds the QR code behind the room code", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes());
+    expect(app.get("details.join-qr").attributes("open")).toBeUndefined();
+    expect(app.get(".join-say").text()).toContain("ABC234");
+  });
+});
+
+describe("the checklist", () => {
+  const routes: Record<string, Handler> = {
+    ...signedIn,
+    "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+    "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+    "GET /api/admin/campaigns/c1": { body: table() },
+    "POST /api/admin/campaigns/c1/gm-code": { body: { code: "CODE234567" } },
+  };
+
+  test("names the campaign each count belongs to", async () => {
+    const { app } = await open("/admin", routes);
+    expect(app.text()).toContain("The causeway: 1 character, 0 free to take.");
+    expect(app.text()).toContain("The causeway: has a GM.");
+  });
+
+  test("makes the GM code with the tap that asks for it, once", async () => {
+    const { app, router } = await open("/admin", routes);
+    await app.findAll("a").find((a) => a.text().startsWith("Make a GM code"))?.trigger("click");
+    await flushPromises();
+    expect(app.get(".gm-code").text()).toBe("CODE234567");
+    expect(router.currentRoute.value.query["gm"]).toBeUndefined();
+    expect(sent("POST", "/api/admin/campaigns/c1/gm-code")).toHaveLength(1);
+  });
+});
+
+describe("the review of a book, at work", () => {
+  const base = "/api/admin/imports/j1";
+  const api = (extra: Record<string, Handler> = {}, entries = reviewEntries()): Record<string, Handler> => ({
+    ...signedIn,
+    [`GET ${base}`]: { body: done },
+    [`GET ${base}/entries`]: { body: entries },
+    ...extra,
+  });
+
+  test("takes an accept of the sure entries back", async () => {
+    const taken = [{ list: "skills", id: "climb" }];
+    const { app } = await open(
+      `/admin/imports/j1/review`,
+      api({
+        [`POST ${base}/accept-high`]: { body: { accepted: 1, entries: taken } },
+        [`POST ${base}/unaccept`]: {},
+      }),
+    );
+    await click(app, /^Accept \d+ high-confidence/);
+    await click(app, /^Accept \d+ entr/);
+    await click(app, "Undo");
+    expect(json(sent("POST", `${base}/unaccept`)[0])).toEqual({ entries: taken });
+    expect(app.get(".notice").text()).toContain("Taken back.");
+  });
+
+  test("folds the filters until asked, and says how many are set", async () => {
+    const { app } = await open("/admin/imports/j1/review", api());
+    expect(app.get(".filters").classes()).toContain("folded");
+    await click(app, "Filters");
+    expect(app.get(".filters").classes()).not.toContain("folded");
+    await app.findAll(".filters select")[1]?.setValue("check");
+    expect(app.get(".filters-toggle").text()).toBe("Filters (1 set)");
+  });
+
+  test("edits a reference by name, not by id", async () => {
+    const entries = reviewEntries();
+    const at = entries.findIndex((entry) => entry.id === "climb");
+    const { app } = await open(`/admin/imports/j1/review?entry=${at}`, api({}, entries));
+    await click(app, "Edit");
+    const select = app.get<HTMLSelectElement>("select[name=attribute]");
+    expect(select.element.value).toBe(entries[at]?.body?.["attribute"]);
+    expect(select.findAll("option").length).toBeGreaterThan(1);
+    expect(select.element.selectedOptions[0]?.textContent?.trim()).not.toBe(select.element.value);
+  });
+});
+
+test("a value written as JSON has an example of its own form", async () => {
+  const { exampleOf } = await import("../src/admin/shapes.ts");
+  expect(exampleOf("keywords", [1])).toEqual(["an-id"]);
+  expect(exampleOf("outcomes", "x" as unknown)).toEqual({ name: "Text" });
+  expect(exampleOf("pools", { a: 1 })).toEqual({ "an-id": { max: 1 } });
+  expect(exampleOf("modifiers", [])).toEqual([{ target: "an-id", value: 1 }]);
+});
+
+test("a refused definition names its fields, not their paths", async () => {
+  const { app } = await open("/admin/systems", {
+    ...signedIn,
+    "GET /api/admin/systems/bundled": { body: [] },
+    "POST /api/admin/systems": {
+      status: 422,
+      body: { error: "This is not a valid definition file. /pools/0/max must be integer; /system must have required property 'id'." },
+    },
+  });
+  const input = app.get("input[type=file]");
+  Object.defineProperty(input.element, "files", { value: [new File(["{}"], "game.json")], configurable: true });
+  await input.trigger("change");
+  await submit(app);
+  expect(app.get(".field-problem").text()).toContain(
+    "Pool 1, max: must be a whole number; System: id is missing.",
+  );
+});
+
+test("gaps of every sheet are said once, and plain gear is folded", async () => {
+  const warnings = [{ field: "portrait", message: "Not found on the sheet." }];
+  const plain = { kind: "item", index: 0, label: "Blanket", confidence: 0, suggestions: [] };
+  const { app } = await open("/admin/characters", {
+    ...signedIn,
+    "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+    "GET /api/admin/sheet-profiles": { body: [{ id: "s", name: "Sheets" }] },
+    "POST /api/admin/campaigns/c1/characters/import": {
+      body: {
+        id: "r",
+        characters: [
+          { index: 0, name: "Wren", matches: [plain], warnings },
+          { index: 1, name: "Osk", matches: [], warnings },
+        ],
+      },
+    },
+  });
+  const input = app.get("input[name=file]");
+  Object.defineProperty(input.element, "files", { value: [new File(["%PDF"], "s.pdf")], configurable: true });
+  await input.trigger("change");
+  await submit(app);
+  expect(app.text().match(/Portrait: Not found/g)).toHaveLength(1);
+  expect(app.get(".sheet details summary").text()).toBe("1 item kept as plain text");
+  expect(app.findAll(".sheet li").map((li) => li.text())).toEqual(["Blanket"]);
+});
+
+test("an upload that stands still says so", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { app } = await open("/admin/import", {
+    ...signedIn,
+    "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic" }] },
+    "POST /api/admin/imports": () => new Promise<Reply>(() => undefined),
+  });
+  await app.get("select[name=profile]").setValue("synthetic");
+  const input = app.get("input[name=file]");
+  Object.defineProperty(input.element, "files", { value: [new File(["%PDF"], "b.pdf")], configurable: true });
+  await input.trigger("change");
+  await submit(app);
+  expect(app.text()).not.toContain("Nothing has been sent");
+  vi.advanceTimersByTime(20_000);
+  await flushPromises();
+  expect(app.text()).toContain("Nothing has been sent for a while.");
+});
+
+test("an import of a deleted profile is not named by its id", async () => {
+  const item = { id: "j1", status: "done", createdAt: "2026-12-12T10:00:00Z", fileName: "b.pdf", saved: false };
+  const { app } = await open("/admin/import", {
+    ...signedIn,
+    "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic" }] },
+    "GET /api/admin/imports": {
+      body: [
+        { ...item, profile: "gone-book", profileName: "Gone Book" },
+        { ...item, id: "j2", profile: "older-book", profileName: null },
+      ],
+    },
+  });
+  expect(app.get(".imports").text()).toContain("Gone Book");
+  expect(app.get(".imports").text()).toContain("a deleted profile");
+  expect(app.get(".imports").text()).not.toMatch(/gone-book|older-book/);
+});
+
+test("one section is one section", async () => {
+  const { app } = await open("/admin/campaigns/c1", {
+    ...signedIn,
+    "GET /api/admin/campaigns/c1": { body: table() },
+    "GET /api/admin/campaigns/c1/documents": { body: [{ id: "d", kind: "setting", name: "Gazetteer", sections: 1 }] },
+    "GET /api/admin/reference-profiles": { body: [] },
+  });
+  expect(app.get(".document-list").text()).toContain("1 section,");
+});
+
+test("a new campaign asks how you play without choosing for you", async () => {
+  const { app } = await open("/campaigns/new", {
+    "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+    "GET /api/admin/state": { body: { hasAdmin: true, signedIn: true } },
+    "GET /api/table": { status: 401, body: { error: "Join first." } },
+    "POST /api/campaigns": { status: 201, body: { id: "c1", roomCode: "ABC234" } },
+  });
+  expect(app.findAll("input[name=way]").map((i) => (i.element as HTMLInputElement).checked)).toEqual([false, false, false]);
+  expect(app.text()).not.toContain("phone");
+  await app.get("input[name=campaign]").setValue("The causeway");
+  await app.get("form").trigger("submit");
+  await flushPromises();
+  expect(app.get("h1").text()).toBe("Campaign created");
+  expect(app.get(".created h2").text()).toBe("The causeway is ready");
 });
