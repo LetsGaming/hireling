@@ -325,6 +325,14 @@ WHERE prepared.type = 'fact-added' AND prepared.actor IS NULL AND prepared.paylo
     id: 23,
     sql: "ALTER TABLE invites ADD COLUMN id uuid NOT NULL DEFAULT gen_random_uuid();",
   },
+  {
+    // A deleted profile must not leave its imports named by an id.
+    id: 24,
+    sql: `
+ALTER TABLE import_jobs ADD COLUMN profile_name text;
+UPDATE import_jobs j SET profile_name = p.name FROM book_profiles p WHERE p.id = j.profile;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {
