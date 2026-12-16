@@ -281,7 +281,10 @@ describe("blocks with options", () => {
     run(state, gm, {
       type: "character.background",
       character: "wren",
-      sections: [{ ...sent[0]!, text: "GM-EDIT" }, sent[1]!, { heading: "Added", text: "NEW", gmHidden: true }],
+      sections: [
+        ...sent.map((part) => (part.choices ? part : { ...part, text: "GM-EDIT" })),
+        { heading: "Added", text: "NEW", gmHidden: true },
+      ],
     });
     const stored = view(state, wren).characters[0]?.background;
     expect(stored?.map((part) => part.heading)).toEqual(["Secrets", "Aims", "Vault", "Oaths", "Added"]);
@@ -296,6 +299,6 @@ describe("blocks with options", () => {
   test("a GM removing every plain block leaves the others", () => {
     const state = seeded();
     run(state, gm, { type: "character.background", character: "wren", sections: [] });
-    expect(view(state, wren).characters[0]?.background.map((part) => part.heading)).toEqual(["Aims", "Vault", "Oaths"]);
+    expect(view(state, wren).characters[0]?.background?.map((part) => part.heading)).toEqual(["Aims", "Vault", "Oaths"]);
   });
 });
