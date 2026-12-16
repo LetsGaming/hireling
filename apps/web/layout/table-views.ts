@@ -198,6 +198,20 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByText("Offline. No reminders until you are back.", { exact: true })).toBeVisible();
     },
   },
+  "sheet with an open test": { url: "/play", scenario: { openTest: true }, act: synced },
+  "sheet asking about an open test": {
+    url: "/play",
+    scenario: { openTest: true },
+    act: (page) => click(page, /^Open test/),
+  },
+  "journal writing a note to chosen readers": {
+    url: "/journal",
+    act: async (page) => {
+      await synced(page);
+      await page.getByRole("textbox", { name: "Add a note" }).focus();
+      await page.getByRole("radio", { name: "Choose" }).first().check();
+    },
+  },
   "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare a test") },
   "sheet choosing a skill": {
     url: "/play",
