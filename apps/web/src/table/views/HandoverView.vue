@@ -88,6 +88,7 @@ watch(
         <CopyButton
           :text="code"
           label="Copy the code"
+          primary
         />
       </div>
       <h2 class="handover-steps-head">

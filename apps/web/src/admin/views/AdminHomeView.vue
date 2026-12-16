@@ -16,6 +16,8 @@ interface Step {
   /** Never the step to do next. */
   optional?: boolean;
   text: string;
+  /** One for each campaign. */
+  lines?: string[];
   /** Shown as buttons while this is the step to do next, and as links otherwise. */
   actions: { label: string; to: RouteLocationRaw }[];
 }
@@ -107,10 +109,21 @@ const players = computed(
 );
 
 const characters = computed(() => campaigns.value.flatMap((campaign) => campaign.characters).length);
-const waiting = computed(
-  () => campaigns.value.flatMap((campaign) => campaign.characters).filter((character) => !character.claimed).length,
-);
 const gms = computed(() => campaigns.value.filter((campaign) => campaign.seats.some((seat) => seat.kind === "gm")).length);
+
+/** Each campaign's own numbers, named, so that none is read as another's. */
+const characterCounts = computed(() =>
+  campaigns.value
+    .filter((campaign) => campaign.characters.length)
+    .map(({ name, characters: all, seats }) => {
+      const taken = new Set(seats.filter((seat) => seat.held).map((seat) => seat.character));
+      const free = all.filter((character) => !taken.has(character.id)).length;
+      return `${name}: ${plural(all.length, "character")}, ${free} free to take`;
+    }),
+);
+const gmCounts = computed(() =>
+  campaigns.value.map(({ name, seats }) => `${name}: ${seats.some((seat) => seat.kind === "gm") ? "has a GM" : "no GM"}`),
+);
 
 const steps = computed<Step[]>(() => {
   const [newest] = campaigns.value;
@@ -145,8 +158,9 @@ const steps = computed<Step[]>(() => {
       done: characters.value > 0,
       optional: true,
       text: characters.value
-        ? `${plural(characters.value, "character")}, ${waiting.value} waiting to be claimed.`
+        ? ""
         : "Players create their own. You can also import their filled-in character sheets (PDF).",
+      lines: characterCounts.value,
       actions: any && imports.value ? [{ label: "Import character sheets", to: { name: "characters" } }] : [],
     },
     {
@@ -154,10 +168,16 @@ const steps = computed<Step[]>(() => {
       done: gms.value > 0,
       optional: true,
       text: gms.value
-        ? "A GM has taken a seat."
+        ? ""
         : "A GM is optional. Make a GM code when the GM is with you: it works once, for 30 minutes.",
+      lines: gms.value ? gmCounts.value : [],
       actions: newest
-        ? [{ label: `Make a GM code for ${newest.name}`, to: { name: "campaign", params: { id: newest.id }, hash: "#players" } }]
+        ? [
+            {
+              label: `Make a GM code for ${newest.name}`,
+              to: { name: "campaign", params: { id: newest.id }, query: { gm: "code" }, hash: "#players" },
+            },
+          ]
         : [],
     },
     {
@@ -273,6 +293,17 @@ const summary = (campaign: CampaignDetail) => {
               <b v-else-if="index === next">Do this next.</b>
               {{ step.text }}
             </p>
+            <ul
+              v-if="step.lines?.length"
+              class="counts"
+            >
+              <li
+                v-for="(line, at) in step.lines"
+                :key="at"
+              >
+                {{ line }}.
+              </li>
+            </ul>
             <template v-if="index === next">
               <RouterLink
                 v-for="(action, at) in step.actions"
@@ -342,6 +373,11 @@ const summary = (campaign: CampaignDetail) => {
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+.todo-body .counts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .todo-body .link {
   padding: 0;
