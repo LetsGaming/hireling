@@ -1887,6 +1887,18 @@ describe("a session", () => {
     expect(app.get(".screen-subtitle").text()).toBe(`Running, last played ${dayOf(since)}`);
   });
 
+  test("does not call the text of an adventure's scene the GM's own notes", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({
+      ...gmView(),
+      scenes: [{ id: "s1", name: "Toll house", current: true, notes: "Book text.", source: "adventure:0:Toll house" }],
+    });
+    await button(app, "Scene").trigger("click");
+    expect(app.get(".scene-card").text()).toContain("Scene notes");
+    expect(app.get(".scene-card").text()).not.toContain("Your notes");
+  });
+
   test("keeps the GM's notes on a scene", async () => {
     replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
     const { app, router } = await open("/scenes/new");

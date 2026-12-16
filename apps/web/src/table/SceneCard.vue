@@ -74,7 +74,8 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
         :aria-controls="open === current.id ? panel : undefined"
         @click="open = open === current.id ? '' : current.id"
       >
-        {{ store.view?.hasGm === false ? "Scene notes" : "Your notes" }}
+        <!-- An adventure's scene starts with the book's text as its notes. -->
+        {{ store.view?.hasGm === false || current.source ? "Scene notes" : "Your notes" }}
       </button>
       <RouterLink
         v-if="scenes.length"
