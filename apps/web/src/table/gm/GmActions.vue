@@ -16,6 +16,7 @@ const store = useSession();
       to="/enemies/add"
       :title="device.keys ? 'Add enemies (A)' : undefined"
       :aria-keyshortcuts="device.keys ? 'a' : undefined"
+      :data-shortcut="device.keys ? 'A' : undefined"
     >
       <AppIcon
         name="plus"
@@ -29,6 +30,7 @@ const store = useSession();
       :disabled="!store.online || !store.view?.characters.length"
       :title="device.keys ? 'Declare a test (D)' : undefined"
       :aria-keyshortcuts="device.keys ? 'd' : undefined"
+      :data-shortcut="device.keys ? 'D' : undefined"
       @click="emit('declare')"
     >
       Declare a test

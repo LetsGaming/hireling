@@ -44,6 +44,7 @@ function move(event: KeyboardEvent, at: number) {
       :tabindex="tab.id === selected ? 0 : -1"
       :title="tab.key ? `${tab.label} (${tab.key})` : undefined"
       :aria-keyshortcuts="tab.key"
+      :data-shortcut="tab.key"
       @click="selected = tab.id"
       @keydown="move($event, at)"
     >
@@ -68,6 +69,9 @@ function move(event: KeyboardEvent, at: number) {
   background: none;
   border: 0;
   border-top: 3px solid transparent;
+}
+.tabs [role="tab"][data-shortcut]::after {
+  margin-left: var(--space-2);
 }
 .tabs [role="tab"][aria-selected="true"] {
   color: var(--ink);

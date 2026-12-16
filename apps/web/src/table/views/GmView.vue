@@ -36,6 +36,10 @@ const adding = ref<Target[] | null>(null);
 const declaring = ref(false);
 /** While enemies are ticked, their bar above the dock is the action. */
 const ticked = ref(0);
+const picked = ref<string[]>([]);
+const enemies = computed(() => store.view?.npcs ?? []);
+const allPicked = computed(() => enemies.value.every((npc) => picked.value.includes(npc.id)));
+const pickAll = () => (picked.value = allPicked.value ? [] : enemies.value.map((npc) => npc.id));
 
 const TABS = [
   { id: "enemies", label: "Enemies" },
@@ -238,13 +242,22 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           >
             Enemies
           </h2>
+          <button
+            v-if="enemies.length > 1"
+            type="button"
+            class="link select-all"
+            @click="pickAll"
+          >
+            {{ allPicked ? "Select none" : "Select all" }}
+          </button>
           <span
             v-if="!store.online"
             class="sub"
           >Changes need a connection.</span>
-          <GmSeal />
+          <GmSeal label="Numbers: GM only" />
         </div>
         <NpcRoster
+          v-model:selected="picked"
           @condition="(targets) => (adding = targets)"
           @ticked="(count) => (ticked = count)"
         />
@@ -567,6 +580,10 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
+}
+/* Beside the heading, without making its line taller. */
+.gm-head .select-all {
+  margin: -0.625rem auto -0.625rem 0;
 }
 .gm-panel h3 {
   margin-top: var(--space-2);

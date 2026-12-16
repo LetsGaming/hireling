@@ -14,7 +14,8 @@ const emit = defineEmits<{ condition: [targets: Target[]]; ticked: [count: numbe
 const store = useSession();
 
 const npcs = computed(() => store.view?.npcs ?? []);
-const selected = ref<string[]>([]);
+/** Held by the screen, whose list head selects all of them. */
+const selected = defineModel<string[]>("selected", { default: () => [] });
 /** The row whose name, pool and removal are open. */
 const editing = ref("");
 const hit = ref(1);
@@ -26,9 +27,10 @@ watch(() => chosen.value.length, (count) => emit("ticked", count), { immediate: 
 /** Damage is counted on the harm pool an entity has in this system. */
 const harm = computed(() => store.definition?.pools.find((p) => p.scope === "entity" && p.role === "harm"));
 const harmOf = (npc: NpcView) => (harm.value ? npc.pools?.[harm.value.id] : undefined);
-const poolLabel = (id: string) => store.definition?.pools.find((p) => p.id === id)?.label ?? id;
+const poolOf = (id: string) => store.definition?.pools.find((p) => p.id === id);
+const poolLabel = (id: string) => poolOf(id)?.label ?? id;
 /** A harm pool counts damage, so more is worse and the buttons say so, as on a character. */
-const isHarm = (id: string) => store.definition?.pools.find((p) => p.id === id)?.role === "harm";
+const isHarm = (id: string) => poolOf(id)?.role === "harm";
 
 /** An enemy without a pool has only the total of what was logged against it. */
 const damageOn = (label: string) => store.view?.tally.find((entry) => entry.against === label)?.total ?? 0;
@@ -211,7 +213,7 @@ onUnmounted(() => {
               </span>
               <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
             </button>
-            <span class="count">{{ pool.value }}/{{ pool.max }}</span>
+            <span class="count">{{ pool.value }}/{{ pool.max }}<span class="sr">{{ ` ${poolOf(id)?.valueWord ?? ""}` }}</span></span>
             <span
               v-if="Object.keys(npc.pools ?? {}).length > 1"
               class="npc-pool-name"
@@ -253,12 +255,12 @@ onUnmounted(() => {
           Damage: {{ damageOn(npc.label) }}
         </p>
         <div class="npc-acts">
-          <!-- One fixed name: whether it is pressed says whether they do. -->
+          <!-- The words say how it is now; the rest of the name says what a press does. -->
           <button
             type="button"
             class="chip listed"
-            :aria-pressed="npc.listed"
-            :aria-label="`Players see it: ${npc.label}`"
+            :class="{ on: npc.listed }"
+            :aria-label="npc.listed ? `Players see it: ${npc.label}. Hide it` : `Hidden from players: ${npc.label}. Show it`"
             :disabled="!store.online"
             @click="list(npc)"
           >
@@ -266,7 +268,7 @@ onUnmounted(() => {
               :name="npc.listed ? 'ok' : 'gm'"
               :size="16"
               :class="{ 'tone-gm': !npc.listed }"
-            />Players see it
+            />{{ npc.listed ? "Players see it" : "Hidden" }}
           </button>
           <button
             type="button"
@@ -401,7 +403,7 @@ onUnmounted(() => {
   min-width: 3rem;
   padding: 0 var(--space-3);
 }
-.npc .chip[aria-pressed="true"],
+.npc .chip.listed.on:enabled,
 .npc .chip.edit[aria-expanded="true"] {
   border-color: var(--ink);
   background: var(--ink);
@@ -534,6 +536,13 @@ onUnmounted(() => {
   .npc .npc-acts .chip {
     gap: 4px;
     padding: 0 var(--space-2);
+  }
+}
+/* Enlarged text: the name takes a line of its own, so that no word of it is split. */
+@media (max-width: 19em) {
+  .npc .pick {
+    flex-basis: 100%;
+    flex-wrap: wrap;
   }
 }
 .npc-pool .track {
