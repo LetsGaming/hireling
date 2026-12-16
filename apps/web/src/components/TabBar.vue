@@ -3,7 +3,13 @@ import { useTemplateRef } from "vue";
 
 /** The tabs of one screen. Each panel is `panel-<id>`, labelled by `tab-<id>`; only the selected one is shown. */
 const { tabs, label } = defineProps<{
-  tabs: readonly { id: string; label: string; key?: string | undefined }[];
+  tabs: readonly {
+    id: string;
+    label: string;
+    key?: string | undefined;
+    /** How many things wait behind the tab, and what they are. */
+    waiting?: { count: number; what: string } | undefined;
+  }[];
   label: string;
 }>();
 const selected = defineModel<string>({ required: true });
@@ -49,6 +55,13 @@ function move(event: KeyboardEvent, at: number) {
       @keydown="move($event, at)"
     >
       {{ tab.label }}
+      <template v-if="tab.waiting?.count">
+        <span
+          class="tab-count"
+          aria-hidden="true"
+        >{{ tab.waiting.count }}</span>
+        <span class="sr">, {{ tab.waiting.count }} {{ tab.waiting.what }}</span>
+      </template>
     </button>
   </div>
 </template>
@@ -69,6 +82,15 @@ function move(event: KeyboardEvent, at: number) {
   background: none;
   border: 0;
   border-top: 3px solid transparent;
+}
+.tab-count {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-left: var(--space-1);
+  padding-inline: 0.25em;
+  font-weight: 700;
+  border: 1px solid currentcolor;
+  border-radius: 1em;
 }
 .tabs [role="tab"][data-shortcut]::after {
   margin-left: var(--space-2);

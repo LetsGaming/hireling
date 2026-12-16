@@ -46,7 +46,14 @@ const TABS = [
   { id: "characters", label: "Characters" },
   { id: "tools", label: "Tools" },
 ] as const;
-const tabs = computed(() => TABS.map((tab, at) => ({ ...tab, key: device.keys ? String(at + 1) : undefined })));
+const tabs = computed(() => {
+  const open = store.view?.tests.filter((test) => !test.outcome).length ?? 0;
+  return TABS.map((tab, at) => ({
+    ...tab,
+    key: device.keys ? String(at + 1) : undefined,
+    waiting: tab.id === "tools" ? { count: open, what: open === 1 ? "open test" : "open tests" } : undefined,
+  }));
+});
 
 /** The tab that holds each heading a link or a jump may name. */
 const TAB_OF: Record<string, string> = {

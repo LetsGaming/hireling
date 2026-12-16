@@ -2719,6 +2719,15 @@ describe("open tests on the GM table", () => {
       { type: "test.outcome", declared: "t1", outcome: "skipped" },
     ]);
   });
+
+  test("are counted on the Tools tab while they are open", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({ ...gmView(), tests: [declared("t1", "wren", "saving-throw"), declared("t2", "osk", "skill-test", "passed")] });
+    expect(app.get("#tab-tools").text()).toContain("1 open test");
+    await arrive({ ...gmView(), tests: [declared("t2", "osk", "skill-test", "passed")] });
+    expect(app.get("#tab-tools").text()).toBe("Tools");
+  });
 });
 
 describe("wording", () => {
