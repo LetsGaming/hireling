@@ -139,3 +139,6 @@ export const choiceBlocks = (character: CharacterView | undefined) =>
 /** How many of them have fewer options picked than they ask for. */
 export const openChoices = (character: CharacterView | undefined): number =>
   choiceBlocks(character).filter(({ part, choices }) => choices.filter((c) => c.kept).length < (part.choose ?? 0)).length;
+
+/** A note of digits alone says how many there are. */
+export const itemNote = (note: string | undefined): string | undefined => (note && /^\d+$/.test(note) ? `x${note}` : note);

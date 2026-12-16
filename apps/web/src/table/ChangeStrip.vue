@@ -12,7 +12,7 @@ const UNDO: StripAction = { id: "undo", label: "Undo", icon: "undo" };
 const CAUSES: Record<string, string> = {
   "not-found": "it is gone",
   "not-allowed": "not allowed",
-  invalid: "rejected",
+  invalid: "rejected, reload and try again",
   "out-of-bounds": "at its limit",
   unconfirmed: "no connection",
 };

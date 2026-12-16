@@ -4,6 +4,7 @@ import { computed, useId } from "vue";
 import AbilityRules from "../AbilityRules.vue";
 import { entryOf } from "../rules";
 import { useSession } from "../session";
+import { itemNote } from "../sheet";
 import { useDraft, useStepCommit } from "./drafts";
 import ReadRule from "./ReadRule.vue";
 
@@ -28,7 +29,7 @@ const matches = computed(() => {
   return known.value.filter((entry) => !held.has(entry.id) && entry.label.toLowerCase().includes(term));
 });
 
-const noteOf = (entry: { note?: string; text?: string }) => (kind === "item" ? entry.note : entry.text);
+const noteOf = (entry: { note?: string; text?: string }) => (kind === "item" ? itemNote(entry.note) : entry.text);
 
 const rules = (ability: string) =>
   store.view?.abilityRules.find((r) => r.character === character.id && r.ability === ability);

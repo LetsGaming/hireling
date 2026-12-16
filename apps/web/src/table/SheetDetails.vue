@@ -5,7 +5,7 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { entryOf, rulePath } from "./rules";
 import { useSession } from "./session";
-import { ownPicture, skillsOf } from "./sheet";
+import { itemNote, ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
 const { character, label, level = 3, open = false } = defineProps<{
@@ -74,7 +74,7 @@ const groups = computed(() =>
           key: `${index} ${item.label}`,
           label: item.label,
           rule: entryOf(store.definition?.items, item.id),
-          value: item.note,
+          value: itemNote(item.note),
         }),
       ),
     },

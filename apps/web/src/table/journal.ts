@@ -68,10 +68,16 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         const label = poolName();
         const amount = entry.amount ?? 0;
         const harm = definition?.pools.find((p) => p.id === ref)?.role === "harm";
-        return `${label} ${harm ? `${amount < 0 ? "heal" : "hurt"} ${Math.abs(amount)}` : signed(amount)}`;
+        if (!entry.who) return `${label} ${harm ? `${amount < 0 ? "heal" : "hurt"} ${Math.abs(amount)}` : signed(amount)}`;
+        const verb = harm ? (amount < 0 ? "healed" : "took") : amount < 0 ? "lost" : "gained";
+        return `${entry.who} ${verb} ${Math.abs(amount)} ${label}`;
       }
-      case "condition":
-        return `${entry.text ?? named(definition?.conditions) ?? "A condition"} ${entry.what}`;
+      // What follows the colon is a name or a sentence of somebody's own, and ends as it was written.
+      case "condition": {
+        const what = entry.text ?? named(definition?.conditions) ?? "a condition";
+        const verb = entry.what === "added" ? "gained" : "lost";
+        return entry.who ? `${entry.who} ${verb}: ${what}` : `${verb === "gained" ? "Gained" : "Lost"}: ${what}`;
+      }
       case "test": {
         const used = definition?.skills.find((skill) => skill.id === entry.skill)?.label ?? entry.text;
         const name = named(definition?.testCategories) ?? "A test";
@@ -82,7 +88,7 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
       case "note":
         return entry.text ?? "";
       case "npc":
-        return `${entry.text} ${entry.what === "added" ? "added to" : "left"} the table`;
+        return entry.what === "added" ? `${entry.text} added to the table` : `${entry.text} removed`;
       case "sheet":
         return edit();
       case "scene":
@@ -91,7 +97,9 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return `Revealed: ${entry.text}`;
     }
   };
-  const said = entry.kind === "note" || !entry.who ? body() : `${entry.who}: ${body()}`;
+  /** These name whom they happened to in their own words. */
+  const whole = entry.kind === "pool" || entry.kind === "condition";
+  const said = entry.kind === "note" || !entry.who || whole ? body() : `${entry.who}: ${body()}`;
   return entry.by ? `${said} (by ${entry.by})` : said;
 }
 
