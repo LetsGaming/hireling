@@ -223,7 +223,6 @@ onUnmounted(() => {
             <span class="count">{{ pool.value }}/{{ pool.max }}</span>
             <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
             <span
-              v-if="Object.keys(npc.pools ?? {}).length > 1"
               class="npc-pool-name"
             >{{ poolLabel(id) }}</span>
           </span>

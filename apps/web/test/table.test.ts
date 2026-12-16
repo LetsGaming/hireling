@@ -2676,6 +2676,8 @@ describe("the enemy rows", () => {
     const { app } = await asGm();
     const row = () => app.findAll(".npc").find((npc) => npc.text().includes("Wight 2"));
     expect(row()?.find(".value-word").text()).toBe("lost");
+    // Also where an enemy has one tracker only: a number alone does not say of what.
+    expect(row()?.find(".npc-pool-name").text()).toBe("Vigour");
     expect(app.find(".npc.changed").exists()).toBe(false);
     await button(app, "Hurt: Vigour by one for Wight 2").trigger("click");
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
