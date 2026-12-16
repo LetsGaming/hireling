@@ -11,7 +11,7 @@ import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
 import { useSession } from "../session";
-import { poolItems, tagline } from "../sheet";
+import { choiceBlocks, openChoices, poolItems, tagline } from "../sheet";
 import { testName } from "../tests";
 
 const store = useSession();
@@ -31,6 +31,9 @@ const openLabel = computed(() => {
   const other = store.view?.characters.find((c) => c.id === first.character && !c.mine)?.name;
   return `Open test: ${testName(store.definition, first.test, first.skill, first.skillName)}${other ? `, ${other}` : ""}`;
 });
+
+const choosing = computed(() => choiceBlocks(character.value).length > 0);
+const toChoose = computed(() => openChoices(character.value));
 
 const own = computed(() =>
   store.definition && character.value
@@ -148,6 +151,25 @@ const party = computed(() =>
       >
         {{ openLabel }}
       </button>
+      <RouterLink
+        v-if="choosing"
+        class="btn line choices-entry"
+        to="/choices"
+      >
+        Choices
+        <span
+          v-if="toChoose"
+          class="tag tone-ink"
+        ><AppIcon
+          name="dot"
+          :size="16"
+        />{{ toChoose }} still open</span>
+        <AppIcon
+          v-else
+          name="go"
+          :size="16"
+        />
+      </RouterLink>
       <!-- Below the pools, which must not move when the scene gets zones. -->
       <ZoneChoice
         v-if="store.view?.zones?.length"
@@ -251,6 +273,10 @@ const party = computed(() =>
 </template>
 
 <style>
+.choices-entry {
+  flex-wrap: wrap;
+  margin-block: var(--space-2);
+}
 .open-entry {
   overflow-wrap: anywhere;
 }

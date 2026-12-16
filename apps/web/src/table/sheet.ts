@@ -131,3 +131,11 @@ export function sectionLabel(
   const id = section.slice(5);
   return definition?.pools.find((pool) => pool.id === id)?.label ?? pools[id]?.label ?? id;
 }
+
+/** The blocks of a sheet that have options to pick from, with their place among all blocks. */
+export const choiceBlocks = (character: CharacterView | undefined) =>
+  (character?.background ?? []).flatMap((part, index) => (part.choices ? [{ part, index, choices: part.choices }] : []));
+
+/** How many of them have fewer options picked than they ask for. */
+export const openChoices = (character: CharacterView | undefined): number =>
+  choiceBlocks(character).filter(({ part, choices }) => choices.filter((c) => c.kept).length < (part.choose ?? 0)).length;

@@ -84,6 +84,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await page.getByText("Join by QR code").click();
     },
   },
+  choices: { url: "/choices", act: synced },
   "what I share": {
     url: "/share",
     act: async (page) => {

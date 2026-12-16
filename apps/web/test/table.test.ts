@@ -2450,3 +2450,88 @@ describe("the copy a phone keeps of the table", () => {
     expect(app.text()).not.toContain("No copy of this table");
   });
 });
+
+describe("choices", () => {
+  const aims = (kept: boolean) => ({
+    heading: "Aims",
+    text: kept ? "Light the beacon." : "",
+    choose: 1,
+    choices: [
+      { text: "Light the beacon.", kept },
+      { text: "Find the keeper.", kept: false },
+    ],
+  });
+  const withBlocks = (background: SessionView["characters"][number]["background"]) => {
+    const view = playerView();
+    Object.assign(view.characters[0] as SessionView["characters"][number], { background });
+    return view;
+  };
+
+  test("have an entry on the sheet, marked while one is still to be made", async () => {
+    const { app, router } = await open("/play");
+    await arrive(withBlocks([aims(false)]));
+    const entry = app.get('a[href="/choices"]');
+    expect(entry.text()).toContain("Choices");
+    expect(entry.text()).toContain("1 still open");
+    await arrive(withBlocks([aims(true)]));
+    expect(app.get('a[href="/choices"]').text()).not.toContain("still open");
+    await app.get('a[href="/choices"]').trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/choices");
+  });
+
+  test("have no entry on a sheet without options", async () => {
+    const { app } = await open("/play");
+    await arrive(withBlocks([{ heading: "Secrets", text: "Owes a token." }]));
+    expect(app.find('a[href="/choices"]').exists()).toBe(false);
+  });
+
+  test("are picked on their own screen, which lists what is picked", async () => {
+    const { app } = await open("/choices");
+    await arrive(withBlocks([{ heading: "Secrets", text: "Owes a token." }, aims(false)]));
+    expect(app.get(".picked").text()).toContain("Nothing picked yet");
+    await app.findAll(".choice-block input")[1]?.setValue(true);
+    expect(commands()[0]?.command).toEqual({
+      type: "character.background",
+      character: "wren",
+      sections: [
+        { heading: "Secrets", text: "Owes a token." },
+        { ...aims(false), choices: [{ text: "Light the beacon.", kept: false }, { text: "Find the keeper.", kept: true }] },
+      ],
+    });
+    await arrive(withBlocks([aims(true)]));
+    expect(app.get(".picked").text()).toContain("Light the beacon.");
+    expect(app.get(".picked").text()).not.toContain("Find the keeper.");
+  });
+
+  test("are not on Skills and gear, which does not say the introduction twice", async () => {
+    const view = withBlocks([
+      { heading: "Before", text: "You have kept the lamp on the seventh stair since the flood." },
+      { heading: "Secrets", text: "Owes a token." },
+      aims(true),
+    ]);
+    Object.assign(view.characters[0] as SessionView["characters"][number], {
+      intro: "The keeper\n\nYou have kept the lamp on the seventh stair since the flood.",
+    });
+    const { app } = await open("/character");
+    await arrive(view);
+    expect(app.find(".choice-block").exists()).toBe(false);
+    const details = app.get(".details").text();
+    expect(details).toContain("Owes a token.");
+    expect(details).not.toContain("Before");
+    expect(details).not.toContain("Aims");
+  });
+
+  test("of another character are read, not picked, by the GM", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    const view = gmView();
+    Object.assign(view.characters[0] as SessionView["characters"][number], {
+      background: [{ heading: "Aims", text: "Light the beacon.", choices: [{ text: "Light the beacon.", kept: true }] }],
+    });
+    await arrive(view);
+    const card = app.get(".gm-character");
+    expect(card.text()).toContain("Light the beacon.");
+    expect(card.find(".choice-block").exists()).toBe(false);
+  });
+});

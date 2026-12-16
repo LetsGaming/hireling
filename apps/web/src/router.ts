@@ -17,6 +17,7 @@ import UnreachableView from "./admin/views/UnreachableView.vue";
 import AdventureSceneView from "./table/views/AdventureSceneView.vue";
 import AdventureView from "./table/views/AdventureView.vue";
 import CharacterSheetView from "./table/views/CharacterSheetView.vue";
+import ChoicesView from "./table/views/ChoicesView.vue";
 import ClaimView from "./table/views/ClaimView.vue";
 import EditView from "./table/views/EditView.vue";
 import GmView from "./table/views/GmView.vue";
@@ -55,6 +56,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/campaigns/new", component: NewCampaignView, meta: { title: "Start a campaign" } },
       { path: "/play", component: PlayView, meta: { seat: "player", title: "Sheet" } },
       { path: "/character", component: CharacterSheetView, meta: { seat: "player", title: "Skills and gear" } },
+      { path: "/choices", component: ChoicesView, meta: { seat: "player", title: "Choices" } },
       { path: "/party", component: PartyView, meta: { title: "Party" } },
       { path: "/rules", component: RulesView, meta: { title: "Rules" } },
       { path: "/rules-add", component: RuleEditView, meta: { title: "Add a rule" } },
