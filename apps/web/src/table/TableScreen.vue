@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
@@ -104,7 +104,18 @@ const status = computed(() => {
   return { tone: "plain", icon: "offline", word: "Offline" } as const;
 });
 
+/** Takes back the last change from the keys, on every screen of the table. */
+function undoKey(event: KeyboardEvent) {
+  const target = event.target as HTMLInputElement;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "checkbox";
+  if (typing || event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
+  event.preventDefault();
+  store.undo();
+}
+onMounted(() => window.addEventListener("keydown", undoKey));
+
 onUnmounted(() => {
+  window.removeEventListener("keydown", undoKey);
   store.read(false);
   store.remind(false);
 });
@@ -165,6 +176,7 @@ watch(
 
 <template>
   <AppScreen
+    class="table-screen"
     :title="heading"
     :subtitle="store.status === 'unseated' ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
@@ -195,7 +207,7 @@ watch(
     >
       <span
         class="tag"
-        :class="`tone-${status.tone}`"
+        :class="[`tone-${status.tone}`, { settled: status.word === 'Synced' }]"
       ><AppIcon
         :name="status.icon"
         :size="16"
@@ -213,10 +225,7 @@ watch(
           :name="status.icon"
           :size="16"
         />{{ status.word }}</span>
-        <ChangeStrip
-          v-if="inHead && store.status !== 'unseated'"
-          class="head-strip"
-        />
+        <ChangeStrip v-if="inHead && store.status !== 'unseated'" />
         <HeaderTools v-if="store.view && store.status !== 'unseated'" />
       </span>
     </template>
@@ -225,7 +234,10 @@ watch(
       v-if="stopped && !covered && !route.path.startsWith('/session')"
       #notice
     >
-      <p class="session-banner">
+      <aside
+        class="session-banner"
+        aria-label="Session"
+      >
         <AppIcon
           :name="stopped.status === 'paused' ? 'clock' : 'ok'"
           :size="20"
@@ -237,7 +249,7 @@ watch(
         >
           Session
         </RouterLink>
-      </p>
+      </aside>
     </template>
 
     <div
@@ -375,9 +387,29 @@ watch(
   flex-wrap: nowrap;
   padding-left: var(--space-4);
 }
-.head-strip {
+.screen-head.sticky .screen-status > .strip {
   flex: 1 1 0;
   min-width: 14rem;
+}
+/* Enlarged text: the header keeps the title, and only what is out of the ordinary. */
+@media (max-width: 17em) {
+  .table-screen .screen-subtitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* A small phone too: "Synced" says nothing that needs a line of its own. */
+@media (max-width: 22em) {
+  .table-screen .screen-sub > .tag.settled {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .session-banner {
   display: flex;

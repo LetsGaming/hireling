@@ -159,10 +159,11 @@ html:has(.screen-head.sticky) {
   min-width: 0;
   overflow-wrap: break-word;
 }
-/* Enlarged text: the title gets its own row under Back, so no word is split. */
+/* Enlarged text: the title gets its own row under Back and the tools, so no word is split. */
 @media (max-width: 17em) {
   .screen-titles {
     flex-basis: 100%;
+    order: 1;
   }
 }
 .head-title {

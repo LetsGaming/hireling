@@ -63,12 +63,13 @@ onUnmounted(() => opener?.focus({ preventScroll: true }));
   align-items: center;
   gap: var(--space-2);
 }
-/* With enlarged text the title wraps inside its own space and the close button stays on its line. */
+/* A title that has no room beside the button keeps its words whole and sends the button below. */
 .panel-head > h2 {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .panel-head > .link {
   flex: none;
+  margin-left: auto;
 }
 </style>
