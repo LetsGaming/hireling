@@ -945,6 +945,36 @@ describe("declaring a test", () => {
     expect(text).toContain("Shaken −1 applies to you.");
   });
 
+  test("offers a declared test without a result again after a reload", async () => {
+    const { app } = await open("/play");
+    await arrive({
+      ...playerView(),
+      tests: [declared(), declared({ id: "t2", outcome: "passed" }), declared({ id: "t3", character: "osk", mine: false })],
+    });
+    // Arriving with the screen, it is not asked about by itself.
+    expect(app.find(".over").exists()).toBe(false);
+    await button(app, "Open test: Saving Throw").trigger("click");
+    expect(app.get(".over").text()).toContain("Declared for Wren Aldous.");
+    expect(app.get(".over").text()).not.toContain("more after this");
+    await button(app, "Failed").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "test.outcome", declared: "t1", outcome: "failed" });
+    expect(app.text()).not.toContain("Open test");
+  });
+
+  test("brings the reminders put off back with the open test", async () => {
+    const { app } = await open("/play");
+    await arrive({
+      ...playerView(),
+      tests: [declared()],
+      reminders: [{ id: "r1", ability: "a", actor: "Wren Aldous", type: "informational", text: "Keep the lamp high." }],
+    });
+    await app.get(".over > *").trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(app.text()).not.toContain("Keep the lamp high.");
+    await button(app, "Open test: Saving Throw").trigger("click");
+    expect(app.get(".over").text()).toContain("Keep the lamp high.");
+  });
+
   test("needs a connection", async () => {
     const { app } = await open("/play");
     await arrive(playerView());

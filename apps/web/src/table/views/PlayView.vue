@@ -12,6 +12,7 @@ import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
 import { useSession } from "../session";
 import { poolItems, tagline } from "../sheet";
+import { testName } from "../tests";
 
 const store = useSession();
 const adding = ref(false);
@@ -20,6 +21,16 @@ const declaring = ref(false);
 
 const character = computed(() => store.view?.characters.find((c) => c.mine));
 const target = computed<Target>(() => ({ kind: "character", id: character.value?.id ?? "" }));
+
+/** Declarations about this player that have no result yet. */
+const open = computed(() => (store.view?.tests ?? []).filter((t) => t.mine && !t.outcome));
+const openLabel = computed(() => {
+  const [first, ...more] = open.value;
+  if (!first) return "";
+  if (more.length) return `Open tests: ${open.value.length}`;
+  const other = store.view?.characters.find((c) => c.id === first.character && !c.mine)?.name;
+  return `Open test: ${testName(store.definition, first.test, first.skill)}${other ? `, ${other}` : ""}`;
+});
 
 const own = computed(() =>
   store.definition && character.value
@@ -129,6 +140,14 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
+      <button
+        v-if="openLabel"
+        type="button"
+        class="btn line open-entry"
+        @click="store.ask(open.map((t) => t.id))"
+      >
+        {{ openLabel }}
+      </button>
       <!-- Below the pools, which must not move when the scene gets zones. -->
       <ZoneChoice
         v-if="store.view?.zones?.length"
@@ -232,6 +251,9 @@ const party = computed(() =>
 </template>
 
 <style>
+.open-entry {
+  overflow-wrap: anywhere;
+}
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;

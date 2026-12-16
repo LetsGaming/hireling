@@ -559,6 +559,11 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       const mine = view.value?.characters.find((c) => c.mine)?.id;
       return [...open].sort((a, b) => Number(b.character === mine) - Number(a.character === mine));
     },
+    /** Asks again about declarations without a result, with the reminders put off shown again. */
+    ask(tests: string[]): void {
+      state.asking = tests;
+      state.later = [];
+    },
     stopAsking(): void {
       state.asking = [];
     },
