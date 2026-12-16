@@ -118,161 +118,168 @@ const subtitle = computed(() => {
     :subtitle="subtitle"
     current="party"
     :anchor-bottom="false"
+    wide
   >
-    <PoolBlock
-      v-if="party.length"
-      class="party-pool"
-      :rows="party"
-      :target="{ kind: 'shared' }"
-    />
-    <p
-      v-if="store.view && !store.view.hasGm"
-      class="scene-line"
-    >
-      <span>{{ scene ? `Scene: ${scene.name}` : "No scene yet" }}</span>
-      <RouterLink
-        class="link"
-        to="/scenes"
-      >
-        Scenes
-      </RouterLink>
-    </p>
-    <section
-      v-if="!gm"
-      class="section dealt"
-      aria-labelledby="dealt"
-    >
-      <h2 id="dealt">
-        {{ store.view?.hasGm ? "Damage you dealt" : "Damage the party dealt" }}
-      </h2>
-      <p
-        v-if="inScene || !tally.length"
-        class="sub"
-      >
-        <template v-if="inScene">
-          In the scene: {{ inScene }}.
-        </template>
-        <template v-if="!tally.length">
-          Nothing logged yet.
-        </template>
-      </p>
-      <ul v-if="tally.length">
-        <li
-          v-for="entry in tally"
-          :key="entry.against"
-          class="hit-total"
+    <div class="party-columns">
+      <div>
+        <PoolBlock
+          v-if="party.length"
+          class="party-pool"
+          :rows="party"
+          :target="{ kind: 'shared' }"
+        />
+        <p
+          v-if="store.view && !store.view.hasGm"
+          class="scene-line"
         >
-          <span>{{ entry.against }}</span><b>{{ entry.total }}</b>
-        </li>
-      </ul>
-    </section>
-    <section
-      class="section"
-      aria-labelledby="mates"
-    >
-      <h2 id="mates">
-        {{ gm ? "The characters" : "You and what the others share with you" }}
-      </h2>
-      <p
-        v-if="!mates.length"
-        class="sub"
-      >
-        Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
-      </p>
-      <template
-        v-for="group in groups"
-        :key="group.id"
-      >
-        <button
-          v-if="group.id === 'unclaimed' && unclaimed.length"
-          type="button"
-          class="btn line mates-more"
-          :aria-expanded="unfolded"
-          @click="unfolded = !unfolded"
-        >
-          <AppIcon
-            name="go"
-            :size="16"
-          />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
-        </button>
-        <ul
-          v-if="group.list.length"
-          class="mates"
-        >
-          <li
-            v-for="{ character, rows, sub, private: hidden, own } in group.list"
-            :key="character.id"
+          <span>{{ scene ? `Scene: ${scene.name}` : "No scene yet" }}</span>
+          <RouterLink
+            class="link"
+            to="/scenes"
           >
-            <div class="mate">
-              <div>
-                <h3>{{ character.name }}</h3>
-                <p class="sub">
-                  {{ sub }}
-                </p>
-              </div>
-              <ul
-                v-if="rows.length"
-                class="mate-pools"
-              >
-                <li
-                  v-for="row in rows"
-                  :key="row.id"
-                  :class="`tag tone-role-${row.role}`"
-                >
-                  <RoleIcon
-                    :role="row.role"
-                    :mark="row.mark"
-                    :size="16"
-                  />{{ row.label }} {{ row.value }} of {{ row.max }} {{ row.valueWord }}
-                </li>
-              </ul>
-              <span
-                v-else-if="hidden"
-                class="tag tone-plain"
-              ><AppIcon
-                name="lock"
-                :size="16"
-              />Private</span>
-            </div>
-            <template v-if="character.intro && !character.background">
-              <p
-                :id="`intro-${character.id}`"
-                class="sub intro"
-                :class="{ clamped: isLong(character.intro) && !opened.has(character.id) }"
-              >
-                {{ character.intro }}
-              </p>
-              <button
-                v-if="isLong(character.intro)"
-                type="button"
-                class="link"
-                :aria-controls="`intro-${character.id}`"
-                :aria-expanded="opened.has(character.id)"
-                @click="toggle(character.id)"
-              >
-                {{ opened.has(character.id) ? "Show less" : "Show more" }}<span class="sr">{{ ` of ${character.name}` }}</span>
-              </button>
-            </template>
-            <SheetDetails
-              v-if="!own"
-              :level="4"
-              :character="character"
-              :label="`Read what ${character.name} shares`"
-            />
-          </li>
-        </ul>
-      </template>
-      <details
-        v-if="store.lobby"
-        class="details invite"
-      >
-        <summary>Invite someone</summary>
-        <p class="sub">
-          They join with room code {{ store.lobby.campaign.roomCode }}.
+            Scenes
+          </RouterLink>
         </p>
-        <JoinCode :code="store.lobby.campaign.roomCode" />
-      </details>
-    </section>
+        <section
+          v-if="!gm"
+          class="section dealt"
+          aria-labelledby="dealt"
+        >
+          <h2 id="dealt">
+            {{ store.view?.hasGm ? "Damage you dealt" : "Damage the party dealt" }}
+          </h2>
+          <p
+            v-if="inScene || !tally.length"
+            class="sub"
+          >
+            <template v-if="inScene">
+              In the scene: {{ inScene }}.
+            </template>
+            <template v-if="!tally.length">
+              Nothing logged yet.
+            </template>
+          </p>
+          <ul v-if="tally.length">
+            <li
+              v-for="entry in tally"
+              :key="entry.against"
+              class="hit-total"
+            >
+              <span>{{ entry.against }}</span><b>{{ entry.total }}</b>
+            </li>
+          </ul>
+        </section>
+      </div>
+      <div>
+        <section
+          class="section"
+          aria-labelledby="mates"
+        >
+          <h2 id="mates">
+            {{ gm ? "The characters" : "You and what the others share with you" }}
+          </h2>
+          <p
+            v-if="!mates.length"
+            class="sub"
+          >
+            Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
+          </p>
+          <template
+            v-for="group in groups"
+            :key="group.id"
+          >
+            <button
+              v-if="group.id === 'unclaimed' && unclaimed.length"
+              type="button"
+              class="btn line mates-more"
+              :aria-expanded="unfolded"
+              @click="unfolded = !unfolded"
+            >
+              <AppIcon
+                name="go"
+                :size="16"
+              />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
+            </button>
+            <ul
+              v-if="group.list.length"
+              class="mates"
+            >
+              <li
+                v-for="{ character, rows, sub, private: hidden, own } in group.list"
+                :key="character.id"
+              >
+                <div class="mate">
+                  <div>
+                    <h3>{{ character.name }}</h3>
+                    <p class="sub">
+                      {{ sub }}
+                    </p>
+                  </div>
+                  <ul
+                    v-if="rows.length"
+                    class="mate-pools"
+                  >
+                    <li
+                      v-for="row in rows"
+                      :key="row.id"
+                      :class="`tag tone-role-${row.role}`"
+                    >
+                      <RoleIcon
+                        :role="row.role"
+                        :mark="row.mark"
+                        :size="16"
+                      />{{ row.label }} {{ row.value }} of {{ row.max }} {{ row.valueWord }}
+                    </li>
+                  </ul>
+                  <span
+                    v-else-if="hidden"
+                    class="tag tone-plain"
+                  ><AppIcon
+                    name="lock"
+                    :size="16"
+                  />Private</span>
+                </div>
+                <template v-if="character.intro && !character.background">
+                  <p
+                    :id="`intro-${character.id}`"
+                    class="sub intro"
+                    :class="{ clamped: isLong(character.intro) && !opened.has(character.id) }"
+                  >
+                    {{ character.intro }}
+                  </p>
+                  <button
+                    v-if="isLong(character.intro)"
+                    type="button"
+                    class="link"
+                    :aria-controls="`intro-${character.id}`"
+                    :aria-expanded="opened.has(character.id)"
+                    @click="toggle(character.id)"
+                  >
+                    {{ opened.has(character.id) ? "Show less" : "Show more" }}<span class="sr">{{ ` of ${character.name}` }}</span>
+                  </button>
+                </template>
+                <SheetDetails
+                  v-if="!own"
+                  :level="4"
+                  :character="character"
+                  :label="`Read what ${character.name} shares`"
+                />
+              </li>
+            </ul>
+          </template>
+          <details
+            v-if="store.lobby"
+            class="details invite"
+          >
+            <summary>Invite someone</summary>
+            <p class="sub">
+              They join with room code {{ store.lobby.campaign.roomCode }}.
+            </p>
+            <JoinCode :code="store.lobby.campaign.roomCode" />
+          </details>
+        </section>
+      </div>
+    </div>
 
     <template
       v-if="!gm"
@@ -321,6 +328,17 @@ const subtitle = computed(() => {
 </template>
 
 <style>
+.party-columns {
+  min-width: 0;
+}
+@media (min-width: 53.75em) {
+  .party-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+}
 .mates > li {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
@@ -367,6 +385,9 @@ const subtitle = computed(() => {
   color: var(--resource);
 }
 .party-actions {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

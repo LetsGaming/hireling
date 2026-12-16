@@ -41,6 +41,7 @@ function go(id: string, event: MouseEvent) {
     title="Adventure"
     subtitle="Only the GM sees this"
     :anchor-bottom="false"
+    wide
   >
     <template #back>
       <RouterLink
@@ -62,6 +63,7 @@ function go(id: string, event: MouseEvent) {
     </p>
     <RuledList
       v-else-if="adventure"
+      class="adventure-list"
       :items="items"
       @select="go"
     />
@@ -74,3 +76,13 @@ function go(id: string, event: MouseEvent) {
     />
   </TableScreen>
 </template>
+
+<style>
+@media (min-width: 53.75em) {
+  .adventure-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+}
+</style>

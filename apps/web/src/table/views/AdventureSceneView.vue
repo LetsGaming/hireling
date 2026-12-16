@@ -101,6 +101,7 @@ async function openScene() {
     :title="name"
     :subtitle="scene ? (scene.title.trim() ? `Adventure, page ${scene.page}` : 'Adventure') : undefined"
     :anchor-bottom="false"
+    wide
   >
     <template #back>
       <RouterLink
@@ -142,99 +143,104 @@ async function openScene() {
         <span v-if="!found.current">Using it switches to it and adds nothing.</span>
       </p>
 
-      <section
-        v-if="tests.length"
-        class="section"
-      >
-        <h2>Tests</h2>
-        <p
-          v-if="nobody || choices.length"
-          class="sub"
-        >
-          {{ nobody ? "Nobody has a character yet." : choices.length ? "One tap declares it for the whole table." : "" }}
-        </p>
-        <ChoiceList
-          :choices="choices"
-          @choose="declare"
-        />
-        <template
-          v-for="test in unknown"
-          :key="`${index}-${test.id}`"
-        >
-          <p>
-            {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook{{ store.definition?.testCategories.length ? ": pick the test type to declare it." : ", so it cannot be declared here." }}
-          </p>
-          <DeclareAs
-            v-if="store.definition?.testCategories.length"
-            :category="test.category"
-            :skill="test.skill"
-            :disabled="!store.online || nobody"
-            @declare="(ids) => declare(test.id, ids)"
-          />
-        </template>
-      </section>
-
-      <section
-        v-if="threats.length"
-        class="section"
-      >
-        <h2>Threats</h2>
-        <ul class="scene-parts">
-          <li
-            v-for="(threat, at) in threats"
-            :key="at"
+      <div class="scene-columns">
+        <div>
+          <section
+            v-if="tests.length"
+            class="section"
           >
-            <RouterLink
-              v-if="threat.entry"
-              class="threat-link"
-              :to="rulePath(threat.entry)"
+            <h2>Tests</h2>
+            <p
+              v-if="nobody || choices.length"
+              class="sub"
             >
-              <b>{{ threat.name }}</b><AppIcon
-                name="go"
-                :size="14"
+              {{ nobody ? "Nobody has a character yet." : choices.length ? "One tap declares it for the whole table." : "" }}
+            </p>
+            <ChoiceList
+              :choices="choices"
+              @choose="declare"
+            />
+            <template
+              v-for="test in unknown"
+              :key="`${index}-${test.id}`"
+            >
+              <p>
+                {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook{{ store.definition?.testCategories.length ? ": pick the test type to declare it." : ", so it cannot be declared here." }}
+              </p>
+              <DeclareAs
+                v-if="store.definition?.testCategories.length"
+                :category="test.category"
+                :skill="test.skill"
+                :disabled="!store.online || nobody"
+                @declare="(ids) => declare(test.id, ids)"
               />
-            </RouterLink>
-            <b v-else>{{ threat.name }}</b>
-            <span
-              v-if="threat.pools"
-              class="sub"
-            >{{ threat.pools }}</span>
-            <span
-              v-if="threat.bare"
-              class="sub"
-            >No statblock of this name. To track damage, use the scene, then tap Edit on one of them on the table screen.</span>
-          </li>
-        </ul>
-      </section>
+            </template>
+          </section>
 
-      <section
-        v-if="scene.links?.length"
-        class="section"
-      >
-        <h2>Named here</h2>
-        <RuleRows :items="scene.links" />
-      </section>
+          <section
+            v-if="threats.length"
+            class="section"
+          >
+            <h2>Threats</h2>
+            <ul class="scene-parts">
+              <li
+                v-for="(threat, at) in threats"
+                :key="at"
+              >
+                <RouterLink
+                  v-if="threat.entry"
+                  class="threat-link"
+                  :to="rulePath(threat.entry)"
+                >
+                  <b>{{ threat.name }}</b><AppIcon
+                    name="go"
+                    :size="14"
+                  />
+                </RouterLink>
+                <b v-else>{{ threat.name }}</b>
+                <span
+                  v-if="threat.pools"
+                  class="sub"
+                >{{ threat.pools }}</span>
+                <span
+                  v-if="threat.bare"
+                  class="sub"
+                >No statblock of this name. To track damage, use the scene, then tap Edit on one of them on the table screen.</span>
+              </li>
+            </ul>
+          </section>
 
-      <section
-        v-if="scene.text"
-        class="section"
-      >
-        <h2>Text</h2>
-        <p class="book-text">
-          {{ scene.text }}
-        </p>
-      </section>
+          <section
+            v-if="scene.links?.length"
+            class="section"
+          >
+            <h2>Named here</h2>
+            <RuleRows :items="scene.links" />
+          </section>
+        </div>
+        <div>
+          <section
+            v-if="scene.text"
+            class="section"
+          >
+            <h2>Text</h2>
+            <p class="book-text">
+              {{ scene.text }}
+            </p>
+          </section>
 
-      <section
-        v-if="passages.length"
-        class="section"
-      >
-        <h2>Passages</h2>
-        <p class="sub">
-          For you to read. A player can only be told one after you make it a fact and reveal it.
-        </p>
-        <ScenePassages :passages="passages" />
-      </section>
+          <section
+            v-if="passages.length"
+            class="section"
+          >
+            <h2>Passages</h2>
+            <p class="sub">
+              For you to read. A player can only be told one after you make it a fact and reveal it.
+            </p>
+            <ScenePassages :passages="passages" />
+          </section>
+        </div>
+      </div>
     </template>
     <AdventureStatus
       v-else
@@ -268,6 +274,18 @@ async function openScene() {
 </template>
 
 <style>
+.scene-columns {
+  min-width: 0;
+}
+/* A laptop has what is done on the left and what is read on the right. */
+@media (min-width: 53.75em) {
+  .scene-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-6);
+  }
+}
 .scene-seal {
   padding-top: var(--space-3);
 }
