@@ -50,6 +50,12 @@ watch(menu, (shown) => {
   else document.removeEventListener("pointerdown", outside);
 });
 onUnmounted(() => document.removeEventListener("pointerdown", outside));
+const menuButton = useTemplateRef<HTMLButtonElement>("menuButton");
+function fold() {
+  if (!menu.value) return;
+  menu.value = false;
+  menuButton.value?.focus();
+}
 function left(event: FocusEvent) {
   const next = event.relatedTarget;
   if (next instanceof Node && !tools.value?.contains(next)) menu.value = false;
@@ -95,11 +101,12 @@ async function leave() {
       <span
         ref="tools"
         class="admin-tools"
-        @keydown.esc="menu = false"
+        @keydown.esc="fold"
         @focusout="left"
       >
         <button
           v-if="signOut"
+          ref="menuButton"
           type="button"
           class="head-btn admin-menu-button"
           :aria-expanded="menu"

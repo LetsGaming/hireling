@@ -351,11 +351,11 @@ async function finishing(work: () => Promise<void>) {
   problem.value = "";
   notice.value = "";
   refusal.value = null;
+  // Only what was done last can be taken back.
+  undoable.value = [];
+  undoableBulk.value = [];
   try {
-    const before = undoableBulk.value;
     await work();
-    // Any other bulk change makes the earlier one no longer the last thing done.
-    if (undoableBulk.value === before) undoableBulk.value = [];
   } catch (error) {
     if (error instanceof ApiError && error.status === 422) {
       refusal.value = { message: error.message, ...explainProblems(error.problems, entries.value ?? []) };
@@ -380,12 +380,14 @@ const acceptSure = () =>
     notice.value = `${plural(accepted, "entry", "entries")} accepted.`;
   });
 
-const undoBulk = () =>
-  finishing(async () => {
-    await adminApi.unaccept(id, undoableBulk.value);
+function undoBulk() {
+  const taken = undoableBulk.value;
+  return finishing(async () => {
+    await adminApi.unaccept(id, taken);
     await reload();
     notice.value = "Taken back.";
   });
+}
 
 async function saveBook() {
   const { systemId } = await adminApi.seed(id);

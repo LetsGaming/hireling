@@ -656,6 +656,7 @@ describe("review", () => {
   };
   const detail = (app: VueWrapper) => app.get(".detail");
 
+
   test("lists doubtful first and gives a GM-only entry no name", async () => {
     const { app } = await review();
     expect(rows(app)[0]).toContain("GM-only entry");
@@ -1170,6 +1171,23 @@ describe("review", () => {
     ];
   };
 
+  test("takes back the later bulk action, not the section accepted before it", async () => {
+    const taken = [{ list: "skills", id: "climb" }];
+    const { app } = await review("", {
+      [`POST ${base}/accept-high`]: { body: { accepted: 1, entries: taken } },
+      [`POST ${base}/unaccept`]: {},
+      [`POST ${base}/entries/ruleEntries/travel/status`]: {},
+      [`POST ${base}/entries/ruleEntries/fords/status`]: {},
+      [`POST ${base}/entries/skills/wading/status`]: {},
+    }, [...chapters(), { ...(chapters()[2] as ReviewEntry), id: "apart", confidence: "high", body: { id: "apart", label: "Apart" } }]);
+    await click(app, /^Travel3/);
+    await click(app, "Accept the 3 open in this section");
+    await click(app, /^Accept \d+ high-confidence/);
+    await click(app, /^Accept \d+ entr/);
+    await click(app, "Undo");
+    expect(json(sent("POST", `${base}/unaccept`)[0])).toEqual({ entries: taken });
+  });
+
   test("searches titles and text, never a GM-only entry", async () => {
     const { app } = await review("", {}, chapters());
     const field = app.get("input[type=search]");
@@ -1410,6 +1428,17 @@ describe("the admin password", () => {
     await menu.trigger("click");
     expect(menu.attributes("aria-expanded")).toBe("true");
     expect(app.get(".admin-links").text()).toContain("Change password");
+  });
+
+  test("gives the focus back to Menu when Escape folds it", async () => {
+    const { app } = await open("/admin/password", routes());
+    const menu = button(app, "Menu");
+    await menu.trigger("click");
+    const link = app.get(".admin-links a");
+    (link.element as HTMLElement).focus();
+    await link.trigger("keydown", { key: "Escape" });
+    expect(menu.attributes("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(menu.element);
   });
 });
 
