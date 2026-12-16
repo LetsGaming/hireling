@@ -200,39 +200,6 @@ function left(event: FocusEvent) {
   position: relative;
   display: inline-flex;
 }
-.head-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  min-width: clamp(var(--touch-min), 3.25rem, 52px);
-  min-height: var(--touch-min);
-  padding: 2px;
-  background: var(--paper-raised);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-control);
-  line-height: 1.1;
-}
-/* Enlarged text must not make the header take the screen. */
-.head-btn .icon {
-  max-width: 24px;
-  max-height: 24px;
-}
-.head-btn span {
-  font-size: 1rem;
-}
-/* With enlarged text the labels would take the header: the icons stay, the names go to screen readers. */
-@media (width < 20em) {
-  .head-btn span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
 .menu-list {
   position: absolute;
   right: 0;

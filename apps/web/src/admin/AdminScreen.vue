@@ -78,15 +78,15 @@ async function leave() {
         <button
           v-if="signOut"
           type="button"
-          class="link admin-menu-button"
+          class="head-btn admin-menu-button"
           :aria-expanded="menu"
           :aria-controls="menuId"
           @click="menu = !menu"
         >
           <AppIcon
             name="menu"
-            :size="20"
-          />Menu
+            :size="22"
+          /><span>Menu</span>
         </button>
         <span
           :id="menuId"
@@ -144,7 +144,7 @@ async function leave() {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.admin-menu-button {
+.admin-tools .admin-menu-button {
   display: none;
 }
 /* A narrow column has no room for the links beside the title. */
@@ -155,8 +155,8 @@ async function leave() {
 }
 /* In em, so that enlarged text also gets the menu, and the title the whole row. */
 @media (max-width: 30em) {
-  .admin-menu-button {
-    display: inline-flex;
+  .admin-tools .admin-menu-button {
+    display: flex;
   }
   .admin-tools:has(.admin-menu-button) .admin-links.open {
     flex-basis: 100%;

@@ -143,7 +143,7 @@ async function setPin() {
         :id="hints.keys"
         class="sub"
         aria-hidden="true"
-      >Single keys on the table: D, A, 1 to 3.</span></span>
+      >Single keys on the table and in the book review.</span></span>
       <input
         v-model="device.keys"
         :aria-describedby="hints.keys"
@@ -267,19 +267,6 @@ async function setPin() {
 </template>
 
 <style>
-.setting {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 4rem;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--rule);
-  overflow-wrap: anywhere;
-}
-.setting > span {
-  min-width: 0;
-}
 .gap {
   margin-top: var(--space-4);
 }
