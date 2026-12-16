@@ -189,7 +189,7 @@ onUnmounted(() => {
             class="tick"
             :value="npc.id"
           >
-          <span class="npc-name">{{ npc.label }}</span>
+          <span class="npc-name"><span class="sr">Select </span>{{ npc.label }}</span>
         </label>
         <button
           type="button"
@@ -273,8 +273,8 @@ onUnmounted(() => {
           <button
             type="button"
             class="chip"
-            :aria-pressed="npc.listed"
-            :aria-label="`${npc.listed ? 'Players see it' : 'GM only'}: ${npc.label}`"
+            :class="{ shown: npc.listed }"
+            :aria-label="npc.listed ? `Shown to players: hide ${npc.label}` : `Show to players: ${npc.label}`"
             :disabled="!store.online"
             @click="list(npc)"
           >
@@ -282,7 +282,7 @@ onUnmounted(() => {
               :name="npc.listed ? 'people' : 'gm'"
               :size="16"
               :class="{ 'tone-gm': !npc.listed }"
-            />{{ npc.listed ? "Players see it" : "GM only" }}
+            />{{ npc.listed ? "Shown to players" : "Show to players" }}
           </button>
           <button
             v-for="held in npc.conditions"
@@ -416,6 +416,7 @@ onUnmounted(() => {
   min-width: 3rem;
   padding: 0 var(--space-3);
 }
+.npc .chip.shown,
 .npc .chip.edit[aria-expanded="true"] {
   border-color: var(--ink);
   background: var(--ink);

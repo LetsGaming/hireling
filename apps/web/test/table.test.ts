@@ -2611,3 +2611,26 @@ describe("the GM table's tabs", () => {
     expect(app.get<HTMLDetailsElement>('section[aria-labelledby="reveal"] details').element.open).toBe(true);
   });
 });
+
+describe("the enemy rows", () => {
+  const asGm = async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const opened = await open("/gm");
+    await arrive(gmView());
+    return opened;
+  };
+
+  test("offer the action on a hidden enemy and name the state of a shown one", async () => {
+    const { app } = await asGm();
+    const hidden = button(app, "Show to players: Wight 2");
+    expect(hidden.text()).toBe("Show to players");
+    expect(button(app, "Shown to players: hide Toll keeper").text()).toBe("Shown to players");
+    await hidden.trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "npc.list", npc: "w2", listed: true });
+  });
+
+  test("name their checkbox as selecting the enemy", async () => {
+    const { app } = await asGm();
+    expect(app.findAll(".npc .pick").map((pick) => pick.text())).toContain("Select Wight 2");
+  });
+});

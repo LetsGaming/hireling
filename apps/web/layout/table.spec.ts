@@ -64,7 +64,7 @@ for (const size of [LAPTOP, { name: "360px", width: 360, height: 640, text: 16 }
   test(`the damage bar is on screen as soon as a row of a long roster is selected, ${size.name}`, async ({ page }) => {
     await mockTableApi(page, { seat: "gm", npcs: 12 });
     await open(page, "/gm", size);
-    await page.getByRole("checkbox", { name: "Extra 1", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Select Extra 1", exact: true }).check();
     await expect(page.getByRole("button", { name: /^Log 1 damage/ })).toBeInViewport({ ratio: 1 });
   });
 }
