@@ -59,6 +59,8 @@ services:
     environment:
       # Proxies in front of this one, as addresses or ranges. Empty: whoever connects is the client.
       PROXY_ADDRESSES: ${PROXY_ADDRESSES:-}
+      # The design the app is shown in. Empty: the default. See docs/designs.md.
+      DESIGN: ${DESIGN:-}
     depends_on:
       - api
 

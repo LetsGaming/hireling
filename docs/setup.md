@@ -31,6 +31,7 @@ Put settings into a file named `.env` next to `compose.yaml`.
 | `COOKIE_SECURE` | empty | See below. |
 | `IMPORTER_MEMORY` | `2g` | Memory limit of the importer. |
 | `PROXY_ADDRESSES` | empty | Addresses or ranges of the proxies in front of Hireling, separated by commas. See below. |
+| `DESIGN` | empty | Another look for the whole app. See [designs.md](designs.md). |
 
 ## HTTPS or plain HTTP
 
