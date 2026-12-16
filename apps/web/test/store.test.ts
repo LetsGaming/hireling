@@ -1,7 +1,7 @@
 import type { Command, SessionView } from "@hireling/shared";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createSessionStore, type SocketLike, uuid } from "../src/table/store.ts";
-import { definition, lobby, playerView } from "./table-data.ts";
+import { definition, gmView, lobby, playerView } from "./table-data.ts";
 
 class FakeSocket implements SocketLike {
   sent: { type: string; id?: string; command?: Command }[] = [];
@@ -253,6 +253,43 @@ describe("commands", () => {
     socket().receive({ type: "refused", id: socket().commands().at(-1)?.id, reason: "not-found" });
     expect(store.failed).toEqual([]);
     expect(store.notice).toBe("That cannot be undone.");
+  });
+});
+
+describe("what is said and kept", () => {
+  const scene = (count: number) => ({ ...playerView(), sceneChange: { count, by: "GM", mine: false } });
+
+  test("an undone scene change is not said as a new one", () => {
+    const store = start();
+    socket().view(scene(1));
+    socket().view(scene(2));
+    expect(store.heard).toContain("by GM");
+    vi.advanceTimersByTime(7000);
+    socket().view(scene(1));
+    expect(store.heard).toBeNull();
+  });
+
+  test.each(["offline", "synced"])("a GM's copy goes when the app comes forward after half a day, %s before", async (before) => {
+    const store = start();
+    socket().view(gmView());
+    await vi.advanceTimersByTimeAsync(0);
+    if (before === "offline") store.drop();
+    vi.setSystemTime(Date.now() + 13 * 60 * 60 * 1000);
+    store.wake();
+    expect(store.view).toBeNull();
+    expect(store.stale).toBe(true);
+    socket().view(gmView());
+    expect(store.view).not.toBeNull();
+    expect(store.stale).toBe(false);
+  });
+
+  test("a GM who was heard from lately keeps the copy", () => {
+    const store = start();
+    socket().view(gmView());
+    vi.setSystemTime(Date.now() + 13 * 60 * 60 * 1000);
+    socket().receive({ type: "pong" });
+    store.wake();
+    expect(store.view).not.toBeNull();
   });
 });
 

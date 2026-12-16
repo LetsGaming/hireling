@@ -162,6 +162,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   let seenAt = Date.now();
 
+  const outdated = (kind: SessionView["me"]["kind"]): boolean => kind === "gm" && Date.now() - seenAt > GM_KEPT_MS;
+
   const cache = (): void => {
     if (!state.base) return;
     if (state.status === "synced") seenAt = Date.now();
@@ -291,6 +293,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   function receive(message: ServerMessage): void {
     awaiting = false;
+    seenAt = Date.now();
     if (message.type === "view") arrived(message.view);
     else if (message.type === "ack") acked(message.id, message.events);
     else if (message.type === "refused") refused(message.id, message.reason);
@@ -346,7 +349,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   function hearPlaces(before: SessionView, next: SessionView): void {
     const scene = next.sceneChange;
     if (scene?.count !== before.sceneChange?.count) {
-      if (!scene || scene.mine) return;
+      // A count that falls is a change taken back, not a new one by whoever made the earlier one.
+      if (!scene || scene.mine || scene.count < (before.sceneChange?.count ?? 0)) return;
       const name = next.scenes.find((s) => s.current)?.name;
       say(`${name ? `Scene now ${name}` : "New scene"}, by ${scene.by}.`);
       return;
@@ -609,7 +613,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         const { reminders = [], tests = [], abilityRules = [], resets = [], session = { number: 1, status: "open" } } = cached.view;
         const sharedChanges = cached.view.sharedChanges ?? {};
         seenAt = cached.at ?? Date.now();
-        state.stale = cached.view.me.kind === "gm" && Date.now() - seenAt > GM_KEPT_MS;
+        state.stale = outdated(cached.view.me.kind);
         if (!state.stale) {
           state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
           state.lobby = cached.lobby;
@@ -640,6 +644,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       if (stopped) return;
       attempt = 0;
       close();
+      // A device that slept may still count itself as synced.
+      if (state.base && outdated(state.base.me.kind)) {
+        Object.assign(state, { base: null, lobby: null, definition: null, stale: true, status: "connecting" });
+      }
       open();
     },
 
