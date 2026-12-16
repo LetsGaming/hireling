@@ -140,7 +140,7 @@ describe("managing a campaign", () => {
     expect(JSON.parse(String(calls.find((c) => c.key.includes("pin-reset"))?.body))).toEqual({ character: "wren" });
     expect(app.text()).toContain("Ana has no PIN now.");
     await click(app, "Update to the new version");
-    await click(app, "Yes, update");
+    await click(app, "Update the table now");
     expect(calls.some((c) => c.key === "POST /api/admin/campaigns/c1/update")).toBe(true);
   });
 

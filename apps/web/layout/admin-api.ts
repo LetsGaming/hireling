@@ -143,7 +143,7 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
         fileName: FILE_NAME,
         playerEdition,
         status: job,
-        error: job === "failed" ? "The file has no text layer, so nothing could be read from it." : null,
+        error: job === "failed" ? "It holds no readable text: it is damaged, or its pages are pictures. Use the publisher's own PDF, not a scan." : null,
         steps:
           job === "done"
             ? steps("done", "done", "done", "done", "done")

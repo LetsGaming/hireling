@@ -58,6 +58,8 @@ const upload = (id: string, content: string) =>
 test("the uploader learns only counts; the GM reads it, a player is told there is nothing", async () => {
   const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
   const { id, roomCode } = created.json() as { id: string; roomCode: string };
+  const none = await call("GET", `/api/admin/campaigns/${id}/adventure`);
+  expect([none.statusCode, none.body]).toEqual([204, ""]);
   expect((await upload(id, "MZ no pdf")).statusCode).toBe(415);
   const done = await upload(id, "%PDF-1.7 test");
   expect(done.json()).toEqual({ scenes: 1, threats: 1, tests: 1, facts: 1 });

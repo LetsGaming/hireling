@@ -435,10 +435,10 @@ describe("what a player can tell from the sheet", () => {
   });
 
   test.each([
-    ["not-found", "Vigour hurt 1 not sent: it is gone.", false],
-    ["not-allowed", "Vigour hurt 1 not sent: not allowed.", false],
+    ["not-found", "Vigour hurt 1 not sent: it is gone, discard it.", false],
+    ["not-allowed", "Vigour hurt 1 not sent: only the GM can do that.", false],
     ["invalid", "Vigour hurt 1 not sent: rejected, reload and try again.", false],
-    ["failed", "Vigour hurt 1 not sent: server error.", true],
+    ["failed", "Vigour hurt 1 not sent: server error, retry.", true],
   ])("names the cause of a refusal (%s) and offers Retry only if it can help", async (reason, message, retry) => {
     const { app } = await open("/play");
     await arrive(playerView());
@@ -2626,14 +2626,22 @@ describe("the enemy rows", () => {
     return opened;
   };
 
-  test("offer the action on a hidden enemy and name the state of a shown one", async () => {
+  test("say in words whether players see an enemy, and what a press does", async () => {
     const { app } = await asGm();
-    const hidden = button(app, "Players see it: Wight 2");
-    expect(hidden.text()).toBe("Players see it");
-    expect(hidden.attributes("aria-pressed")).toBe("false");
-    expect(button(app, "Players see it: Toll keeper").attributes("aria-pressed")).toBe("true");
+    const hidden = button(app, "Hidden from players: Wight 2. Show it");
+    expect(hidden.text()).toBe("Hidden");
+    expect(button(app, "Players see it: Toll keeper. Hide it").text()).toBe("Players see it");
     await hidden.trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.list", npc: "w2", listed: true });
+  });
+
+  test("are all selected by one press, and none by the next", async () => {
+    const { app } = await asGm();
+    await app.get(".select-all").trigger("click");
+    const boxes = app.findAll<HTMLInputElement>(".npc .pick input");
+    expect(boxes.every((box) => box.element.checked)).toBe(true);
+    await app.get(".select-all").trigger("click");
+    expect(boxes.some((box) => box.element.checked)).toBe(false);
   });
 
   test("name their checkbox as selecting the enemy", async () => {
@@ -2880,14 +2888,6 @@ describe("the saved names screen", () => {
   });
 });
 
-describe("the sheet's hint", () => {
-  test("says that a pool name opens its rule", async () => {
-    const { app } = await open("/play");
-    await arrive(playerView());
-    expect(app.text().replace(/\s+/g, " ")).toContain("Tap a box to set the exact value. Tap a pool's name to read its rule.");
-  });
-});
-
 describe("the party", () => {
   const nobodyElse = () =>
     lobby({
@@ -3069,5 +3069,24 @@ describe("what one tap and one key do", () => {
     const named = app.findAll(".help-key b").map((name) => name.text());
     expect(named).toContain("Vigour");
     expect(app.text()).toContain("Only its cross removes it.");
+  });
+
+  test("Help tells each role its own tasks", async () => {
+    const { app } = await open("/help");
+    await arrive(playerView());
+    expect(app.text()).toContain("PIN and another phone");
+    expect(app.text()).not.toContain("Hand over the GM seat");
+    await arrive(gmView());
+    expect(app.text()).toContain("Hand over the GM seat");
+    expect(app.text()).not.toContain("PIN and another phone");
+  });
+
+  test("the browser title follows the heading once the table is known", async () => {
+    await open("/help");
+    await arrive(playerView());
+    expect(document.title).toBe("Help | Hireling");
+    const { app } = await open("/play");
+    await arrive(playerView());
+    expect(document.title).toBe(`${app.get("h1").text()} | Hireling`);
   });
 });

@@ -36,7 +36,7 @@ describe("the code to join by", () => {
   test.each(["http://localhost:5173/gm", "http://127.0.0.1/gm", "http://[::1]:8080/gm"])(
     "says that phones cannot reach %s",
     (address) => {
-      expect(at(address).text()).toContain("Phones cannot reach this code");
+      expect(at(address).text()).toContain("Phones cannot reach this address");
     },
   );
 });

@@ -522,6 +522,16 @@ describe("progress", () => {
     expect(calls).toHaveLength(count);
   });
 
+  test("says how long ago the file was uploaded while it is read", async () => {
+    const createdAt = new Date(Date.now() - 3 * 60_000 - 1000).toISOString();
+    const { app } = await open("/admin/imports/j1", {
+      ...signedIn,
+      "GET /api/admin/imports": { body: [{ id: "j1", status: "running", createdAt }] },
+      "GET /api/admin/imports/j1": { body: { ...done, status: "running", counts: null, steps: steps("running") } },
+    });
+    expect(app.text()).toContain("Uploaded 3 minutes ago.");
+  });
+
   test("shows why an import failed and offers another upload", async () => {
     const { app } = await open("/admin/imports/j1", {
       ...signedIn,
@@ -581,7 +591,7 @@ describe("adding without a book", () => {
   });
 
   test("sends a chosen file and shows why the server refused it", async () => {
-    const refused = "This is not a valid game file. skill climb: unknown attributes id.";
+    const refused = "This is not a valid rulebook file. skill climb: unknown attributes id.";
     const { app } = await open("/admin/systems", {
       ...signedIn,
       "GET /api/admin/systems/bundled": listed(true),
@@ -1074,7 +1084,7 @@ describe("review", () => {
     );
     await click(app, "Finish");
     await click(app, "Update to the new version in The causeway");
-    await click(app, "Yes, update");
+    await click(app, "Update the table now");
     expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
     expect(app.text()).toContain("Now on the new version: The causeway.");
   });
@@ -1088,7 +1098,7 @@ describe("review", () => {
     });
     await click(app, "Finish");
     expect(app.findAll(".left-out li").length).toBeGreaterThan(0);
-    expect(app.get(".left-out").text()).toContain("1 is GM-only. It is accepted without being shown to you.");
+    expect(app.get(".confirm").text()).toContain("1 is GM-only. It is accepted without being shown to you.");
     await click(app, `Accept these ${reviewEntries().length} and finish`);
     expect(sent("POST", `${base}/accept-rest`)).toHaveLength(1);
     expect(sent("POST", `${base}/accept-gm-unseen`)).toHaveLength(1);
@@ -1285,7 +1295,7 @@ describe("the adventure of a campaign", () => {
   });
 
   test("offers an upload when there is none, and asks for a file", async () => {
-    const { app } = await open("/admin/campaigns/c1", routes({ status: 404, body: { error: "Not found." } }));
+    const { app } = await open("/admin/campaigns/c1", routes({ status: 204 }));
     expect(app.get(".adventure").text()).toContain("Demo adventure");
     await app.get(".adventure form").trigger("submit");
     await flushPromises();
@@ -1527,7 +1537,7 @@ test("a refused definition names its fields, not their paths", async () => {
     "GET /api/admin/systems/bundled": { body: [] },
     "POST /api/admin/systems": {
       status: 422,
-      body: { error: "This is not a valid game file. /pools/0/max must be integer; /system must have required property 'id'." },
+      body: { error: "This is not a valid rulebook file. /pools/0/max must be integer; /system must have required property 'id'." },
     },
   });
   const input = app.get("input[type=file]");
@@ -1651,7 +1661,7 @@ describe("the campaign screen", () => {
   const routes = (over: object = {}): Record<string, Handler> => ({
     ...signedIn,
     "GET /api/admin/campaigns/c1": { body: table(over) },
-    "GET /api/admin/campaigns/c1/adventure": { status: 404, body: { error: "Not found." } },
+    "GET /api/admin/campaigns/c1/adventure": { status: 204 },
     "GET /api/admin/adventure-profiles": { body: [{ id: "demo", name: "Demo" }] },
     "GET /api/admin/campaigns/c1/documents": { body: [] },
     "GET /api/admin/reference-profiles": { body: [{ id: "v", name: "Variant", kind: "variant" }] },
@@ -1783,7 +1793,7 @@ describe("the review, by keyboard and on the saved screen", () => {
     await click(app, "Finish");
     await click(app, /Update to the new version/);
     expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(0);
-    await click(app, "Yes, update");
+    await click(app, "Update the table now");
     expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
     expect(app.text()).toContain("Now on the new version");
   });
