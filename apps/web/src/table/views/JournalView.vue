@@ -10,7 +10,7 @@ import { dayOf, useJournal } from "../journal";
 import TableScreen from "../TableScreen.vue";
 import RecordTimeline from "../RecordTimeline.vue";
 import { useSession } from "../session";
-import { noteReaders } from "../sheet";
+import { audienceName, noteReaders } from "../sheet";
 
 const store = useSession();
 const others = computed(() => noteReaders(store.view));
@@ -50,9 +50,11 @@ const state = computed(() => ({ open: "", paused: ", paused", ended: ", ended" }
 function add() {
   const value = text.value.trim();
   if (!value) return;
+  const to = audience.value;
+  const seen = to === "owner" ? "only you see it" : `seen by ${to === "party" ? "the party" : audienceName(to, others.value)}`;
   const sent = store.send(
-    { type: "note.add", text: value, audience: audience.value },
-    { done: "Note added", short: "Note" },
+    { type: "note.add", text: value, audience: to },
+    { done: `Note added, ${seen}`, short: "Note" },
   );
   if (!sent) return;
   text.value = "";

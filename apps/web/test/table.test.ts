@@ -215,11 +215,13 @@ describe("party, sharing and journal", () => {
     await arrive({ ...playerView(), gmSeat: "seat-gm" });
     await app.get(".compose input:not([type=radio])").setValue("I want the key.");
     await app.get(".compose input:not([type=radio])").trigger("focusin");
-    await app.findAll(".compose input[type=radio]")[2]?.trigger("change");
-    const gm = app.findAll(".compose .check").find((label) => label.text() === "GM");
-    await gm?.get("input").setValue(true);
+    const gm = app.findAll(".compose .segmented label").find((label) => label.text() === "GM");
+    await gm?.get("input").trigger("change");
     await app.get(".compose").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "note.add", text: "I want the key.", audience: ["seat-gm"] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(app.text()).toContain("Note added, seen by GM");
   });
 
   test("starts a new note as only yours", async () => {
