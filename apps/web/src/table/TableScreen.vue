@@ -30,6 +30,7 @@ const {
   stripInHead = false,
   home = false,
   longTitle = false,
+  quietSubtitle = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -43,6 +44,8 @@ const {
   /** The sheet or the table: a paused or ended session takes its place until it is looked past. */
   home?: boolean;
   longTitle?: boolean;
+  /** The subtitle repeats what is known anyway, so enlarged text may do without it. */
+  quietSubtitle?: boolean;
 }>();
 
 const store = useSession();
@@ -177,6 +180,7 @@ watch(
 <template>
   <AppScreen
     class="table-screen"
+    :class="{ quiet: quietSubtitle && !covered }"
     :title="heading"
     :subtitle="store.status === 'unseated' ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
@@ -391,9 +395,9 @@ watch(
   flex: 1 1 0;
   min-width: 14rem;
 }
-/* Enlarged text: the header keeps the title, and only what is out of the ordinary. */
+/* Enlarged text: the header keeps the title, and only what is not said elsewhere. */
 @media (max-width: 17em) {
-  .table-screen .screen-subtitle {
+  .table-screen.quiet .screen-subtitle {
     position: absolute;
     width: 1px;
     height: 1px;

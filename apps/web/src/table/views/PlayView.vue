@@ -69,6 +69,7 @@ const party = computed(() =>
   <TableScreen
     :title="character?.name ?? 'Your sheet'"
     :subtitle="character ? tagline(store.definition, character) || undefined : undefined"
+    quiet-subtitle
     current="sheet"
     home
     anchor-bottom
@@ -180,14 +181,6 @@ const party = computed(() =>
         legend="Where are you?"
       />
       <p
-        v-if="own.length"
-        class="sub"
-      >
-        Tap a box to set the exact value.<template v-if="[...own, ...party].some((row) => row.href)">
-          {{ " " }}Tap a pool's name to read its rule.
-        </template>
-      </p>
-      <p
         v-if="gear"
         class="sub"
       >
@@ -293,13 +286,6 @@ const party = computed(() =>
 .sheet-actions > * {
   flex: 1 1 8rem;
   text-align: center;
-}
-/* A disabled primary keeps its label readable. */
-.sheet-actions > .btn.primary:disabled {
-  opacity: 1;
-  background: var(--paper-sunken);
-  border-color: var(--rule-strong);
-  color: var(--ink);
 }
 .title-link {
   position: relative;
@@ -489,9 +475,18 @@ const party = computed(() =>
   }
   .sheet-strip .chip.more {
     grid-area: 2 / 2;
-    min-width: 0;
+    min-width: var(--touch-min);
     padding: 0 4px;
-    font-size: 0.75rem;
+  }
+  .sheet-strip .chip.more .plus {
+    display: inline;
+  }
+  .sheet-strip .chip.more .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .known-slot {
     grid-area: 2 / 3;
@@ -499,7 +494,22 @@ const party = computed(() =>
     height: auto;
   }
   .known {
-    font-size: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+  }
+  .known-icon {
+    display: block;
+  }
+  .known-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 </style>

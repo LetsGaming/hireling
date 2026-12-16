@@ -76,7 +76,8 @@ defineExpose({
   cursor: default;
 }
 .file-face > input:disabled + .btn {
-  opacity: 0.6;
+  border-style: dashed;
+  color: var(--soot);
 }
 .file-chosen {
   min-width: 0;

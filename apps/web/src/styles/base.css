@@ -100,13 +100,16 @@ p {
   margin: 0;
   text-wrap: pretty;
 }
+li {
+  text-wrap: pretty;
+}
 /* A laptop must not set a sentence across its whole width. */
 .sub,
 .book-text,
 .attribution,
 .written,
 [id$="-warning"] {
-  max-width: 70ch;
+  max-width: 60ch;
 }
 ul {
   list-style: none;
@@ -134,8 +137,10 @@ textarea {
 button {
   cursor: pointer;
 }
+/* Off, but still read: a control's words can carry state, so it is marked by its edge and not faded. */
 button:disabled {
-  opacity: 0.4;
+  color: var(--soot);
+  border-style: dashed;
   cursor: default;
 }
 :focus-visible {
@@ -207,12 +212,27 @@ button:disabled {
   filter: brightness(0.92);
 }
 .btn:disabled {
-  opacity: 0.6;
-}
-.btn.primary:disabled {
   background: var(--paper-sunken);
   border-color: var(--rule-strong);
-  color: var(--ink);
+  color: var(--soot);
+}
+/* The key that does the same, drawn on its button. */
+[data-shortcut]::after {
+  content: attr(data-shortcut);
+  content: attr(data-shortcut) / "";
+  min-width: 1.5em;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+/* A finger has no keys to press, and a narrow window no room for their caps. */
+@media (pointer: coarse), (max-width: 40em) {
+  [data-shortcut]::after {
+    display: none;
+  }
 }
 .link {
   display: inline-flex;

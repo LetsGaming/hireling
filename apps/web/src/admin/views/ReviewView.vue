@@ -704,10 +704,10 @@ onMounted(load);
               >
                 {{ item.text }}
               </li>
-              <li v-if="gmPending">
-                {{ gmPending }} {{ gmPending === 1 ? "is GM-only. It is" : "are GM-only. They are" }} accepted without being shown to you.
-              </li>
             </ul>
+            <p v-if="gmPending">
+              {{ gmPending }} {{ gmPending === 1 ? "is GM-only. It is" : "are GM-only. They are" }} accepted without being shown to you.
+            </p>
             <p
               v-for="line in consequences"
               :key="line"
@@ -1173,24 +1173,6 @@ onMounted(load);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-/* The key that does the same, drawn on its button. */
-[data-shortcut]::after {
-  content: attr(data-shortcut);
-  content: attr(data-shortcut) / "";
-  min-width: 1.5em;
-  padding: 0 4px;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-/* A finger has no keys to press. */
-@media (pointer: coarse) {
-  [data-shortcut]::after {
-    display: none;
-  }
 }
 .confirm .left-out {
   display: grid;

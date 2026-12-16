@@ -186,15 +186,14 @@ function read(event: MouseEvent) {
   .slip-answers {
     position: sticky;
     bottom: -10px;
-    flex-wrap: nowrap;
     padding-block: var(--space-1);
     background: var(--note);
   }
   .slip-answers .btn {
-    flex: 1 1 0;
+    flex: 1 1 5rem;
     min-width: 0;
     padding-inline: var(--space-1);
-    font-size: 0.875rem;
+    font-size: 1rem;
     overflow-wrap: anywhere;
   }
 }

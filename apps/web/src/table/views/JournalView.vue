@@ -85,6 +85,7 @@ function leave(event: FocusEvent) {
   <TableScreen
     title="Journal"
     :subtitle="store.lobby?.campaign.name"
+    quiet-subtitle
     current="journal"
     :anchor-bottom="false"
     wide

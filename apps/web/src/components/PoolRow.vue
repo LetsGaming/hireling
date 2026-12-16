@@ -281,8 +281,9 @@ a.pool-title {
   background: none;
   border: 0;
 }
+/* The boxes are the value: they stay as clear offline as online. */
 .track:disabled {
-  opacity: 0.55;
+  color: inherit;
 }
 .role-harm .pool-name,
 .role-harm .boxes {

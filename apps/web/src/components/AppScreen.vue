@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, useId } from "vue";
+import { computed, provide, useId, watch } from "vue";
 import { modalPanel } from "./modal";
 
 const {
@@ -29,6 +29,15 @@ const {
   /** A long name gets the header's full width, under Back and the tools. */
   longTitle?: boolean;
 }>();
+
+// The heading is the name of the page. The app's own name keeps the title the address gave.
+watch(
+  () => title,
+  (now) => {
+    if (typeof document !== "undefined" && now !== "Hireling") document.title = `${now} | Hireling`;
+  },
+  { immediate: true, flush: "post" },
+);
 
 const panel = useId();
 provide(
@@ -175,7 +184,8 @@ html:has(.screen-head.sticky) {
 }
 /* Enlarged text holds few words to a line. */
 @media (width < 20em) {
-  .head-title {
+  .screen-titles .head-title,
+  .screen-titles .screen-subtitle {
     -webkit-line-clamp: 4;
     line-clamp: 4;
   }

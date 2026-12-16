@@ -110,15 +110,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     if (/dynamically imported module|Importing a module script failed/.test(error.message)) location.assign(to.fullPath);
   });
 
-  router.afterEach((to) => {
+  // Until the screen is there to name itself. A screen kept across a change of address keeps its name.
+  router.afterEach((to, from) => {
     // The server-side render in the tests has no document.
-    if (typeof document === "undefined") return;
+    if (typeof document === "undefined" || to.matched[0] === from.matched[0]) return;
     document.title = `${String(to.meta["title"])} | Hireling`;
-    // The heading names the rule, session or campaign shown, which the address-bound title cannot.
-    void nextTick(() => {
-      const heading = document.querySelector("h1")?.textContent?.replace(/\s+/g, " ").trim();
-      if (heading && router.currentRoute.value === to) document.title = `${heading} | Hireling`;
-    });
   });
 
   // A new screen starts at its heading, unless it put the focus somewhere itself. Not on the first load.

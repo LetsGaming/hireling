@@ -345,9 +345,6 @@ function remove(held: ConditionInstance) {
   background: none;
   border-style: dashed;
 }
-.chips .chip:disabled {
-  opacity: 1;
-}
 .chips .chip.add:disabled {
   padding: 0 12px;
 }

@@ -55,6 +55,9 @@ const emit = defineEmits<{ choose: [id: string] }>();
 .choice:hover:not(:disabled) {
   border-color: var(--lantern-ink);
 }
+.choice.primary:disabled {
+  border-color: var(--rule-strong);
+}
 .choice.primary {
   border-width: 4px;
   border-color: var(--lantern);

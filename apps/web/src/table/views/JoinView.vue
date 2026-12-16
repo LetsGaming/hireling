@@ -61,7 +61,6 @@ async function join() {
 <template>
   <AppScreen
     title="Join a table"
-    subtitle="Ask whoever started the campaign for the room code."
   >
     <template #back>
       <RouterLink
@@ -94,6 +93,7 @@ async function join() {
       novalidate
       @submit.prevent="join"
     >
+      <p>Ask whoever started the campaign for the room code.</p>
       <label class="field">
         Room code
         <input

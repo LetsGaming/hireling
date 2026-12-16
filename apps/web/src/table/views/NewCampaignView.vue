@@ -114,7 +114,6 @@ async function create() {
 <template>
   <AppScreen
     :title="roomCode ? 'Campaign created' : 'Start a campaign'"
-    :subtitle="roomCode ? undefined : 'This device becomes the one that can take the GM seat.'"
     :anchor-bottom="false"
   >
     <template #back>
@@ -198,6 +197,7 @@ async function create() {
         novalidate
         @submit.prevent="create"
       >
+        <p>This device becomes the one that can take the GM seat.</p>
         <p
           v-if="held"
           class="held"
