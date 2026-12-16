@@ -138,7 +138,7 @@ test("sheet edits and added enemies can be taken back by who may, and only reach
     ["pool", "added", "Luck", undefined],
     ["pool", "removed", "Luck", undefined],
     ["intro", undefined, undefined, undefined],
-    ["background", undefined, undefined, undefined],
+    ["background", undefined, "Secrets", undefined],
     ["name", undefined, "Wren the Second", undefined],
   ]);
   expect(mine.every((l) => l.undo)).toBe(true);
@@ -217,4 +217,31 @@ test("starts from nothing", () => {
   const state = emptyState();
   apply(state, { type: "session-paused" });
   expect(journal([], wren, { notes: new Set(), partyPools: new Set(), undo: () => false })).toEqual([]);
+});
+
+test("a background line names the changed blocks, once for a run of them, and keeps a hidden heading from the GM", () => {
+  const state = newGame();
+  const events = [{ type: "character-added", id: "wren", seat: wren.seat, data: structuredClone(state.characters["wren"]?.data) }] as SessionEvent[];
+  const actors: (string | null)[] = [null];
+  const set = (sections: { heading: string; text: string; gmHidden?: true }[]) => {
+    const made = run(state, wren, { type: "character.background", character: "wren", sections });
+    events.push(...made);
+    actors.push(...made.map(() => wren.seat));
+  };
+  const secrets = { heading: "Secrets", text: "NEW-SECRET" };
+  set([secrets, { heading: "Aims", text: "one" }, { heading: "HIDDEN-HEADING", text: "a", gmHidden: true }]);
+  set([secrets, { heading: "Aims", text: "two" }, { heading: "HIDDEN-HEADING", text: "a", gmHidden: true }]);
+  set([secrets, { heading: "Aims", text: "three" }, { heading: "HIDDEN-HEADING", text: "a", gmHidden: true }]);
+  set([secrets, { heading: "Aims", text: "three" }, { heading: "HIDDEN-HEADING", text: "b", gmHidden: true }]);
+  const recorded = events.map((payload, i) => ({ id: `e${i}`, position: i, at: "2026-01-01T20:00:00Z", actor: actors[i] ?? null, payload }));
+  const lines = (viewer: typeof wren) =>
+    journal(recorded, viewer, { notes: new Set(), partyPools: new Set(), gm: gm.seat, undo: () => true });
+
+  expect(lines(wren).map((l) => [l.id, l.text])).toEqual([
+    ["e1", expect.stringContaining("Aims")],
+    ["e3", "Aims"],
+    ["e4", "HIDDEN-HEADING"],
+  ]);
+  expect(JSON.stringify(lines(gm))).not.toContain("HIDDEN-HEADING");
+  expect(lines(osk)).toEqual([]);
 });

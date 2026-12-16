@@ -1,4 +1,4 @@
-import type { Target } from "@hireling/shared";
+import type { BackgroundSection, Target } from "@hireling/shared";
 import { apply, type DeclaredTest, emptyState, own, ownSkill, type SessionEvent, type SessionState } from "./state.js";
 import type { Viewer } from "./project.js";
 
@@ -66,6 +66,11 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
     const author = actor === null ? undefined : actor === may.gm ? "GM" : nameAt(state, actor);
     apply(state, event);
     for (const line of lines) {
+      // Ticking through the options of one block is one thing to read: the last of a run stands for it.
+      const last = entries.at(-1);
+      if (line.part === "background" && last?.part === "background" && last.who === line.who && last.text === line.text) {
+        entries.pop();
+      }
       // A note is signed where it is shown, and a change to one's own sheet needs no name.
       const by = line.kind !== "note" && author !== line.who ? author : undefined;
       entries.push({
@@ -204,7 +209,16 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     case "intro-set":
       return edited(event.character, { part: "intro" });
     case "background-set":
-      return edited(event.character, { part: "background" });
+    {
+      // Headings only, and of a block kept from the GM only for its owner.
+      const owns = own(state.characters, event.character)?.seat === viewer.seat;
+      const readable = (sections: BackgroundSection[]) =>
+        new Map(sections.filter((s) => owns || !s.gmHidden).map((s) => [s.heading, JSON.stringify(s)]));
+      const before = readable(sheet(event.character)?.background ?? []);
+      const after = readable(event.sections);
+      const changed = [...new Set([...before.keys(), ...after.keys()])].filter((h) => before.get(h) !== after.get(h));
+      return edited(event.character, { part: "background", ...(changed.length ? { text: changed.join(", ") } : {}) });
+    }
     case "note-added":
       return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];
     default:

@@ -57,7 +57,7 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
       case "intro":
         return `${definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction"} changed`;
       default:
-        return "Background changed";
+        return `${entry.text ?? "Background"} changed`;
     }
   };
   const body = (): string => {
