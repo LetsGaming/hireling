@@ -47,20 +47,29 @@ function mate(character: CharacterView) {
   ];
   const player = playerName(store.lobby, character.id);
   if (character.mine && !gm.value) {
-    return { character, rows, sub: sharing.value, shared: true, own: true };
+    return { character, rows, sub: sharing.value, private: false, own: true, unclaimed: false };
   }
+  const unclaimed = Boolean(store.lobby) && !player;
+  const who = unclaimed ? "Not on a phone yet" : (player ?? "");
+  // The GM receives everything, so what arrived says nothing about what is shared.
+  const shares = !gm.value && shared.length ? `Shares ${list(shared)}` : "";
   return {
     own: false,
+    unclaimed,
     character,
     rows,
-    // The GM receives everything, so what arrived says nothing about what is shared.
-    sub: gm.value
-      ? (player ?? "Not on a phone yet")
-      : `${player ? `${player}. ` : "Not on a phone yet. "}${shared.length ? `Shares ${list(shared)}` : "Shares nothing"}`,
-    shared: !gm.value && shared.length > 0,
+    sub: [who, shares].filter(Boolean).join(". "),
+    private: !gm.value && !unclaimed && !shares && !rows.length,
   };
 }
 const mates = computed(() => (store.view?.characters ?? []).map(mate).sort((a, b) => Number(b.own) - Number(a.own)));
+/** No phone holds these: they wait behind a count. */
+const unclaimed = computed(() => mates.value.filter((m) => m.unclaimed));
+const unfolded = ref(false);
+const groups = computed(() => [
+  { id: "claimed", list: mates.value.filter((m) => !m.unclaimed) },
+  { id: "unclaimed", list: unfolded.value ? unclaimed.value : [] },
+]);
 
 const sharing = computed(() => {
   const own = Object.entries(mine.value?.sharing ?? {})
@@ -170,69 +179,89 @@ const subtitle = computed(() => {
       >
         Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
       </p>
-      <ul class="mates">
-        <li
-          v-for="{ character, rows, sub, shared, own } in mates"
-          :key="character.id"
+      <template
+        v-for="group in groups"
+        :key="group.id"
+      >
+        <button
+          v-if="group.id === 'unclaimed' && unclaimed.length"
+          type="button"
+          class="btn line mates-more"
+          :aria-expanded="unfolded"
+          @click="unfolded = !unfolded"
         >
-          <div class="mate">
-            <div>
-              <h3>{{ character.name }}</h3>
-              <p class="sub">
-                {{ sub }}
-              </p>
-            </div>
-            <ul
-              v-if="rows.length"
-              class="mate-pools"
-            >
-              <li
-                v-for="row in rows"
-                :key="row.id"
-                :class="`tag tone-role-${row.role}`"
+          <AppIcon
+            name="go"
+            :size="16"
+          />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
+        </button>
+        <ul
+          v-if="group.list.length"
+          class="mates"
+        >
+          <li
+            v-for="{ character, rows, sub, private: hidden, own } in group.list"
+            :key="character.id"
+          >
+            <div class="mate">
+              <div>
+                <h3>{{ character.name }}</h3>
+                <p class="sub">
+                  {{ sub }}
+                </p>
+              </div>
+              <ul
+                v-if="rows.length"
+                class="mate-pools"
               >
-                <RoleIcon
-                  :role="row.role"
-                  :mark="row.mark"
-                  :size="16"
-                />{{ row.label }} {{ row.value }} of {{ row.max }} {{ row.valueWord }}
-              </li>
-            </ul>
-            <span
-              v-else-if="!shared"
-              class="tag tone-plain"
-            ><AppIcon
-              name="lock"
-              :size="16"
-            />Private</span>
-          </div>
-          <template v-if="character.intro && !character.background">
-            <p
-              :id="`intro-${character.id}`"
-              class="sub intro"
-              :class="{ clamped: isLong(character.intro) && !opened.has(character.id) }"
-            >
-              {{ character.intro }}
-            </p>
-            <button
-              v-if="isLong(character.intro)"
-              type="button"
-              class="link"
-              :aria-controls="`intro-${character.id}`"
-              :aria-expanded="opened.has(character.id)"
-              @click="toggle(character.id)"
-            >
-              {{ opened.has(character.id) ? "Show less" : "Show more" }}<span class="sr">{{ ` of ${character.name}` }}</span>
-            </button>
-          </template>
-          <SheetDetails
-            v-if="!own"
-            :level="4"
-            :character="character"
-            :label="`Read what ${character.name} shares`"
-          />
-        </li>
-      </ul>
+                <li
+                  v-for="row in rows"
+                  :key="row.id"
+                  :class="`tag tone-role-${row.role}`"
+                >
+                  <RoleIcon
+                    :role="row.role"
+                    :mark="row.mark"
+                    :size="16"
+                  />{{ row.label }} {{ row.value }} of {{ row.max }} {{ row.valueWord }}
+                </li>
+              </ul>
+              <span
+                v-else-if="hidden"
+                class="tag tone-plain"
+              ><AppIcon
+                name="lock"
+                :size="16"
+              />Private</span>
+            </div>
+            <template v-if="character.intro && !character.background">
+              <p
+                :id="`intro-${character.id}`"
+                class="sub intro"
+                :class="{ clamped: isLong(character.intro) && !opened.has(character.id) }"
+              >
+                {{ character.intro }}
+              </p>
+              <button
+                v-if="isLong(character.intro)"
+                type="button"
+                class="link"
+                :aria-controls="`intro-${character.id}`"
+                :aria-expanded="opened.has(character.id)"
+                @click="toggle(character.id)"
+              >
+                {{ opened.has(character.id) ? "Show less" : "Show more" }}<span class="sr">{{ ` of ${character.name}` }}</span>
+              </button>
+            </template>
+            <SheetDetails
+              v-if="!own"
+              :level="4"
+              :character="character"
+              :label="`Read what ${character.name} shares`"
+            />
+          </li>
+        </ul>
+      </template>
       <details
         v-if="store.lobby"
         class="details invite"
@@ -296,6 +325,12 @@ const subtitle = computed(() => {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
+}
+.mates-more {
+  margin-top: var(--space-2);
+}
+.mates-more[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
 }
 .mate {
   display: flex;

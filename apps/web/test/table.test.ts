@@ -2881,3 +2881,39 @@ describe("the sheet's hint", () => {
     expect(app.text().replace(/\s+/g, " ")).toContain("Tap a box to set the exact value. Tap a pool's name to read its rule.");
   });
 });
+
+describe("the party", () => {
+  const nobodyElse = () =>
+    lobby({
+      characters: [
+        { id: "wren", name: "Wren Aldous", fields: {}, heldBy: "Ana", pin: false, mine: true },
+        { id: "osk", name: "Osk Ferrow", fields: {}, heldBy: null, pin: false },
+      ],
+    });
+  const bare = () => ({
+    ...playerView(),
+    characters: playerView().characters.map((c) => (c.mine ? c : { ...c, pools: {} })),
+  });
+
+  test("gives a person who shares nothing one status", async () => {
+    const { app } = await open("/party");
+    await arrive(bare());
+    const osk = app.findAll(".mates > li")[1]!;
+    expect(osk.text()).toContain("Mira");
+    expect(osk.text()).toContain("Private");
+    expect(osk.text()).not.toContain("Shares nothing");
+  });
+
+  test("keeps unclaimed characters behind a count", async () => {
+    replies["GET /api/table"] = { body: nobodyElse() };
+    const { app } = await open("/party");
+    await arrive(bare());
+    expect(app.findAll(".mates > li")).toHaveLength(1);
+    const more = button(app, "1 unclaimed character");
+    expect(more.attributes("aria-expanded")).toBe("false");
+    await more.trigger("click");
+    const osk = app.findAll(".mates > li")[1]!;
+    expect(osk.text()).toContain("Not on a phone yet");
+    expect(osk.text()).not.toContain("Private");
+  });
+});
