@@ -150,14 +150,6 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
-      <button
-        v-if="openLabel"
-        type="button"
-        class="btn line open-entry"
-        @click="store.ask(open.map((t) => t.id))"
-      >
-        {{ openLabel }}
-      </button>
       <RouterLink
         v-if="choosing"
         class="btn line choices-entry"
@@ -218,7 +210,16 @@ const party = computed(() =>
       v-if="character"
       #action
     >
+      <!-- With the dock, so that it is seen without scrolling past the pools. -->
       <div class="sheet-actions">
+        <button
+          v-if="openLabel"
+          type="button"
+          class="btn line open-entry"
+          @click="store.ask(open.map((t) => t.id))"
+        >
+          {{ openLabel }}
+        </button>
         <RouterLink
           class="btn line"
           to="/character"
@@ -278,7 +279,8 @@ const party = computed(() =>
   flex-wrap: wrap;
   margin-block: var(--space-2);
 }
-.open-entry {
+.sheet-actions > .open-entry {
+  flex-basis: 100%;
   overflow-wrap: anywhere;
 }
 .sheet-actions {

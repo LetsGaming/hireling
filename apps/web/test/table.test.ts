@@ -987,6 +987,7 @@ describe("declaring a test", () => {
     });
     // Arriving with the screen, it is not asked about by itself.
     expect(app.find(".over").exists()).toBe(false);
+    expect(app.get(".dock").text()).toContain("Open test: Saving Throw");
     await button(app, "Open test: Saving Throw").trigger("click");
     expect(app.get(".over").text()).toContain("Declared for Wren Aldous.");
     expect(app.get(".over").text()).not.toContain("more after this");
@@ -1005,6 +1006,7 @@ describe("declaring a test", () => {
     await app.get(".over > *").trigger("keydown", { key: "Escape" });
     await flushPromises();
     expect(app.text()).not.toContain("Keep the lamp high.");
+    expect(app.get(".dock").text()).toContain("Open test: Saving Throw");
     await button(app, "Open test: Saving Throw").trigger("click");
     expect(app.get(".over").text()).toContain("Keep the lamp high.");
   });
