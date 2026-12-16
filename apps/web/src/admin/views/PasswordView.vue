@@ -33,6 +33,7 @@ async function submit() {
   changed.value = false;
   if (!current.value) return refuse("current", "Enter the current password.");
   if (password.value.length < MIN_PASSWORD) return refuse("password", `Use at least ${MIN_PASSWORD} characters.`);
+  if (password.value === current.value) return refuse("password", "The new password is the same as the current one.");
   if (password.value !== repeat.value) return refuse("repeat", "The two passwords do not match.");
   busy.value = true;
   try {

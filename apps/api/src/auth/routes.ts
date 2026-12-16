@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth, Tokens } from "./admin.js";
 
+const UNCHANGED = "The new password is the same as the current one.";
+
 export const ADMIN_COOKIE = "hireling_admin";
 export const DEVICE_COOKIE = "hireling_admin_device";
 
@@ -102,6 +104,7 @@ export function registerAdminRoutes(app: FastifyInstance, auth: AdminAuth, secur
         reply.header("retry-after", result.retryAfter);
         return reply.code(429).send({ error: "Too many wrong passwords. Wait, then try again." });
       }
+      if (result.reason === "unchanged") return reply.code(400).send({ error: UNCHANGED });
       // Not 401: the admin is signed in, and the screens answer 401 with the sign-in page.
       return reply.code(403).send({ error: "The current password is wrong." });
     },

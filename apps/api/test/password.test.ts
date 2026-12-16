@@ -97,3 +97,12 @@ test("the reset command still works after a change", async () => {
   expect(await signedIn(here)).toBe(false);
   expect((await post("/api/admin/setup", { code, password })).statusCode).toBe(204);
 });
+
+test("a new password equal to the current one is refused and ends nothing", async () => {
+  const here = await claimed();
+  const there = cookiesOf(await post("/api/admin/login", { password }));
+  const refused = await change(here, { current: password, password });
+  expect(refused.statusCode).toBe(400);
+  expect(refused.json().error).toContain("same as the current one");
+  expect(await signedIn(there)).toBe(true);
+});

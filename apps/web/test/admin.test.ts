@@ -1431,6 +1431,8 @@ describe("the admin password", () => {
     expect(app.get("[role=alert]").text()).toBe("Use at least 10 characters.");
     await fill(app, "old password", "long enough one", "long enough two");
     expect(app.get("[role=alert]").text()).toBe("The two passwords do not match.");
+    await fill(app, "old password", "old password");
+    expect(app.get("[role=alert]").text()).toBe("The new password is the same as the current one.");
     expect(sent("POST", "/api/admin/password")).toEqual([]);
   });
 

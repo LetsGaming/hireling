@@ -149,13 +149,14 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
       current: string,
       password: string,
       device?: string,
-    ): Promise<{ ok: true } | Exclude<Checked, { ok: true }>> {
+    ): Promise<{ ok: true } | { ok: false; reason: "unchanged" } | Exclude<Checked, { ok: true }>> {
       const passwordHash = await hashPassword(password);
       return db.transaction(async (tx) => {
         const account = await accountOf(tx);
         if (!account) return { ok: false, reason: "wrong-password" } as const;
         const checked = await check(tx, account, current, device);
         if (!checked.ok) return checked;
+        if (password === current) return { ok: false, reason: "unchanged" } as const;
         await tx.query("UPDATE admin SET password_hash = $1", [passwordHash]);
         await tx.query("DELETE FROM admin_sessions WHERE token_hash <> $1", [digest(session)]);
         await tx.query("DELETE FROM admin_devices WHERE token_hash <> $1", [digest(device ?? "")]);
