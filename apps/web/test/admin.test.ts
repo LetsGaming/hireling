@@ -110,6 +110,9 @@ const click = async (app: VueWrapper, name: string | RegExp) => {
 const submit = async (app: VueWrapper) => {
   await app.get("form").trigger("submit");
   await flushPromises();
+  // A form that leads to another screen loads it on demand.
+  await vi.dynamicImportSettled();
+  await flushPromises();
 };
 const sent = (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path);
 const json = (call: Call | undefined) => JSON.parse(String(call?.init.body));

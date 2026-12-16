@@ -20,6 +20,28 @@ for (const size of [...SIZES, LAPTOP]) {
   }
 }
 
+// A small phone has to reach every step button of every pool without the dock cutting one off.
+test("every pool is above the dock at 320 by 640", async ({ page }) => {
+  await mockTableApi(page, { conditions: 1 });
+  await open(page, "/play", { width: 320, height: 640, text: 16 });
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  const dock = (await page.locator(".dock").boundingBox())?.y ?? 0;
+  for (const part of [page.locator(".sheet-strip"), ...(await page.locator(".pool").all())]) {
+    const box = await part.boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= dock + 0.5, JSON.stringify({ box, dock })).toBeTruthy();
+  }
+});
+
+test("a condition keeps a readable name on a small phone", async ({ page }) => {
+  await mockTableApi(page);
+  for (const width of [320, 360]) {
+    await open(page, "/play", { width, height: 640, text: 16 });
+    const name = page.locator(".sheet-strip .chip-text").first();
+    await expect(name).toBeVisible();
+    expect((await name.boundingBox())?.width, `${width}px`).toBeGreaterThanOrEqual(64);
+  }
+});
+
 for (const size of SIZES) {
   test(`pools stay where they are when a panel opens, ${size.name}`, async ({ page }) => {
     await mockTableApi(page);

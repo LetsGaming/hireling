@@ -20,7 +20,9 @@ const reveal = async (page: Page) => {
 };
 const card = async (page: Page, name: RegExp) => {
   await tab(page, "Characters");
-  await page.locator(".gm-open").filter({ hasText: name }).click();
+  const header = page.locator(".gm-open").filter({ hasText: name });
+  // A wide screen starts with the cards open.
+  if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
 };
 
 export const TABLE_VIEWS: Record<string, TableView> = {
@@ -204,7 +206,18 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   settings: { url: "/settings", act: synced },
   leave: { url: "/leave", act: synced },
   "GM table": { url: "/gm", scenario: gm, act: synced },
-  "GM reading scene notes": { url: "/gm", scenario: gm, act: (page) => click(page, "Your notes") },
+  "GM reading scene notes": {
+    url: "/gm",
+    scenario: gm,
+    act: async (page) => {
+      await page.getByRole("button", { name: "Scene", exact: true }).click();
+      await click(page, "Your notes");
+    },
+  },
+  "GM scene menu": { url: "/gm", scenario: gm, act: (page) => page.getByRole("button", { name: "Scene", exact: true }).click() },
+  help: { url: "/help", act: synced },
+  "GM help": { url: "/help", scenario: gm, act: synced },
+  "GM settings": { url: "/settings", scenario: gm, act: synced },
   "GM with damage selected": {
     url: "/gm",
     scenario: gm,

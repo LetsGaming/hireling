@@ -54,6 +54,7 @@ beforeEach(() => {
   });
 });
 afterEach(async () => {
+  (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM.setViewport({ width: 1024, height: 768 });
   mounted?.unmount();
   mounted = undefined;
   // Each test loads its own store; a running one would keep reconnecting into the next test.
@@ -90,6 +91,8 @@ const button = (app: VueWrapper, name: string | RegExp) => {
   if (!found) throw new Error(`no button ${String(name)}`);
   return found;
 };
+/** A phone's width, where the GM table starts with every card shut. */
+const narrow = () => (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM.setViewport({ width: 390, height: 844 });
 async function offline() {
   socket().onclose?.({ code: 1006 });
   await flushPromises();
@@ -301,7 +304,7 @@ describe("the GM view", () => {
 
   test("suggests down for a full pool and leaves it to the GM", async () => {
     const { app } = await asGm();
-    await button(app, /^Mark down\?/).trigger("click");
+    await button(app, /^Mark down/).trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "keeper", down: true });
   });
 
@@ -310,8 +313,8 @@ describe("the GM view", () => {
     const box = app.findAll(".npc input[type=checkbox]")[1];
     await box?.setValue(true);
     await box?.trigger("keydown", { key: "4" });
-    expect(app.get(".hit").text()).toContain("Log 4 damage on 1");
-    expect(app.get(".hit").text()).toContain("1 to 5 set the amount");
+    expect(app.get(".hit-bar").text()).toContain("Log 4 damage on 1");
+    expect(app.get(".hit-bar").text()).toContain("1 to 5 set the amount");
     await box?.trigger("keydown", { key: "Enter" });
     expect(commands()[0]?.command).toMatchObject({ type: "damage.log", npc: "w2", amount: 4 });
   });
@@ -434,7 +437,7 @@ describe("what a player can tell from the sheet", () => {
   test.each([
     ["not-found", "Vigour hurt 1 not sent: it is gone.", false],
     ["not-allowed", "Vigour hurt 1 not sent: not allowed.", false],
-    ["invalid", "Vigour hurt 1 not sent: rejected.", false],
+    ["invalid", "Vigour hurt 1 not sent: rejected, reload and try again.", false],
     ["failed", "Vigour hurt 1 not sent: server error.", true],
   ])("names the cause of a refusal (%s) and offers Retry only if it can help", async (reason, message, retry) => {
     const { app } = await open("/play");
@@ -1283,7 +1286,7 @@ describe("navigation", () => {
     await arrive(playerView());
     expect(app.findAll(".bottom-nav a").map((a) => a.text())).toEqual(["Sheet", "Rules", "Party", "Journal"]);
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
     await app.get(".head-menu").trigger("keydown", { key: "Escape" });
     expect(app.find(".menu-list").exists()).toBe(false);
   });
@@ -1704,7 +1707,7 @@ describe("what the book does not name", () => {
     const { app, router } = await open("/character");
     await arrive(written());
     const details = app.get(".details").text();
-    for (const part of ["Luck4", "Whistling1", "Lantern oil3", "Helps a companion nearby."]) {
+    for (const part of ["Luck4", "Whistling1", "Lantern oilx3", "Helps a companion nearby."]) {
       expect(details).toContain(part);
     }
     await router.push("/play");
@@ -1797,7 +1800,7 @@ describe("a session", () => {
     await flushPromises();
     expect(app.get(".session-banner").text()).toContain("Session 4 is paused");
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
   });
 
   test("lets any player resume at a table without a GM", async () => {
@@ -1885,6 +1888,7 @@ describe("a session", () => {
     await arrive({ ...gmView(), scenes: [{ id: "s1", name: "Toll house", current: true, notes: "The keeper lies." }] });
     expect(router.currentRoute.value.path).toBe("/gm");
     expect(app.get(".scene-card").text()).not.toContain("The keeper lies.");
+    await button(app, "Scene").trigger("click");
     await button(app, "Your notes").trigger("click");
     expect(app.get(".scene-notes").text()).toBe("The keeper lies.");
     expect(app.get(".scene-card").text()).not.toContain("A scene is the place");
@@ -1916,8 +1920,8 @@ describe("the journal", () => {
     await arrive({ ...playerView(), session: { number: 2, status: "open" } });
     const today = app.get(".entries").text();
     expect(today).toContain("Session 2 started");
-    expect(today).toContain("Wren Aldous: Shaken added");
-    expect(today).toContain("Wren Aldous: Vigour hurt 2");
+    expect(today).toContain("Wren Aldous gained: Shaken");
+    expect(today).toContain("Wren Aldous took 2 Vigour");
     expect(today).not.toContain("Removed since.");
     expect(today).not.toContain("The keeper wants a token.");
     await link(app, /^Session 1/).trigger("click");
@@ -2274,7 +2278,7 @@ describe("closing the gaps", () => {
   test("says who changed a shared thing and undoes it from the journal in two taps", async () => {
     replies["GET /api/table/journal"] = { body: [line({ who: "Wren Aldous", by: "Osk Ferrow", undo: true })] };
     const { app } = await asGm("/journal");
-    expect(app.text()).toContain("Vigour hurt 1 (by Osk Ferrow)");
+    expect(app.text()).toContain("Wren Aldous took 1 Vigour (by Osk Ferrow)");
     await button(app, /^Undo:/).trigger("click");
     expect(commands()).toHaveLength(0);
     await button(app, "Undo it").trigger("click");
@@ -2568,6 +2572,7 @@ describe("the GM table's tabs", () => {
   });
 
   test("keep the tab, an open card and an open fold when the screen is left and returned to", async () => {
+    narrow();
     const { app, router } = await table();
     await tab(app, "Characters").trigger("click");
     const card = () => app.get(".gm-character .gm-open");
@@ -2623,9 +2628,10 @@ describe("the enemy rows", () => {
 
   test("offer the action on a hidden enemy and name the state of a shown one", async () => {
     const { app } = await asGm();
-    const hidden = button(app, "Show to players: Wight 2");
-    expect(hidden.text()).toBe("Show to players");
-    expect(button(app, "Shown to players: hide Toll keeper").text()).toBe("Shown to players");
+    const hidden = button(app, "Players see it: Wight 2");
+    expect(hidden.text()).toBe("Players see it");
+    expect(hidden.attributes("aria-pressed")).toBe("false");
+    expect(button(app, "Players see it: Toll keeper").attributes("aria-pressed")).toBe("true");
     await hidden.trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.list", npc: "w2", listed: true });
   });
@@ -2945,5 +2951,123 @@ describe("field hints", () => {
     const hint = app.get(`#${notes.attributes("aria-describedby")}`);
     expect(hint.text()).toBe("Everyone at the table sees these.");
     expect(hint.attributes("aria-hidden")).toBe("true");
+  });
+});
+
+describe("what one tap and one key do", () => {
+  const asGm = async (path = "/gm") => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const opened = await open(path);
+    await arrive(gmView());
+    return opened;
+  };
+  const press = async (key: string, more: KeyboardEventInit = {}) => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }));
+    await flushPromises();
+  };
+  const selected = (app: VueWrapper) => app.get('[role="tab"][aria-selected="true"]').text();
+
+  test("Ctrl+Z takes back the last change on the sheet too", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await button(app, "Hurt: Vigour by one").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e7"] });
+    await arrive(playerView({ vigour: 3 }));
+    await press("z", { ctrlKey: true });
+    expect(commands()[1]?.command).toEqual({ type: "undo", event: "e7" });
+  });
+
+  test("an enemy's condition is removed by its cross alone", async () => {
+    const { app } = await asGm();
+    const chip = app.get(".npc:nth-of-type(2) .chip.linked");
+    await chip.get(".chip-read").trigger("click");
+    expect(commands()).toHaveLength(0);
+    await chip.get(".chip-remove").trigger("click");
+    expect(commands()[0]?.command).toEqual({
+      type: "condition.remove",
+      target: { kind: "npc", id: "w2" },
+      instance: "c1",
+    });
+  });
+
+  test("an enemy that is down says so and is stood up by name", async () => {
+    const { app } = await asGm();
+    expect(app.get(".npc .npc-state").text()).toBe("Down");
+    await button(app, "Stand up: Wight 1").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "w1", down: false });
+  });
+
+  test("every card is open on a wide screen, and one button shuts and opens them", async () => {
+    const { app } = await asGm();
+    const open_ = () => app.findAll(".gm-open").map((card) => card.attributes("aria-expanded"));
+    expect(open_()).toEqual(["true", "true"]);
+    await button(app, "Close all").trigger("click");
+    expect(open_()).toEqual(["false", "false"]);
+    await button(app, "Open all").trigger("click");
+    expect(open_()).toEqual(["true", "true"]);
+  });
+
+  test("the scene's ways out wait behind one button", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({ ...gmView(), scenes: [{ id: "s1", name: "The gate", current: true }] } as SessionView);
+    expect(app.find('a[href="/scenes/new"]').exists()).toBe(false);
+    await button(app, "Scene").trigger("click");
+    expect(app.find('a[href="/scenes/new"]').exists()).toBe(true);
+  });
+
+  test("letters and digits work the table until they are switched off", async () => {
+    const { app } = await asGm();
+    await press("3");
+    expect(selected(app)).toBe("Tools");
+    await press("1");
+    await press("d");
+    expect(app.text()).toContain("Declare a test");
+    expect(app.find(".over").exists()).toBe(true);
+    const { device } = await import("../src/table/device.ts");
+    await press("Escape");
+    mounted?.unmount();
+    device.keys = false;
+    const again = await asGm();
+    await press("3");
+    expect(selected(again.app)).toBe("Enemies");
+    device.keys = true;
+  });
+
+  test("the digits set the amount, not the tab, while an enemy is ticked", async () => {
+    const { app } = await asGm();
+    await app.findAll(".npc input[type=checkbox]")[1]?.setValue(true);
+    await press("2");
+    expect(selected(app)).toBe("Enemies");
+  });
+
+  test("a scene half written is still there after leaving", async () => {
+    const { app, router } = await asGm("/scenes/new");
+    await app.get("input[name=scene-name]").setValue("The gate");
+    await router.push("/gm");
+    await flushPromises();
+    await router.push("/scenes/new");
+    await flushPromises();
+    expect(app.get<HTMLInputElement>("input[name=scene-name]").element.value).toBe("The gate");
+  });
+
+  test("an enemy half written is still there after leaving", async () => {
+    const { app, router } = await asGm("/enemies/add");
+    await app.get("input[name=npc-name]").setValue("Marsh hound");
+    await app.get("input[name=npc-count]").setValue("3");
+    await router.push("/gm");
+    await flushPromises();
+    await router.push("/enemies/add");
+    await flushPromises();
+    expect(app.get<HTMLInputElement>("input[name=npc-name]").element.value).toBe("Marsh hound");
+    expect(app.get<HTMLInputElement>("input[name=npc-count]").element.value).toBe("3");
+  });
+
+  test("Help names the pools of the system with their marks", async () => {
+    const { app } = await open("/help");
+    await arrive(playerView());
+    const named = app.findAll(".help-key b").map((name) => name.text());
+    expect(named).toContain("Vigour");
+    expect(app.text()).toContain("Only its cross removes it.");
   });
 });

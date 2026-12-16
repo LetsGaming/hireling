@@ -54,6 +54,14 @@ async function finishWithPools(page: Page, character: string) {
   await expect(page.locator(".pool").filter({ hasText: "Hit Points" })).toContainText("0/8");
 }
 
+/** With a scene running, the ways to change it wait behind one button. */
+async function sceneLink(page: Page, name: string) {
+  await expect(page.locator(".scene-card")).toBeVisible();
+  const menu = page.getByRole("button", { name: "Scene", exact: true });
+  if ((await menu.count()) && (await menu.getAttribute("aria-expanded")) === "false") await menu.click();
+  await page.getByRole("link", { name, exact: true }).click();
+}
+
 test("a GM and two players share a table", async ({ browser }) => {
   const [gm, wren, osk] = [await phone(browser), await phone(browser), await phone(browser)];
 
@@ -98,7 +106,13 @@ test("a GM and two players share a table", async ({ browser }) => {
 
   const onGm = (name: string) => gm.page.locator(".gm-character").filter({ has: gm.page.getByRole("heading", { name }) });
   const gmTab = (name: string) => gm.page.getByRole("tab", { name }).click();
-  const openCard = (name: string) => onGm(name).getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  /** A wide screen starts with the cards open. */
+  const openCard = async (name: string) => {
+    const header = onGm(name).getByRole("button", { name: new RegExp(`^${name}`) });
+    await expect(header).toBeVisible();
+    if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+  };
+
   await gmTab("Characters");
   await openCard("Wren");
   await expect(onGm("Wren").getByText("Ana, on a phone")).toBeVisible();
@@ -195,7 +209,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   await wren.page.getByRole("button", { name: "Close" }).click();
 
   // Zones reach the players by name, and each says where they are.
-  await gm.page.getByRole("link", { name: "New scene" }).click();
+  await sceneLink(gm.page, "New scene");
   await gm.page.getByLabel("Scene name").fill("Ford");
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(osk.page.getByRole("group", { name: "Where are you?" })).toHaveCount(0);
@@ -312,7 +326,7 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   });
   hidden.push("drowned watchman", "Coast book");
   await gm.page.reload();
-  await gm.page.getByRole("link", { name: "Adventure" }).click();
+  await sceneLink(gm.page, "Adventure");
   await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
   // The threat opens its setting entry in one tap.
   await gm.page.getByRole("link", { name: "Marsh Wight" }).click();
@@ -342,11 +356,11 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   await expect(gm.page.locator(".npc").first()).toContainText("0/22");
 
   // A second scene takes over; opening the first again returns to it without adding anything.
-  await gm.page.getByRole("link", { name: "New scene" }).click();
+  await sceneLink(gm.page, "New scene");
   await gm.page.getByLabel("Scene name").fill("Elsewhere");
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.locator(".npc")).toHaveCount(0);
-  await gm.page.getByRole("link", { name: "Adventure" }).click();
+  await sceneLink(gm.page, "Adventure");
   await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.getByText("was already set up. Switched to it.")).toBeVisible();
