@@ -26,3 +26,6 @@ export const sessionSince = ({ status, since }: SessionView["session"]): string 
 /** The paused or ended state this device chose to look past; the next change of state shows again. */
 export const peek = reactive({ key: "" });
 export const peekKey = ({ number, status }: SessionView["session"]): string => `${number}:${status}`;
+/** Whether the paused or ended state takes the place of the table. */
+export const coversTable = (session: SessionView["session"] | undefined): boolean =>
+  session !== undefined && session.status !== "open" && peek.key !== peekKey(session);

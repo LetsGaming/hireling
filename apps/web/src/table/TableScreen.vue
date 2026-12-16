@@ -15,7 +15,7 @@ import SessionChoices from "./SessionChoices.vue";
 import SidePanel from "./SidePanel.vue";
 import StartNext from "./StartNext.vue";
 import { answer, slipFor } from "./reminders";
-import { mayRun, peek, peekKey, sessionSince, sessionState } from "./running";
+import { coversTable, mayRun, sessionSince, sessionState } from "./running";
 import { useSession } from "./session";
 import { arrival } from "../arrival";
 import { testName } from "./tests";
@@ -57,7 +57,7 @@ const stopped = computed(() => {
   const session = store.status === "unseated" ? undefined : store.view?.session;
   return session && session.status !== "open" ? session : undefined;
 });
-const covered = computed(() => home && stopped.value !== undefined && peek.key !== peekKey(stopped.value));
+const covered = computed(() => home && coversTable(stopped.value));
 const startsNext = computed(() => covered.value && stopped.value?.status === "ended" && Boolean(store.view && mayRun(store.view)));
 const heading = computed(() => {
   // A phone without a seat is on no screen of the table, whatever its address says.

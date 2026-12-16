@@ -20,7 +20,7 @@ import SceneCard from "../SceneCard.vue";
 import ZonesPanel from "../ZonesPanel.vue";
 import { jumpTo } from "../focus";
 import { useAdventure } from "../useAdventure";
-import { sessionAction } from "../running";
+import { coversTable, sessionAction } from "../running";
 import { useMedia } from "../media";
 import { useSession } from "../session";
 import { device } from "../device";
@@ -90,6 +90,8 @@ const allOpen = computed(() => listed.value.every((id) => gmScreen.open.includes
 const toggleAll = () => (gmScreen.open = allOpen.value ? [] : listed.value);
 
 const router = useRouter();
+/** The room code covers the screen. */
+const bigCode = ref(false);
 const declarable = computed(
   () => Boolean(store.definition?.testCategories.length) && store.online && Boolean(store.view?.characters.length),
 );
@@ -100,6 +102,7 @@ function keys(event: KeyboardEvent) {
   if (!device.keys || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   if (/^(TEXTAREA|SELECT)$/.test(target.tagName) || (target.tagName === "INPUT" && target.type !== "checkbox")) return;
   if (adding.value || declaring.value || store.reading || store.reminding) return;
+  if (bigCode.value || coversTable(store.view?.session)) return;
   const key = event.key.toLowerCase();
   const tab = TABS[Number(key) - 1];
   if (tab && !(ticked.value && gmScreen.tab === "enemies")) gmScreen.tab = tab.id;
@@ -135,6 +138,19 @@ watch(
 
 /** Decided once, when the table is first known, and the GM's from then on. */
 const nobody = computed(() => !characters.value.some((c) => c.player));
+/** Whether the join code is above the tabs. It does not move while it is shown big. */
+const codeFirst = ref(nobody.value);
+watch([nobody, bigCode], () => {
+  if (!bigCode.value) codeFirst.value = nobody.value;
+});
+
+async function showedBig(shown: boolean) {
+  bigCode.value = shown;
+  if (shown) return;
+  await nextTick();
+  // Closed after somebody joined, its button is in a tab that is not shown.
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus();
+}
 watch(
   () => Boolean(store.view && store.lobby),
   (known) => {
@@ -149,7 +165,7 @@ watch(
 );
 
 watch(
-  () => [Boolean(store.view && store.definition), route.hash] as const,
+  [() => Boolean(store.view && store.definition), () => route.hash],
   ([known]) => {
     const part = route.hash.slice(1);
     const tab = TAB_OF[part];
@@ -397,7 +413,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
         <Teleport
           to="#join-first"
           defer
-          :disabled="!nobody"
+          :disabled="!codeFirst"
         >
           <section
             data-part="codes"
@@ -435,6 +451,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
               <JoinCode
                 v-if="store.lobby"
                 :code="store.lobby.campaign.roomCode"
+                @big="showedBig"
               />
             </details>
           </section>

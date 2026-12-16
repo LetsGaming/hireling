@@ -3069,6 +3069,62 @@ describe("what one tap and one key do", () => {
     expect(selected(app)).toBe("Enemies");
   });
 
+  const joined = () => lobby({ owner: true, mine: "seat-gm" });
+  const bigCode = async () => {
+    const opened = await asGm();
+    await button(opened.app, "Show to the table").trigger("click");
+    await flushPromises();
+    return opened;
+  };
+
+  test("the big room code stays when the first player joins", async () => {
+    const empty = joined();
+    empty.characters = empty.characters.map((c) => ({ ...c, heldBy: null }));
+    replies["GET /api/table"] = { body: empty };
+    const { app } = await open("/gm");
+    await arrive(gmView());
+    await button(app, "Show to the table").trigger("click");
+    await flushPromises();
+    expect(app.find("#join-first .join-code.big").exists()).toBe(true);
+    replies["GET /api/table"] = { body: joined() };
+    socket().receive({ type: "view", revision: 2, view: { ...gmView(), revision: 2 } });
+    await flushPromises();
+    expect(app.find("#join-first .join-code.big").exists()).toBe(true);
+    await button(app, "Close").trigger("click");
+    await flushPromises();
+    expect(document.querySelector("#panel-tools .join-code")).not.toBeNull();
+    expect(document.querySelector("#join-first .join-code")).toBeNull();
+  });
+
+  test("single keys rest while the room code is shown big", async () => {
+    const { app, router } = await bigCode();
+    await press("3");
+    await press("a");
+    expect(selected(app)).toBe("Enemies");
+    expect(router.currentRoute.value.path).toBe("/gm");
+    await button(app, "Close").trigger("click");
+    await press("3");
+    expect(selected(app)).toBe("Tools");
+  });
+
+  test("single keys rest while the paused session covers the table", async () => {
+    const { app, router } = await asGm();
+    await arrive({ ...gmView(), session: { number: 1, status: "paused" } });
+    await press("a");
+    await press("3");
+    expect(router.currentRoute.value.path).toBe("/gm");
+    await arrive(gmView());
+    expect(selected(app)).toBe("Enemies");
+  });
+
+  test("a new view leaves the tab the GM chose after following a link", async () => {
+    const { app } = await asGm("/gm#reveal");
+    expect(selected(app)).toBe("Tools");
+    await press("1");
+    await arrive(gmView());
+    expect(selected(app)).toBe("Enemies");
+  });
+
   test("a scene half written is still there after leaving", async () => {
     const { app, router } = await asGm("/scenes/new");
     await app.get("input[name=scene-name]").setValue("The gate");

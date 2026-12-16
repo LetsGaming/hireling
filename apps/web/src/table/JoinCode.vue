@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { generate } from "lean-qr";
-import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import CopyButton from "../components/CopyButton.vue";
 import { useCloseOnBack } from "../components/close-on-back";
@@ -15,6 +15,9 @@ const QUIET = 4;
 
 const unreachable = loopback();
 const big = ref(false);
+const emit = defineEmits<{ big: [shown: boolean] }>();
+watch(big, (shown) => emit("big", shown));
+onBeforeUnmount(() => big.value && emit("big", false));
 const close = useTemplateRef<HTMLButtonElement>("close");
 const show = useTemplateRef<HTMLButtonElement>("show");
 
