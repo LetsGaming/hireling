@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { type RouteLocationRaw, RouterLink, useRouter } from "vue-router";
+import { ref, useId, watch } from "vue";
+import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "./ProblemNote.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
@@ -26,6 +26,14 @@ const {
 }>();
 const router = useRouter();
 const failed = ref(false);
+/** The header's links, folded on a phone. */
+const menu = ref(false);
+const menuId = useId();
+const route = useRoute();
+watch(
+  () => route.fullPath,
+  () => (menu.value = false),
+);
 
 async function leave() {
   if (!mayGiveUp()) return;
@@ -63,21 +71,50 @@ async function leave() {
       </RouterLink>
     </template>
     <template #status>
-      <span class="admin-tools">
-        <RouterLink
-          class="link"
-          to="/"
-        >
-          Start page
-        </RouterLink>
+      <span
+        class="admin-tools"
+        @keydown.esc="menu = false"
+      >
         <button
           v-if="signOut"
           type="button"
-          class="link"
-          @click="leave"
+          class="link admin-menu-button"
+          :aria-expanded="menu"
+          :aria-controls="menuId"
+          @click="menu = !menu"
         >
-          Sign out
+          <AppIcon
+            name="menu"
+            :size="20"
+          />Menu
         </button>
+        <span
+          :id="menuId"
+          class="admin-links"
+          :class="{ open: menu, folds: signOut }"
+        >
+          <RouterLink
+            class="link"
+            to="/"
+          >
+            Start page
+          </RouterLink>
+          <RouterLink
+            v-if="signOut"
+            class="link"
+            :to="{ name: 'password' }"
+          >
+            Change password
+          </RouterLink>
+          <button
+            v-if="signOut"
+            type="button"
+            class="link"
+            @click="leave"
+          >
+            Sign out
+          </button>
+        </span>
       </span>
     </template>
     <div class="admin">
@@ -102,9 +139,34 @@ async function leave() {
   justify-content: flex-end;
   margin-left: auto;
 }
-/* In em, so that enlarged text also gives the title the whole row. */
+.admin-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.admin-menu-button {
+  display: none;
+}
+/* A narrow column has no room for the links beside the title. */
+@media (min-width: 30.0625em) {
+  .screen:not(.wide) .admin-tools:has(.admin-menu-button) {
+    flex-basis: 100%;
+  }
+}
+/* In em, so that enlarged text also gets the menu, and the title the whole row. */
 @media (max-width: 30em) {
-  .admin-tools {
+  .admin-menu-button {
+    display: inline-flex;
+  }
+  .admin-tools:has(.admin-menu-button) .admin-links.open {
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .admin-links.folds:not(.open) {
+    display: none;
+  }
+  .admin-tools:has(.admin-links.open) {
     flex-basis: 100%;
   }
 }

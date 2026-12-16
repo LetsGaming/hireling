@@ -8,6 +8,7 @@ import CampaignView from "./admin/views/CampaignView.vue";
 import CharactersView from "./admin/views/CharactersView.vue";
 import ImportView from "./admin/views/ImportView.vue";
 import InviteView from "./admin/views/InviteView.vue";
+import PasswordView from "./admin/views/PasswordView.vue";
 import ProgressView from "./admin/views/ProgressView.vue";
 import ReviewView from "./admin/views/ReviewView.vue";
 import SetupView from "./admin/views/SetupView.vue";
@@ -81,6 +82,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/leave", component: LeaveView, meta: { title: "Leave" } },
       { path: "/leave/free", component: GiveUpView, meta: { title: "Leave" } },
       { path: "/admin", name: "admin", component: AdminHomeView, meta: { gate: "admin", title: "Admin" } },
+      { path: "/admin/password", name: "password", component: PasswordView, meta: { gate: "admin", title: "Change the password" } },
       { path: "/admin/invite", name: "invite", component: InviteView, meta: { gate: "admin", title: "Invite code" } },
       { path: "/admin/campaigns/:id", name: "campaign", component: CampaignView, props: true, meta: { gate: "admin", title: "Manage a campaign" } },
       { path: "/admin/setup", name: "setup", component: SetupView, meta: { gate: "setup", title: "Set up this server" } },
