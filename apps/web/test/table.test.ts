@@ -2898,10 +2898,10 @@ describe("the party", () => {
   test("gives a person who shares nothing one status", async () => {
     const { app } = await open("/party");
     await arrive(bare());
-    const osk = app.findAll(".mates > li")[1]!;
-    expect(osk.text()).toContain("Mira");
-    expect(osk.text()).toContain("Private");
-    expect(osk.text()).not.toContain("Shares nothing");
+    const osk = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
+    expect(osk).toContain("Mira");
+    expect(osk).toContain("Private");
+    expect(osk).not.toContain("Shares nothing");
   });
 
   test("keeps unclaimed characters behind a count", async () => {
@@ -2912,9 +2912,9 @@ describe("the party", () => {
     const more = button(app, "1 unclaimed character");
     expect(more.attributes("aria-expanded")).toBe("false");
     await more.trigger("click");
-    const osk = app.findAll(".mates > li")[1]!;
-    expect(osk.text()).toContain("Not on a phone yet");
-    expect(osk.text()).not.toContain("Private");
+    const osk = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
+    expect(osk).toContain("Not on a phone yet");
+    expect(osk).not.toContain("Private");
   });
 });
 
@@ -2934,5 +2934,16 @@ describe("the session screen", () => {
     await app.get(".dock .btn.primary").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/session/start");
+  });
+});
+
+describe("field hints", () => {
+  test("describe their field and are no part of its name", async () => {
+    const { app } = await open("/scenes/new");
+    await arrive({ ...playerView(), hasGm: false });
+    const notes = app.get("textarea[name=scene-notes]");
+    const hint = app.get(`#${notes.attributes("aria-describedby")}`);
+    expect(hint.text()).toBe("Everyone at the table sees these.");
+    expect(hint.attributes("aria-hidden")).toBe("true");
   });
 });

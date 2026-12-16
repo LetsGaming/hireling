@@ -383,7 +383,7 @@ describe("upload", () => {
   test("shows the whole name and size of the chosen file", async () => {
     const { app } = await open("/admin/import", profiles);
     await choose(app, new File([new Uint8Array(3 * 1024 * 1024)], "a-long-name-of-a-book.pdf"));
-    expect(app.get(".chosen").text()).toBe("a-long-name-of-a-book.pdf, 3.0 MB");
+    expect(app.get(".file-chosen").text()).toBe("a-long-name-of-a-book.pdf, 3.0 MB");
   });
 
   test("shows how far the upload is, and keeps the focus on the way out", async () => {

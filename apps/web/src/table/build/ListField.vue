@@ -3,6 +3,8 @@ import { useId } from "vue";
 import { useDraft, useStepCommit } from "./drafts";
 import { mirror } from "./mirror";
 
+const hintId = useId();
+
 /** A card field that holds several words. */
 const { id, label, values, suggestions, save } = defineProps<{
   /** Names the draft of this field among all sheets. */
@@ -41,11 +43,16 @@ useStepCommit(add);
     >
       <label class="field">
         {{ label }}
-        <span class="hint">Separate several with commas.</span>
+        <span
+          :id="hintId"
+          class="hint"
+          aria-hidden="true"
+        >Separate several with commas.</span>
         <input
           v-model="typed"
           maxlength="120"
           :list="options"
+          :aria-describedby="hintId"
         >
       </label>
       <datalist :id="options">

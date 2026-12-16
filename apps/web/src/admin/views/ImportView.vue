@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import FileField from "../../components/FileField.vue";
 import { useAskWhileSending } from "../sending";
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, useId } from "vue";
 import { useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
@@ -11,6 +12,9 @@ import { useExplain } from "../explain";
 import { focusOn } from "../focus";
 import { size } from "../format";
 import EarlierImports from "../EarlierImports.vue";
+
+const hintId1 = useId();
+const hintId2 = useId();
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
@@ -116,6 +120,7 @@ onUnmounted(cancel);
           v-model="profile"
           name="profile"
           :disabled="!!sending"
+          :aria-describedby="hintId1"
         >
           <option
             v-for="item in profiles"
@@ -123,22 +128,27 @@ onUnmounted(cancel);
             :value="item.id"
           >{{ item.name }}</option>
         </select>
-        <span class="hint">The profile tells the importer how the book is laid out.</span>
+        <span
+          :id="hintId1"
+          class="hint"
+          aria-hidden="true"
+        >The profile tells the importer how the book is laid out.</span>
       </label>
       <label class="field">
         Book file
-        <input
-          type="file"
+        <FileField
           name="file"
           accept="application/pdf,.pdf"
           :disabled="!!sending"
+          :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
+          :aria-describedby="hintId2"
           @change="choose"
-        >
+        />
         <span
-          v-if="file"
-          class="chosen"
-        >{{ file.name }}, {{ size(file.size) }}</span>
-        <span class="hint">A PDF of at most 150 MB. The book stays on this server. Adventure and character sheet files are deleted once they have been read. Adventures are added inside a campaign.</span>
+          :id="hintId2"
+          class="hint"
+          aria-hidden="true"
+        >A PDF of at most 150 MB. The book stays on this server. Adventure and character sheet files are deleted once they have been read. Adventures are added inside a campaign.</span>
       </label>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
@@ -189,11 +199,7 @@ onUnmounted(cancel);
   </AdminScreen>
 </template>
 
-<style>
-.chosen {
-  font-weight: 400;
-}
-progress {
+<style>progress {
   width: 100%;
   accent-color: var(--lantern);
 }

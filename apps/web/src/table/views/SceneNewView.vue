@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
 import { mayRun } from "../running";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
+
+const hintId = useId();
 
 const store = useSession();
 const router = useRouter();
@@ -64,12 +66,17 @@ function add() {
       </label>
       <label class="field">
         {{ store.view?.hasGm === false ? "Scene notes" : "Your notes" }}
-        <span class="hint">{{ store.view?.hasGm ? "Only the GM sees these." : "Everyone at the table sees these." }}</span>
+        <span
+          :id="hintId"
+          class="hint"
+          aria-hidden="true"
+        >{{ store.view?.hasGm ? "Only the GM sees these." : "Everyone at the table sees these." }}</span>
         <textarea
           v-model="notes"
           name="scene-notes"
           rows="4"
           maxlength="2000"
+          :aria-describedby="hintId"
         />
       </label>
       <p

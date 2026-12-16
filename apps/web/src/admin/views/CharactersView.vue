@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import FileField from "../../components/FileField.vue";
 import { useAskWhileSending } from "../sending";
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, useId } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../api";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
+
+const hintId = useId();
 
 const TOO_LARGE = "The file is too large. The limit is 50 MB.";
 
@@ -222,13 +225,18 @@ const warningText = (message: string): string =>
       </label>
       <label class="field">
         Sheets
-        <input
-          type="file"
+        <FileField
           name="file"
           accept="application/pdf,.pdf"
+          :chosen="file?.name"
+          :aria-describedby="hintId"
           @change="choose"
-        >
-        <span class="hint">A PDF of at most 50 MB. It is deleted once it has been read. Only names are shown here.</span>
+        />
+        <span
+          :id="hintId"
+          class="hint"
+          aria-hidden="true"
+        >A PDF of at most 50 MB. It is deleted once it has been read. Only names are shown here.</span>
       </label>
       <p
         v-if="busy"

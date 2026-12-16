@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, useId } from "vue";
 
+const hintId = useId();
+
 const { label, autocomplete, hint = undefined, why = undefined, problem = undefined } = defineProps<{
   label: string;
   autocomplete: "new-password" | "current-password";
@@ -27,11 +29,13 @@ const wrong = useId();
         spellcheck="false"
         :autocomplete="autocomplete === 'new-password' ? 'one-time-code' : autocomplete"
         :aria-invalid="problem ? true : undefined"
-        :aria-describedby="problem ? wrong : undefined"
+        :aria-describedby="[problem ? wrong : undefined, hint ? hintId : undefined].filter(Boolean).join(' ') || undefined"
       >
       <span
         v-if="hint"
+        :id="hintId"
         class="hint"
+        aria-hidden="true"
       >{{ hint }}</span>
     </label>
     <p

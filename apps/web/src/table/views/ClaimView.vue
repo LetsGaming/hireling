@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Lobby, PublicDefinition } from "@hireling/shared";
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch, useId } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import AppIcon from "../../components/AppIcon.vue";
@@ -13,6 +13,8 @@ import PinField from "../PinField.vue";
 import { type Claim, reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
 import { resetSession } from "../session";
+
+const hintId = useId();
 
 const NEW = "new";
 const GM = "gm";
@@ -322,7 +324,11 @@ const subtitle = computed(() => {
               >
                 <label class="field">
                   GM code
-                  <span class="hint">From the admin of this server or from the GM who has the seat now.</span>
+                  <span
+                    :id="hintId"
+                    class="hint"
+                    aria-hidden="true"
+                  >From the admin of this server or from the GM who has the seat now.</span>
                   <input
                     v-model="code"
                     name="gm-code"
@@ -332,10 +338,12 @@ const subtitle = computed(() => {
                     autocapitalize="characters"
                     spellcheck="false"
                     :aria-invalid="problemOf('code') ? true : undefined"
+                    :aria-describedby="problemOf('code') ? `${hintId}-problem ${hintId}` : hintId"
                   >
                 </label>
                 <p
                   v-if="problemOf('code')"
+                  :id="`${hintId}-problem`"
                   class="field-problem"
                   role="alert"
                 >

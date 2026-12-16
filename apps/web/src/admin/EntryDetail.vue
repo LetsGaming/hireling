@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import BookLink from "./BookLink.vue";
 import {
@@ -18,6 +18,8 @@ import { focusOn } from "./focus";
 import { type Links, prose } from "./links";
 import ProblemNote from "./ProblemNote.vue";
 import RowsEditor from "./RowsEditor.vue";
+
+const hintId = useId();
 
 /** Already shown in the heading and the line under it, or the importer's own mark. */
 const HEADED = new Set(["id", "title", "label", "audience", "setting"]);
@@ -300,11 +302,13 @@ defineExpose({
               :rows="field.kind === 'long' ? 6 : 4"
               :spellcheck="field.kind === 'long'"
               :aria-invalid="invalid?.at === field.key || undefined"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             />
             <select
               v-else-if="field.kind === 'audience'"
               v-model="field.value"
               :name="field.key"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             >
               <option value="player">Players</option>
               <option value="gm">GM only</option>
@@ -313,6 +317,7 @@ defineExpose({
               v-else-if="field.kind === 'boolean'"
               v-model="field.value"
               :name="field.key"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             >
               <option value="true">Yes</option>
               <option value="false">No</option>
@@ -323,10 +328,13 @@ defineExpose({
               :name="field.key"
               :inputmode="field.kind === 'number' ? 'numeric' : undefined"
               :aria-invalid="invalid?.at === field.key || undefined"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             >
             <span
               v-if="field.example"
+              :id="`${hintId}-${field.key}`"
               class="hint"
+              aria-hidden="true"
             >Written as JSON. Example: {{ field.example }}</span>
             <span
               v-if="invalid?.at === field.key"

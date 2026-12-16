@@ -44,18 +44,18 @@ describe("the code to join by", () => {
 describe("the code shown to the table", () => {
   const shown = async () => {
     const code = mount(JoinCode, { props: { code: "ABC234" }, attachTo: document.body });
-    await code.findAll("button").at(-1)!.trigger("click");
+    await code.findAll("button").at(-1)?.trigger("click");
     return code;
   };
 
   test("keeps the focus inside", async () => {
     const code = await shown();
     const buttons = code.findAll("button");
-    const [first, last] = [buttons[0]!.element, buttons.at(-1)!.element];
-    last.focus();
-    await buttons.at(-1)!.trigger("keydown", { key: "Tab" });
+    const [first, last] = [buttons[0]?.element, buttons.at(-1)?.element];
+    last?.focus();
+    await buttons.at(-1)?.trigger("keydown", { key: "Tab" });
     expect(document.activeElement).toBe(first);
-    await buttons[0]!.trigger("keydown", { key: "Tab", shiftKey: true });
+    await buttons[0]?.trigger("keydown", { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(last);
     code.unmount();
   });

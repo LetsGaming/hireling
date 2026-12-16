@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import FileField from "../components/FileField.vue";
 import { useAskWhileSending } from "./sending";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
 import { adminApi, ApiError, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "./api";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import { size } from "./format";
+
+const hintId1 = useId();
+const hintId2 = useId();
+const hintId3 = useId();
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 const KINDS: Record<ReferenceKind, { noun: string; readers: string; gone: string }> = {
@@ -232,6 +237,7 @@ onUnmounted(cancel);
             v-model="profile"
             name="document-profile"
             :disabled="!!sending"
+            :aria-describedby="hintId1"
           >
             <option
               v-for="item in offered"
@@ -239,7 +245,11 @@ onUnmounted(cancel);
               :value="item.id"
             >{{ item.name }} ({{ KINDS[item.kind].readers }})</option>
           </select>
-          <span class="hint">Only the documents listed here are supported.</span>
+          <span
+            :id="hintId1"
+            class="hint"
+            aria-hidden="true"
+          >Only the documents listed here are supported.</span>
         </label>
         <label class="field">
           Name
@@ -248,20 +258,29 @@ onUnmounted(cancel);
             name="document-name"
             maxlength="60"
             :disabled="!!sending"
+            :aria-describedby="hintId2"
           >
-          <span class="hint">Shown with the entries it brings or changes.</span>
+          <span
+            :id="hintId2"
+            class="hint"
+            aria-hidden="true"
+          >Shown with the entries it brings or changes.</span>
         </label>
         <label class="field">
           Document file
-          <input
-            type="file"
+          <FileField
             name="document"
             accept="application/pdf,.pdf"
             :disabled="!!sending"
+            :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
+            :aria-describedby="hintId3"
             @change="choose"
-          >
-          <span v-if="file">{{ file.name }}, {{ size(file.size) }}</span>
-          <span class="hint">A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+          />
+          <span
+            :id="hintId3"
+            class="hint"
+            aria-hidden="true"
+          >A PDF of at most 150 MB. The file is read, then removed from the server.</span>
         </label>
         <template v-if="sending">
           <p role="status">

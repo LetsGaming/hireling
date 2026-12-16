@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watchEffect } from "vue";
+import { computed, ref, useId, watchEffect } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
@@ -21,6 +21,7 @@ const characters = computed(() => store.view?.characters.length ?? 0);
 const KEPT = ["Pools, conditions and gear", "Journal and notes", "Scenes and who is in them"];
 
 const note = ref("");
+const hintId = useId();
 
 function end() {
   const done = `Session ${number.value} ended`;
@@ -65,9 +66,15 @@ function end() {
       v-if="may"
       class="field"
     >
-      One line for next time (optional). Everyone at the table sees it.
+      One line for next time (optional)
+      <span
+        :id="hintId"
+        class="hint"
+        aria-hidden="true"
+      >Everyone at the table sees it.</span>
       <input
         v-model="note"
+        :aria-describedby="hintId"
         name="session-note"
         maxlength="2000"
       >

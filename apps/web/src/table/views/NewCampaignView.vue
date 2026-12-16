@@ -12,6 +12,8 @@ import JoinSteps from "../JoinSteps.vue";
 import { reasonOf, tableApi, words } from "../api";
 import { resetSession } from "../session";
 
+const hintId = useId();
+
 const WAYS = [
   { id: "alone", label: "Alone" },
   { id: "group", label: "Group, no GM" },
@@ -211,9 +213,13 @@ async function create() {
             autocapitalize="characters"
             spellcheck="false"
             :aria-invalid="problemOf('invite') ? true : undefined"
-            :aria-describedby="problemOf('invite') ? `${wrongId}-invite` : undefined"
+            :aria-describedby="[problemOf('invite') ? `${wrongId}-invite` : undefined, hintId].filter(Boolean).join(' ')"
           >
-          <span class="hint">From whoever runs this server. Each works once.</span>
+          <span
+            :id="hintId"
+            class="hint"
+            aria-hidden="true"
+          >From whoever runs this server. Each works once.</span>
         </label>
         <p
           v-if="problemOf('invite')"

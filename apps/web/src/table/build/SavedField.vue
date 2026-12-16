@@ -3,6 +3,8 @@ import { onBeforeUnmount, ref, useId, watch } from "vue";
 import { useSession } from "../session";
 import { unsent } from "./unsent";
 
+const hintId = useId();
+
 /** A field that saves itself when it is left. */
 const {
   label,
@@ -81,7 +83,9 @@ onBeforeUnmount(commit);
     >{{ label }}</span>
     <span
       v-if="hint"
+      :id="hintId"
       class="hint"
+      aria-hidden="true"
     >{{ hint }}</span>
     <textarea
       v-if="kind === 'area'"
@@ -90,7 +94,7 @@ onBeforeUnmount(commit);
       :maxlength="maxlength"
       :aria-labelledby="`${wrong}-label`"
       :aria-invalid="problem ? true : undefined"
-      :aria-describedby="problem ? wrong : undefined"
+      :aria-describedby="[problem ? wrong : undefined, hint ? hintId : undefined].filter(Boolean).join(' ') || undefined"
       @input="problem = ''"
       @change="commit"
     />
@@ -104,7 +108,7 @@ onBeforeUnmount(commit);
       :maxlength="maxlength"
       :aria-labelledby="`${wrong}-label`"
       :aria-invalid="problem ? true : undefined"
-      :aria-describedby="problem ? wrong : undefined"
+      :aria-describedby="[problem ? wrong : undefined, hint ? hintId : undefined].filter(Boolean).join(' ') || undefined"
       @input="problem = ''"
       @change="commit"
     >

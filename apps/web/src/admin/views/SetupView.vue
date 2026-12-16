@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, ref, useId } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
 import { adminApi, ApiError } from "../api";
 import { lost } from "../kept";
 import { focusOn } from "../focus";
+
+const hintId1 = useId();
+const hintId2 = useId();
 
 const MIN_PASSWORD = 10;
 const router = useRouter();
@@ -70,8 +73,13 @@ async function submit() {
           autocomplete="one-time-code"
           autocapitalize="characters"
           spellcheck="false"
+          :aria-describedby="hintId1"
         >
-        <span class="hint">The server wrote it to its log when it started, after "One-time setup code". To read the
+        <span
+          :id="hintId1"
+          class="hint"
+          aria-hidden="true"
+        >The server wrote it to its log when it started, after "One-time setup code". To read the
           log, run <code>docker compose logs api</code> on the server.</span>
       </label>
       <label class="field">
@@ -82,8 +90,13 @@ async function submit() {
           name="password"
           maxlength="200"
           autocomplete="new-password"
+          :aria-describedby="hintId2"
         >
-        <span class="hint">At least {{ MIN_PASSWORD }} characters.</span>
+        <span
+          :id="hintId2"
+          class="hint"
+          aria-hidden="true"
+        >At least {{ MIN_PASSWORD }} characters.</span>
       </label>
       <label class="field">
         Admin password again

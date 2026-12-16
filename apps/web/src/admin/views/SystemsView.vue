@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import FileField from "../../components/FileField.vue";
+import { onMounted, ref, useId } from "vue";
 import { RouterLink } from "vue-router";
 import LicenceNotice from "../../components/LicenceNotice.vue";
 import AdminScreen from "../AdminScreen.vue";
@@ -7,6 +8,8 @@ import ProblemNote from "../ProblemNote.vue";
 import { adminApi, type BundledSystem, MAX_DEFINITION_BYTES } from "../api";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
+
+const hintId = useId();
 
 const explain = useExplain();
 const bundled = ref<BundledSystem[] | null>(null);
@@ -137,14 +140,19 @@ async function upload() {
       <h2>Install a definition file</h2>
       <label class="field">
         Definition file
-        <input
-          type="file"
+        <FileField
           name="definition"
           accept="application/json,.json"
           :disabled="busy"
+          :chosen="file?.name"
+          :aria-describedby="hintId"
           @change="choose"
-        >
-        <span class="hint">A JSON file of at most 10 MB. A file for a game you already have adds a new version of it.</span>
+        />
+        <span
+          :id="hintId"
+          class="hint"
+          aria-hidden="true"
+        >A JSON file of at most 10 MB. A file for a game you already have adds a new version of it.</span>
       </label>
       <button
         type="submit"

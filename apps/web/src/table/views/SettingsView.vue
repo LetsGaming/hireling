@@ -27,6 +27,7 @@ const message = ref("");
 /** What is wrong, and the field it is wrong in. */
 const problem = ref<{ at: "current" | "pin" | "again"; text: string }>();
 const wrongId = useId();
+const hints = { awake: useId(), intro: useId() };
 const wrong = (at: "current" | "pin" | "again") => ({
   "aria-invalid": problem.value?.at === at ? true : undefined,
   "aria-describedby": problem.value?.at === at ? wrongId : undefined,
@@ -92,9 +93,14 @@ async function setPin() {
       v-if="canKeepAwake()"
       class="setting"
     >
-      <span><b>Keep the screen on</b><br><span class="sub">So reminders are seen.</span></span>
+      <span><b>Keep the screen on</b><br><span
+        :id="hints.awake"
+        class="sub"
+        aria-hidden="true"
+      >So reminders are seen.</span></span>
       <input
         v-model="device.keepAwake"
+        :aria-describedby="hints.awake"
         type="checkbox"
         class="tick"
       >
@@ -103,7 +109,11 @@ async function setPin() {
       v-if="mine"
       class="setting"
     >
-      <span><b>Show my introduction</b><br><span class="sub">{{
+      <span><b>Show my introduction</b><br><span
+        :id="hints.intro"
+        class="sub"
+        aria-hidden="true"
+      >{{
         !store.online
           ? "Changing this needs a connection."
           : someOnly
@@ -115,6 +125,7 @@ async function setPin() {
         class="tick"
         :checked="introShown"
         :disabled="!store.online"
+        :aria-describedby="hints.intro"
         @change="showIntro(($event.target as HTMLInputElement).checked)"
       >
     </label>

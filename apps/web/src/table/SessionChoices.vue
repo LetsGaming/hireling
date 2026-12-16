@@ -21,7 +21,7 @@ const may = computed(() => Boolean(store.view && mayRun(store.view)));
 const gm = computed(() => store.view?.me.kind === "gm");
 
 const choices = computed<Choice[]>(() => {
-  const { number, status } = session.value;
+  const { status } = session.value;
   const run = (id: string, label: string, hint: string, primary = false): Choice[] =>
     may.value ? [{ id, label, primary, hint: store.online ? hint : "Needs a connection", disabled: !store.online }] : [];
   const end = run("end", "End session", "Done for today. You see a summary first");
@@ -40,7 +40,7 @@ const choices = computed<Choice[]>(() => {
 
 /** What a person who cannot change it reads about the session. */
 const state = computed(() => {
-  const { number, status } = session.value;
+  const { status } = session.value;
   if (status === "paused") return `Session ${number} is paused. The GM resumes it.`;
   if (status === "ended") return `Session ${number} has ended. The GM starts the next one.`;
   return `Session ${number} is running. The GM pauses or ends it.`;

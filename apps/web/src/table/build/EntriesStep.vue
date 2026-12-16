@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { CharacterView } from "@hireling/shared";
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import AbilityRules from "../AbilityRules.vue";
 import { entryOf } from "../rules";
 import { useSession } from "../session";
 import { useDraft, useStepCommit } from "./drafts";
 import ReadRule from "./ReadRule.vue";
+
+const hintId1 = useId();
+const hintId2 = useId();
 
 /** The abilities or items of one character, picked from the system or written down. */
 const { character, kind } = defineProps<{ character: CharacterView; kind: "ability" | "item" }>();
@@ -140,10 +143,15 @@ function remove(index: number, label: string) {
     >
       <label class="field">
         {{ kind === "item" ? "New item" : "New ability" }}
-        <span class="hint">Anything not in the rules.</span>
+        <span
+          :id="hintId1"
+          class="hint"
+          aria-hidden="true"
+        >Anything not in the rules.</span>
         <input
           v-model="typed"
           maxlength="120"
+          :aria-describedby="hintId1"
         >
       </label>
       <label
@@ -162,10 +170,15 @@ function remove(index: number, label: string) {
         class="field"
       >
         How many, or a note
-        <span class="hint">Shown under the name.</span>
+        <span
+          :id="hintId2"
+          class="hint"
+          aria-hidden="true"
+        >Shown under the name.</span>
         <input
           v-model="note"
           maxlength="120"
+          :aria-describedby="hintId2"
         >
       </label>
       <button

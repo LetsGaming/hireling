@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import FileField from "../components/FileField.vue";
 import { useAskWhileSending } from "./sending";
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
 import { type AdventureCounts, adminApi, ApiError, MAX_BOOK_BYTES, type Profile } from "./api";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import { size } from "./format";
+
+const hintId1 = useId();
+const hintId2 = useId();
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
@@ -180,6 +184,7 @@ onUnmounted(cancel);
             v-model="profile"
             name="adventure-profile"
             :disabled="!!sending"
+            :aria-describedby="hintId1"
           >
             <option
               v-for="item in profiles"
@@ -187,19 +192,27 @@ onUnmounted(cancel);
               :value="item.id"
             >{{ item.name }}</option>
           </select>
-          <span class="hint">Only the adventures listed here are supported.</span>
+          <span
+            :id="hintId1"
+            class="hint"
+            aria-hidden="true"
+          >Only the adventures listed here are supported.</span>
         </label>
         <label class="field">
           Adventure file
-          <input
-            type="file"
+          <FileField
             name="adventure"
             accept="application/pdf,.pdf"
             :disabled="!!sending"
+            :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
+            :aria-describedby="hintId2"
             @change="choose"
-          >
-          <span v-if="file">{{ file.name }}, {{ size(file.size) }}</span>
-          <span class="hint">A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+          />
+          <span
+            :id="hintId2"
+            class="hint"
+            aria-hidden="true"
+          >A PDF of at most 150 MB. The file is read, then removed from the server.</span>
         </label>
         <template v-if="sending">
           <p role="status">
