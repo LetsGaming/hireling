@@ -3,6 +3,7 @@ import { onBeforeRouteLeave } from "vue-router";
 
 const SENDING = "A file is still being sent. Leave anyway? It will not be stored.";
 const FILLED = "What you entered here is not saved. Leave anyway?";
+const UNADDED = "The sheets are read, but nobody is added yet. Leave anyway? The reading is thrown away.";
 
 const open = new Set<{ pending: () => boolean; question: string }>();
 /** Set once the reader has agreed, so that signing out does not ask a second time on the way. */
@@ -41,6 +42,9 @@ export const useAskWhileSending = (sending: () => boolean): void => useAskWhile(
 
 /** For a form that has been typed into or holds a chosen file. */
 export const useAskWhileFilled = (filled: () => boolean): void => useAskWhile(filled, FILLED);
+
+/** For a file that was read and waits to be confirmed. */
+export const useAskWhileUnadded = (unadded: () => boolean): void => useAskWhile(unadded, UNADDED);
 
 /** How long a file may stand still on its way before that is said. */
 export const STALL_MS = 20_000;

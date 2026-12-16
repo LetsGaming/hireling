@@ -1035,7 +1035,8 @@ describe("review", () => {
     }, oneAccepted());
     await click(app, "Finish");
     expect(app.text()).toContain(`${reviewEntries().length - 1} are still open`);
-    expect(app.text()).toContain("sheets cannot count it");
+    expect(app.text()).toContain("Without Hit Points, Spell Slots and Resolve Dice, sheets cannot count them.");
+    expect(app.text()).toContain("Without Saving Throw and Skill Test, players cannot declare those tests.");
     expect(sent("POST", `${base}/seed`)).toHaveLength(0);
     await click(app, "Finish without them");
     const alert = app.get("[role=alert]");
@@ -1054,6 +1055,17 @@ describe("review", () => {
   const book = (campaigns: unknown[] = []): Record<string, Handler> => ({
     "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
     "GET /api/admin/campaigns": { body: campaigns },
+  });
+
+  test("says how many open entries are doubtful only when that is not all of them", async () => {
+    const { app } = await review("", {}, oneAccepted());
+    await click(app, "Finish");
+    expect(app.text()).toContain("of the open entries");
+    mounted?.unmount();
+    const doubtful = oneAccepted().map((e) => (e.status === "pending" ? { ...e, confidence: "check" as const } : e));
+    const { app: all } = await review("", {}, doubtful);
+    await click(all, "Finish");
+    expect(all.text()).not.toContain("of the open entries");
   });
 
   test("says in plain words what was saved, and offers the next step", async () => {

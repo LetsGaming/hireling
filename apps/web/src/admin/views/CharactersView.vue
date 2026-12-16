@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FileField from "../../components/FileField.vue";
-import { STALLED, useAskWhileSending, useStalled } from "../sending";
+import { STALLED, useAskWhileSending, useAskWhileUnadded, useStalled } from "../sending";
 import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AdminScreen from "../AdminScreen.vue";
@@ -53,6 +53,7 @@ async function load() {
   }
 }
 useAskWhileSending(() => busy.value);
+useAskWhileUnadded(() => read.value !== null);
 onMounted(load);
 onUnmounted(() => {
   controller.abort();

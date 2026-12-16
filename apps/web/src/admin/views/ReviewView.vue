@@ -149,13 +149,17 @@ const nothing = computed(() => {
   if (wasSaved.value && !changed.value) return "This review is already saved. Change an entry to save a new version.";
   return empty.value;
 });
-/** What the table loses without the open entries of a kind. */
+const names = new Intl.ListFormat("en-GB");
+/** What the table loses without the open entries of a kind, by name. */
 const consequences = computed(() => {
-  const open = new Set(leftOut.value.map((item) => item.name));
+  const open = (list: ReviewEntry["list"]) =>
+    (entries.value ?? []).filter((e) => e.list === list && e.status === "pending" && e.audience !== "gm").map(entryTitle);
+  const pools = open("pools");
+  const tests = open("testCategories");
   return [
-    open.has("pools") ? "Without a pool, sheets cannot count it." : "",
-    open.has("testCategories")
-      ? "Without a test type, players cannot declare that test. With none, there is no Declare button."
+    pools.length ? `Without ${names.format(pools)}, sheets cannot count ${pools.length === 1 ? "it" : "them"}.` : "",
+    tests.length
+      ? `Without ${names.format(tests)}, players cannot declare ${tests.length === 1 ? "that test" : "those tests"}. With no test type at all, there is no Declare button.`
       : "",
   ].filter(Boolean);
 });
@@ -716,7 +720,7 @@ onMounted(load);
             >
               {{ line }}
             </p>
-            <p v-if="unsure">
+            <p v-if="unsure && unsure !== counts.pending">
               {{ unsure }} of the open entries {{ unsure === 1 ? "is" : "are" }} marked To check or worse.
             </p>
             <p v-if="empty">
@@ -1176,12 +1180,11 @@ onMounted(load);
   flex-direction: column;
   gap: var(--space-2);
 }
+/* Not a grid: inside the wrapping toolbar its height is measured as one column, which leaves a gap. */
 .confirm .left-out {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
-  grid-auto-rows: auto;
-  align-content: start;
-  gap: var(--space-1) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
 }
 .snippet {
   font-weight: 400;
