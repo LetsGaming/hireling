@@ -200,6 +200,12 @@ function pick(event: MouseEvent) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Enlarged text: the name takes a line rather than splitting beside what names the pool's owner. */
+@media (max-width: 19em) {
+  .pool-title {
+    flex-wrap: wrap;
+  }
+}
 /* The link is 44px high and overlaps the value below it, so it must paint above it. */
 a.pool-title {
   position: relative;

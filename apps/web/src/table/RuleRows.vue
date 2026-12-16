@@ -41,7 +41,7 @@ const { items } = defineProps<{ items: { id: string; title: string; hint?: strin
   overflow-wrap: anywhere;
 }
 .rule-title {
-  flex: 1 1 0;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 .rule-hint {
