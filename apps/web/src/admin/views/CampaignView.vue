@@ -701,7 +701,11 @@ async function remove() {
 .part-index {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--space-3);
+  column-gap: var(--space-2);
+  font-size: 1rem;
+}
+.part-index .link {
+  padding: 0;
 }
 .campaign-sections {
   display: flex;

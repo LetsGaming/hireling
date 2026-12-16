@@ -93,7 +93,8 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
     { preHandler: guard, schema: byId },
     async (request, reply) => {
       const adventure = await stored(request.params.id);
-      return adventure ? counts(adventure) : reply.code(404).send({ error: "Not found." });
+      // Having none is not a fault, so it is not answered as one.
+      return adventure ? counts(adventure) : reply.code(204).send();
     },
   );
 

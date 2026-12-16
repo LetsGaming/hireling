@@ -195,9 +195,9 @@ export function profileFault(line: string): string {
 function plainer(message: string): string {
   const said = message
     .replace(/(^|[ ;])\/ must be object/g, "$1The file must hold one JSON object")
-    .replace(/(^|[ ;])\/ must NOT have additional properties/g, "$1The file has a property that is not part of a game file");
+    .replace(/(^|[ ;])\/ must NOT have additional properties/g, "$1The file has a property that is not part of a rulebook file");
   return said
-    .replace(/(The file has a property that is not part of a game file)(; \1)+/g, "$1")
+    .replace(/(The file has a property that is not part of a rulebook file)(; \1)+/g, "$1")
     .replace(/(^|[ ;])(\/[\w/-]+) (?=must |is )/g, (_, before: string, path: string) => `${before}${place(path)}: `)
     .replace(/must have required property '(\w+)'/g, (_, key: string) => `${words(key)} is missing`)
     .replace(/must NOT have additional properties/g, "has a property that does not belong there")
@@ -324,7 +324,8 @@ export const adminApi = {
       json: { choices, skip },
     }),
   adventureProfiles: () => request<Profile[]>("GET", "/api/admin/adventure-profiles"),
-  adventure: (id: string) => request<AdventureCounts>("GET", `${campaign(id)}/adventure`),
+  /** Undefined where the campaign has none. */
+  adventure: (id: string) => request<AdventureCounts | undefined>("GET", `${campaign(id)}/adventure`),
   uploadAdventure(id: string, profile: string, file: File, signal: AbortSignal, progress: (share: number) => void) {
     const form = new FormData();
     form.append("profile", profile);

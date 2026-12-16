@@ -35,11 +35,11 @@ async function ask(value: boolean) {
       <div class="actions">
         <button
           type="button"
-          class="btn primary"
+          class="btn destructive"
           :disabled="busy"
           @click="emit('update')"
         >
-          Yes, update
+          Update the table now
         </button>
         <button
           type="button"

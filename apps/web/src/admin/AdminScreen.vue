@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, useId, watch } from "vue";
+import { onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
 import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from "vue-router";
 import ProblemNote from "./ProblemNote.vue";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
+import { useCloseOnBack } from "../components/close-on-back";
 import { adminApi } from "./api";
 import { mayGiveUp, stayed } from "./sending";
 
@@ -24,6 +25,8 @@ const {
   wide?: boolean;
   signOut?: boolean;
 }>();
+/** Above this the name needs the header's full width. */
+const LONG_NAME = 24;
 const router = useRouter();
 const failed = ref(false);
 /** The header's links, folded on a phone. */
@@ -34,6 +37,23 @@ watch(
   () => route.fullPath,
   () => (menu.value = false),
 );
+const tools = useTemplateRef<HTMLElement>("tools");
+const outside = (event: Event) => {
+  if (!tools.value?.contains(event.target as Node)) menu.value = false;
+};
+useCloseOnBack(
+  () => menu.value,
+  () => (menu.value = false),
+);
+watch(menu, (shown) => {
+  if (shown) document.addEventListener("pointerdown", outside);
+  else document.removeEventListener("pointerdown", outside);
+});
+onUnmounted(() => document.removeEventListener("pointerdown", outside));
+function left(event: FocusEvent) {
+  const next = event.relatedTarget;
+  if (next instanceof Node && !tools.value?.contains(next)) menu.value = false;
+}
 
 async function leave() {
   if (!mayGiveUp()) return;
@@ -55,6 +75,7 @@ async function leave() {
     :subtitle="subtitle"
     :anchor-bottom="false"
     :wide="wide"
+    :long-title="title.length > LONG_NAME"
   >
     <template
       v-if="back"
@@ -72,8 +93,10 @@ async function leave() {
     </template>
     <template #status>
       <span
+        ref="tools"
         class="admin-tools"
         @keydown.esc="menu = false"
+        @focusout="left"
       >
         <button
           v-if="signOut"
@@ -134,6 +157,7 @@ async function leave() {
   }
 }
 .admin-tools {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -147,31 +171,66 @@ async function leave() {
 .admin-tools .admin-menu-button {
   display: none;
 }
-/* A narrow column has no room for the links beside the title. */
-@media (min-width: 30.0625em) {
-  .screen:not(.wide) .admin-tools:has(.admin-menu-button) {
-    flex-basis: 100%;
-  }
-}
-/* In em, so that enlarged text also gets the menu, and the title the whole row. */
+/* The narrow column of a laptop has no room for the links beside the title, so there they are in the menu as on a
+   phone. A wide screen has the room. In em, so that enlarged text also gets the menu. */
 @media (max-width: 30em) {
   .admin-tools .admin-menu-button {
     display: flex;
   }
-  .admin-tools:has(.admin-menu-button) .admin-links.open {
-    flex-basis: 100%;
-    flex-direction: column;
-    align-items: flex-end;
-  }
-  .admin-links.folds:not(.open) {
+  .admin-links.folds {
     display: none;
   }
-  .admin-tools:has(.admin-links.open) {
-    flex-basis: 100%;
+  .admin-links.folds.open {
+    display: flex;
+  }
+}
+@media (min-width: 30.0625em) and (max-width: 63.99em) {
+  .screen:not(.wide) .admin-tools .admin-menu-button {
+    display: flex;
+  }
+  .screen:not(.wide) .admin-links.folds {
+    display: none;
+  }
+  .screen:not(.wide) .admin-links.folds.open {
+    display: flex;
+  }
+}
+/* The open menu lies over the page, as the table's does. */
+@media (max-width: 63.99em) {
+  .admin-links.folds.open {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    flex-direction: column;
+    align-items: stretch;
+    width: max-content;
+    min-width: min(12rem, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    background: var(--paper-raised);
+    border: 2px solid var(--rule-strong);
+    border-radius: var(--radius-control);
+    box-shadow: var(--shadow-lift);
+  }
+  .admin-links.folds.open .link {
+    justify-content: flex-start;
+    padding-inline: var(--space-3);
+  }
+  .admin-links.folds.open > * + * {
+    border-top: 1px solid var(--rule);
   }
 }
 .admin .link.harm {
   color: var(--harm);
+}
+/* A campaign's, a rulebook's or a file's name is read here and nowhere else: none is cut. */
+.screen:has(.admin) .screen-titles .head-title,
+.screen:has(.admin) .screen-titles .screen-subtitle {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
 }
 .admin {
   display: flex;

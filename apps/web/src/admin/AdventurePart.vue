@@ -39,10 +39,7 @@ async function load() {
   problem.value = "";
   try {
     // What is stored is shown and can be deleted even while the importer, which has the profiles, is down.
-    counts.value = await adminApi.adventure(campaign).catch((error: unknown) => {
-      if (error instanceof ApiError && error.status === 404) return null;
-      throw error;
-    });
+    counts.value = (await adminApi.adventure(campaign)) ?? null;
     profiles.value = await adminApi.adventureProfiles();
     profile.value = profiles.value[0]?.id ?? "";
   } catch (error) {
