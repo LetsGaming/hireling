@@ -3,6 +3,8 @@ import { mockTableApi } from "./table-api.ts";
 
 // What docs/designs.md promises a design, checked in the build that ships.
 test("a design's plain rule wins over the app's, whatever the app's selector weighs", async ({ page }) => {
+  // An active design's own rules would outweigh the probe.
+  test.skip(!!process.env.DESIGN, "checks the app's styles, not a design's");
   await mockTableApi(page);
   await page.goto("/play");
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
