@@ -1,7 +1,7 @@
 import type { CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView, ZoneView } from "@hireling/shared";
 import { resettable } from "./commands.js";
 import { triggersOf } from "./reminders.js";
-import { type CharacterState, type NpcState, own, type SessionState, settingKey } from "./state.js";
+import { type CharacterState, type NpcState, own, type SessionState, ownSkill, settingKey } from "./state.js";
 
 export interface Viewer {
   seat: string;
@@ -64,16 +64,17 @@ export function project(
     tests: Object.entries(state.tests)
       .map(([id, test]) => {
         const mine = test.by === viewer.seat || state.characters[test.character]?.seat === viewer.seat;
-        return { id, ...test, mine };
+        return { id, ...test, mine, skillName: ownSkill(state, test) };
       })
       .filter((test) => gm || test.mine)
       // The table looks at what just happened, not at the evening's history.
       .slice(-RECENT_TESTS)
-      .map(({ id, character, test, skill, outcome, mine }) => ({
+      .map(({ id, character, test, skill, skillName, outcome, mine }) => ({
         id,
         character,
         test,
         ...(skill !== undefined ? { skill } : {}),
+        ...(skillName !== undefined ? { skillName } : {}),
         ...(outcome !== undefined ? { outcome } : {}),
         mine,
       })),

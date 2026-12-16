@@ -29,7 +29,7 @@ const openLabel = computed(() => {
   if (!first) return "";
   if (more.length) return `Open tests: ${open.value.length}`;
   const other = store.view?.characters.find((c) => c.id === first.character && !c.mine)?.name;
-  return `Open test: ${testName(store.definition, first.test, first.skill)}${other ? `, ${other}` : ""}`;
+  return `Open test: ${testName(store.definition, first.test, first.skill, first.skillName)}${other ? `, ${other}` : ""}`;
 });
 
 const own = computed(() =>

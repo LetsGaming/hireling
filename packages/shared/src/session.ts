@@ -338,6 +338,8 @@ export interface TestView {
   character: string;
   test: string;
   skill?: string;
+  /** The name of a skill only that character's sheet has. */
+  skillName?: string;
   outcome?: "passed" | "failed" | "skipped";
   /** This viewer declared it or owns the character. */
   mine: boolean;

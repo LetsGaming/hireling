@@ -447,7 +447,11 @@ export function resolve(
 
     case "test.declare": {
       const category = definition.testCategories.find((c) => c.id === command.test) ?? fail("not-found");
-      if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) fail("not-found");
+      if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) {
+        // A skill the book does not name is on one sheet, and only who may change that sheet names it.
+        const sheet = "character" in command.who ? editable(command.who.character).data : undefined;
+        if (!sheet?.own?.some((entry) => entry.kind === "skill" && entry.id === command.skill)) fail("not-found");
+      }
       // Anyone may declare for anyone, so reminders also work for players without the app.
       // The whole table is who plays: a character nobody has taken is not at it. A table where
       // nobody has one yet, such as a GM alone, means all of them.

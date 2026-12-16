@@ -17,14 +17,14 @@ export function outcomesFor(definition: PublicDefinition | null, test: string): 
   return OUTCOMES.filter((o) => o.id === "skipped" || (declared?.includes(o.id) ?? true));
 }
 
-export function testName(definition: PublicDefinition | null, test: string, skill?: string): string {
+export function testName(definition: PublicDefinition | null, test: string, skill?: string, skillName?: string): string {
   const name = definition?.testCategories.find((c) => c.id === test)?.label ?? test;
-  const used = skill === undefined ? undefined : skillsOf(definition).find((s) => s.id === skill)?.label;
+  const used = skill === undefined ? undefined : (skillsOf(definition).find((s) => s.id === skill)?.label ?? skillName);
   return used ? `${name} (${used})` : name;
 }
 
 export function record(store: SessionStore, test: TestView, outcome: Outcome): void {
-  const name = testName(store.definition, test.test, test.skill);
+  const name = testName(store.definition, test.test, test.skill, test.skillName);
   const word = OUTCOMES.find((o) => o.id === outcome)?.word.toLowerCase() ?? outcome;
   store.send({ type: "test.outcome", declared: test.id, outcome }, { done: `${name}: ${word}`, short: name });
 }

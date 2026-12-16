@@ -60,10 +60,35 @@ const hint = (targets: (string | undefined)[]): string | undefined =>
     .map((c) => conditionName(store.definition, c))
     .join(", ") || undefined;
 
+/** The skills the player's own sheet lists, those the book does not name included. */
+const listed = computed(() => [
+  ...skillsOf(store.definition).filter((skill) => mine.value?.skills?.[skill.id] !== undefined),
+  ...(mine.value?.own ?? []).filter((entry) => entry.kind === "skill"),
+]);
+/** Offered beside the tests, so that a skill test takes one tap less. */
+const shortcuts = computed(() => {
+  const categories = (store.definition?.testCategories ?? []).filter((c) => c.picksSkill);
+  if (way.value !== "me" || picking.value) return [];
+  return categories.flatMap((category) =>
+    listed.value.map((skill) => ({
+      id: `${category.id} ${skill.id}`,
+      label: categories.length > 1 ? `${skill.label}, ${category.label}` : skill.label,
+      hint: hint([skill.id, category.id]),
+      disabled: !store.online,
+    })),
+  );
+});
+
+function chooseSkill(id: string) {
+  const [test = "", skill = ""] = id.split(" ");
+  declare(test, skill);
+}
+
 const choices = computed(() => {
   const disabled = !store.online || !who.value;
   if (picking.value) {
-    return skillsOf(store.definition).map(({ id, label }) => ({ id, label, hint: hint([id, picking.value]), disabled }));
+    const own = way.value === "me" ? listed.value.filter((s) => !skillsOf(store.definition).some((k) => k.id === s.id)) : [];
+    return [...skillsOf(store.definition), ...own].map(({ id, label }) => ({ id, label, hint: hint([id, picking.value]), disabled }));
   }
   return (store.definition?.testCategories ?? []).map(({ id, label, attribute }) => ({
     id,
@@ -90,7 +115,7 @@ const stillOpen = computed(() =>
 
 function declare(test: string, skill?: string) {
   if (!who.value) return;
-  const name = testName(store.definition, test, skill);
+  const name = testName(store.definition, test, skill, listed.value.find((s) => s.id === skill)?.label);
   const sent = store.send(
     { type: "test.declare", who: who.value, test, ...(skill ? { skill } : {}) },
     { done: `${name} declared`, short: name },
@@ -186,6 +211,13 @@ function declare(test: string, skill?: string) {
       :choices="choices"
       @choose="choose"
     />
+    <template v-if="shortcuts.length">
+      <h3>Your skills</h3>
+      <ChoiceList
+        :choices="shortcuts"
+        @choose="chooseSkill"
+      />
+    </template>
     <template v-if="stillOpen.length">
       <h3>Without a result</h3>
       <ul>
@@ -194,7 +226,7 @@ function declare(test: string, skill?: string) {
           :key="entry.test.id"
           class="open-test"
         >
-          <p>{{ testName(store.definition, entry.test.test, entry.test.skill) }}, {{ entry.who }}</p>
+          <p>{{ testName(store.definition, entry.test.test, entry.test.skill, entry.test.skillName) }}, {{ entry.who }}</p>
           <OutcomeButtons
             :test="entry.test"
             :who="entry.who"

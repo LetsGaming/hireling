@@ -161,6 +161,10 @@ export const emptyState = (): SessionState => ({
   notes: {},
 });
 
+/** The name of a skill only this character's sheet has. */
+export const ownSkill = (state: SessionState, { character, skill }: DeclaredTest): string | undefined =>
+  state.characters[character]?.data.own?.find((entry) => entry.kind === "skill" && entry.id === skill)?.label;
+
 /**
  * Looks up an id that came from outside. Plain indexing would also answer to "constructor" or
  * "__proto__" with the object's own machinery, and writing to that changes every object.

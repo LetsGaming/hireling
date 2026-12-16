@@ -12,7 +12,7 @@ const tests = computed(() =>
   [...(store.view?.tests ?? [])].reverse().map((test) => ({
     test,
     who: store.view?.characters.find((c) => c.id === test.character)?.name ?? "",
-    name: testName(store.definition, test.test, test.skill),
+    name: testName(store.definition, test.test, test.skill, test.skillName),
     result: OUTCOMES.find((o) => o.id === test.outcome),
   })),
 );

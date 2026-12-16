@@ -945,6 +945,25 @@ describe("declaring a test", () => {
     expect(text).toContain("Shaken −1 applies to you.");
   });
 
+  test("declares a skill of the own sheet from the first list", async () => {
+    const view = playerView();
+    const wren = view.characters[0] as SessionView["characters"][number];
+    wren.skills = { rowing: 2 };
+    wren.own = [{ id: "own-1", kind: "skill", label: "Whistling", value: 1 }];
+    const { app } = await open("/play");
+    await arrive(view);
+    await button(app, "Declare a test").trigger("click");
+    await button(app, /^Whistling/).trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "test.declare", who: { character: "wren" }, test: "skill-test", skill: "own-1" });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await arrive({ ...view, tests: [declared({ test: "skill-test", skill: "own-1", skillName: "Whistling" })] });
+    expect(app.get(".over").text()).toContain("Skill Test (Whistling)");
+    await button(app, "Close").trigger("click");
+    await button(app, "Declare a test").trigger("click");
+    await app.get(".over input[value=other]").setValue(true);
+    expect(app.get(".over").text()).not.toContain("Your skills");
+  });
+
   test("offers a declared test without a result again after a reload", async () => {
     const { app } = await open("/play");
     await arrive({

@@ -180,6 +180,18 @@ test("a note to the GM alone reaches the GM and no other player", () => {
   expect(view(state, wren, { ...held, hasGm: false }).gmSeat).toBeUndefined();
 });
 
+test("a skill the book does not name can be declared by who holds that sheet", () => {
+  const state = newGame();
+  const [added] = run(state, wren, { type: "own.add", character: "wren", kind: "skill", label: "Whistling", value: 1 });
+  const skill = (added as { id: string }).id;
+  const declare = { type: "test.declare", who: { character: "wren" }, test: "skill-test", skill } as const;
+  expect(() => run(state, osk, declare)).toThrow();
+  expect(() => run(state, gm, { ...declare, who: { table: true } })).toThrow();
+  run(state, wren, declare);
+  expect(view(state, wren).tests).toMatchObject([{ skill, skillName: "Whistling" }]);
+  expect(JSON.stringify(view(state, osk))).not.toContain("Whistling");
+});
+
 test("starts from nothing", () => {
   const state = emptyState();
   apply(state, { type: "session-paused" });

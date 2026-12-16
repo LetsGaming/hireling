@@ -1,5 +1,5 @@
 import type { Target } from "@hireling/shared";
-import { apply, emptyState, own, type SessionEvent, type SessionState } from "./state.js";
+import { apply, type DeclaredTest, emptyState, own, ownSkill, type SessionEvent, type SessionState } from "./state.js";
 import type { Viewer } from "./project.js";
 
 export interface JournalEntry {
@@ -82,10 +82,11 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   return entries;
 }
 
-const tested = ({ test, skill }: { test: string; skill?: string }) => ({
-  ref: test,
-  ...(skill !== undefined ? { skill } : {}),
-});
+const tested = (state: SessionState, declared: DeclaredTest) => {
+  const { test, skill } = declared;
+  const text = ownSkill(state, declared);
+  return { ref: test, ...(skill !== undefined ? { skill } : {}), ...(text !== undefined ? { text } : {}) };
+};
 
 const nameAt = (state: SessionState, seat: string): string | undefined =>
   Object.values(state.characters).find((character) => character.seat === seat)?.data.name;
@@ -142,11 +143,11 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     case "tests-declared":
       return event.tests
         .filter((test) => mine(test.character) || test.by === viewer.seat)
-        .map((test) => line(name(test.character), { kind: "test", what: "declared", ...tested(test) }));
+        .map((test) => line(name(test.character), { kind: "test", what: "declared", ...tested(state, test) }));
     case "test-outcome": {
       const test = own(state.tests, event.declared);
       if (!test || !(mine(test.character) || test.by === viewer.seat)) return [];
-      return [line(name(test.character), { kind: "test", what: event.outcome, ...tested(test) })];
+      return [line(name(test.character), { kind: "test", what: event.outcome, ...tested(state, test) })];
     }
     case "damage-logged":
       return gm || event.by === viewer.seat ? [{ kind: "damage", text: event.against, amount: event.amount }] : [];

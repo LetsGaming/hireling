@@ -130,7 +130,7 @@ const declared = computed(() => {
   const test = asking.value ? store.asking[0] : undefined;
   if (!test) return "";
   const who = store.view?.characters.find((c) => c.id === test.character)?.name;
-  return `${testName(store.definition, test.test, test.skill)} declared${who ? ` for ${who}` : ""}`;
+  return `${testName(store.definition, test.test, test.skill, test.skillName)} declared${who ? ` for ${who}` : ""}`;
 });
 const said = computed(() => (slip.value ? `Reminder: ${slip.value.title}` : declared.value || announcement));
 const slipLeft = ref(-Infinity);

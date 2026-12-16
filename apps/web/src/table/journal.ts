@@ -73,7 +73,7 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
       case "condition":
         return `${entry.text ?? named(definition?.conditions) ?? "A condition"} ${entry.what}`;
       case "test": {
-        const used = definition?.skills.find((skill) => skill.id === entry.skill)?.label;
+        const used = definition?.skills.find((skill) => skill.id === entry.skill)?.label ?? entry.text;
         const name = named(definition?.testCategories) ?? "A test";
         return `${used ? `${name} (${used})` : name} ${entry.what}`;
       }
