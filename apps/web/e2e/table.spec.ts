@@ -229,7 +229,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   await osk.page.getByRole("link", { name: "Sheet" }).click();
   await gmTab("Characters");
   await openCard("Osk");
-  await gm.page.getByRole("button", { name: "Add a condition to Osk" }).click();
+  await gm.page.getByRole("button", { name: "Add condition to Osk" }).click();
   await gm.page.getByRole("button", { name: /^Frightened/ }).click();
   await osk.page.locator(".sheet-strip").getByRole("link", { name: /^Frightened/ }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Frightened" })).toBeVisible();

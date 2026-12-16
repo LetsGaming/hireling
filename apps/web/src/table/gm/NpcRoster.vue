@@ -189,7 +189,7 @@ onUnmounted(() => {
             class="tick"
             :value="npc.id"
           >
-          <span class="npc-name"><span class="sr">Select </span>{{ npc.label }}</span>
+          <span class="sr">Select </span><span class="npc-name">{{ npc.label }}</span>
         </label>
         <button
           type="button"
