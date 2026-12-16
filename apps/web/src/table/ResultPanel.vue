@@ -60,7 +60,7 @@ function guard(event: MouseEvent) {
     </div>
     <p>
       Declared for {{ who }}.<template v-if="store.asking.length > 1">
-        {{ store.asking.length - 1 }} more after this.
+        {{ " " }}{{ store.asking.length - 1 }} more after this.
       </template>
     </p>
     <p v-if="attribute || applying.length">

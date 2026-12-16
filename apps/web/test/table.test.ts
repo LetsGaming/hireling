@@ -998,6 +998,12 @@ describe("declaring a test", () => {
     expect(app.text()).not.toContain("Open test");
   });
 
+  test("says how many tests wait after this one, as a sentence of its own", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), tests: [declared(), { ...declared(), id: "t2" }] });
+    expect(app.get(".over").text()).toContain(". 1 more after this.");
+  });
+
   test("brings the reminders put off back with the open test", async () => {
     const { app } = await open("/play");
     await arrive({
