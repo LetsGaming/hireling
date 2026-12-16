@@ -90,6 +90,68 @@ test("a test line names the skill it uses", () => {
   ]);
 });
 
+test("sheet edits and added enemies can be taken back by who may, and only reach who may read them", () => {
+  const state = newGame();
+  const target = { character: "wren" };
+  const events = [{ type: "character-added", id: "wren", seat: wren.seat, data: structuredClone(state.characters["wren"]?.data) }] as SessionEvent[];
+  const actors: (string | null)[] = [null];
+  const play = (as: typeof wren, command: Parameters<typeof run>[2]) => {
+    const made = run(state, as, command);
+    events.push(...made);
+    actors.push(...made.map(() => as.seat));
+    return made;
+  };
+  play(wren, { type: "entry.add", ...target, kind: "item", label: "Grapnel", note: "ENTRY-NOTE" });
+  play(wren, { type: "entry.remove", ...target, kind: "item", index: 0, label: "Billhook" });
+  play(wren, { type: "attribute.set", ...target, attribute: "might", value: 4 });
+  play(wren, { type: "skill.set", ...target, skill: "climb", value: 2 });
+  play(wren, { type: "skill.set", ...target, skill: "climb", value: null });
+  const [own] = play(wren, { type: "own.add", ...target, kind: "skill", label: "Whistling", value: 1 });
+  play(wren, { type: "own.set", ...target, id: (own as { id: string }).id, value: null });
+  play(wren, { type: "pool.max", ...target, pool: "hit-points", max: 9 });
+  const [pool] = play(wren, { type: "pool.add", ...target, label: "Luck", max: 3 });
+  play(wren, { type: "pool.remove", ...target, pool: (pool as { pool: string }).pool });
+  play(wren, { type: "character.intro", ...target, text: "INTRO-TEXT" });
+  play(wren, { type: "character.background", ...target, sections: [{ heading: "Secrets", text: "NEW-SECRET" }] });
+  play(wren, { type: "character.name", ...target, name: "Wren the Second" });
+  play(gm, { type: "npc.add", label: "HIDDEN-FOE", count: 2, listed: true });
+  const recorded = events.map((payload, i) => ({ id: `e${i}`, position: i, at: "2026-01-01T20:00:00Z", actor: actors[i] ?? null, payload }));
+  const lines = (viewer: typeof wren) =>
+    journal(recorded, viewer, {
+      notes: new Set(),
+      partyPools: new Set(),
+      gm: gm.seat,
+      undo: (actor) => viewer.kind === "gm" || actor === viewer.seat,
+    });
+
+  const mine = lines(wren);
+  expect(mine.map((l) => [l.part, l.what, l.text ?? l.ref, l.amount])).toEqual([
+    ["entry", "added", "Grapnel", undefined],
+    ["entry", "removed", "Billhook", undefined],
+    ["attribute", undefined, "might", 4],
+    ["skill", undefined, "climb", 2],
+    ["skill", undefined, "climb", undefined],
+    ["score", undefined, "Whistling", 1],
+    ["score", undefined, "Whistling", undefined],
+    ["maximum", undefined, "hit-points", 9],
+    ["pool", "added", "Luck", undefined],
+    ["pool", "removed", "Luck", undefined],
+    ["intro", undefined, undefined, undefined],
+    ["background", undefined, undefined, undefined],
+    ["name", undefined, "Wren the Second", undefined],
+  ]);
+  expect(mine.every((l) => l.undo)).toBe(true);
+  expect(JSON.stringify(mine)).not.toMatch(/NEW-SECRET|INTRO-TEXT|ENTRY-NOTE|HIDDEN-FOE/);
+  // Another player learns nothing of it, the enemies included.
+  expect(lines(osk)).toEqual([]);
+  const keeper = lines(gm);
+  expect(keeper.filter((l) => l.kind === "npc").map((l) => [l.what, l.text, l.undo])).toEqual([
+    ["added", "HIDDEN-FOE 1", true],
+    ["added", "HIDDEN-FOE 2", true],
+  ]);
+  expect(keeper.filter((l) => l.kind === "sheet")).toHaveLength(13);
+});
+
 test("starts from nothing", () => {
   const state = emptyState();
   apply(state, { type: "session-paused" });

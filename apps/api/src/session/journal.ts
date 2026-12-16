@@ -8,7 +8,9 @@ export interface JournalEntry {
   at: string;
   /** The number of the session it happened in. */
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet";
+  /** Which part of a sheet was edited. What was written there is not repeated. */
+  part?: "entry" | "attribute" | "skill" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   /** Who it happened to, by name. Absent for the table as a whole. */
   who?: string;
   /** A pool, condition or test category id, for the screen to name. */
@@ -96,6 +98,13 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     return mine(target.id) ? (name(target.id) ?? null) : null;
   };
   const line = (who: Line["who"], rest: Omit<Line, "who">): Line => ({ ...(who !== undefined ? { who } : {}), ...rest });
+  /** A change to a sheet, for its owner and the GM. */
+  const edited = (character: string, rest: Omit<Line, "who" | "kind">): Line[] => {
+    const who = mine(character) ? name(character) : undefined;
+    return who === undefined ? [] : [{ who, kind: "sheet", ...rest }];
+  };
+  const sheet = (character: string) => own(state.characters, character)?.data;
+  const to = (value: number | null) => (value === null ? {} : { amount: value });
 
   switch (event.type) {
     case "session-started":
@@ -160,6 +169,40 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
       const fact = own(state.facts, event.fact);
       return gm && fact ? [{ kind: "reveal", text: fact.text }] : [];
     }
+    case "npc-added":
+      return gm ? [{ kind: "npc", what: "added", text: event.label }] : [];
+    case "entry-added":
+    case "entry-removed":
+      return edited(event.character, { part: "entry", what: event.type === "entry-added" ? "added" : "removed", text: event.label });
+    case "attribute-set":
+      return edited(event.character, { part: "attribute", ref: event.attribute, ...to(event.value) });
+    case "skill-set":
+      return edited(event.character, { part: "skill", ref: event.skill, ...to(event.value) });
+    case "own-added":
+      return edited(event.character, { part: "score", text: event.label, amount: event.value });
+    case "own-set": {
+      const held = sheet(event.character)?.own?.find((entry) => entry.id === event.id);
+      return held ? edited(event.character, { part: "score", text: held.label, ...to(event.value) }) : [];
+    }
+    case "pool-max-set":
+    case "pool-removed": {
+      const label = own(sheet(event.character)?.pools ?? {}, event.pool)?.label;
+      const named = { ref: event.pool, ...(label !== undefined ? { text: label } : {}) };
+      return edited(
+        event.character,
+        event.type === "pool-max-set" ? { part: "maximum", ...named, amount: event.max } : { part: "pool", what: "removed", ...named },
+      );
+    }
+    case "pool-added":
+      return edited(event.character, { part: "pool", what: "added", ref: event.pool, text: event.label });
+    case "character-renamed":
+      return edited(event.character, { part: "name", text: event.name });
+    case "field-set":
+      return edited(event.character, { part: "field", ref: event.field });
+    case "intro-set":
+      return edited(event.character, { part: "intro" });
+    case "background-set":
+      return edited(event.character, { part: "background" });
     case "note-added":
       return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];
     default:

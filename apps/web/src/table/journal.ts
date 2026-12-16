@@ -32,14 +32,40 @@ export const whenOf = (at: string): string =>
 export function sentence(entry: JournalEntry, definition: PublicDefinition | null, view: ShownView | null): string {
   const ref = entry.ref ?? "";
   const named = (list: { id: string; label: string }[] | undefined) => list?.find((item) => item.id === ref)?.label;
+  /** A pool a sheet added for itself is named only on that sheet. */
+  const poolName = () =>
+    entry.text ?? named(definition?.pools) ?? view?.characters.map((c) => c.pools[ref]?.label).find(Boolean) ?? "A pool";
+  const edit = (): string => {
+    const to = entry.amount === undefined ? undefined : `set to ${entry.amount}`;
+    switch (entry.part) {
+      case "entry":
+        return `${entry.text} ${entry.what}`;
+      case "attribute":
+        return `${named(definition?.attributes) ?? "A score"} ${to ?? "cleared"}`;
+      case "skill":
+        return `${named(definition?.skills) ?? "A skill"} ${to ?? "cleared"}`;
+      case "score":
+        return `${entry.text} ${to ?? "removed"}`;
+      case "maximum":
+        return `${poolName()} maximum ${to}`;
+      case "pool":
+        return `${poolName()} ${entry.what}`;
+      case "name":
+        return `Name changed to ${entry.text}`;
+      case "field":
+        return `${named(definition?.cardFields) ?? "A field"} changed`;
+      case "intro":
+        return `${definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction"} changed`;
+      default:
+        return "Background changed";
+    }
+  };
   const body = (): string => {
     switch (entry.kind) {
       case "session":
         return `Session ${entry.session} ${entry.what}`;
       case "pool": {
-        // A pool a sheet added for itself is named only on that sheet.
-        const label =
-          named(definition?.pools) ?? view?.characters.map((c) => c.pools[ref]?.label).find(Boolean) ?? "A pool";
+        const label = poolName();
         const amount = entry.amount ?? 0;
         const harm = definition?.pools.find((p) => p.id === ref)?.role === "harm";
         return `${label} ${harm ? `${amount < 0 ? "heal" : "hurt"} ${Math.abs(amount)}` : signed(amount)}`;
@@ -56,7 +82,9 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
       case "note":
         return entry.text ?? "";
       case "npc":
-        return `${entry.text} left the table`;
+        return `${entry.text} ${entry.what === "added" ? "added to" : "left"} the table`;
+      case "sheet":
+        return edit();
       case "scene":
         return `Scene ${entry.what}: ${entry.text}`;
       case "reveal":

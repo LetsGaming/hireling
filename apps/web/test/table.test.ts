@@ -2229,6 +2229,21 @@ describe("closing the gaps", () => {
     expect(app.text()).toContain("Wren Aldous: Skill Test (Rowing) declared");
   });
 
+  test("says what was edited on a sheet and which enemy came", async () => {
+    replies["GET /api/table/journal"] = {
+      body: [
+        line({ kind: "sheet", part: "skill", ref: "rowing", amount: 3, who: "Wren Aldous" }),
+        line({ id: "e5", kind: "sheet", part: "background", ref: undefined, who: "Wren Aldous" }),
+        line({ id: "e6", kind: "npc", what: "added", text: "Wight 1", undo: true }),
+      ],
+    };
+    const { app } = await asGm("/journal");
+    expect(app.text()).toContain("Wren Aldous: Rowing set to 3");
+    expect(app.text()).toContain("Wren Aldous: Background changed");
+    expect(app.text()).toContain("Wight 1 added to the table");
+    expect(app.text()).not.toContain("Save to use again");
+  });
+
   test("offers no undo for a line the server did not allow", async () => {
     replies["GET /api/table/journal"] = { body: [line({})] };
     const { app } = await open("/journal");
