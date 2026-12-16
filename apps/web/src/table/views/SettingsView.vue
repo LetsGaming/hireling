@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import SourceLink from "../../components/SourceLink.vue";
@@ -24,7 +24,13 @@ const current = ref("");
 const pin = ref("");
 const again = ref("");
 const message = ref("");
-const failed = ref(false);
+/** What is wrong, and the field it is wrong in. */
+const problem = ref<{ at: "current" | "pin" | "again"; text: string }>();
+const wrongId = useId();
+const wrong = (at: "current" | "pin" | "again") => ({
+  "aria-invalid": problem.value?.at === at ? true : undefined,
+  "aria-describedby": problem.value?.at === at ? wrongId : undefined,
+});
 const shown = ref(false);
 const busy = ref(false);
 
@@ -36,27 +42,28 @@ function showIntro(on: boolean) {
 }
 
 async function setPin() {
-  message.value =
+  message.value = "";
+  problem.value =
     pin.value.length < PIN_LENGTH
-      ? `Use at least ${PIN_LENGTH} characters.`
+      ? { at: "pin", text: `Use at least ${PIN_LENGTH} characters.` }
       : pin.value === again.value
-        ? ""
-        : "The two PINs do not match.";
-  failed.value = Boolean(message.value);
-  if (message.value) return;
+        ? undefined
+        : { at: "again", text: "The two PINs do not match." };
+  if (problem.value) return;
   busy.value = true;
   try {
     await tableApi.setPin(pin.value, current.value);
     current.value = pin.value = again.value = "";
     message.value = "PIN set.";
-    failed.value = false;
     store.reload();
   } catch (error) {
-    failed.value = true;
-    message.value =
-      reasonOf(error) === "not-allowed"
-        ? "Only the phone that first took this character can set its PIN. The GM or the admin can reset that."
-        : words(error);
+    problem.value = {
+      at: hasPin.value ? "current" : "pin",
+      text:
+        reasonOf(error) === "not-allowed"
+          ? "Only the phone that first took this character can set its PIN. The GM or the admin can reset that."
+          : words(error),
+    };
   } finally {
     busy.value = false;
   }
@@ -141,29 +148,59 @@ async function setPin() {
         Current PIN
         <input
           v-model="current"
+          name="pin-current"
           :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="current-password"
+          v-bind="wrong('current')"
         >
       </label>
+      <p
+        v-if="problem?.at === 'current'"
+        :id="wrongId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem.text }}
+      </p>
       <label class="field">
         New PIN, {{ PIN_LENGTH }} characters or more
         <input
           v-model="pin"
+          name="pin-new"
           :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="new-password"
+          v-bind="wrong('pin')"
         >
       </label>
+      <p
+        v-if="problem?.at === 'pin'"
+        :id="wrongId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem.text }}
+      </p>
       <label class="field">
         New PIN again
         <input
           v-model="again"
+          name="pin-again"
           :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="new-password"
+          v-bind="wrong('again')"
         >
       </label>
+      <p
+        v-if="problem?.at === 'again'"
+        :id="wrongId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem.text }}
+      </p>
       <label class="check">
         <input
           v-model="shown"
@@ -178,17 +215,7 @@ async function setPin() {
       >
         {{ hasPin ? "Change PIN" : "Set PIN" }}
       </button>
-      <p
-        v-if="failed"
-        class="field-problem"
-        role="alert"
-      >
-        {{ message }}
-      </p>
-      <p
-        v-else
-        role="status"
-      >
+      <p role="status">
         {{ message }}
       </p>
       <p class="sub">

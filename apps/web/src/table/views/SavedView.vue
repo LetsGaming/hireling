@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { type Asset, MAX_ASSETS, tableApi, words } from "../api";
@@ -50,6 +50,8 @@ const done = ref("");
 const removed = ref("");
 const busy = ref(false);
 const failed = ref("");
+const unnamed = ref(false);
+const unnamedId = useId();
 const field = useTemplateRef<HTMLInputElement>("field");
 
 watch(
@@ -65,7 +67,8 @@ watch(
 
 async function save() {
   const value = name.value.trim();
-  if (!value) return void (failed.value = "Give it a name.");
+  unnamed.value = !value;
+  if (!value) return void field.value?.focus();
   busy.value = true;
   failed.value = "";
   done.value = "";
@@ -304,8 +307,19 @@ async function remove(asset: Asset) {
           name="saved-name"
           maxlength="120"
           autocomplete="off"
+          :aria-invalid="unnamed ? true : undefined"
+          :aria-describedby="unnamed ? unnamedId : undefined"
+          @input="unnamed = false"
         >
       </label>
+      <p
+        v-if="unnamed"
+        :id="unnamedId"
+        class="field-problem"
+        role="alert"
+      >
+        Give it a name.
+      </p>
       <label class="field">
         Kind
         <select

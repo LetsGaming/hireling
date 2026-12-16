@@ -2756,3 +2756,48 @@ describe("the enemy editor", () => {
     expect(commands()).toEqual([]);
   });
 });
+
+describe("field errors", () => {
+  const problemOf = (app: VueWrapper, selector: string) => {
+    const field = app.get(selector);
+    expect(field.attributes("aria-invalid")).toBe("true");
+    // A field with a hint is described by its problem first.
+    const problem = app.get(`#${field.attributes("aria-describedby")?.split(" ")[0]}`);
+    expect(problem.classes()).toContain("field-problem");
+    return problem.text();
+  };
+
+  test("in the settings are at the PIN field that is wrong", async () => {
+    const { app } = await open("/settings");
+    await arrive(playerView());
+    await app.get("input[name=pin-new]").setValue("123");
+    await app.get("form").trigger("submit");
+    expect(problemOf(app, "input[name=pin-new]")).toBe("Use at least 6 characters.");
+    await app.get("input[name=pin-new]").setValue("123456");
+    await app.get("input[name=pin-again]").setValue("654321");
+    await app.get("form").trigger("submit");
+    expect(problemOf(app, "input[name=pin-again]")).toBe("The two PINs do not match.");
+    expect(app.get("input[name=pin-new]").attributes("aria-invalid")).toBeUndefined();
+  });
+
+  test("on the enemy form are at their fields", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/enemies/add");
+    await arrive(gmView());
+    await app.get("input[name=npc-count]").setValue(99);
+    await app.get("input[name=npc-max]").setValue(5000);
+    await app.get(".npc-add").trigger("submit");
+    expect(problemOf(app, "input[name=npc-name]")).toBe("Give it a name.");
+    expect(problemOf(app, "input[name=npc-count]")).toBe("Add 1 to 50 at a time.");
+    expect(problemOf(app, "input[name=npc-max]")).toBe("A maximum is 1 to 999, or empty.");
+    expect(commands()).toEqual([]);
+  });
+
+  test("on a saved name are at the name", async () => {
+    replies["GET /api/table/assets?saved=true"] = { body: [] };
+    const { app } = await open("/saved");
+    await arrive(playerView());
+    await app.get(".saved-new").trigger("submit");
+    expect(problemOf(app, "input[name=saved-name]")).toBe("Give it a name.");
+  });
+});
