@@ -448,7 +448,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 }
 @media (min-width: 53.75em) {
   .gm-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
     gap: var(--space-6);
   }
 }

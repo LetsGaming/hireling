@@ -426,7 +426,7 @@ onUnmounted(() => {
 @media (min-width: 40.01em) {
   .npcs > ul {
     display: grid;
-    grid-template-columns: minmax(10rem, 1fr) auto auto auto;
+    grid-template-columns: minmax(9rem, 1fr) auto auto auto;
     column-gap: var(--space-2);
   }
   .npc {
@@ -439,6 +439,9 @@ onUnmounted(() => {
   }
   .npc-pool {
     justify-self: end;
+  }
+  .npc .chips .chip {
+    padding-inline: var(--space-2);
   }
 }
 .npc.down .npc-name {

@@ -277,7 +277,10 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: gm,
     act: async (page) => {
       await click(page, "Declare a test");
-      await page.getByRole("radio", { name: "Chosen players" }).check();
+      // With enlarged text the ways to pick who is tested are one list.
+      const list = page.getByRole("combobox", { name: "Who is testing?" });
+      if (await list.count()) await list.selectOption("chosen");
+      else await page.getByRole("radio", { name: "Chosen players" }).check();
     },
   },
   "session options": { url: "/session", act: synced },
