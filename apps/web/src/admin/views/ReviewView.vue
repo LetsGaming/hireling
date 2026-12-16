@@ -1201,6 +1201,14 @@ onMounted(load);
     padding-block: var(--space-2);
     background: var(--paper);
   }
+  /* A control that takes the focus stops clear of it, in the page and in the pane of its own. */
+  html:has(.step-entries),
+  .detail {
+    scroll-padding-top: 5.5rem;
+  }
+  .detail {
+    scroll-padding-bottom: 5.5rem;
+  }
 }
 /* In em, so that enlarged text folds them too. */
 @media (width < 60em) {
@@ -1240,6 +1248,12 @@ onMounted(load);
     top: var(--space-4);
     max-height: calc(100dvh - 2 * var(--space-4));
     overflow: auto;
+  }
+  /* While a form is open the page scrolls it, so that its save bar stays at the foot of the window. */
+  .detail:has(.save-bar) {
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
   .detail-back,
   .all-checked {
