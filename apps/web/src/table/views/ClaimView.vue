@@ -3,6 +3,7 @@ import type { CharacterPreview, Lobby, PublicDefinition } from "@hireling/shared
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { adminApi, ApiError } from "../../admin/api";
+import { added } from "../add/draft";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
@@ -38,6 +39,9 @@ const pin = ref("");
 const password = ref("");
 /** The admin of the server takes the GM seat without the campaign's password. */
 const admin = ref(false);
+/** Added by a Done whose answer was lost: said once. */
+const justAdded = added.name;
+added.name = "";
 /** What is wrong with one field. It is said beside that field, which may be far above the button. */
 const wrong = ref<{ field: Field; text: string } | null>(null);
 const content = useTemplateRef<HTMLElement>("content");
@@ -259,6 +263,12 @@ const subtitle = computed(() => {
       class="claim"
     >
       <DroppedNote />
+      <p
+        v-if="justAdded && step === 'list'"
+        role="status"
+      >
+        {{ justAdded }} has been added.
+      </p>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
         <button

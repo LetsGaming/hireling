@@ -295,18 +295,12 @@ for (const size of SIZES) {
   }
 }
 
-test("a short phone shows the PIN field on picking, and what is missing", async ({ page }) => {
+test("a short phone is taken to what is missing before a character is played", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await mockTableApi(page, { seat: "none" });
   await page.goto("/claim");
   await page.locator(".card:not(.choice-card) input[type=radio]").first().check();
-  const dock = await page.locator(".dock").boundingBox();
-  await expect
-    .poll(async () => {
-      const box = await page.locator(".claim-pin").boundingBox();
-      return (box?.y ?? 0) + (box?.height ?? 0);
-    })
-    .toBeLessThanOrEqual(dock?.y ?? 0);
+  await page.getByRole("button", { name: /^Look at / }).click();
   await page.getByRole("button", { name: /^Play / }).click();
   const name = page.getByLabel("Your name");
   await expect(name).toBeFocused();

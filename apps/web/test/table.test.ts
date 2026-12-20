@@ -3982,4 +3982,55 @@ describe("adding a sheet", () => {
     expect(router.currentRoute.value.path).toBe("/campaigns/c1");
     expect(app.text()).toContain("Pim is added. A player can pick it.");
   });
+
+  const whole = { name: "Pim", fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {} };
+
+  test("saves a new sheet after the draft is discarded", async () => {
+    drafts("/api/table/draft", whole);
+    const { app } = await open("/add");
+    await press(app, "Discard and start over");
+    await press(app, "Discard");
+    await type(app, "Name", "Pam");
+    expect(saved()).toEqual([{ name: "Pam" }]);
+  });
+
+  test("leaves for the list when a Done whose answer was lost had added the character", async () => {
+    drafts("/api/table/draft", whole);
+    let kept = true;
+    const read = replies["GET /api/table/draft"] as () => Answer;
+    replies["GET /api/table/draft"] = () => (kept ? read() : { status: 404, body: { error: "not-found" } });
+    replies["POST /api/table/draft/done"] = () => {
+      kept = false;
+      throw new TypeError("offline");
+    };
+    const { app, router } = await open("/add?step=check");
+    await app.get("input[name=player]").setValue("Ana");
+    await press(app, "Done");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/claim");
+    expect(app.text()).toContain("Pim has been added.");
+  });
+
+  test("keeps the steps a preset fills shut while the preset is not saved", async () => {
+    drafts("/api/table/draft", whole);
+    const { app, router } = await open("/add?step=about");
+    delete replies["PUT /api/table/draft"];
+    await app.get("select[name=preset]").setValue("reed");
+    await flushPromises();
+    await router.push("/add?step=numbers");
+    await flushPromises();
+    expect(app.get("fieldset.step-fields").attributes("disabled")).toBeDefined();
+    expect(app.text()).toContain("Waiting for the ready-made values.");
+  });
+
+  test("warns of typed text not yet added, also after leaving the screen", async () => {
+    drafts("/api/table/draft", whole);
+    const { app, router } = await open("/add?step=abilities");
+    await field(app, "New ability").setValue("Night Eyes");
+    await router.push("/claim");
+    await flushPromises();
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+  });
 });

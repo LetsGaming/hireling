@@ -261,7 +261,8 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       return route.fulfill({ json: { ...DRAFT, id: "wren", background: undefined, derived: { pace: 6 } } });
     }
     if (path === "/api/table/definition") {
-      return route.fulfill({ json: { ...definition, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
+      const presets = [{ id: "reed", label: "Supercalifragilisticexpialidocious reed walker of the causeway" }];
+      return route.fulfill({ json: { ...definition, presets, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
     }
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
     if (path === "/api/table/adventure") {

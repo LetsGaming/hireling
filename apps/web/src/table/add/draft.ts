@@ -9,10 +9,29 @@ import {
 import { reactive } from "vue";
 import { ApiError, request } from "../../admin/api";
 import { words } from "../api";
-import { clearDrafts } from "../build/drafts";
+import { clearDrafts, hasDraft } from "../build/drafts";
 import { uuid } from "../store";
 
 type Part = Exclude<keyof CharacterDraft, "portrait">;
+
+/** What a refused part is called on the steps. */
+const PART_NAMES: Record<Part, string> = {
+  name: "Name",
+  preset: "Start from",
+  fields: "Card",
+  intro: "Introduction",
+  attributes: "Attributes",
+  skills: "Skills",
+  derived: "Values",
+  own: "Your own numbers",
+  abilities: "Abilities",
+  items: "Items",
+  background: "Background",
+  pools: "Pools",
+};
+
+const unreached = (error: unknown): boolean => error instanceof ApiError && error.status === 0;
+const refusal = (error: unknown): boolean => error instanceof ApiError && (error.status === 400 || error.status === 404);
 
 /** The draft of this phone at the table, or the one it makes for a campaign it manages. */
 export const draftBase = (campaign?: string): string =>
@@ -153,22 +172,32 @@ export function createDraftStore(base: string) {
     stored: false,
     offline: false,
     problem: "",
+    /** The preset is not saved, so what it fills in is not here yet. */
+    filling: false,
+    /** The name of a draft that turned out to be a character already, until it has been said. */
+    added: "",
   });
   /** Parts changed here that the server does not have yet. */
   const dirty = new Set<Part>();
+  /** Parts the server refused: kept here, and not sent again until they change. */
+  const refused = new Set<Part>();
+  let flying = 0;
+  /** A Done got no clear answer: the draft may be a character by now. */
+  let doubtful = false;
   let chain: Promise<void> = Promise.resolve();
   /** Done or discard: a save from now on would make a new draft. */
   let closed = false;
 
   function failed(error: unknown): void {
-    state.offline = error instanceof ApiError && error.status === 0;
+    state.offline = unreached(error);
     state.problem = words(error);
   }
 
   /** What the server answered, with what is not sent yet on top. */
   function take(answer: CharacterDraft): void {
-    const next = Object.entries({ ...empty(), ...answer }).filter(([part]) => !dirty.has(part as Part));
-    const local = Object.entries(state.draft).filter(([part]) => dirty.has(part as Part));
+    const mine = (part: string) => dirty.has(part as Part) || refused.has(part as Part);
+    const next = Object.entries({ ...empty(), ...answer }).filter(([part]) => !mine(part));
+    const local = Object.entries(state.draft).filter(([part]) => mine(part));
     state.draft = Object.fromEntries([...next, ...local]) as unknown as CharacterDraft;
   }
 
@@ -198,10 +227,12 @@ export function createDraftStore(base: string) {
   /** Added or discarded elsewhere: nothing typed for it may make it again. */
   function gone(): void {
     dirty.clear();
+    refused.clear();
     state.draft = empty();
     state.stored = false;
     state.offline = false;
     state.problem = "";
+    state.filling = false;
     clearDrafts();
   }
 
@@ -212,28 +243,104 @@ export function createDraftStore(base: string) {
       (error: unknown) => error instanceof ApiError && error.status === 404,
     );
 
+  /** The draft a Done was sent for is no longer there, so it is a character now. */
+  function wasAdded(): void {
+    doubtful = false;
+    state.added = state.draft.name;
+    gone();
+  }
+
+  /** After a Done without a clear answer. Throws while the server cannot be asked. */
+  async function settle(): Promise<void> {
+    if (!doubtful) return;
+    try {
+      await request("GET", base);
+      doubtful = false;
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      wasAdded();
+    }
+  }
+
+  async function put(parts: Part[]): Promise<void> {
+    const json = body(parts);
+    // Changes made while this is on its way are told apart from what it carries.
+    for (const part of parts) dirty.delete(part);
+    flying++;
+    try {
+      const answer = await request<CharacterDraft>("PUT", base, { json });
+      for (const part of parts) refused.delete(part);
+      take(answer);
+      state.stored = true;
+    } finally {
+      flying--;
+    }
+  }
+
+  /** One part at a time, to find the one that is refused and save the rest. */
+  async function putEach(parts: Part[]): Promise<void> {
+    await put(["name"]);
+    for (const part of parts) {
+      if (part === "name") continue;
+      try {
+        await put([part]);
+      } catch (error) {
+        if (!refusal(error)) {
+          dirty.add(part);
+          throw error;
+        }
+        // Changed again while on its way: the newer value has not been asked about.
+        if (dirty.has(part)) continue;
+        // A preset that cannot be had leaves nothing to correct: the server's choice stands.
+        if (part === "preset") delete state.draft.preset;
+        refused.add(part);
+      }
+    }
+  }
+
   async function push(): Promise<void> {
     if (closed || !dirty.size || !state.draft.name) return;
-    const parts = [...dirty];
-    dirty.clear();
     try {
-      take(await request<CharacterDraft>("PUT", base, { json: body(parts) }));
-      state.stored = true;
+      await settle();
+    } catch (error) {
+      return failed(error);
+    }
+    if (!dirty.size) return;
+    // A preset goes first, so that what is typed over it is not filled over.
+    const parts = [...dirty].sort((a, b) => Number(b === "preset") - Number(a === "preset"));
+    try {
+      try {
+        await put(parts);
+      } catch (error) {
+        if (!refusal(error)) throw error;
+        if (state.stored && (error as ApiError).status === 404 && (await missing())) return gone();
+        for (const part of parts) dirty.add(part);
+        await putEach(parts);
+      }
       state.offline = false;
       state.problem = "";
     } catch (error) {
-      if (state.stored && error instanceof ApiError && error.status === 404 && (await missing())) return gone();
-      for (const part of parts) dirty.add(part);
+      for (const part of parts) if (!refused.has(part)) dirty.add(part);
       failed(error);
     }
+    if (refused.size && !state.offline) {
+      const names = [...refused].map((part) => PART_NAMES[part]).join(", ");
+      state.problem = `Not saved: ${names}. Check what you entered there and change it.`;
+    }
+    state.filling = dirty.has("preset");
   }
 
   const save = (): Promise<void> => (chain = chain.then(push));
 
+  function changed(part: Part): void {
+    refused.delete(part);
+    dirty.add(part);
+  }
+
   return {
     state,
     get unsaved(): boolean {
-      return dirty.size > 0 && Boolean(state.draft.name);
+      return dirty.size > 0 || refused.size > 0 || flying > 0;
     },
     save,
 
@@ -242,14 +349,17 @@ export function createDraftStore(base: string) {
       await chain;
       closed = false;
       try {
-        take(await request<CharacterDraft>("GET", base));
+        const answer = await request<CharacterDraft>("GET", base);
+        doubtful = false;
+        take(answer);
         state.stored = true;
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 404)) throw error;
-        if (state.stored) gone();
+        if (doubtful) wasAdded();
+        else if (state.stored) gone();
       }
       state.offline = false;
-      state.problem = "";
+      if (!refused.size) state.problem = "";
       void save();
     },
 
@@ -266,7 +376,7 @@ export function createDraftStore(base: string) {
           parts.push("pools");
         }
       }
-      for (const part of parts) dirty.add(part);
+      for (const part of parts) changed(part);
       void save();
     },
 
@@ -274,51 +384,80 @@ export function createDraftStore(base: string) {
     preset(id: string): void {
       if (id) state.draft.preset = id;
       else delete state.draft.preset;
-      for (const part of ["attributes", "abilities", "pools"] as const) dirty.delete(part);
-      dirty.add("preset");
+      for (const part of ["attributes", "abilities", "pools"] as const) {
+        dirty.delete(part);
+        refused.delete(part);
+      }
+      changed("preset");
+      state.filling = true;
       void save();
     },
 
     async portrait(file: File): Promise<void> {
+      if (!state.draft.name) throw new ApiError(400, "Enter the character's name first.");
+      const offline = () => new ApiError(400, "Adding a picture needs a connection.");
       await save();
-      if (!state.stored) throw new ApiError(400, "Enter the character's name first.");
+      if (state.offline) throw offline();
+      if (!state.stored) throw new ApiError(400, state.problem || "Enter the character's name first.");
       const form = new FormData();
       form.append("file", file);
+      flying++;
       const sent = chain.then(() => request<{ portrait: string }>("POST", `${base}/portrait`, { form }));
       chain = sent.then(
         ({ portrait }) => void (state.draft.portrait = portrait),
         () => undefined,
       );
-      await sent;
+      try {
+        await sent;
+      } catch (error) {
+        throw unreached(error) ? offline() : error;
+      } finally {
+        flying--;
+      }
       await chain;
     },
 
     async removePortrait(): Promise<void> {
-      await request("DELETE", `${base}/portrait`);
+      await request("DELETE", `${base}/portrait`).catch((error: unknown) => {
+        throw unreached(error) ? new ApiError(400, "Deleting the picture needs a connection.") : error;
+      });
       delete state.draft.portrait;
     },
 
     /**
      * Ends the draft through `last`, after every save on its way. False when something is still unsaved,
-     * which only a draft about to be thrown away may be.
+     * which only a draft about to be thrown away may be, or when it turns out to be added already.
      */
     async finish(last: () => Promise<unknown>, { discard = false } = {}): Promise<boolean> {
       const held = state.stored;
       if (!discard) await save();
       else await chain;
+      // A refused preset left nothing behind that Done would drop.
+      const lost = dirty.size > 0 || [...refused].some((part) => part !== "preset");
       // Also false when the last save found the draft gone: there is nothing left to add.
-      if (!discard && (dirty.size || (held && !state.stored))) return false;
+      if (!discard && (lost || (held && !state.stored))) return false;
       closed = true;
       try {
         await last();
       } catch (error) {
+        // No answer, or nothing left to add: the draft says which, before anything is saved again.
+        if (!discard && error instanceof ApiError && (error.status === 0 || error.status === 404)) {
+          doubtful = true;
+          await settle().catch(() => undefined);
+        }
         closed = false;
+        if (state.added) return false;
         throw error;
       }
+      doubtful = false;
       dirty.clear();
+      refused.clear();
       state.draft = empty();
       state.stored = false;
+      state.filling = false;
+      state.problem = "";
       clearDrafts();
+      closed = false;
       return true;
     },
 
@@ -341,14 +480,28 @@ export function createDraftStore(base: string) {
 
 export type DraftStore = ReturnType<typeof createDraftStore>;
 
-const stores = new Map<string, DraftStore>();
+const stores = new Map<string, { campaign: string; store: DraftStore }>();
 
 /** One for each draft while the page is open, so that leaving the screen loses nothing unsent. */
 export function draftStore(base: string, campaign: string): DraftStore {
   const key = `${campaign} ${base}`;
-  const store = stores.get(key) ?? createDraftStore(base);
-  stores.set(key, store);
-  return store;
+  const found = stores.get(key) ?? { campaign, store: createDraftStore(base) };
+  stores.set(key, found);
+  return found.store;
+}
+
+/** What is typed for a sheet belongs to the campaign's draft, whichever way it is reached. */
+export const draftKey = (campaign: string): string => `draft ${campaign}`;
+
+// For as long as the page is open, also once the screen that typed it is gone.
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", (event) => {
+    const open = [...stores.values()];
+    if (open.some(({ campaign, store }) => store.unsaved || hasDraft(`${draftKey(campaign)} `))) event.preventDefault();
+  });
+  window.addEventListener("online", () => {
+    for (const { store } of stores.values()) void store.save();
+  });
 }
 
 /** The character last added from a campaign page, to be said there once. */

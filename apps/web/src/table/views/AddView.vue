@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type CharacterDraft, derivedValues, type PublicDefinition } from "@hireling/shared";
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, useTemplateRef, watch } from "vue";
+import { computed, onMounted, provide, ref, shallowRef, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { adminApi, ApiError, request } from "../../admin/api";
 import { NOT_MANAGING, useExplain } from "../../admin/explain";
@@ -10,7 +10,7 @@ import UnlockLink from "../../campaign/UnlockLink.vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
-import { added, draftBase, type DraftStore, draftStore, withoutRules } from "../add/draft";
+import { added, draftBase, draftKey, type DraftStore, draftStore, withoutRules } from "../add/draft";
 import { reasonOf, tableApi, words } from "../api";
 import BackgroundStep from "../build/BackgroundStep.vue";
 import CardStep from "../build/CardStep.vue";
@@ -55,7 +55,7 @@ provide(SHEET_WRITER, {
   },
   online: true,
   get key() {
-    return `draft ${campaignId.value}`;
+    return draftKey(campaignId.value);
   },
   send(command) {
     if (definition.value) store.value?.send(command, definition.value);
@@ -71,7 +71,11 @@ provide(SHEET_WRITER, {
 
 const draft = computed(() => store.value?.state.draft);
 const name = computed(() => draft.value?.name ?? "");
-const character = computed(() => store.value?.character(`draft ${campaignId.value}`));
+const character = computed(() => store.value?.character(draftKey(campaignId.value)));
+/** The steps a ready-made character fills, while its values are still to come. */
+const filling = computed(
+  () => Boolean(store.value?.state.filling) && ["numbers", "abilities", "pools"].includes(asked.value),
+);
 
 const pools = computed(() => definition.value?.pools.filter((pool) => pool.scope === "entity") ?? []);
 const derived = computed(() => (definition.value?.derived ?? []).filter((entry) => entry.pool === undefined));
@@ -101,7 +105,7 @@ watch(
   [loading, asked, name],
   () => {
     // Done and discard empty the draft too, and say themselves where to go.
-    if (loading.value || busy.value || !store.value) return;
+    if (loading.value || busy.value || !store.value || store.value.state.added) return;
     const lost = name.value ? Boolean(asked.value) && !step.value : asked.value !== "about";
     if (lost) void router.replace({ query: { step: "about" } });
   },
@@ -246,6 +250,21 @@ watch(asked, () => {
 
 const NOT_SAVED = "Not saved yet. Adding needs a connection.";
 
+/** A Done whose answer was lost had added the character: said once, on the screen it belongs to. */
+watch(
+  () => store.value?.state.added,
+  async (finished) => {
+    if (!finished || !store.value) return;
+    added.name = finished;
+    if (!campaign) {
+      if (player.value.trim()) device.playerName = player.value.trim();
+      resetSession();
+    }
+    await router.push(leaveTo.value);
+    store.value.state.added = "";
+  },
+);
+
 async function done(agreed = false) {
   const open = store.value;
   if (!open) return;
@@ -259,6 +278,7 @@ async function done(agreed = false) {
   }
   busy.value = true;
   problem.value = "";
+  let sent = false;
   try {
     if (!campaign && !agreed) {
       switching.value = switchWarning(await tableApi.lobby(), {});
@@ -267,7 +287,13 @@ async function done(agreed = false) {
     switching.value = "";
     const finished = name.value;
     const json = campaign ? {} : { playerName: player.value.trim(), ...(pin.value ? { pin: pin.value } : {}) };
-    if (!(await open.finish(() => request("POST", `${base}/done`, { json })))) {
+    const last = () => {
+      sent = true;
+      return request("POST", `${base}/done`, { json });
+    };
+    if (!(await open.finish(last))) {
+      // Added by an earlier Done: the watcher above says so.
+      if (open.state.added) return;
       // Added or discarded elsewhere: the form is empty again, and there is nothing to report.
       const gone = !open.state.stored && !open.unsaved && !open.state.problem;
       if (gone) return void (await router.replace({ query: { step: "about" } }));
@@ -281,26 +307,17 @@ async function done(agreed = false) {
     }
     await router.push(campaign ? leaveTo.value : "/play");
   } catch (error) {
-    if (campaign) problem.value = explain(error);
-    else problem.value = error instanceof ApiError && error.status === 0 ? NOT_SAVED : words(error);
+    if (error instanceof ApiError && error.status === 0) {
+      problem.value = sent
+        ? `The server did not answer. Press Done again once you are connected: ${name.value} is not added twice.`
+        : NOT_SAVED;
+    } else problem.value = campaign ? explain(error) : words(error);
   } finally {
     busy.value = false;
   }
 }
 
-const retry = () => void store.value?.save();
-function guard(event: BeforeUnloadEvent) {
-  if (store.value?.unsaved) event.preventDefault();
-}
-onMounted(() => {
-  window.addEventListener("online", retry);
-  window.addEventListener("beforeunload", guard);
-  void load();
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("online", retry);
-  window.removeEventListener("beforeunload", guard);
-});
+onMounted(load);
 
 const heading = computed(() => step.value?.label ?? (campaign ? "Add a character" : "Add my sheet"));
 const subtitle = computed(() => {
@@ -402,10 +419,22 @@ const state = computed(() => {
         >
           {{ state }}
         </p>
-        <div
+        <p
+          v-if="filling"
+          class="sub"
+          role="status"
+        >
+          Waiting for the ready-made values. This needs a connection.
+        </p>
+        <fieldset
           :key="step.id"
           class="step-fields"
+          :disabled="filling"
+          :inert="busy"
         >
+          <legend class="sr">
+            {{ step.label }}
+          </legend>
           <CardStep
             v-if="step.id === 'about'"
             :character="character"
@@ -533,7 +562,7 @@ const state = computed(() => {
               Done adds it to the campaign for a player to pick.
             </p>
           </template>
-        </div>
+        </fieldset>
       </template>
     </div>
 
@@ -578,6 +607,7 @@ const state = computed(() => {
           <button
             type="button"
             class="btn line"
+            :disabled="busy"
             @click="go(steps[at - 1]?.id)"
           >
             Back

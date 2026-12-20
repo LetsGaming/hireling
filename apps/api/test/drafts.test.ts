@@ -491,3 +491,15 @@ test("another preset takes back the card fields the old one filled, unless they 
   expect((await save(p, { name: "Ash", preset: "" })).json().fields).toEqual({ calling: "Lamplighter" });
   expect((await save(p, { name: "Ash", preset: "reed-walker" })).json().fields).toEqual({ calling: "Lamplighter" });
 });
+
+test("the definition a manager fills a sheet from keeps a closed setting out", async () => {
+  await createSystemStore(db).save({
+    ...system,
+    keywords: [...system.keywords, { id: "mirefolk", label: "Mirefolk", setting: true as const }],
+  });
+  const { id, creator } = await campaign();
+  const url = `/api/admin/campaigns/${id}/draft/definition`;
+  expect((await creator.call("GET", url)).body).toContain("Mirefolk");
+  await db.query("UPDATE campaigns SET setting_closed = true WHERE id = $1", [id]);
+  expect((await creator.call("GET", url)).body).not.toContain("Mirefolk");
+});

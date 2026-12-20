@@ -112,10 +112,24 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/add?step=about",
     scenario: { seat: "none", draft: true },
     act: async (page) => {
+      // Only once the draft is read, or the read is what fails.
+      await expect(page.getByLabel("Calling")).toHaveValue("Lamp Warden");
       await page.route("**/api/table/draft", (route) => route.abort());
       await page.getByLabel("Calling").fill("Ferrier");
       await page.getByLabel("Calling").blur();
       await expect(page.getByText(/^Adding needs a connection/)).toBeVisible();
+    },
+  },
+  "adding a sheet, ready-made values still to come": {
+    url: "/add?step=about",
+    scenario: { seat: "none", draft: true },
+    act: async (page) => {
+      // Only once the draft is read, or the read is what fails.
+      await expect(page.getByLabel("Calling")).toHaveValue("Lamp Warden");
+      await page.route("**/api/table/draft", (route) => route.abort());
+      await page.locator("select[name=preset]").selectOption("reed");
+      await click(page, /^Next/);
+      await expect(page.getByText(/Waiting for the ready-made values/)).toBeVisible();
     },
   },
   "choices of a character just taken": { url: "/choices?first=1", act: synced },

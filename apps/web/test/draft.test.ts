@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
+import { ApiError, request } from "../src/admin/api.ts";
 import { createDraftStore } from "../src/table/add/draft.ts";
 import { definition } from "./table-data.ts";
 
@@ -86,4 +87,138 @@ test("a rulebook item taken twice keeps its link once", () => {
   store.send(add, definition);
   store.send(add, definition);
   expect(store.state.draft.items).toEqual([{ id: "rope", label: "Rope" }, { label: "Rope" }]);
+});
+
+/** A server holding one draft, whose answers a test can take away. */
+function server() {
+  const sent: { method: string; body: Record<string, unknown> }[] = [];
+  const is = {
+    kept: null as Record<string, unknown> | null,
+    offline: false,
+    /** Done is carried out and its answer lost. */
+    lost: false,
+    refuses: undefined as string | undefined,
+  };
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
+    const method = init.method ?? "GET";
+    const body = typeof init.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    sent.push({ method, body });
+    if (is.offline) throw new TypeError("offline");
+    const answer = (status: number, json: unknown) => new Response(JSON.stringify(json), { status });
+    const none = () => answer(404, { error: "not-found" });
+    if (path.endsWith("/done")) {
+      if (!is.kept) return none();
+      is.kept = null;
+      if (is.lost) throw new TypeError("offline");
+      return answer(201, { id: "pim" });
+    }
+    if (method === "PUT") {
+      if (is.refuses && is.refuses in body) return answer(400, { error: "invalid" });
+      is.kept = { ...is.kept, ...body };
+    }
+    return is.kept ? answer(200, is.kept) : none();
+  });
+  const done = () => request("POST", "/api/table/draft/done", { json: {} });
+  return { is, sent, done, puts: () => sent.filter((s) => s.method === "PUT").map((s) => s.body) };
+}
+
+async function started() {
+  const at = server();
+  const store = createDraftStore("/api/table/draft");
+  store.send(name("Pim"), definition);
+  await store.save();
+  return { ...at, store };
+}
+
+const rope = { type: "entry.add", character: "", kind: "item", label: "Rope" } as const;
+const intro = { type: "character.intro", character: "", text: "Rows." } as const;
+
+test("saves again after a draft is discarded", async () => {
+  const { store, puts } = await started();
+  await store.discard();
+  store.send(name("Pam"), definition);
+  await store.save();
+  expect(puts().at(-1)).toEqual({ name: "Pam" });
+});
+
+test("a Done whose answer is lost counts as added, and nothing is saved for it again", async () => {
+  const { store, is, puts, done } = await started();
+  is.lost = true;
+  await expect(store.finish(done)).resolves.toBe(false);
+  expect(store.state).toMatchObject({ added: "Pim", stored: false, draft: { name: "" } });
+  expect(puts()).toHaveLength(1);
+});
+
+test("a Done that cannot be checked holds every save until the draft has been read", async () => {
+  const { store, is, puts, done } = await started();
+  await expect(
+    store.finish(async () => {
+      await done();
+      is.offline = true;
+      throw new ApiError(0, "");
+    }),
+  ).rejects.toThrow();
+  store.send(rope, definition);
+  await store.save();
+  is.offline = false;
+  await store.save();
+  expect(puts()).toHaveLength(1);
+  expect(store.state.added).toBe("Pim");
+});
+
+test("a Done that never arrived keeps the draft and saves on", async () => {
+  const { store, puts } = await started();
+  await expect(store.finish(() => Promise.reject(new ApiError(0, "")))).rejects.toThrow();
+  store.send(rope, definition);
+  await store.save();
+  expect(puts()).toHaveLength(2);
+  expect(store.state.added).toBe("");
+});
+
+test("counts as unsaved while a save is on its way and before there is a name", async () => {
+  const slow = slowServer();
+  const store = createDraftStore("/api/table/draft");
+  store.send(intro, definition);
+  expect(store.unsaved).toBe(true);
+  store.send(name("Pim"), definition);
+  await settle();
+  expect(store.unsaved).toBe(true);
+  slow.answer();
+  await store.save();
+  expect(store.unsaved).toBe(false);
+});
+
+test("says that ready-made values are still to come until the preset is saved", async () => {
+  const { store, is } = await started();
+  is.offline = true;
+  store.preset("reed");
+  await store.save();
+  expect(store.state.filling).toBe(true);
+  is.offline = false;
+  await store.save();
+  expect(store.state.filling).toBe(false);
+});
+
+test("a refused part is named and does not hold up the others", async () => {
+  const { store, is, puts, done } = await started();
+  is.refuses = "items";
+  store.send(rope, definition);
+  await store.save();
+  expect(store.state.problem).toContain("Items");
+  store.send(intro, definition);
+  await store.save();
+  expect(puts().at(-1)).toEqual({ name: "Pim", intro: "Rows." });
+  expect(store.state.problem).toContain("Items");
+  await expect(store.finish(done)).resolves.toBe(false);
+  is.refuses = undefined;
+  store.send({ ...rope, label: "Oar" }, definition);
+  await store.save();
+  expect(store.state.problem).toBe("");
+  await expect(store.finish(done)).resolves.toBe(true);
+});
+
+test("a picture without a connection says that one is needed", async () => {
+  const { store, is } = await started();
+  is.offline = true;
+  await expect(store.portrait(new File(["x"], "a.png"))).rejects.toThrow("needs a connection");
 });
