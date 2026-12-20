@@ -11,7 +11,8 @@ import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
 import { useSession } from "../session";
-import { poolItems, tagline } from "../sheet";
+import { choiceBlocks, openChoices, poolItems, tagline } from "../sheet";
+import { testName } from "../tests";
 
 const store = useSession();
 const adding = ref(false);
@@ -20,6 +21,19 @@ const declaring = ref(false);
 
 const character = computed(() => store.view?.characters.find((c) => c.mine));
 const target = computed<Target>(() => ({ kind: "character", id: character.value?.id ?? "" }));
+
+/** Declarations about this player that have no result yet. */
+const open = computed(() => (store.view?.tests ?? []).filter((t) => t.mine && !t.outcome));
+const openLabel = computed(() => {
+  const [first, ...more] = open.value;
+  if (!first) return "";
+  if (more.length) return `Open tests: ${open.value.length}`;
+  const other = store.view?.characters.find((c) => c.id === first.character && !c.mine)?.name;
+  return `Open test: ${testName(store.definition, first.test, first.skill, first.skillName)}${other ? `, ${other}` : ""}`;
+});
+
+const choosing = computed(() => choiceBlocks(character.value).length > 0);
+const toChoose = computed(() => openChoices(character.value));
 
 const own = computed(() =>
   store.definition && character.value
@@ -55,6 +69,7 @@ const party = computed(() =>
   <TableScreen
     :title="character?.name ?? 'Your sheet'"
     :subtitle="character ? tagline(store.definition, character) || undefined : undefined"
+    quiet-subtitle
     current="sheet"
     home
     anchor-bottom
@@ -68,11 +83,10 @@ const party = computed(() =>
         to="/settings"
         :aria-label="`${character.name}, settings`"
       >
-        <span class="title-name">{{ character.name }}</span>
-        <AppIcon
+        <span class="title-name">{{ character.name }} <AppIcon
           name="go"
           :size="16"
-        />
+        /></span>
       </RouterLink>
     </template>
 
@@ -102,7 +116,14 @@ const party = computed(() =>
             class="known"
             @click="store.read(true)"
           >
-            <span>What you know</span> <b>{{ store.view.facts.length }}</b>
+            <AppIcon
+              name="note"
+              :size="16"
+              class="known-icon"
+            /><span class="known-words">What you know</span> <span
+              class="known-short"
+              aria-hidden="true"
+            >Known</span> <b>{{ store.view.facts.length }}</b>
           </button>
         </div>
       </section>
@@ -129,18 +150,31 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
+      <RouterLink
+        v-if="choosing"
+        class="btn line choices-entry"
+        to="/choices"
+      >
+        Choices
+        <span
+          v-if="toChoose"
+          class="tag tone-ink"
+        ><AppIcon
+          name="dot"
+          :size="16"
+        />{{ toChoose }} still open</span>
+        <AppIcon
+          v-else
+          name="go"
+          :size="16"
+        />
+      </RouterLink>
       <!-- Below the pools, which must not move when the scene gets zones. -->
       <ZoneChoice
         v-if="store.view?.zones?.length"
         :character="character.id"
         legend="Where are you?"
       />
-      <p
-        v-if="own.length"
-        class="sub"
-      >
-        Tap a box to set the exact value.
-      </p>
       <p
         v-if="gear"
         class="sub"
@@ -176,7 +210,16 @@ const party = computed(() =>
       v-if="character"
       #action
     >
+      <!-- With the dock, so that it is seen without scrolling past the pools. -->
       <div class="sheet-actions">
+        <button
+          v-if="openLabel"
+          type="button"
+          class="btn line open-entry"
+          @click="store.ask(open.map((t) => t.id))"
+        >
+          {{ openLabel }}
+        </button>
         <RouterLink
           class="btn line"
           to="/character"
@@ -194,10 +237,10 @@ const party = computed(() =>
         </button>
       </div>
       <p
-        v-if="!store.online && store.definition?.testCategories.length"
+        v-if="!store.online"
         class="sub"
       >
-        Declaring a test needs a connection.
+        {{ store.definition?.testCategories.length ? "Tests and conditions need a connection." : "Changing conditions needs a connection." }}
       </p>
     </template>
 
@@ -232,6 +275,20 @@ const party = computed(() =>
 </template>
 
 <style>
+.choices-entry {
+  flex-wrap: wrap;
+  margin-block: var(--space-2);
+}
+.sheet-actions > .open-entry {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+/* The third button makes the dock taller: a focused control has to scroll clear of it. */
+@media not all and (min-height: 609px) and (max-height: 38em) {
+  html:has(.sheet-actions > .open-entry):not(:has(.over)) {
+    scroll-padding-bottom: 16rem;
+  }
+}
 .sheet-actions {
   display: flex;
   flex-wrap: wrap;
@@ -241,19 +298,11 @@ const party = computed(() =>
   flex: 1 1 8rem;
   text-align: center;
 }
-/* A disabled primary keeps its label readable. */
-.sheet-actions > .btn.primary:disabled {
-  opacity: 1;
-  background: var(--paper-sunken);
-  border-color: var(--rule-strong);
-  color: var(--ink);
-}
 .title-link {
   position: relative;
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   min-width: 3rem;
   min-height: 3rem;
   padding-block: 7px;
@@ -262,8 +311,10 @@ const party = computed(() =>
   text-decoration: none;
   overflow-wrap: break-word;
 }
+/* Inside the name, so that it follows the last word wherever the name breaks. */
 .title-link .icon {
-  flex: none;
+  display: inline;
+  vertical-align: middle;
 }
 .title-name {
   flex: 0 1 auto;
@@ -273,6 +324,15 @@ const party = computed(() =>
   line-clamp: 2;
   overflow: hidden;
   min-width: 0;
+}
+/* A small phone sets a long name smaller, so that three lines hold it and the pools stay in sight. */
+@media (20em <= width < 22em) {
+  .title-name {
+    font-size: 1.0625rem;
+    line-height: 1.05;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
 }
 @media (width < 20em) {
   .title-name {
@@ -307,7 +367,16 @@ const party = computed(() =>
   line-clamp: 2;
   overflow: hidden;
   min-width: 0;
-  line-height: 1.15;
+  line-height: 1.3;
+}
+/* Once there are chips, the button that adds one is a narrow column: its mark over its word. */
+.sheet-strip .chips .chip.add.holds {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding: 0 2px;
+  line-height: 1.1;
+  text-align: center;
 }
 .sheet-strip .chip.more {
   justify-content: center;
@@ -325,11 +394,63 @@ const party = computed(() =>
   min-width: 2.75rem;
   padding: 0;
   font-weight: 700;
-  line-height: 1.15;
+  font-size: 1rem;
+  line-height: 1.3;
   background: var(--paper-raised);
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
   overflow: hidden;
+}
+.known-icon,
+.known-short {
+  display: none;
+}
+/* A small phone gives the width to the condition names: the facts are a mark with their count. */
+@media (min-width: 19.01em) and (max-width: 24em) {
+  .known-slot {
+    flex-basis: 2.75rem;
+  }
+  .known-slot:empty {
+    display: none;
+  }
+  .known {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+  }
+  .known-icon {
+    display: block;
+  }
+  .known-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sheet-strip .chip-read {
+    padding: 0 2px 0 6px;
+  }
+  .sheet-strip .chip-read .icon {
+    display: none;
+  }
+  /* "+2" leaves the names more room than "2 more". */
+  .sheet-strip .chip.more .plus {
+    display: inline;
+  }
+  .sheet-strip .chip.more .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sheet-strip .chip-remove {
+    width: 2.75rem;
+  }
 }
 /* A tall screen has room for a second row of chips. */
 @media (min-width: 19em) and (min-height: 46em) {
@@ -340,16 +461,21 @@ const party = computed(() =>
     flex-wrap: wrap;
     align-content: flex-start;
   }
+  /* One row, like a chip: it does not stretch over both. */
+  .known-slot {
+    align-self: flex-start;
+    height: 3rem;
+  }
   .sheet-strip .chip {
     height: 3rem;
     min-width: 3rem;
   }
 }
-/* Enlarged text: two rows of one height, so that still nothing moves. */
+/* Enlarged text: two rows of one height, so that still nothing moves. The chips have a row of their own. */
 @media (max-width: 19em) {
   .sheet-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 4.5rem;
+    grid-template-columns: minmax(0, 1fr) auto 3.5rem;
     grid-template-rows: repeat(2, 2.75rem);
     height: calc(5.5rem + 3 * var(--space-2) + 1px);
   }
@@ -357,11 +483,7 @@ const party = computed(() =>
     display: contents;
   }
   .sheet-strip .chips .fit {
-    grid-area: 1 / 1;
-  }
-  .sheet-strip .chip.more {
-    grid-area: 1 / 2;
-    padding: 0;
+    grid-area: 1 / 1 / 2 / -1;
   }
   .sheet-strip .chip.add {
     grid-area: 2 / 1;
@@ -372,11 +494,37 @@ const party = computed(() =>
     overflow-wrap: normal;
     word-break: keep-all;
   }
-  .known-slot {
+  /* A number alone would read as a count of something unnamed: each keeps its word, below the number. */
+  .sheet-strip .chip.more {
     grid-area: 2 / 2;
+    flex-direction: column;
+    justify-content: center;
+    min-width: var(--touch-min);
+    padding: 0 2px;
+    line-height: 1.1;
+  }
+  .known-slot {
+    grid-area: 2 / 3;
+    align-self: stretch;
+    height: auto;
   }
   .known {
-    font-size: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+  }
+  .known-short {
+    display: inline;
+  }
+  .known-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 </style>

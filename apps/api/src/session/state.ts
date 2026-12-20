@@ -48,8 +48,12 @@ export interface SessionState {
   sharedPools: Record<string, PoolValue>;
   /** Who last changed a shared pool: a seat id, or "gm". */
   sharedBy: Record<string, string>;
+  /** Who last changed which scene runs: a seat id, or "gm". */
+  sceneBy?: string;
+  /** How often that happened: tells a change apart for those who may not learn which scene it is. */
+  sceneChanges: number;
   damage: { by: string; against: string; amount: number }[];
-  facts: Record<string, { text: string; to: string[] }>;
+  facts: Record<string, { text: string; to: string[]; meant?: string }>;
   notes: Record<string, { author: string; text: string; audience: ShareAudience }>;
 }
 
@@ -62,6 +66,8 @@ export interface SceneState {
   zones: Record<string, { name: string; next: string[] }>;
   /** The zone each placed character is in, by character id. */
   places: Record<string, string>;
+  /** Who last moved each character, by character id: a seat id, or "gm". */
+  movedBy: Record<string, string>;
 }
 
 export interface CharacterState {
@@ -95,19 +101,21 @@ export type SessionEvent =
   | { type: "npc-added"; id: string; label: string; listed: boolean; pools: Record<string, PoolValue> }
   | { type: "npc-listed"; npc: string; listed: boolean }
   /** `source` says what it was prepared from, so that it is not prepared twice. */
-  | { type: "scene-added"; id: string; name: string; notes?: string; source?: string; table?: true }
-  | { type: "scene-opened"; scene: string }
+  /** `by` on scene and place events is a seat id, or "gm"; older records have none. */
+  | { type: "scene-added"; id: string; name: string; notes?: string; source?: string; table?: true; by?: string }
+  | { type: "scene-opened"; scene: string; by?: string }
   | { type: "npc-down"; npc: string; down: boolean }
   | { type: "zone-added"; scene: string; id: string; name: string }
   | { type: "zone-removed"; scene: string; zone: string }
   | { type: "zone-renamed"; scene: string; zone: string; name: string }
   | { type: "zone-linked"; scene: string; zone: string; other: string; next: boolean }
-  | { type: "character-placed"; scene: string; character: string; zone: string | null }
+  | { type: "character-placed"; scene: string; character: string; zone: string | null; by?: string }
   | { type: "damage-logged"; by: string; against: string; amount: number; npc?: string; pool: string }
   | { type: "fact-added"; id: string; text: string; to: string[] }
   | { type: "fact-revealed"; fact: string; to: string[] }
   | { type: "fact-edited"; fact: string; text: string }
   | { type: "fact-removed"; fact: string }
+  | { type: "fact-meant"; fact: string; character: string | null }
   | { type: "note-added"; id: string; author: string; text: string; audience: ShareAudience }
   | { type: "note-shared"; note: string; audience: ShareAudience }
   | { type: "note-removed"; note: string }
@@ -131,7 +139,7 @@ export type SessionEvent =
   | { type: "npc-removed"; npc: string }
   | { type: "npc-pool-set"; npc: string; pool: string; max: number }
   | { type: "scene-renamed"; scene: string; name: string; notes?: string }
-  | { type: "scene-removed"; scene: string }
+  | { type: "scene-removed"; scene: string; by?: string }
   | { type: "session-paused"; at?: string }
   | { type: "session-resumed" }
   | { type: "session-ended"; at?: string; note?: string }
@@ -155,10 +163,15 @@ export const emptyState = (): SessionState => ({
   scene: null,
   sharedPools: {},
   sharedBy: {},
+  sceneChanges: 0,
   damage: [],
   facts: {},
   notes: {},
 });
+
+/** The name of a skill only this character's sheet has. */
+export const ownSkill = (state: SessionState, { character, skill }: DeclaredTest): string | undefined =>
+  state.characters[character]?.data.own?.find((entry) => entry.kind === "skill" && entry.id === skill)?.label;
 
 /**
  * Looks up an id that came from outside. Plain indexing would also answer to "constructor" or
@@ -177,6 +190,12 @@ const define = <T>(record: Record<string, T>, key: string, value: T): void => {
 
 const raise = (state: SessionState, reminders: Reminder[]): void => {
   for (const reminder of reminders) state.reminders[reminder.id] = { ...reminder };
+};
+
+const changedScene = (state: SessionState, by: string | undefined): void => {
+  state.sceneChanges += 1;
+  if (by !== undefined) state.sceneBy = by;
+  else delete state.sceneBy;
 };
 
 const clamp = (value: number, max: number): number => Math.max(0, Math.min(max, value));
@@ -283,7 +302,10 @@ export function apply(state: SessionState, event: SessionEvent): void {
       Reflect.deleteProperty(state.scenes, event.scene);
       for (const [id, npc] of Object.entries(state.npcs)) if (npc.scene === event.scene) Reflect.deleteProperty(state.npcs, id);
       // No other scene starts by itself: its enemies and zones would be shown without anybody asking.
-      if (state.scene === event.scene) state.scene = null;
+      if (state.scene === event.scene) {
+        state.scene = null;
+        changedScene(state, event.by);
+      }
       break;
     case "scene-added":
       state.scenes[event.id] = {
@@ -293,13 +315,18 @@ export function apply(state: SessionState, event: SessionEvent): void {
         ...(event.table ? { table: true as const } : {}),
         zones: {},
         places: {},
+        movedBy: {},
       };
       // Whoever was at the table before the first scene existed is in it.
       if (state.scene === null) for (const npc of Object.values(state.npcs)) npc.scene ??= event.id;
       state.scene = event.id;
+      changedScene(state, event.by);
       break;
     case "scene-opened":
-      if (own(state.scenes, event.scene)) state.scene = event.scene;
+      if (own(state.scenes, event.scene)) {
+        state.scene = event.scene;
+        changedScene(state, event.by);
+      }
       break;
     case "zone-added": {
       const scene = own(state.scenes, event.scene);
@@ -312,7 +339,10 @@ export function apply(state: SessionState, event: SessionEvent): void {
       Reflect.deleteProperty(scene.zones, event.zone);
       for (const zone of Object.values(scene.zones)) zone.next = zone.next.filter((id) => id !== event.zone);
       for (const [character, zone] of Object.entries(scene.places)) {
-        if (zone === event.zone) Reflect.deleteProperty(scene.places, character);
+        if (zone !== event.zone) continue;
+        Reflect.deleteProperty(scene.places, character);
+        // Nobody moved them: the zone is gone.
+        Reflect.deleteProperty(scene.movedBy, character);
       }
       break;
     }
@@ -342,6 +372,8 @@ export function apply(state: SessionState, event: SessionEvent): void {
       // Moving into a zone that is gone still means having left the one before.
       if (event.zone !== null && own(scene.zones, event.zone)) define(scene.places, event.character, event.zone);
       else Reflect.deleteProperty(scene.places, event.character);
+      if (event.by !== undefined) define(scene.movedBy, event.character, event.by);
+      else Reflect.deleteProperty(scene.movedBy, event.character);
       break;
     }
     case "npc-down": {
@@ -373,6 +405,13 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "fact-removed":
       Reflect.deleteProperty(state.facts, event.fact);
       break;
+    case "fact-meant": {
+      const fact = own(state.facts, event.fact);
+      if (!fact) break;
+      if (event.character === null) delete fact.meant;
+      else fact.meant = event.character;
+      break;
+    }
     case "note-added":
       state.notes[event.id] = { author: event.author, text: event.text, audience: event.audience };
       break;

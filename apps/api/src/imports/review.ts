@@ -197,13 +197,23 @@ export function createReviewStore(db: Db) {
     },
 
     /** Bulk accept. Only pending entries the importer is sure of. */
-    async acceptHighConfidence(jobId: string): Promise<number> {
-      const { rows } = await db.query(
+    async acceptHighConfidence(jobId: string): Promise<{ list: ListName; id: string; audience: string }[]> {
+      const { rows } = await db.query<{ list: ListName; id: string; audience: string }>(
         `UPDATE draft_entries SET status = 'accepted'
-         WHERE job_id = $1 AND status = 'pending' AND confidence = 'high' RETURNING 1`,
+         WHERE job_id = $1 AND status = 'pending' AND confidence = 'high' RETURNING list, id, audience`,
         [jobId],
       );
-      return rows.length;
+      return rows;
+    },
+
+    /** Takes back a bulk accept. What was skipped or reopened since stays as it is. */
+    async unaccept(jobId: string, entries: { list: ListName; id: string }[]): Promise<void> {
+      await db.query(
+        `UPDATE draft_entries d SET status = 'pending'
+         FROM jsonb_to_recordset($2::jsonb) AS e(list text, id text)
+         WHERE d.job_id = $1 AND d.list = e.list AND d.id = e.id AND d.status = 'accepted'`,
+        [jobId, JSON.stringify(entries)],
+      );
     },
 
     /** Takes what is still undecided and readable. GM entries have their own, unopened way. */

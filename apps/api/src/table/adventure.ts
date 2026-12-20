@@ -34,7 +34,7 @@ const counts = ({ scenes }: Adventure) => ({
 });
 
 const MAX_NAME = 120;
-const MAX_FACT = 4000;
+const MAX_NOTES = 4000;
 const MAX_COUNT = 50;
 
 function setUp(
@@ -47,11 +47,11 @@ function setUp(
   // The title too: a replaced adventure has other scenes at the same places.
   const own = `${source}:${name}`;
   const there = Object.entries(state.scenes).find(([, held]) => held.source === own || held.source === source);
-  if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0] }];
+  if (there) return state.scene === there[0] ? [] : [{ type: "scene-opened", scene: there[0], by: "gm" }];
 
-  const notes = scene.text.trim().slice(0, MAX_FACT);
+  const notes = scene.text.trim().slice(0, MAX_NOTES);
   const events: SessionEvent[] = [
-    { type: "scene-added", id: crypto.randomUUID(), name, source: own, ...(notes ? { notes } : {}) },
+    { type: "scene-added", id: crypto.randomUUID(), name, by: "gm", source: own, ...(notes ? { notes } : {}) },
   ];
   for (const npc of scene.npcs) {
     const label = npc.name.trim().slice(0, MAX_NAME);
@@ -67,17 +67,6 @@ function setUp(
         pools: Object.fromEntries(pools.map(([id, pool]) => [id, { value: 0, max: pool.max }])),
       });
     }
-  }
-  // Facts outlive a removed scene, so one already prepared is not written twice.
-  const written = new Set(Object.values(state.facts).map((fact) => fact.text));
-  for (const fact of scene.facts) {
-    // The book's own Tests and Threats sections are already the scene's tests and threats.
-    const heading = fact.title.trim().toLowerCase();
-    if ((heading === "tests" && scene.tests.length) || (heading === "threats" && scene.npcs.length)) continue;
-    const text = [fact.title.trim(), fact.text.trim()].filter(Boolean).join(": ").slice(0, MAX_FACT);
-    if (!text || written.has(text)) continue;
-    written.add(text);
-    events.push({ type: "fact-added", id: crypto.randomUUID(), text, to: [] });
   }
   return events;
 }
@@ -104,7 +93,8 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
     { preHandler: guard, schema: byId },
     async (request, reply) => {
       const adventure = await stored(request.params.id);
-      return adventure ? counts(adventure) : reply.code(404).send({ error: "Not found." });
+      // Having none is not a fault, so it is not answered as one.
+      return adventure ? counts(adventure) : reply.code(204).send();
     },
   );
 
@@ -141,8 +131,8 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
   );
 
   /**
-   * Puts a scene on the table in one step: its threats unseen, its facts told to nobody. A scene set
-   * up before is only switched to.
+   * Puts a scene on the table in one step, its threats unseen. Its text stays the GM's reading: only
+   * the GM makes a fact of it. A scene set up before is only switched to.
    */
   app.post<{ Params: { index: number } }>(
     "/api/table/adventure/scenes/:index/open",

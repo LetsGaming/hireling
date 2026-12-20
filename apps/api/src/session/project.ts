@@ -1,7 +1,7 @@
-import type { CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView, ZoneView } from "@hireling/shared";
+import type { BackgroundSection, CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView, ZoneView } from "@hireling/shared";
 import { resettable } from "./commands.js";
 import { triggersOf } from "./reminders.js";
-import { type CharacterState, type NpcState, own, type SessionState, settingKey } from "./state.js";
+import { type CharacterState, type NpcState, own, type SessionState, ownSkill, settingKey } from "./state.js";
 
 export interface Viewer {
   seat: string;
@@ -14,6 +14,8 @@ export interface Table {
   hasGm: boolean;
   /** A GM seat exists, so there may be things only a GM was meant to read. */
   gmSecrets: boolean;
+  /** The GM's seat, if the table has one. */
+  gm?: string;
   /** Shared pools players may see. Anything not listed is the GM's. */
   partyPools: ReadonlySet<string>;
   definition: SystemDefinition;
@@ -26,16 +28,25 @@ export interface Table {
 export function project(
   state: SessionState,
   viewer: Viewer,
-  { hasGm, gmSecrets, partyPools, definition }: Table,
+  { hasGm, gmSecrets, gm: gmSeat, partyPools, definition }: Table,
 ): SessionView {
   const gm = viewer.kind === "gm";
+  /** Who made a change, as the others are told; nobody for somebody who has left the table. */
+  const changedBy = (by: string): { by: string; mine: boolean } | undefined => {
+    const name = by === "gm" ? "GM" : Object.values(state.characters).find((c) => c.seat === by)?.data.name;
+    const mine = by === (gm ? "gm" : viewer.seat);
+    return name === undefined && !mine ? undefined : { by: name ?? "GM", mine };
+  };
+  const moved = state.scene === null ? undefined : own(state.scenes, state.scene)?.movedBy;
+  const sceneChange = state.sceneBy === undefined ? undefined : changedBy(state.sceneBy);
   return {
     me: { seat: viewer.seat, kind: viewer.kind },
     hasGm,
+    ...(hasGm && gmSeat !== undefined ? { gmSeat } : {}),
     session: { ...state.session },
     // Pools only the GM knows are not named to players.
     resets: resettable(definition).filter((pool) => gm || !definition.pools.some((p) => p.id === pool && p.scope === "gm")),
-    characters: Object.entries(state.characters).map(([id, character]) => characterView(id, character, viewer)),
+    characters: Object.entries(state.characters).map(([id, character]) => characterView(id, character, viewer, definition)),
     reminders: Object.values(state.reminders)
       .filter((reminder) => state.characters[reminder.owner]?.seat === viewer.seat)
       .map(({ id, ability, actor, type, text, range, cost, quiet }) => ({
@@ -61,23 +72,24 @@ export function project(
     tests: Object.entries(state.tests)
       .map(([id, test]) => {
         const mine = test.by === viewer.seat || state.characters[test.character]?.seat === viewer.seat;
-        return { id, ...test, mine };
+        return { id, ...test, mine, skillName: ownSkill(state, test) };
       })
       .filter((test) => gm || test.mine)
       // The table looks at what just happened, not at the evening's history.
       .slice(-RECENT_TESTS)
-      .map(({ id, character, test, skill, outcome, mine }) => ({
+      .map(({ id, character, test, skill, skillName, outcome, mine }) => ({
         id,
         character,
         test,
         ...(skill !== undefined ? { skill } : {}),
+        ...(skillName !== undefined ? { skillName } : {}),
         ...(outcome !== undefined ? { outcome } : {}),
         mine,
       })),
     npcs: Object.entries(state.npcs)
       // Only who is in the current scene is at the table.
       .filter(([, npc]) => npc.scene === state.scene && (gm || npc.listed))
-      .map(([id, npc]) => npcView(id, npc, gm)),
+      .map(([id, npc]) => npcView(id, npc, gm, definition)),
     scenes:
       gm || !hasGm
         ? Object.entries(state.scenes)
@@ -89,6 +101,7 @@ export function project(
               current: id === state.scene,
               ...(notes !== undefined && (gm || !gmSecrets || table) ? { notes } : {}),
               ...(source !== undefined && (gm || !gmSecrets) ? { source } : {}),
+              ...(!gm && gmSecrets && !table ? { sealed: true as const } : {}),
             }))
         : [],
     zones: zones(state, gm || !hasGm),
@@ -101,15 +114,25 @@ export function project(
       Object.entries(state.sharedBy)
         .filter(([pool]) => gm || partyPools.has(pool))
         .flatMap(([pool, by]) => {
-          const name = by === "gm" ? "GM" : Object.values(state.characters).find((c) => c.seat === by)?.data.name;
-          const mine = by === (gm ? "gm" : viewer.seat);
-          return name === undefined && !mine ? [] : [[pool, { by: name ?? "GM", mine }] as const];
+          const change = changedBy(by);
+          return change ? [[pool, change] as const] : [];
         }),
+    ),
+    ...(sceneChange ? { sceneChange: { ...sceneChange, count: state.sceneChanges } } : {}),
+    placeChanges: Object.fromEntries(
+      Object.entries(moved ?? {}).flatMap(([character, by]) => {
+        const change = changedBy(by);
+        return change ? [[character, change] as const] : [];
+      }),
     ),
     tally: tally(state, viewer, gmSecrets),
     facts: Object.entries(state.facts)
       .filter(([, fact]) => gm || fact.to.includes(viewer.seat))
-      .map(([id, fact]) => ({ id, text: fact.text, ...(gm ? { to: [...fact.to] } : {}) })),
+      .map(([id, fact]) => ({
+        id,
+        text: fact.text,
+        ...(gm ? { to: [...fact.to], ...(fact.meant !== undefined ? { meant: fact.meant } : {}) } : {}),
+      })),
     notes: Object.entries(state.notes)
       .filter(([, note]) => note.author === viewer.seat || includes(note.audience, viewer.seat))
       .map(([id, note]) => {
@@ -122,7 +145,19 @@ export function project(
 const includes = (audience: ShareAudience | undefined, seat: string): boolean =>
   audience === "party" || (Array.isArray(audience) && audience.includes(seat));
 
-function characterView(id: string, character: CharacterState, viewer: Viewer): CharacterView {
+/** A newer definition may no longer name a pool a sheet holds. It then reads as one of the sheet's own. */
+function heldPools(pools: CharacterState["data"]["pools"], definition: SystemDefinition): CharacterState["data"]["pools"] {
+  const named = new Set(definition.pools.map((pool) => pool.id));
+  return Object.fromEntries(
+    Object.entries(pools).map(([id, held]) => {
+      const words = id.replaceAll("-", " ");
+      const label = words.charAt(0).toUpperCase() + words.slice(1);
+      return [id, held.label === undefined && !named.has(id) ? { ...held, label } : { ...held }];
+    }),
+  );
+}
+
+function characterView(id: string, character: CharacterState, viewer: Viewer, definition: SystemDefinition): CharacterView {
   const mine = character.seat === viewer.seat;
   const all = mine || viewer.kind === "gm";
   const { data, sharing } = character;
@@ -143,24 +178,44 @@ function characterView(id: string, character: CharacterState, viewer: Viewer): C
     ...(may("attributes") && data.own ? { own: structuredClone(data.own) } : {}),
     ...(may("abilities") ? { abilities: structuredClone(data.abilities) } : {}),
     ...(may("items") ? { items: structuredClone(data.items) } : {}),
-    ...(may("background") ? { background: structuredClone(data.background) } : {}),
+    ...(may("background")
+      ? { background: mine ? structuredClone(data.background) : readByOthers(data.background) }
+      : {}),
     pools: Object.fromEntries(
-      Object.entries(data.pools)
-        .filter(([pool]) => may(`pool:${pool}`))
-        .map(([pool, value]) => [pool, { ...value }]),
+      Object.entries(heldPools(data.pools, definition)).filter(([pool]) => may(`pool:${pool}`)),
     ),
     ...(all ? { conditions: structuredClone(character.conditions) } : {}),
     ...(mine ? { sharing: structuredClone(sharing) } : {}),
   };
 }
 
-function npcView(id: string, npc: NpcState, gm: boolean): NpcView {
+/** The blocks for anyone but the owner: no block kept from the GM, and of options only the kept ones. */
+function readByOthers(sections: BackgroundSection[]): BackgroundSection[] {
+  return sections
+    .filter((section) => !section.gmHidden)
+    .map(({ heading, text, choices }) => {
+      if (!choices) return { heading, text };
+      const kept = choices.filter((choice) => choice.kept).map((choice) => ({ text: choice.text, kept: true }));
+      return { heading, text: kept.map((choice) => choice.text).join("\n"), choices: kept };
+    });
+}
+
+/** In the definition's order: a state read back from a stored snapshot has lost the order its keys were set in. */
+function inOrder(pools: NpcState["pools"], definition: SystemDefinition): NpcState["pools"] {
+  const at = new Map(definition.pools.map((pool, index) => [pool.id, index]));
+  const last = definition.pools.length;
+  return Object.fromEntries(
+    Object.entries(pools).sort(([a], [b]) => (at.get(a) ?? last) - (at.get(b) ?? last) || a.localeCompare(b)),
+  );
+}
+
+function npcView(id: string, npc: NpcState, gm: boolean, definition: SystemDefinition): NpcView {
   if (!gm) return { id, label: npc.label };
   return {
     id,
     label: npc.label,
     listed: npc.listed,
-    pools: structuredClone(npc.pools),
+    pools: inOrder(structuredClone(npc.pools), definition),
     conditions: structuredClone(npc.conditions),
     down: npc.down,
     suggestDown: !npc.down && Object.values(npc.pools).some((pool) => pool.value >= pool.max),

@@ -78,11 +78,18 @@ export function conditionName(definition: PublicDefinition | null, held: Conditi
 export interface Person {
   seat: string;
   name: string;
+  gm?: true;
 }
 
 /** The other people at the table who can be named as readers, by their character. */
 export function people(view: SessionView | null): Person[] {
   return (view?.characters ?? []).flatMap((c) => (c.seat && c.seat !== view?.me.seat ? [{ seat: c.seat, name: c.name }] : []));
+}
+
+/** Who a note can be addressed to: the others, and the GM while somebody runs the game. */
+export function noteReaders(view: SessionView | null): Person[] {
+  const gm = view?.gmSeat;
+  return [...(gm !== undefined && gm !== view?.me.seat ? [{ seat: gm, name: "GM", gm: true as const }] : []), ...people(view)];
 }
 
 export function audienceName(audience: ShareAudience, names: Person[]): string {
@@ -125,3 +132,14 @@ export function sectionLabel(
   const id = section.slice(5);
   return definition?.pools.find((pool) => pool.id === id)?.label ?? pools[id]?.label ?? id;
 }
+
+/** The blocks of a sheet that have options to pick from, with their place among all blocks. */
+export const choiceBlocks = (character: CharacterView | undefined) =>
+  (character?.background ?? []).flatMap((part, index) => (part.choices ? [{ part, index, choices: part.choices }] : []));
+
+/** How many of them have fewer options picked than they ask for. */
+export const openChoices = (character: CharacterView | undefined): number =>
+  choiceBlocks(character).filter(({ part, choices }) => choices.filter((c) => c.kept).length < (part.choose ?? 0)).length;
+
+/** A note of digits alone says how many there are. */
+export const itemNote = (note: string | undefined): string | undefined => (note && /^\d+$/.test(note) ? `x${note}` : note);

@@ -54,7 +54,15 @@ async function finishWithPools(page: Page, character: string) {
   await expect(page.locator(".pool").filter({ hasText: "Hit Points" })).toContainText("0/8");
 }
 
-test("a GM and two players share a table", async ({ browser }) => {
+/** With a scene running, the ways to change it wait behind one button. */
+async function sceneLink(page: Page, name: string) {
+  await expect(page.locator(".scene-card")).toBeVisible();
+  const menu = page.getByRole("button", { name: "Scene", exact: true });
+  if ((await menu.count()) && (await menu.getAttribute("aria-expanded")) === "false") await menu.click();
+  await page.getByRole("link", { name, exact: true }).click();
+}
+
+test("a GM and two players share a table", async ({ browser, browserName }) => {
   const [gm, wren, osk] = [await phone(browser), await phone(browser), await phone(browser)];
 
   await gm.page.goto("/campaigns/new");
@@ -62,7 +70,7 @@ test("a GM and two players share a table", async ({ browser }) => {
   await gm.page.getByLabel("Campaign name").fill("End to end");
   await gm.page.getByLabel("Invite code").fill(invite);
   await gm.page.getByRole("button", { name: "Start the campaign" }).click();
-  await expect(gm.page.getByRole("img", { name: /QR code to join/ })).toBeVisible();
+  await expect(gm.page.getByText("Phones cannot reach this address")).toBeVisible();
   await gm.page.getByRole("button", { name: "I am the GM, open the table" }).click();
   await gm.page.getByLabel("Your name").fill("Gwen");
   await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();
@@ -97,12 +105,24 @@ test("a GM and two players share a table", async ({ browser }) => {
   expect(osk.received.join()).not.toContain(PRIVATE);
 
   const onGm = (name: string) => gm.page.locator(".gm-character").filter({ has: gm.page.getByRole("heading", { name }) });
+  const gmTab = (name: string) => gm.page.getByRole("tab", { name }).click();
+  /** A wide screen starts with the cards open. */
+  const openCard = async (name: string) => {
+    const header = onGm(name).getByRole("button", { name: new RegExp(`^${name}`) });
+    await expect(header).toBeVisible();
+    if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+  };
+
+  await gmTab("Characters");
+  await openCard("Wren");
   await expect(onGm("Wren").getByText("Ana, on a phone")).toBeVisible();
 
   await wren.page.getByRole("button", { name: /Hurt.*Hit Points/ }).click();
   await expect(onGm("Wren").locator(".pool").first()).toContainText("1/8");
   await expect(wren.page.getByRole("button", { name: "Undo" })).toBeVisible();
 
+  await gmTab("Tools");
+  await gm.page.getByRole("heading", { name: "Reveal facts" }).click();
   await gm.page.getByLabel("What they learn").fill(SECRET);
   await gm.page.getByRole("group", { name: "Who learns it" }).getByRole("checkbox", { name: "Wren" }).check();
   await gm.page.getByRole("button", { name: "Reveal", exact: true }).click();
@@ -174,6 +194,8 @@ test("a GM and two players share a table", async ({ browser }) => {
   // The panel ignores taps for a moment where a reminder just was; a person is slower than that anyway.
   await wren.page.waitForTimeout(500);
   await wren.page.getByRole("button", { name: "Failed" }).click();
+  await gmTab("Tools");
+  await expect(gm.page.locator(".declared").first()).toBeVisible();
   await expect(gm.page.locator(".declared")).toContainText(["Wren: Saving ThrowFailed"]);
   expect(osk.received.join()).not.toContain("Hold the lamp high.");
 
@@ -187,10 +209,11 @@ test("a GM and two players share a table", async ({ browser }) => {
   await wren.page.getByRole("button", { name: "Close" }).click();
 
   // Zones reach the players by name, and each says where they are.
-  await gm.page.getByRole("link", { name: "New scene" }).click();
+  await sceneLink(gm.page, "New scene");
   await gm.page.getByLabel("Scene name").fill("Ford");
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(osk.page.getByRole("group", { name: "Where are you?" })).toHaveCount(0);
+  await gmTab("Enemies");
   for (const zone of ["Near bank", "Far bank"]) {
     await gm.page.getByLabel("New zone").fill(zone);
     await gm.page.getByRole("button", { name: "Add zone" }).click();
@@ -218,25 +241,30 @@ test("a GM and two players share a table", async ({ browser }) => {
   // A tap in the first moments on a screen is taken for a double tap on the button that led here.
   await osk.page.waitForTimeout(500);
   await osk.page.getByRole("link", { name: "Sheet" }).click();
-  await gm.page.getByRole("button", { name: "Add a condition to Osk" }).click();
+  await gmTab("Characters");
+  await openCard("Osk");
+  await gm.page.getByRole("button", { name: "Add condition to Osk" }).click();
   await gm.page.getByRole("button", { name: /^Frightened/ }).click();
   await osk.page.locator(".sheet-strip").getByRole("link", { name: /^Frightened/ }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Frightened" })).toBeVisible();
   await osk.page.getByRole("link", { name: /^Saving Throw/ }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Saving Throw" })).toBeVisible();
 
-  // The installed app opens without a network, shows the last view, and delivers what was changed.
-  await wren.page.evaluate(() => navigator.serviceWorker.ready);
-  await wren.context.setOffline(true);
-  await wren.page.reload();
-  await wren.page.getByRole("button", { name: /What you know/ }).click();
-  await expect(wren.page.getByText(SECRET)).toBeVisible();
-  await wren.page.getByRole("button", { name: "Close" }).click();
-  await expect(wren.page.getByText("Offline.", { exact: false }).first()).toBeVisible();
-  await wren.page.getByRole("button", { name: /Hurt.*Hit Points/ }).click();
-  await expect(wren.page.locator(".pool").first()).toContainText("2/8");
-  await wren.context.setOffline(false);
-  await expect(onGm("Wren").locator(".pool").first()).toContainText("2/8");
+  // Playwright's WebKit cannot take a page offline and reload it, so the offline part runs elsewhere.
+  if (browserName !== "webkit") {
+    // The installed app opens without a network, shows the last view, and delivers what was changed.
+    await wren.page.evaluate(() => navigator.serviceWorker.ready);
+    await wren.context.setOffline(true);
+    await wren.page.reload();
+    await wren.page.getByRole("button", { name: /What you know/ }).click();
+    await expect(wren.page.getByText(SECRET)).toBeVisible();
+    await wren.page.getByRole("button", { name: "Close" }).click();
+    await expect(wren.page.getByText("Offline.", { exact: false }).first()).toBeVisible();
+    await wren.page.getByRole("button", { name: /Hurt.*Hit Points/ }).click();
+    await expect(wren.page.locator(".pool").first()).toContainText("2/8");
+    await wren.context.setOffline(false);
+    await expect(onGm("Wren").locator(".pool").first()).toContainText("2/8");
+  }
 
   // A pause reaches the players; ending and starting the next one refills what the book says.
   await gm.page.getByRole("link", { name: "Pause or end session" }).click();
@@ -301,7 +329,7 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   });
   hidden.push("drowned watchman", "Coast book");
   await gm.page.reload();
-  await gm.page.getByRole("link", { name: "Adventure" }).click();
+  await sceneLink(gm.page, "Adventure");
   await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
   // The threat opens its setting entry in one tap.
   await gm.page.getByRole("link", { name: "Marsh Wight" }).click();
@@ -331,22 +359,26 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   await expect(gm.page.locator(".npc").first()).toContainText("0/22");
 
   // A second scene takes over; opening the first again returns to it without adding anything.
-  await gm.page.getByRole("link", { name: "New scene" }).click();
+  await sceneLink(gm.page, "New scene");
   await gm.page.getByLabel("Scene name").fill("Elsewhere");
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.locator(".npc")).toHaveCount(0);
-  await gm.page.getByRole("link", { name: "Adventure" }).click();
+  await sceneLink(gm.page, "Adventure");
   await gm.page.getByRole("link", { name: /The drowned chapel/ }).click();
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
   await expect(gm.page.getByText("was already set up. Switched to it.")).toBeVisible();
   await gm.page.getByRole("link", { name: "To the table" }).click();
   await expect(gm.page.locator(".npc")).toHaveCount(2);
 
-  // A prepared fact reaches the player when the GM reveals it, and only then.
+  // A passage becomes a fact when the GM makes it one, and reaches a player when it is revealed.
   expect(wren.received.join()).not.toContain("cut from below");
+  await gm.page.getByRole("tab", { name: "Tools" }).click();
+  await gm.page.getByRole("heading", { name: "Reveal facts" }).click();
+  await gm.page.locator("details.passage > summary").filter({ hasText: "The bell rope" }).click();
+  await gm.page.getByRole("button", { name: "Make a fact: The bell rope" }).click();
+  await expect(gm.page.getByText("Already a fact")).toBeVisible();
   const prepared = gm.page.locator(".facts-known li").filter({ hasText: "cut from below" });
   await expect(prepared).toHaveCount(1);
-  await prepared.getByText("Reveal to someone").click();
   await prepared.getByRole("button", { name: "Reveal to Wren" }).click();
   await expect.poll(() => wren.received.join()).toContain("cut from below");
 

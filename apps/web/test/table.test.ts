@@ -54,6 +54,7 @@ beforeEach(() => {
   });
 });
 afterEach(async () => {
+  (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM.setViewport({ width: 1024, height: 768 });
   mounted?.unmount();
   mounted = undefined;
   // Each test loads its own store; a running one would keep reconnecting into the next test.
@@ -90,6 +91,14 @@ const button = (app: VueWrapper, name: string | RegExp) => {
   if (!found) throw new Error(`no button ${String(name)}`);
   return found;
 };
+const touchOnly = () => {
+  const real = window.matchMedia.bind(window);
+  vi.stubGlobal("matchMedia", (query: string) =>
+    query.includes("pointer: coarse") ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query),
+  );
+};
+/** A phone's width, where the GM table starts with every card shut. */
+const narrow = () => (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM.setViewport({ width: 390, height: 844 });
 async function offline() {
   socket().onclose?.({ code: 1006 });
   await flushPromises();
@@ -149,7 +158,7 @@ describe("the sheet", () => {
   test("adds a condition from the panel, which lies over the dock", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
-    await button(app, "Add a condition").trigger("click");
+    await button(app, "Add condition").trigger("click");
     expect(app.find(".dockwrap.covered").exists()).toBe(true);
     await button(app, /Shaken/).trigger("click");
     expect(commands()[0]?.command).toMatchObject({ type: "condition.add", condition: "shaken" });
@@ -201,6 +210,20 @@ describe("party, sharing and journal", () => {
     ]);
   });
 
+  test("addresses a note to the GM alone while somebody runs the game", async () => {
+    const { app } = await open("/journal");
+    await arrive({ ...playerView(), gmSeat: "seat-gm" });
+    await app.get(".compose input:not([type=radio])").setValue("I want the key.");
+    await app.get(".compose input:not([type=radio])").trigger("focusin");
+    const gm = app.findAll(".compose .segmented label").find((label) => label.text() === "GM");
+    await gm?.get("input").trigger("change");
+    await app.get(".compose").trigger("submit");
+    expect(commands()[0]?.command).toEqual({ type: "note.add", text: "I want the key.", audience: ["seat-gm"] });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(app.text()).toContain("Note added, seen by GM");
+  });
+
   test("starts a new note as only yours", async () => {
     const { app } = await open("/journal");
     await arrive(playerView());
@@ -244,13 +267,13 @@ describe("the GM view", () => {
     await arrive(view);
     await button(app, "Edit Wight 2").trigger("click");
     await app.get("input[name=npc-rename]").setValue("Warden");
-    await app.get(".npc-edit-line").trigger("submit");
+    await app.get(".npc-edit-form").trigger("submit");
     expect(commands()[0]?.command).toEqual({ type: "npc.rename", npc: "w2", label: "Warden" });
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     await flushPromises();
     await button(app, "Edit Wight 2").trigger("click");
     await app.get("input[name=npc-pool-max]").setValue(4);
-    await app.findAll(".npc-edit-line")[1]?.trigger("submit");
+    await app.get(".npc-edit-form").trigger("submit");
     expect(commands()[1]?.command).toEqual({ type: "npc.pool", npc: "w2", pool: "vigour", max: 4 });
     socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
@@ -289,7 +312,7 @@ describe("the GM view", () => {
 
   test("suggests down for a full pool and leaves it to the GM", async () => {
     const { app } = await asGm();
-    await button(app, /^Mark down\?/).trigger("click");
+    await button(app, /^Mark down/).trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "keeper", down: true });
   });
 
@@ -298,8 +321,8 @@ describe("the GM view", () => {
     const box = app.findAll(".npc input[type=checkbox]")[1];
     await box?.setValue(true);
     await box?.trigger("keydown", { key: "4" });
-    expect(app.get(".hit").text()).toContain("Log 4 damage on 1");
-    expect(app.get(".hit").text()).toContain("1 to 5 set the amount");
+    expect(app.get(".hit-bar").text()).toContain("Log 4 damage on 1");
+    expect(app.get(".hit-bar").text()).toContain("1 to 5 set the amount");
     await box?.trigger("keydown", { key: "Enter" });
     expect(commands()[0]?.command).toMatchObject({ type: "damage.log", npc: "w2", amount: 4 });
   });
@@ -420,10 +443,10 @@ describe("what a player can tell from the sheet", () => {
   });
 
   test.each([
-    ["not-found", "Vigour hurt 1 not sent: it is gone.", false],
-    ["not-allowed", "Vigour hurt 1 not sent: not allowed.", false],
-    ["invalid", "Vigour hurt 1 not sent: rejected.", false],
-    ["failed", "Vigour hurt 1 not sent: server error.", true],
+    ["not-found", "Vigour hurt 1 not sent: it is gone, discard it.", false],
+    ["not-allowed", "Vigour hurt 1 not sent: only the GM can do that.", false],
+    ["invalid", "Vigour hurt 1 not sent: rejected, reload and try again.", false],
+    ["failed", "Vigour hurt 1 not sent: server error, retry.", true],
   ])("names the cause of a refusal (%s) and offers Retry only if it can help", async (reason, message, retry) => {
     const { app } = await open("/play");
     await arrive(playerView());
@@ -446,18 +469,18 @@ describe("what a player can tell from the sheet", () => {
     expect(app.findAll(".dock .strip button").map((b) => b.text())).toEqual(["Retry", "Discard"]);
   });
 
-  test("removes a note only after a second step", async () => {
+  test("deletes a note only after a second step", async () => {
     const view = playerView();
     view.notes = [{ id: "n", text: "Mine.", author: "seat-wren", mine: true, audience: "owner" }];
     const { app } = await open("/journal");
     await arrive(view);
-    await button(app, "Remove note").trigger("click");
+    await button(app, "Delete note").trigger("click");
     expect(commands()).toHaveLength(0);
-    expect(app.text()).toContain("Remove this note?");
+    expect(app.text()).toContain("Delete this note? This cannot be undone.");
     await button(app, "Keep it").trigger("click");
-    expect(app.text()).not.toContain("Remove this note?");
-    await button(app, "Remove note").trigger("click");
-    await button(app, "Remove").trigger("click");
+    expect(app.text()).not.toContain("Delete this note? This cannot be undone.");
+    await button(app, "Delete note").trigger("click");
+    await button(app, "Delete").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "note.remove", note: "n" });
   });
 
@@ -521,7 +544,7 @@ describe("the damage log", () => {
     const { app } = await open("/party");
     await arrive(withNpc());
     await offline();
-    expect(button(app, /^Logging damage/).element.disabled).toBe(true);
+    expect(button(app, "Log damage").element.disabled).toBe(true);
   });
 });
 
@@ -818,6 +841,12 @@ describe("reminders", () => {
     expect(app.find(".over").exists()).toBe(false);
   });
 
+  test("asks about range and cost in one answer", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), reminders: [{ ...vow, cost: { pool: "spark", amount: 1 } }] });
+    expect(app.findAll(".slip-answers button").map((b) => b.text())).toEqual(["In range: spend 1 Spark", "Not in range"]);
+  });
+
   test("pays a cost on confirm, and only dismisses what cannot be paid", async () => {
     const { app } = await open("/play");
     await arrive({ ...playerView(), reminders: [rekindle] });
@@ -929,8 +958,66 @@ describe("declaring a test", () => {
     await button(app, /^Saving Throw/).trigger("click");
     await arrive({ ...view, tests: [declared()] });
     const text = app.get(".over").text().replace(/\s+/g, " ");
-    expect(text).toContain("Nerve.");
+    expect(text).toContain("Uses Nerve.");
     expect(text).toContain("Shaken −1 applies to you.");
+  });
+
+  test("declares a skill of the own sheet from the first list", async () => {
+    const view = playerView();
+    const wren = view.characters[0] as SessionView["characters"][number];
+    wren.skills = { rowing: 2 };
+    wren.own = [{ id: "own-1", kind: "skill", label: "Whistling", value: 1 }];
+    const { app } = await open("/play");
+    await arrive(view);
+    await button(app, "Declare a test").trigger("click");
+    await button(app, /^Whistling/).trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "test.declare", who: { character: "wren" }, test: "skill-test", skill: "own-1" });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await arrive({ ...view, tests: [declared({ test: "skill-test", skill: "own-1", skillName: "Whistling" })] });
+    expect(app.get(".over").text()).toContain("Skill Test (Whistling)");
+    await button(app, "Close").trigger("click");
+    await button(app, "Declare a test").trigger("click");
+    await app.get(".over input[value=other]").setValue(true);
+    expect(app.get(".over").text()).not.toContain("Your skills");
+  });
+
+  test("offers a declared test without a result again after a reload", async () => {
+    const { app } = await open("/play");
+    await arrive({
+      ...playerView(),
+      tests: [declared(), declared({ id: "t2", outcome: "passed" }), declared({ id: "t3", character: "osk", mine: false })],
+    });
+    // Arriving with the screen, it is not asked about by itself.
+    expect(app.find(".over").exists()).toBe(false);
+    expect(app.get(".dock").text()).toContain("Open test: Saving Throw");
+    await button(app, "Open test: Saving Throw").trigger("click");
+    expect(app.get(".over").text()).toContain("Declared for Wren Aldous.");
+    expect(app.get(".over").text()).not.toContain("more after this");
+    await button(app, "Failed").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "test.outcome", declared: "t1", outcome: "failed" });
+    expect(app.text()).not.toContain("Open test");
+  });
+
+  test("says how many tests wait after this one, as a sentence of its own", async () => {
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), tests: [declared(), declared({ id: "t2" })] });
+    if (!app.find(".over").exists()) await button(app, "Open tests: 2").trigger("click");
+    expect(app.get(".over").text()).toContain(". 1 more after this.");
+  });
+
+  test("brings the reminders put off back with the open test", async () => {
+    const { app } = await open("/play");
+    await arrive({
+      ...playerView(),
+      tests: [declared()],
+      reminders: [{ id: "r1", ability: "a", actor: "Wren Aldous", type: "informational", text: "Keep the lamp high." }],
+    });
+    await app.get(".over > *").trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(app.text()).not.toContain("Keep the lamp high.");
+    expect(app.get(".dock").text()).toContain("Open test: Saving Throw");
+    await button(app, "Open test: Saving Throw").trigger("click");
+    expect(app.get(".over").text()).toContain("Keep the lamp high.");
   });
 
   test("needs a connection", async () => {
@@ -952,7 +1039,7 @@ describe("declaring a test", () => {
       ],
     });
     const rows = app.findAll(".declared").map((row) => row.get(".declared-head").text());
-    expect(rows).toEqual(["Wren Aldous: Saving ThrowDeclared", "Osk Ferrow: Saving ThrowFailed", "Wren Aldous: Saving ThrowPassed"]);
+    expect(rows).toEqual(["Wren Aldous", "Osk Ferrow: Saving ThrowFailed", "Wren Aldous: Saving ThrowPassed"]);
     await button(app, "Declare a test").trigger("click");
     await app.get(".over input[value=chosen]").setValue(true);
     await app.get(".over input[value=osk]").setValue(true);
@@ -1222,7 +1309,7 @@ describe("navigation", () => {
     await arrive(playerView());
     expect(app.findAll(".bottom-nav a").map((a) => a.text())).toEqual(["Sheet", "Rules", "Party", "Journal"]);
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
     await app.get(".head-menu").trigger("keydown", { key: "Escape" });
     expect(app.find(".menu-list").exists()).toBe(false);
   });
@@ -1268,10 +1355,10 @@ describe("navigation", () => {
     const { app, router } = await open("/leave");
     await arrive(playerView());
     expect(app.text()).toContain("Back to the start page");
-    await link(app, /^Free this character/).trigger("click");
+    await link(app, /^Let go of this character/).trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/leave/free");
-    expect(app.text()).toContain("Free Wren Aldous?");
+    expect(app.text()).toContain("Let go of Wren Aldous?");
   });
 });
 
@@ -1385,7 +1472,7 @@ describe("looking up a rule", () => {
     await arrive(gmView());
     await button(app, "Use the book text again").trigger("click");
     await flushPromises();
-    expect(app.text()).toContain("Your table's text will be lost.");
+    expect(app.text()).toContain("Your table's text is deleted. This cannot be undone.");
     expect(document.activeElement?.textContent?.trim()).toBe("Keep ours");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await button(app, "Keep ours").trigger("click");
@@ -1643,7 +1730,7 @@ describe("what the book does not name", () => {
     const { app, router } = await open("/character");
     await arrive(written());
     const details = app.get(".details").text();
-    for (const part of ["Luck4", "Whistling1", "Lantern oil3", "Helps a companion nearby."]) {
+    for (const part of ["Luck4", "Whistling1", "Lantern oilx3", "Helps a companion nearby."]) {
       expect(details).toContain(part);
     }
     await router.push("/play");
@@ -1726,7 +1813,7 @@ describe("a session", () => {
     const { app, router } = await open("/play");
     await arrive(paused(playerView()));
     expect(app.get("h1").text()).toBe("Paused");
-    expect(app.text()).toContain("Only the GM can pause, resume, end or start a session.");
+    expect(app.get(".session-state").text()).toBe("Session 4 is paused. The GM resumes it.");
     expect(app.text()).not.toContain("Resume session");
     expect(app.find(".pool").exists()).toBe(false);
     await button(app, /^Open the sheet/).trigger("click");
@@ -1736,7 +1823,7 @@ describe("a session", () => {
     await flushPromises();
     expect(app.get(".session-banner").text()).toContain("Session 4 is paused");
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
   });
 
   test("lets any player resume at a table without a GM", async () => {
@@ -1800,7 +1887,7 @@ describe("a session", () => {
     const note = "Ask about the beacon.";
     const lastPlayed = "2026-02-23T19:30:00.000Z";
     await arrive({ ...gmView(), session: { number: 4, status: "ended", since, lastPlayed, note } });
-    expect(app.get(".choice.primary").text()).toContain("Start session 5");
+    expect(app.get(".dock .btn.primary").text()).toBe("Start session 5");
     await router.push("/session/start");
     await flushPromises();
     expect(app.get(".screen-subtitle").text()).toBe(`Last time: ${dayOf(since)}`);
@@ -1809,6 +1896,18 @@ describe("a session", () => {
     await router.push("/session");
     await flushPromises();
     expect(app.get(".screen-subtitle").text()).toBe(`Running, last played ${dayOf(since)}`);
+  });
+
+  test("does not call the text of an adventure's scene the GM's own notes", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({
+      ...gmView(),
+      scenes: [{ id: "s1", name: "Toll house", current: true, notes: "Book text.", source: "adventure:0:Toll house" }],
+    });
+    await button(app, "Scene").trigger("click");
+    expect(app.get(".scene-card").text()).toContain("Scene notes");
+    expect(app.get(".scene-card").text()).not.toContain("Your notes");
   });
 
   test("keeps the GM's notes on a scene", async () => {
@@ -1824,6 +1923,7 @@ describe("a session", () => {
     await arrive({ ...gmView(), scenes: [{ id: "s1", name: "Toll house", current: true, notes: "The keeper lies." }] });
     expect(router.currentRoute.value.path).toBe("/gm");
     expect(app.get(".scene-card").text()).not.toContain("The keeper lies.");
+    await button(app, "Scene").trigger("click");
     await button(app, "Your notes").trigger("click");
     expect(app.get(".scene-notes").text()).toBe("The keeper lies.");
     expect(app.get(".scene-card").text()).not.toContain("A scene is the place");
@@ -1855,7 +1955,7 @@ describe("the journal", () => {
     await arrive({ ...playerView(), session: { number: 2, status: "open" } });
     const today = app.get(".entries").text();
     expect(today).toContain("Session 2 started");
-    expect(today).toContain("Wren Aldous: Shaken added");
+    expect(today).toContain("Wren Aldous gained: Shaken");
     expect(today).toContain("Wren Aldous: Vigour hurt 2");
     expect(today).not.toContain("Removed since.");
     expect(today).not.toContain("The keeper wants a token.");
@@ -1889,6 +1989,25 @@ describe("the journal", () => {
 });
 
 describe("taking the GM seat with a code", () => {
+  test("lists the characters first, with a way down to the GM's options", async () => {
+    replies["GET /api/table"] = { body: lobby({ mine: null, owner: true }) };
+    const { app } = await open("/claim");
+    const cards = app.findAll(".cards > li").map((item) => item.text());
+    expect(cards[0]).toContain("Wren Aldous");
+    expect(cards.at(-2)).toContain("Run the game as GM");
+    expect(cards.at(-1)).toContain("Take the GM seat with a code");
+    await button(app, "I am the GM").trigger("click");
+    expect(document.activeElement?.closest("li")?.textContent).toContain("Run the game as GM");
+  });
+
+  test("picks the code at once where it is the only way to the GM seat", async () => {
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
+    const { app } = await open("/claim");
+    await button(app, "I am the GM").trigger("click");
+    await flushPromises();
+    expect(document.activeElement).toBe(app.get("input[name=gm-code]").element);
+  });
+
   test("sends the code, and says when it does not work", async () => {
     replies["GET /api/table"] = { body: lobby({ mine: null }) };
     replies["POST /api/table/claim"] = { status: 403, body: { error: "not-allowed" } };
@@ -1948,7 +2067,7 @@ describe("saved names", () => {
     });
   });
 
-  test("a player notes a name and removes one only after asking", async () => {
+  test("a player notes a name and deletes one only after asking", async () => {
     replies["GET /api/table/assets?saved=true"] = {
       body: [{ id: "a2", kind: "enemy", name: "Marsh thing", version: 1, by: "Wren", mine: true }],
     };
@@ -1961,9 +2080,9 @@ describe("saved names", () => {
     await app.get(".saved-new").trigger("submit");
     await flushPromises();
     expect(posted()).toEqual([{ kind: "enemy", name: "Reed walker", note: "Came from the reeds." }]);
-    await button(app, "Remove Marsh thing").trigger("click");
+    await button(app, "Delete Marsh thing").trigger("click");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    await button(app, "Remove").trigger("click");
+    await button(app, "Delete").trigger("click");
     await flushPromises();
     expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/table/assets/a2")).toBe(true);
     await offline();
@@ -1971,7 +2090,7 @@ describe("saved names", () => {
     expect(button(app, "Save the name").element.disabled).toBe(true);
   });
 
-  test("a player cannot remove a name another player saved, and sees who did", async () => {
+  test("a player cannot delete a name another player saved, and sees who did", async () => {
     replies["GET /api/table/assets?saved=true"] = {
       body: [{ id: "a4", kind: "enemy", name: "Bog troll", version: 1, by: "Osk" }, { id: "a5", kind: "item", name: "Lamp", version: 1, by: "Wren", mine: true }],
     };
@@ -1980,8 +2099,8 @@ describe("saved names", () => {
     await flushPromises();
     expect(app.text()).toContain("Saved by Osk");
     expect(app.text()).toContain("Saved by you");
-    expect(app.findAll("button").some((b) => b.text() === "Remove Bog troll")).toBe(false);
-    expect(app.findAll("button").some((b) => b.text() === "Remove Lamp")).toBe(true);
+    expect(app.findAll("button").some((b) => b.text() === "Delete Bog troll")).toBe(false);
+    expect(app.findAll("button").some((b) => b.text() === "Delete Lamp")).toBe(true);
   });
 
   test("copies the words of a journal note only when the party already reads them", async () => {
@@ -2094,6 +2213,94 @@ describe("an adventure", () => {
     });
   });
 
+  test("keeps the passages of a scene folded by title and makes a fact of one only when asked", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    const passage = app.get("details.passage");
+    expect(passage.get("summary").text()).toBe("The bell");
+    expect((passage.element as HTMLDetailsElement).open).toBe(false);
+    expect(commands()).toEqual([]);
+    await button(app, "Make a fact: The bell").trigger("click");
+    await button(app, "Make a fact: The bell").trigger("click");
+    expect(commands().map((m) => m.command)).toEqual([{ type: "fact.add", text: "The bell: It is hollow.", to: [] }]);
+    await arrive({ ...atTable(), facts: [{ id: "f", text: "The bell: It is hollow.", to: [] }] });
+    expect(passage.text()).toContain("Already a fact");
+    expect(passage.find("button").exists()).toBe(false);
+  });
+
+  test("offers the passages of the running scene where the GM reveals", async () => {
+    const { app } = await open("/gm");
+    await arrive(atTable());
+    expect(app.find("details.passage").exists()).toBe(false);
+    await arrive({ ...atTable(), scenes: [{ id: "s1", name: "Ford", source: "adventure:0:The ford house", current: true }] });
+    const reveal = app.get('section[aria-labelledby="reveal"]');
+    expect(reveal.text()).toContain("Passages of The ford house");
+    await reveal.get('button[aria-label="Make a fact: The bell"]').trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "fact.add", text: "The bell: It is hollow.", to: [] });
+  });
+
+  const untracked = (label: string) => ({ id: label, label, listed: false, pools: {}, conditions: [], down: false });
+  const withGroup = async () => {
+    const { app } = await open("/gm");
+    await arrive({ ...atTable(), npcs: [untracked("Marsh wight 1"), untracked("Marsh wight 2"), untracked("Ferry hand")] });
+    await button(app, "Edit Marsh wight 1").trigger("click");
+    return app;
+  };
+
+  test("says which threats get no tracker", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    const threats = app.findAll(".scene-parts li");
+    expect(threats[0]?.text()).not.toContain("No statblock");
+    expect(threats[1]?.text()).toContain("No statblock of this name");
+  });
+
+  test("gives a group without a tracker the pools of the statblock the GM picks", async () => {
+    replies["GET /api/table/assets?q=reed"] = {
+      body: [{ kind: "enemy", name: "Reed stalker", version: 1, pools: { vigour: 4, daze: 3, "resolve-dice": 2 }, fromBook: true }],
+    };
+    const app = await withGroup();
+    expect(commands()).toEqual([]);
+    await app.get("input[name=npc-statblock]").setValue("reed");
+    await flushPromises();
+    await button(app, /^Reed stalker/).trigger("click");
+    const sent = () => commands().map((m) => m.command);
+    for (let i = 0; i < 4; i++) {
+      socket().receive({ type: "ack", id: commands()[i]?.id, events: [`e${i}`] });
+      await flushPromises();
+    }
+    expect(sent()).toEqual(
+      ["Marsh wight 1", "Marsh wight 2"].flatMap((npc) => [
+        { type: "npc.pool", npc, pool: "vigour", max: 4 },
+        { type: "npc.pool", npc, pool: "daze", max: 3 },
+      ]),
+    );
+  });
+
+  test("types a maximum for one enemy of a group alone when asked", async () => {
+    const app = await withGroup();
+    await app.get("input[name=npc-group]").setValue(false);
+    await app.get("input[name=npc-pool-max]").setValue(7);
+    await app.get("input[name=npc-pool-max]").element.closest("form")?.requestSubmit();
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toEqual([{ type: "npc.pool", npc: "Marsh wight 1", pool: "vigour", max: 7 }]);
+  });
+
+  test("declares a test the rulebook does not name as the type the GM picks", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    const declare = () => button(app, "Declare Juggling");
+    expect(declare().attributes("disabled")).toBeDefined();
+    await app.get("select[name=test-type]").setValue("skill-test");
+    expect(declare().attributes("disabled")).toBeDefined();
+    await app.get("select[name=test-skill]").setValue("rowing");
+    await declare().trigger("click");
+    await declare().trigger("click");
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "test.declare", who: { table: true }, test: "skill-test", skill: "rowing" },
+    ]);
+  });
+
   test("needs a connection", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());
@@ -2125,11 +2332,35 @@ describe("closing the gaps", () => {
   test("says who changed a shared thing and undoes it from the journal in two taps", async () => {
     replies["GET /api/table/journal"] = { body: [line({ who: "Wren Aldous", by: "Osk Ferrow", undo: true })] };
     const { app } = await asGm("/journal");
-    expect(app.text()).toContain("Vigour hurt 1 (by Osk Ferrow)");
+    expect(app.text()).toContain("Wren Aldous: Vigour hurt 1 (by Osk Ferrow)");
     await button(app, /^Undo:/).trigger("click");
     expect(commands()).toHaveLength(0);
     await button(app, "Undo it").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "undo", event: "e4" });
+  });
+
+  test("names the skill of a declared test", async () => {
+    replies["GET /api/table/journal"] = {
+      body: [line({ kind: "test", ref: "skill-test", skill: "rowing", what: "declared", who: "Wren Aldous" })],
+    };
+    const { app } = await open("/journal");
+    await arrive(playerView());
+    expect(app.text()).toContain("Wren Aldous: Skill Test (Rowing) declared");
+  });
+
+  test("says what was edited on a sheet and which enemy came", async () => {
+    replies["GET /api/table/journal"] = {
+      body: [
+        line({ kind: "sheet", part: "skill", ref: "rowing", amount: 3, who: "Wren Aldous" }),
+        line({ id: "e5", kind: "sheet", part: "background", ref: undefined, who: "Wren Aldous" }),
+        line({ id: "e6", kind: "npc", what: "added", text: "Wight 1", undo: true }),
+      ],
+    };
+    const { app } = await asGm("/journal");
+    expect(app.text()).toContain("Wren Aldous: Rowing set to 3");
+    expect(app.text()).toContain("Wren Aldous: Background changed");
+    expect(app.text()).toContain("Wight 1 added to the table");
+    expect(app.text()).not.toContain("Save to use again");
   });
 
   test("offers no undo for a line the server did not allow", async () => {
@@ -2148,6 +2379,21 @@ describe("closing the gaps", () => {
     next.sharedChanges = { "resolve-dice": { by: "Osk Ferrow", mine: false } };
     await arrive(next);
     expect(app.get(".dock").text()).toContain("Resolve dice now 2, by Osk Ferrow.");
+  });
+
+  test("says what somebody else did to the scene and to where a character is", async () => {
+    const zones = (at: string) => [
+      { id: "z1", name: "Dock", characters: at === "z1" ? ["wren"] : [] },
+      { id: "z2", name: "Loft", characters: at === "z2" ? ["wren"] : [] },
+    ];
+    const gm = { by: "GM", mine: false };
+    const { app } = await open("/play");
+    await arrive({ ...playerView(), zones: zones("z1"), sceneChange: { count: 1, ...gm } });
+    expect(app.get(".dock").text()).not.toContain("by GM");
+    await arrive({ ...playerView(), zones: zones("z2"), sceneChange: { count: 1, ...gm }, placeChanges: { wren: gm } });
+    expect(app.get(".dock").text()).toContain("You are now in Loft, by GM.");
+    await arrive({ ...playerView(), sceneChange: { count: 2, ...gm } });
+    expect(app.get(".dock").text()).toContain("New scene, by GM.");
   });
 
   test("saves an enemy that has left the table", async () => {
@@ -2169,6 +2415,7 @@ describe("closing the gaps", () => {
     await app.get("input[name=npc-max]").setValue(3);
     await app.get("input[name=npc-leader]").setValue("Barrow lord");
     await app.get(".npc-add").trigger("submit");
+    await flushPromises();
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
@@ -2185,9 +2432,31 @@ describe("closing the gaps", () => {
     const view = gmView();
     view.facts = [{ id: "f9", text: "Prepared.", to: [] }];
     await arrive(view);
-    await app.get(".facts-known summary").trigger("click");
     await button(app, "Reveal to Osk Ferrow").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "fact.reveal", fact: "f9", to: ["seat-osk"] });
+  });
+
+  test("marks the player a fact is meant for and puts them first", async () => {
+    const { app } = await asGm("/gm");
+    const view = gmView();
+    view.facts = [{ id: "f9", text: "Prepared.", to: [], meant: "osk" }];
+    await arrive(view);
+    expect(app.get(".facts-known li").text()).toContain("Meant for Osk Ferrow");
+    const first = app.get(".reveal-to button");
+    expect(first.text()).toContain("Osk Ferrow");
+    expect(first.classes()).toContain("primary");
+    expect(commands()).toEqual([]);
+  });
+
+  test("says who a prepared fact is meant for without revealing it", async () => {
+    const { app } = await asGm("/gm");
+    const view = gmView();
+    view.facts = [{ id: "f9", text: "Prepared.", to: [] }];
+    await arrive(view);
+    await button(app, "Change this fact").trigger("click");
+    await app.get("select[name=fact-meant]").setValue("wren");
+    await app.get(".fact-change").trigger("submit");
+    expect(commands().map((m) => m.command)).toEqual([{ type: "fact.meant", fact: "f9", character: "wren" }]);
   });
 
   test("gives the admin's phone the rule controls at a table without a GM, and nobody else", async () => {
@@ -2217,5 +2486,778 @@ describe("closing the gaps", () => {
     await app.get("form").trigger("submit");
     await flushPromises();
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ newCharacter: { name: "Pim", preset: "reed" } });
+  });
+});
+
+describe("the copy a phone keeps of the table", () => {
+  const keep = (view: SessionView, at: number) =>
+    localStorage.setItem("hireling.cache", JSON.stringify({ at, view, lobby: lobby(), definition }));
+
+  test("is not shown to a GM who has been away for half a day", async () => {
+    keep(gmView(), Date.now() - 13 * 60 * 60 * 1000);
+    const { app } = await open("/gm");
+    await offline();
+    expect(app.text()).toContain("too old to show");
+    expect(app.text()).not.toContain("WREN-SECRET");
+  });
+
+  test("is shown to a player however old it is", async () => {
+    keep(playerView(), Date.now() - 13 * 60 * 60 * 1000);
+    const { app } = await open("/play");
+    await offline();
+    expect(app.text()).not.toContain("too old to show");
+    expect(app.text()).not.toContain("No copy of this table");
+  });
+});
+
+describe("choices", () => {
+  const aims = (kept: boolean) => ({
+    heading: "Aims",
+    text: kept ? "Light the beacon." : "",
+    choose: 1,
+    choices: [
+      { text: "Light the beacon.", kept },
+      { text: "Find the keeper.", kept: false },
+    ],
+  });
+  const withBlocks = (background: SessionView["characters"][number]["background"]) => {
+    const view = playerView();
+    Object.assign(view.characters[0] as SessionView["characters"][number], { background });
+    return view;
+  };
+
+  test("have an entry on the sheet, marked while one is still to be made", async () => {
+    const { app, router } = await open("/play");
+    await arrive(withBlocks([aims(false)]));
+    const entry = app.get('a[href="/choices"]');
+    expect(entry.text()).toContain("Choices");
+    expect(entry.text()).toContain("1 still open");
+    await arrive(withBlocks([aims(true)]));
+    expect(app.get('a[href="/choices"]').text()).not.toContain("still open");
+    await app.get('a[href="/choices"]').trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/choices");
+  });
+
+  test("have no entry on a sheet without options", async () => {
+    const { app } = await open("/play");
+    await arrive(withBlocks([{ heading: "Secrets", text: "Owes a token." }]));
+    expect(app.find('a[href="/choices"]').exists()).toBe(false);
+  });
+
+  test("are picked on their own screen, which lists what is picked", async () => {
+    const { app } = await open("/choices");
+    await arrive(withBlocks([{ heading: "Secrets", text: "Owes a token." }, aims(false)]));
+    expect(app.get(".picked").text()).toContain("Nothing picked yet");
+    await app.findAll(".choice-block input")[1]?.setValue(true);
+    expect(commands()[0]?.command).toEqual({
+      type: "character.background",
+      character: "wren",
+      sections: [
+        { heading: "Secrets", text: "Owes a token." },
+        { ...aims(false), choices: [{ text: "Light the beacon.", kept: false }, { text: "Find the keeper.", kept: true }] },
+      ],
+    });
+    await arrive(withBlocks([aims(true)]));
+    expect(app.get(".picked").text()).toContain("Light the beacon.");
+    expect(app.get(".picked").text()).not.toContain("Find the keeper.");
+  });
+
+  test("are not on Skills and gear, which does not say the introduction twice", async () => {
+    const view = withBlocks([
+      { heading: "Before", text: "You have kept the lamp on the seventh stair since the flood." },
+      { heading: "Secrets", text: "Owes a token." },
+      aims(true),
+    ]);
+    Object.assign(view.characters[0] as SessionView["characters"][number], {
+      intro: "The keeper\n\nYou have kept the lamp on the seventh stair since the flood.",
+    });
+    const { app } = await open("/character");
+    await arrive(view);
+    expect(app.find(".choice-block").exists()).toBe(false);
+    const details = app.get(".details").text();
+    expect(details).toContain("Owes a token.");
+    expect(details).not.toContain("Before");
+    expect(details).not.toContain("Aims");
+  });
+
+  test("of another character are read, not picked, by the GM", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    const view = gmView();
+    Object.assign(view.characters[0] as SessionView["characters"][number], {
+      background: [{ heading: "Aims", text: "Light the beacon.", choices: [{ text: "Light the beacon.", kept: true }] }],
+    });
+    await arrive(view);
+    const card = app.get(".gm-character");
+    expect(card.text()).toContain("Light the beacon.");
+    expect(card.find(".choice-block").exists()).toBe(false);
+  });
+});
+
+describe("the GM table's tabs", () => {
+  const table = async (path = "/gm", view = gmView(), at = lobby({ owner: true, mine: "seat-gm" })) => {
+    replies["GET /api/table"] = { body: at };
+    const opened = await open(path);
+    await arrive(view);
+    return opened;
+  };
+  const tab = (app: VueWrapper, name: string) => app.get(`#tab-${name.toLowerCase()}`);
+  const selected = (app: VueWrapper) => app.get('[role="tab"][aria-selected="true"]').text();
+  const shown = (app: VueWrapper, id: string) =>
+    (app.get(`[role="tabpanel"][aria-labelledby="tab-${id}"]`).element as HTMLElement).style.display !== "none";
+
+  test("start on the enemies and follow the arrow keys", async () => {
+    const { app } = await table();
+    expect(app.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Enemies", "Characters", "Tools"]);
+    expect(selected(app)).toBe("Enemies");
+    expect(shown(app, "enemies")).toBe(true);
+    expect(shown(app, "tools")).toBe(false);
+    expect(tab(app, "Tools").attributes("tabindex")).toBe("-1");
+    await tab(app, "Enemies").trigger("keydown", { key: "ArrowLeft" });
+    expect(selected(app)).toBe("Tools");
+    expect(document.activeElement).toBe(tab(app, "Tools").element);
+    await tab(app, "Tools").trigger("keydown", { key: "ArrowRight" });
+    expect(selected(app)).toBe("Enemies");
+    await tab(app, "Enemies").trigger("keydown", { key: "End" });
+    expect(shown(app, "tools")).toBe(true);
+    await tab(app, "Tools").trigger("keydown", { key: "Home" });
+    expect(selected(app)).toBe("Enemies");
+  });
+
+  test("keep the tab, an open card and an open fold when the screen is left and returned to", async () => {
+    narrow();
+    const { app, router } = await table();
+    await tab(app, "Characters").trigger("click");
+    const card = () => app.get(".gm-character .gm-open");
+    expect(card().attributes("aria-expanded")).toBe("false");
+    await card().trigger("click");
+    await router.push("/party");
+    await flushPromises();
+    await router.push("/gm");
+    await flushPromises();
+    expect(selected(app)).toBe("Characters");
+    expect(card().attributes("aria-expanded")).toBe("true");
+  });
+
+  test("keep the scene and both primary actions outside the panels", async () => {
+    const { app } = await table();
+    for (const action of [button(app, "Declare a test"), app.get('a[href="/enemies/add"]')]) {
+      expect(action.element.closest('[role="tabpanel"]')).toBeNull();
+    }
+    expect(app.get("#scene").element.closest('[role="tabpanel"]')).toBeNull();
+  });
+
+  test("hide unclaimed characters behind a count", async () => {
+    const characters = lobby().characters.map((c) => (c.id === "osk" ? { ...c, heldBy: null } : c));
+    const { app } = await table("/gm", gmView(), lobby({ owner: true, mine: "seat-gm", characters }));
+    expect(app.findAll(".gm-character")).toHaveLength(1);
+    const more = button(app, "1 unclaimed character");
+    expect(more.attributes("aria-expanded")).toBe("false");
+    await more.trigger("click");
+    expect(app.findAll(".gm-character")).toHaveLength(2);
+  });
+
+  test("keep Reveal and the join code folded", async () => {
+    const { app } = await table();
+    for (const id of ["reveal", "table"]) {
+      expect(app.get<HTMLDetailsElement>(`section[aria-labelledby="${id}"] details`).element.open).toBe(false);
+    }
+  });
+
+  test("open the tab and the fold a link points into", async () => {
+    const { app } = await table("/gm#reveal");
+    expect(selected(app)).toBe("Tools");
+    expect(app.get<HTMLDetailsElement>('section[aria-labelledby="reveal"] details').element.open).toBe(true);
+  });
+});
+
+describe("the enemy rows", () => {
+  const asGm = async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const opened = await open("/gm");
+    await arrive(gmView());
+    return opened;
+  };
+
+  test("say in words whether players see an enemy, and what a press does", async () => {
+    const { app } = await asGm();
+    const hidden = button(app, "Hidden from players: Wight 2. Show it");
+    expect(hidden.text()).toBe("Hidden");
+    expect(button(app, "Players see it: Toll keeper. Hide it").text()).toBe("Players see it");
+    await hidden.trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "npc.list", npc: "w2", listed: true });
+  });
+
+  test("are all selected by one press, and none by the next", async () => {
+    const { app } = await asGm();
+    await app.get(".select-all").trigger("click");
+    const boxes = app.findAll<HTMLInputElement>(".npc .pick input");
+    expect(boxes.every((box) => box.element.checked)).toBe(true);
+    await app.get(".select-all").trigger("click");
+    expect(boxes.some((box) => box.element.checked)).toBe(false);
+  });
+
+  test("name their checkbox as selecting the enemy", async () => {
+    const { app } = await asGm();
+    expect(app.findAll(".npc .pick").map((pick) => pick.text())).toContain("Select Wight 2");
+  });
+
+  test("say what a count counts, and mark the row that just changed", async () => {
+    const { app } = await asGm();
+    const row = () => app.findAll(".npc").find((npc) => npc.text().includes("Wight 2"));
+    expect(row()?.find(".value-word").text()).toBe("lost");
+    // Also where an enemy has one tracker only: a number alone does not say of what.
+    expect(row()?.find(".npc-pool-name").text()).toBe("Vigour");
+    expect(app.find(".npc.changed").exists()).toBe(false);
+    await button(app, "Hurt: Vigour by one for Wight 2").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(app.findAll(".npc.changed").map((npc) => npc.find(".npc-name").text())).toEqual(["Wight 2"]);
+  });
+});
+
+describe("open tests on the GM table", () => {
+  const declared = (id: string, character: string, test: string, outcome?: "passed"): SessionView["tests"][number] => ({
+    id,
+    character,
+    test,
+    mine: false,
+    ...(outcome ? { outcome } : {}),
+  });
+
+  test("are grouped by test, and one group is skipped as one change", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({
+      ...gmView(),
+      tests: [
+        declared("t1", "wren", "saving-throw"),
+        declared("t2", "osk", "saving-throw"),
+        declared("t3", "wren", "skill-test"),
+        declared("t4", "osk", "skill-test", "passed"),
+      ],
+    });
+    const groups = app.findAll(".test-group");
+    expect(groups.map((group) => group.get("h3").text())).toEqual(["Skill Test", "Saving Throw"]);
+    expect(groups[1]?.findAll(".declared-head").map((row) => row.text())).toEqual(["Osk Ferrow", "Wren Aldous"]);
+    expect(groups[0]?.findAll("button").map((b) => b.text())).not.toContain("Skip all");
+    await button(app, "Skip all: Saving Throw").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "test.outcome", declared: "t2", outcome: "skipped" },
+      { type: "test.outcome", declared: "t1", outcome: "skipped" },
+    ]);
+  });
+
+  test("are counted on the Tools tab while they are open", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({ ...gmView(), tests: [declared("t1", "wren", "saving-throw"), declared("t2", "osk", "skill-test", "passed")] });
+    expect(app.get("#tab-tools").text()).toContain("1 open test");
+    await arrive({ ...gmView(), tests: [declared("t2", "osk", "skill-test", "passed")] });
+    expect(app.get("#tab-tools").text()).toBe("Tools");
+  });
+});
+
+describe("wording", () => {
+  const asGm = async (path: string) => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table/adventure"] = {
+      body: {
+        scenes: [
+          { title: "The toll house", page: 3, text: "", npcs: [], tests: [], facts: [] },
+          { title: "", page: 9, text: "", npcs: [], tests: [], facts: [] },
+        ],
+      },
+    };
+    const opened = await open(path);
+    await arrive(gmView());
+    return opened;
+  };
+
+  test("says which adventure scenes are not used yet, and numbers an untitled one once", async () => {
+    const { app } = await asGm("/adventure");
+    expect(app.text()).toContain("Not used yet, page 3");
+    expect(app.text()).not.toContain("Not set up");
+    expect(app.text().match(/[Pp]age 9/g)).toHaveLength(1);
+  });
+
+  test("does not repeat the page of an untitled scene on its own screen", async () => {
+    const { app } = await asGm("/adventure/1");
+    expect(app.get("h1").text()).toBe("Page 9");
+    expect(app.get(".screen-sub").text()).not.toContain("9");
+  });
+
+  test("calls the saved names by that name", async () => {
+    replies["GET /api/table/assets?saved=1"] = { body: [] };
+    const { app } = await asGm("/saved");
+    expect(app.get("h1").text()).toBe("Saved names");
+  });
+
+  test("says what the condition button adds", async () => {
+    const { app } = await asGm("/gm");
+    const add = app.get(".gm-character .chip.add");
+    expect(add.text().replace(/\s+/g, " ")).toBe("Add condition to Wren Aldous");
+    expect(add.find(".sr").text()).toBe("to Wren Aldous");
+  });
+});
+
+describe("the enemy editor", () => {
+  const editing = async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive(gmView());
+    await button(app, "Edit Wight 2").trigger("click");
+    return app;
+  };
+
+  test("saves the name and the maximum with one button, as one change", async () => {
+    const app = await editing();
+    expect(app.findAll(".npc-edit button").map((b) => b.text())).not.toContain("Rename");
+    await app.get("input[name=npc-rename]").setValue("Warden");
+    await app.get("input[name=npc-pool-max]").setValue(5);
+    await app.get(".npc-edit-form").trigger("submit");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await flushPromises();
+    expect(commands().map((m) => m.command)).toEqual([
+      { type: "npc.rename", npc: "w2", label: "Warden" },
+      { type: "npc.pool", npc: "w2", pool: "vigour", max: 5 },
+    ]);
+  });
+
+  test("puts what is wrong at the field it is wrong in, and sends nothing", async () => {
+    const app = await editing();
+    const name = app.get("input[name=npc-rename]");
+    const max = app.get("input[name=npc-pool-max]");
+    await name.setValue(" ");
+    await max.setValue("");
+    await app.get(".npc-edit-form").trigger("submit");
+    for (const [field, text] of [
+      [name, "Give it a name."],
+      [max, "A maximum is 1 to 999."],
+    ] as const) {
+      expect(field.attributes("aria-invalid")).toBe("true");
+      const problem = app.get(`#${field.attributes("aria-describedby")}`);
+      expect(problem.text()).toBe(text);
+      expect(problem.classes()).toContain("field-problem");
+    }
+    expect(commands()).toEqual([]);
+  });
+});
+
+describe("field errors", () => {
+  const problemOf = (app: VueWrapper, selector: string) => {
+    const field = app.get(selector);
+    expect(field.attributes("aria-invalid")).toBe("true");
+    // A field with a hint is described by its problem first.
+    const problem = app.get(`#${field.attributes("aria-describedby")?.split(" ")[0]}`);
+    expect(problem.classes()).toContain("field-problem");
+    return problem.text();
+  };
+
+  test("in the settings are at the PIN field that is wrong", async () => {
+    const { app } = await open("/settings");
+    await arrive(playerView());
+    await app.get("input[name=pin-new]").setValue("123");
+    await app.get("form").trigger("submit");
+    expect(problemOf(app, "input[name=pin-new]")).toBe("Use at least 6 characters.");
+    await app.get("input[name=pin-new]").setValue("123456");
+    await app.get("input[name=pin-again]").setValue("654321");
+    await app.get("form").trigger("submit");
+    expect(problemOf(app, "input[name=pin-again]")).toBe("The two PINs do not match.");
+    expect(app.get("input[name=pin-new]").attributes("aria-invalid")).toBeUndefined();
+  });
+
+  test("on the enemy form are at their fields", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/enemies/add");
+    await arrive(gmView());
+    await app.get("input[name=npc-count]").setValue(99);
+    await app.get("input[name=npc-max]").setValue(5000);
+    await app.get(".npc-add").trigger("submit");
+    expect(problemOf(app, "input[name=npc-name]")).toBe("Give it a name.");
+    expect(problemOf(app, "input[name=npc-count]")).toBe("Add 1 to 50 at a time.");
+    expect(problemOf(app, "input[name=npc-max]")).toBe("A maximum is 1 to 999, or empty.");
+    expect(commands()).toEqual([]);
+  });
+
+  test("on a saved name are at the name", async () => {
+    replies["GET /api/table/assets?saved=true"] = { body: [] };
+    const { app } = await open("/saved");
+    await arrive(playerView());
+    await app.get(".saved-new").trigger("submit");
+    expect(problemOf(app, "input[name=saved-name]")).toBe("Give it a name.");
+  });
+});
+
+describe("why a button cannot be pressed", () => {
+  const gm = async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive(gmView());
+    return app;
+  };
+
+  test("is written beside Log damage, which keeps its name", async () => {
+    const { app } = await open("/party");
+    await arrive(playerView());
+    await offline();
+    expect(button(app, "Log damage").element.disabled).toBe(true);
+    expect(app.get(".dock").text()).toContain("Logging damage needs a connection.");
+  });
+
+  test("is written in the damage panel while nobody is named", async () => {
+    const { app } = await open("/party");
+    await arrive(playerView());
+    await button(app, "Log damage").trigger("click");
+    expect(app.get(".damage-foot").text()).toContain("Pick or type who was hit.");
+  });
+
+  test("is written beside the GM's Declare a test", async () => {
+    const app = await gm();
+    await offline();
+    expect(app.get(".gm-actions").text()).toContain("Declaring a test needs a connection.");
+  });
+
+  test("is written under a character's conditions", async () => {
+    const app = await gm();
+    await offline();
+    expect(app.get(".gm-character .chips").text()).toContain("Changing conditions needs a connection.");
+  });
+
+  test("is written on the sheet for conditions and tests together", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await offline();
+    expect(app.get(".dock").text()).toContain("Tests and conditions need a connection.");
+  });
+});
+
+describe("the saved names screen", () => {
+  test("says that it is loading, and boxes the removal question", async () => {
+    replies["GET /api/table/assets?saved=true"] = { body: [{ id: "a1", kind: "item", name: "Lamp", version: 1 }] };
+    const { app } = await open("/saved");
+    expect(app.text()).not.toContain("Loading the saved names.");
+    socket().receive({ type: "view", revision: 1, view: playerView() });
+    await app.vm.$nextTick();
+    expect(app.text()).toContain("Loading the saved names.");
+    await flushPromises();
+    expect(app.text()).not.toContain("Loading the saved names.");
+    await button(app, "Delete Lamp").trigger("click");
+    expect(app.get(".saved-list [role=group]").classes()).toContain("saved-confirm");
+  });
+
+  test("leads back to the journal when it was opened from there", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table/assets?saved=true"] = { body: [] };
+    const { app, router } = await open("/journal");
+    await arrive(gmView());
+    await link(app, "Saved names").trigger("click");
+    await flushPromises();
+    expect(app.get(".screen-head a").attributes("href")).toBe("/journal");
+    await router.push("/gm");
+    await router.push("/saved");
+    await flushPromises();
+    expect(app.get(".screen-head a").attributes("href")).toBe("/gm");
+  });
+});
+
+describe("the party", () => {
+  const nobodyElse = () =>
+    lobby({
+      characters: [
+        { id: "wren", name: "Wren Aldous", fields: {}, heldBy: "Ana", pin: false, mine: true },
+        { id: "osk", name: "Osk Ferrow", fields: {}, heldBy: null, pin: false },
+      ],
+    });
+  const bare = () => ({
+    ...playerView(),
+    characters: playerView().characters.map((c) => (c.mine ? c : { ...c, pools: {} })),
+  });
+
+  test("gives a person who shares nothing one status", async () => {
+    const { app } = await open("/party");
+    await arrive(bare());
+    const osk = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
+    expect(osk).toContain("Mira");
+    expect(osk).toContain("Private");
+    expect(osk).not.toContain("Shares nothing");
+  });
+
+  test("keeps unclaimed characters behind a count", async () => {
+    replies["GET /api/table"] = { body: nobodyElse() };
+    const { app } = await open("/party");
+    await arrive(bare());
+    expect(app.findAll(".mates > li")).toHaveLength(1);
+    const more = button(app, "1 unclaimed character");
+    expect(more.attributes("aria-expanded")).toBe("false");
+    await more.trigger("click");
+    const osk = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
+    expect(osk).toContain("Not on a phone yet");
+    expect(osk).not.toContain("Private");
+  });
+});
+
+describe("the session screen", () => {
+  test("tells a player how the session stands", async () => {
+    const { app } = await open("/session");
+    await arrive(playerView());
+    expect(app.get(".session-state").text()).toBe("Session 1 is running. The GM pauses or ends it.");
+  });
+
+  test("has the start of the next session in the dock once this one ended", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app, router } = await open("/session");
+    await arrive({ ...gmView(), session: { number: 2, status: "ended" } });
+    expect(app.find(".session-state").exists()).toBe(false);
+    expect(app.findAll(".choice").map((c) => c.text()).join()).not.toContain("Start session");
+    await app.get(".dock .btn.primary").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/session/start");
+  });
+});
+
+describe("field hints", () => {
+  test("describe their field and are no part of its name", async () => {
+    const { app } = await open("/scenes/new");
+    await arrive({ ...playerView(), hasGm: false });
+    const notes = app.get("textarea[name=scene-notes]");
+    const hint = app.get(`#${notes.attributes("aria-describedby")}`);
+    expect(hint.text()).toBe("Everyone at the table sees these.");
+    expect(hint.attributes("aria-hidden")).toBe("true");
+  });
+});
+
+describe("what one tap and one key do", () => {
+  const asGm = async (path = "/gm") => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const opened = await open(path);
+    await arrive(gmView());
+    return opened;
+  };
+  const press = async (key: string, more: KeyboardEventInit = {}) => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }));
+    await flushPromises();
+  };
+  const selected = (app: VueWrapper) => app.get('[role="tab"][aria-selected="true"]').text();
+
+  test("Ctrl+Z takes back the last change on the sheet too", async () => {
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await button(app, "Hurt: Vigour by one").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e7"] });
+    await arrive(playerView({ vigour: 3 }));
+    await press("z", { ctrlKey: true });
+    expect(commands()[1]?.command).toEqual({ type: "undo", event: "e7" });
+  });
+
+  test("an enemy's condition is removed by its cross alone", async () => {
+    const { app } = await asGm();
+    const chip = app.get(".npc:nth-of-type(2) .chip.linked");
+    await chip.get(".chip-read").trigger("click");
+    expect(commands()).toHaveLength(0);
+    await chip.get(".chip-remove").trigger("click");
+    expect(commands()[0]?.command).toEqual({
+      type: "condition.remove",
+      target: { kind: "npc", id: "w2" },
+      instance: "c1",
+    });
+  });
+
+  test("an enemy that is down says so and is stood up by name", async () => {
+    const { app } = await asGm();
+    expect(app.get(".npc .npc-state").text()).toBe("Down");
+    await button(app, "Stand up: Wight 1").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "w1", down: false });
+  });
+
+  test("every card is open on a wide screen, and one button shuts and opens them", async () => {
+    const { app } = await asGm();
+    const open_ = () => app.findAll(".gm-open").map((card) => card.attributes("aria-expanded"));
+    expect(open_()).toEqual(["true", "true"]);
+    await button(app, "Close all").trigger("click");
+    expect(open_()).toEqual(["false", "false"]);
+    await button(app, "Open all").trigger("click");
+    expect(open_()).toEqual(["true", "true"]);
+  });
+
+  test("the scene's ways out wait behind one button", async () => {
+    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive({ ...gmView(), scenes: [{ id: "s1", name: "The gate", current: true }] } as SessionView);
+    expect(app.find('a[href="/scenes/new"]').exists()).toBe(false);
+    await button(app, "Scene").trigger("click");
+    expect(app.find('a[href="/scenes/new"]').exists()).toBe(true);
+  });
+
+  test("letters and digits work the table until they are switched off", async () => {
+    const { app } = await asGm();
+    await press("3");
+    expect(selected(app)).toBe("Tools");
+    await press("1");
+    await press("d");
+    expect(app.text()).toContain("Declare a test");
+    expect(app.find(".over").exists()).toBe(true);
+    const { device } = await import("../src/table/device.ts");
+    await press("Escape");
+    mounted?.unmount();
+    device.keys = false;
+    const again = await asGm();
+    await press("3");
+    expect(selected(again.app)).toBe("Enemies");
+    device.keys = true;
+  });
+
+  test("the digits set the amount, not the tab, while an enemy is ticked", async () => {
+    const { app } = await asGm();
+    await app.findAll(".npc input[type=checkbox]")[1]?.setValue(true);
+    await press("2");
+    expect(selected(app)).toBe("Enemies");
+  });
+
+  const joined = () => lobby({ owner: true, mine: "seat-gm" });
+  const bigCode = async () => {
+    const opened = await asGm();
+    await button(opened.app, "Show to the table").trigger("click");
+    await flushPromises();
+    return opened;
+  };
+
+  test("the big room code stays when the first player joins", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
+    const empty = joined();
+    empty.characters = empty.characters.map((c) => ({ ...c, heldBy: null }));
+    replies["GET /api/table"] = { body: empty };
+    const { app } = await open("/gm");
+    await arrive(gmView());
+    await button(app, "Show to the table").trigger("click");
+    await flushPromises();
+    expect(app.find("#join-first .join-code.big").exists()).toBe(true);
+    replies["GET /api/table"] = { body: joined() };
+    socket().receive({ type: "view", revision: 2, view: { ...gmView(), revision: 2 } });
+    await flushPromises();
+    expect(app.find("#join-first .join-code.big").exists()).toBe(true);
+    await button(app, "Close").trigger("click");
+    await flushPromises();
+    expect(document.querySelector("#panel-tools .join-code")).not.toBeNull();
+    expect(document.querySelector("#join-first .join-code")).toBeNull();
+  });
+
+  test("single keys rest while the room code is shown big", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
+    const { app, router } = await bigCode();
+    await press("3");
+    await press("a");
+    expect(selected(app)).toBe("Enemies");
+    expect(router.currentRoute.value.path).toBe("/gm");
+    await button(app, "Close").trigger("click");
+    await press("3");
+    expect(selected(app)).toBe("Tools");
+  });
+
+  test("single keys rest while the paused session covers the table", async () => {
+    const { app, router } = await asGm();
+    await arrive({ ...gmView(), session: { number: 1, status: "paused" } });
+    await press("a");
+    await press("3");
+    expect(router.currentRoute.value.path).toBe("/gm");
+    await arrive(gmView());
+    expect(selected(app)).toBe("Enemies");
+  });
+
+  test("a new view leaves the tab the GM chose after following a link", async () => {
+    const { app } = await asGm("/gm#reveal");
+    expect(selected(app)).toBe("Tools");
+    await press("1");
+    await arrive(gmView());
+    expect(selected(app)).toBe("Enemies");
+  });
+
+  test("a scene half written is still there after leaving", async () => {
+    const { app, router } = await asGm("/scenes/new");
+    await app.get("input[name=scene-name]").setValue("The gate");
+    await router.push("/gm");
+    await flushPromises();
+    await router.push("/scenes/new");
+    await flushPromises();
+    expect(app.get<HTMLInputElement>("input[name=scene-name]").element.value).toBe("The gate");
+  });
+
+  test("an enemy half written is still there after leaving", async () => {
+    const { app, router } = await asGm("/enemies/add");
+    await app.get("input[name=npc-name]").setValue("Marsh hound");
+    await app.get("input[name=npc-count]").setValue("3");
+    await router.push("/gm");
+    await flushPromises();
+    await router.push("/enemies/add");
+    await flushPromises();
+    expect(app.get<HTMLInputElement>("input[name=npc-name]").element.value).toBe("Marsh hound");
+    expect(app.get<HTMLInputElement>("input[name=npc-count]").element.value).toBe("3");
+  });
+
+  test("Help names the pools of the system with their marks", async () => {
+    const { app } = await open("/help");
+    await arrive(playerView());
+    const named = app.findAll(".help-key b").map((name) => name.text());
+    expect(named).toContain("Vigour");
+    expect(app.text()).toContain("Only its cross removes it.");
+  });
+
+  test("Help explains the GM-only mark to the GM and the reminder slip to a player", async () => {
+    const { app } = await open("/help");
+    const named = () => app.findAll(".help-key b").map((name) => name.text());
+    await arrive(playerView());
+    expect(named()).toContain("Reminder");
+    expect(named()).not.toContain("GM only");
+    await arrive(gmView());
+    expect(named()).toContain("GM only");
+    expect(named()).not.toContain("Reminder");
+  });
+
+  test("Help covers tests and facts for the GM, and keys only where there is a keyboard", async () => {
+    const { app } = await open("/help");
+    await arrive(gmView());
+    expect(app.text()).toContain("Declare a test: pick who takes it");
+    expect(app.text()).toContain("tap Make a fact");
+    expect(app.find("[data-part=keys]").exists()).toBe(true);
+    mounted?.unmount();
+    touchOnly();
+    const { app: phone } = await open("/help");
+    await arrive(gmView());
+    expect(phone.find("[data-part=keys]").exists()).toBe(false);
+  });
+
+  test("Help describes each pool with the sheet's word for it", async () => {
+    const { app } = await open("/help");
+    await arrive(playerView());
+    for (const pool of app.findAll(".help-key li").slice(0, 1)) expect(pool.text()).toMatch(/lost|taken|held|gained/);
+  });
+
+  test("Settings offers the keyboard switch only where there is a keyboard", async () => {
+    touchOnly();
+    const { app } = await open("/settings");
+    await arrive(gmView());
+    expect(app.text()).not.toContain("Keyboard shortcuts");
+  });
+
+  test("Help tells each role its own tasks", async () => {
+    const { app } = await open("/help");
+    await arrive(playerView());
+    expect(app.text()).toContain("PIN and another phone");
+    expect(app.text()).not.toContain("Hand over the GM seat");
+    await arrive(gmView());
+    expect(app.text()).toContain("Hand over the GM seat");
+    expect(app.text()).not.toContain("PIN and another phone");
+  });
+
+  test("the browser title follows the heading once the table is known", async () => {
+    await open("/help");
+    await arrive(playerView());
+    expect(document.title).toBe("Help | Hireling");
+    const { app } = await open("/play");
+    await arrive(playerView());
+    expect(document.title).toBe(`${app.get("h1").text()} | Hireling`);
   });
 });

@@ -106,6 +106,26 @@ describe("importing character sheets", () => {
     expect(app.text()).toContain("Added: Wren");
   });
 
+  test("asks before leaving or reloading while the reading is not added yet", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const reload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const app = await upload();
+    expect(reload()).toBe(true);
+    const router = app.vm.$router;
+    await router.push("/admin");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(router.currentRoute.value.path).toBe("/admin/characters");
+    await commit(app);
+    expect(reload()).toBe(false);
+    await router.push("/admin");
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
   test("says why a file could not be read", async () => {
     routes["POST /api/admin/campaigns/c1/characters/import"] = {
       status: 422,

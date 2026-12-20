@@ -166,13 +166,19 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     const problem = upload.file.truncated ? 413 : (await isPdf(path)) ? null : 415;
     if (problem) {
       await rm(path, { force: true });
-      const error = problem === 413 ? "The file is too large. The limit is 150 MB." : "This file is not a PDF.";
+      const error = problem === 413 ? "The file is too large. The limit is 150 MB." : "The file is not a PDF.";
       return reply.code(problem).send({ error });
     }
     try {
-      const own = await db.query<{ content: string }>("SELECT content FROM book_profiles WHERE id = $1", [
-        String(profile.value),
-      ]);
+      const own = await db.query<{ content: string; name: string }>(
+        "SELECT content, name FROM book_profiles WHERE id = $1",
+        [String(profile.value)],
+      );
+      // Kept with the import, so that it can still be named once its profile is gone.
+      const profileName =
+        own.rows[0]?.name ??
+        (await importer.profiles().catch(() => [])).find((item) => item.id === String(profile.value))?.name ??
+        null;
       const job = await importer.createJob(path, String(profile.value), own.rows[0]?.content);
       if (abandoned(request)) {
         await importer.remove(job.id).catch(() => undefined);
@@ -180,9 +186,9 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
         return reply;
       }
       await db.query(
-        `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps, file_name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [id, job.profile, job.id, path, hash.digest("hex"), job.status, JSON.stringify(job.steps), displayName(upload.filename)],
+        `INSERT INTO import_jobs (id, profile, importer_job_id, path, sha256, status, steps, file_name, profile_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [id, job.profile, job.id, path, hash.digest("hex"), job.status, JSON.stringify(job.steps), displayName(upload.filename), profileName],
       );
       return reply.code(202).send({ id, status: job.status, steps: job.steps });
     } catch (error) {
@@ -199,7 +205,7 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       if (row) await refresh(row).catch((error: unknown) => request.log.warn(error, "an import could not be asked about"));
     }
     const { rows } = await db.query(
-      `SELECT id, profile, status, file_name AS "fileName", created_at AS "createdAt",
+      `SELECT id, profile, profile_name AS "profileName", status, file_name AS "fileName", created_at AS "createdAt",
          EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved
        FROM import_jobs ORDER BY created_at DESC`,
     );
@@ -404,9 +410,63 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     },
   );
 
-  app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-high", async (request) => ({
-    accepted: await review.acceptHighConfidence(request.params.id),
-  }));
+  app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-high", async (request) => {
+    const { id } = request.params;
+    const taken = await review.acceptHighConfidence(id);
+    // Named as the list of entries names them, so that the accept can be taken back.
+    const entries = taken.map(({ list, id: entry, audience }) => ({
+      list,
+      id: audience === "gm" ? keyOf(id, list, entry) : entry,
+    }));
+    return { accepted: entries.length, entries };
+  });
+
+  app.post<{ Params: { id: string }; Body: { entries: { list: string; id: string }[] } }>(
+    "/api/admin/imports/:id/unaccept",
+    {
+      schema: {
+        body: {
+          type: "object",
+          required: ["entries"],
+          additionalProperties: false,
+          properties: {
+            entries: {
+              type: "array",
+              maxItems: 50_000,
+              items: {
+                type: "object",
+                required: ["list", "id"],
+                additionalProperties: false,
+                properties: { list: { type: "string" }, id: { type: "string" } },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      // The keys of GM entries are read back once for each list, not once for each entry.
+      const hidden = new Map<ListName, Map<string, string>>();
+      const named: { list: ListName; id: string }[] = [];
+      for (const entry of request.body.entries) {
+        const list = listName(entry.list);
+        if (!entry.id.startsWith("~")) named.push({ list, id: entry.id });
+        else {
+          let keys = hidden.get(list);
+          if (!keys) {
+            const all = await review.entries(id, { list, revealGm: true });
+            keys = new Map(all.map((item) => [keyOf(id, list, item.id), item.id]));
+            hidden.set(list, keys);
+          }
+          const real = keys.get(entry.id);
+          if (real !== undefined) named.push({ list, id: real });
+        }
+      }
+      await review.unaccept(id, named);
+      return reply.code(204).send();
+    },
+  );
 
   app.post<{ Params: { id: string } }>("/api/admin/imports/:id/accept-rest", async (request) => ({
     accepted: await review.acceptRest(request.params.id),

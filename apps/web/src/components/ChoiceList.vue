@@ -55,6 +55,9 @@ const emit = defineEmits<{ choose: [id: string] }>();
 .choice:hover:not(:disabled) {
   border-color: var(--lantern-ink);
 }
+.choice.primary:disabled {
+  border-color: var(--rule-strong);
+}
 .choice.primary {
   border-width: 4px;
   border-color: var(--lantern);
@@ -67,7 +70,7 @@ const emit = defineEmits<{ choose: [id: string] }>();
   overflow-wrap: anywhere;
   font-weight: 700;
   font-size: 1.1875rem;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 .choice-hint {
   font-weight: 400;

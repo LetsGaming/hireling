@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { type Asset, MAX_ASSETS, tableApi, words } from "../api";
 import { maximaOf } from "../assets";
+import { useDraft } from "../build/drafts";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
 
@@ -13,7 +14,8 @@ const gm = computed(() => store.view?.me.kind === "gm");
 /** The journal note a name is being taken from. */
 const from = computed(() => String(route.query["from"] ?? ""));
 const source = computed(() => store.view?.notes.find((note) => note.id === from.value));
-const back = computed(() => (gm.value && !from.value ? "/gm" : "/journal"));
+/** The GM comes from the table unless the journal sent them; a player only from the journal. */
+const back = computed(() => (gm.value && !from.value && route.query["back"] !== "journal" ? "/gm" : "/journal"));
 /** A player's saved note is read by everyone, so only words the party already reads are copied by themselves. */
 const copied = computed(() => gm.value || source.value?.audience === "party");
 
@@ -43,13 +45,20 @@ watch(
   { immediate: true },
 );
 
-const name = ref("");
-const kind = ref<Asset["kind"]>("enemy");
-const note = ref("");
+// Kept while the screen is left, per note it was taken from.
+const name = useDraft(`saved name ${from.value}`);
+const kindDraft = useDraft(`saved kind ${from.value}`);
+const kind = computed<Asset["kind"]>({
+  get: () => (kindDraft.value === "item" ? "item" : "enemy"),
+  set: (value) => (kindDraft.value = value),
+});
+const note = useDraft(`saved note ${from.value}`);
 const done = ref("");
 const removed = ref("");
 const busy = ref(false);
 const failed = ref("");
+const unnamed = ref(false);
+const unnamedId = useId();
 const field = useTemplateRef<HTMLInputElement>("field");
 
 watch(
@@ -65,7 +74,8 @@ watch(
 
 async function save() {
   const value = name.value.trim();
-  if (!value) return void (failed.value = "Give it a name.");
+  unnamed.value = !value;
+  if (!value) return void field.value?.focus();
   busy.value = true;
   failed.value = "";
   done.value = "";
@@ -128,7 +138,7 @@ async function remove(asset: Asset) {
   removed.value = "";
   try {
     await tableApi.removeAsset(asset.id);
-    removed.value = `${asset.name} removed.`;
+    removed.value = `${asset.name} deleted.`;
     removing.value = "";
     await load();
   } catch (error) {
@@ -144,7 +154,7 @@ async function remove(asset: Asset) {
 
 <template>
   <TableScreen
-    title="Saved"
+    title="Saved names"
     subtitle="Names to use again"
     :anchor-bottom="false"
   >
@@ -206,6 +216,13 @@ async function remove(asset: Asset) {
       Only {{ MAX_ASSETS }} are shown. Type part of a name to find another.
     </p>
     <p
+      v-if="!found && !problem && store.online"
+      class="table-notice sub"
+      role="status"
+    >
+      Loading the saved names.
+    </p>
+    <p
       v-if="found && !found.length"
       class="table-notice sub"
     >
@@ -246,18 +263,18 @@ async function remove(asset: Asset) {
             :data-remove="asset.id"
             @click="ask(asset.id!)"
           >
-            Remove<span class="sr">{{ ` ${asset.name}` }}</span>
+            Delete<span class="sr">{{ ` ${asset.name}` }}</span>
           </button>
         </div>
         <div
           v-if="removing === asset.id"
           class="saved-confirm"
           role="group"
-          :aria-label="`Remove ${asset.name}?`"
+          :aria-label="`Delete ${asset.name}?`"
         >
           <p>
-            Remove {{ asset.name }}{{ asset.by && !asset.mine ? `, saved by ${asset.by},` : "" }} from the saved names for
-            everyone? It cannot be brought back. What is already on the table stays.
+            Delete {{ asset.name }}{{ asset.by && !asset.mine ? `, saved by ${asset.by},` : "" }} from the saved names for
+            everyone? This cannot be undone. What is already on the table stays.
           </p>
           <button
             type="button"
@@ -265,7 +282,7 @@ async function remove(asset: Asset) {
             :disabled="!store.online || busy"
             @click="remove(asset)"
           >
-            Remove
+            Delete
           </button>
           <button
             type="button"
@@ -304,8 +321,19 @@ async function remove(asset: Asset) {
           name="saved-name"
           maxlength="120"
           autocomplete="off"
+          :aria-invalid="unnamed ? true : undefined"
+          :aria-describedby="unnamed ? unnamedId : undefined"
+          @input="unnamed = false"
         >
       </label>
+      <p
+        v-if="unnamed"
+        :id="unnamedId"
+        class="field-problem"
+        role="alert"
+      >
+        Give it a name.
+      </p>
       <label class="field">
         Kind
         <select
@@ -380,6 +408,13 @@ async function remove(asset: Asset) {
   flex: 1 1 10rem;
   flex-direction: column;
   min-width: 0;
+}
+.saved-confirm {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  background: var(--paper-raised);
+  border: 2px solid var(--rule-strong);
+  border-radius: var(--radius-sheet);
 }
 .saved-confirm p {
   flex: 1 1 100%;

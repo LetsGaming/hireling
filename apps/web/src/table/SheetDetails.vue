@@ -3,10 +3,9 @@ import type { CharacterView } from "@hireling/shared";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
-import ChoiceBlock from "./ChoiceBlock.vue";
 import { entryOf, rulePath } from "./rules";
 import { useSession } from "./session";
-import { ownPicture, skillsOf } from "./sheet";
+import { itemNote, ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
 const { character, label, level = 3, open = false } = defineProps<{
@@ -18,11 +17,6 @@ const { character, label, level = 3, open = false } = defineProps<{
   level?: number;
 }>();
 const store = useSession();
-
-function keep(index: number, choices: { text: string; kept: boolean }[]) {
-  const sections = (character.background ?? []).map((part, at) => (at === index ? { ...part, choices } : part));
-  store.send({ type: "character.background", character: character.id, sections }, { done: "Choice saved", short: "Choice" });
-}
 
 interface Row {
   key: string;
@@ -80,7 +74,7 @@ const groups = computed(() =>
           key: `${index} ${item.label}`,
           label: item.label,
           rule: entryOf(store.definition?.items, item.id),
-          value: item.note,
+          value: itemNote(item.note),
         }),
       ),
     },
@@ -102,11 +96,17 @@ const facts = computed(() =>
 const introLabel = computed(
   () => store.definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction",
 );
-/** The part that only repeats the introduction is shown once, as the introduction. */
+const plain = (text: string) => text.replace(/\s+/g, " ").trim();
+/** Shorter text may stand in the introduction by chance. */
+const REPEATED = 40;
+/** A block that only says again what the introduction says is shown once, as the introduction. */
+function repeatsIntro(text: string): boolean {
+  const [part, intro] = [plain(text), plain(character.intro ?? "")];
+  return Boolean(part) && (part === intro || (part.length >= REPEATED && intro.includes(part)));
+}
+/** One's own options are picked and listed on the Choices screen. Of another's, what was sent is what is picked. */
 const background = computed(() =>
-  (character.background ?? [])
-    .map((part, index) => ({ part, index }))
-    .filter(({ part }) => part.choices || !character.intro || part.text?.replace(/\s+/g, " ").trim() !== character.intro.replace(/\s+/g, " ").trim()),
+  (character.background ?? []).filter((part) => (part.choices ? !character.mine : !repeatsIntro(part.text))),
 );
 const card = computed(() => Boolean(portrait.value) || facts.value.length > 0);
 const any = computed(
@@ -226,27 +226,15 @@ const any = computed(
       <component :is="`h${level}`">
         Background
       </component>
-      <template
-        v-for="{ part, index } in background"
+      <div
+        v-for="(part, index) in background"
         :key="index"
       >
-        <ChoiceBlock
-          v-if="part.choices"
-          :heading="part.heading"
-          :choices="part.choices"
-          :choose="part.choose ?? 0"
-          :most="part.most"
-          :note="part.note"
-          :disabled="!store.online"
-          @change="(next) => keep(index, next)"
-        />
-        <div v-else>
-          <b>{{ part.heading }}</b>
-          <p class="written">
-            {{ part.text }}
-          </p>
-        </div>
-      </template>
+        <b>{{ part.heading }}</b>
+        <p class="written">
+          {{ part.choices ? part.text || "Nothing picked yet." : part.text }}
+        </p>
+      </div>
     </template>
   </component>
   <p v-else-if="open">

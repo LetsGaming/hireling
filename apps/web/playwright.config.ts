@@ -1,8 +1,10 @@
 import { defineConfig } from "@playwright/test";
 
 const channel = process.env.PLAYWRIGHT_CHANNEL ?? (process.env.CI ? undefined : "msedge");
-const gallery = "http://localhost:4317";
-const app = "http://localhost:4316";
+// Another pair of ports lets two runs, such as two designs, go side by side.
+const port = Number(process.env.LAYOUT_PORT ?? 4316);
+const gallery = `http://localhost:${port + 1}`;
+const app = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: "layout",
@@ -18,10 +20,10 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "vite preview --mode gallery --port 4317 --strictPort",
+      command: `vite preview --mode gallery --port ${port + 1} --strictPort --bypass-lock`,
       url: `${gallery}/gallery.html`,
       reuseExistingServer: false,
     },
-    { command: "vite preview --port 4316 --strictPort", url: app, reuseExistingServer: false },
+    { command: `vite preview --port ${port} --strictPort --bypass-lock`, url: app, reuseExistingServer: false },
   ],
 });

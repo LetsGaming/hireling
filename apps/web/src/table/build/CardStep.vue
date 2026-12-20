@@ -30,6 +30,9 @@ const setField = (field: string, label: string, value: string | string[]) =>
   send({ type: "character.field", character: character.id, field, value }, label);
 const setIntro = (text: string) => send({ type: "character.intro", character: character.id, text }, introLabel.value);
 
+/** Of another's blocks with options only the picked ones are here, so only the owner changes or removes them. */
+const fixed = (section: BackgroundSection) => Boolean(section.choices) && !character.mine;
+
 /** Absent when this viewer may not see it; a list sent from here would then wipe it. */
 const sections = mirror(() => character.background ?? []);
 const heading = useDraft(`${character.id} heading`);
@@ -53,7 +56,7 @@ useStepCommit(add);
 </script>
 
 <template>
-  <div class="form">
+  <div class="form card-step">
     <SavedField
       label="Name"
       :value="character.name"
@@ -102,7 +105,7 @@ useStepCommit(add);
           {{ HEADING }}
         </h2>
         <p class="sub">
-          Only the owner and a GM read this, unless it is shared.
+          Read by the owner, and by a GM unless the sheet keeps a part from the GM. Of options, others read the picked ones only.
         </p>
       </div>
       <fieldset
@@ -113,7 +116,14 @@ useStepCommit(add);
         <legend class="sr">
           {{ `Section ${index + 1}` }}
         </legend>
+        <p
+          v-if="fixed(section)"
+          class="sub"
+        >
+          <b>{{ section.heading }}</b>: only its player picks and changes this.
+        </p>
         <SavedField
+          v-else
           label="Heading"
           :value="section.heading"
           required
@@ -128,12 +138,13 @@ useStepCommit(add);
           :save="(value) => change(index, 'text', value)"
         />
         <p
-          v-else
+          v-else-if="!fixed(section)"
           class="sub"
         >
-          The options of this block are chosen on Skills and gear.
+          The options of this block are picked under Choices.
         </p>
         <button
+          v-if="!fixed(section)"
           type="button"
           class="link"
           @click="write(sections.filter((_, i) => i !== index))"

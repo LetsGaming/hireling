@@ -48,8 +48,13 @@ class Definition(BaseModel):
 
 
 def _values(
-    printed: dict[str, int], records: list[Record], list_name: str, warnings: list[FieldWarning]
+    printed: dict[str, int],
+    records: list[Record],
+    list_name: str,
+    warnings: list[FieldWarning],
+    optional: frozenset[str] = frozenset(),
 ) -> dict[str, int]:
+    spare = {normalise(name) for name in optional}
     by_name = {normalise(name): value for name, value in printed.items()}
     values = {}
     used = set()
@@ -57,7 +62,10 @@ def _values(
         names = [normalise(name) for name in (getattr(record, "short", None), record.label) if name]
         found = next((name for name in names if name in by_name), None)
         if found is None:
-            warnings.append(FieldWarning(field=f"{list_name}.{record.id}", message="Not found on the sheet."))
+            if spare.isdisjoint(names):
+                warnings.append(
+                    FieldWarning(field=f"{list_name}.{record.id}", message="Not found on the sheet.")
+                )
         else:
             values[record.id] = by_name[found]
             used.add(found)
@@ -67,11 +75,13 @@ def _values(
     return values
 
 
-def _block(heading: str, text: str, choices: dict[str, tuple[int, int | None]]) -> BackgroundBlock:
+def _block(heading: str, text: str, parsed: ParsedSheet) -> BackgroundBlock:
+    choices = parsed.choices
+    hidden = True if heading in parsed.gm_hidden else None
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     options = [line.removeprefix("• ").strip() for line in lines if line.startswith("• ")]
     if heading not in choices or not options:
-        return BackgroundBlock(heading=heading, text=text)
+        return BackgroundBlock(heading=heading, text=text, gmHidden=hidden)
     least, most = choices[heading]
     return BackgroundBlock(
         heading=heading,
@@ -81,6 +91,7 @@ def _block(heading: str, text: str, choices: dict[str, tuple[int, int | None]]) 
         most=most,
         # What stands before and between the options is the instruction, not one of them.
         note="\n".join(line for line in lines if not line.startswith("• ")) or None,
+        gmHidden=hidden,
     )
 
 
@@ -99,11 +110,11 @@ def _pools(parsed: ParsedSheet, pools: list[Pool], warnings: list[FieldWarning])
     return values
 
 
-def _link(kind: str, names: list[str], records: list[Record]) -> list[NameMatch]:
+def _link(kind: str, names: list[str], records: list[Record], prefixes: tuple[str, ...]) -> list[NameMatch]:
     known = [(record.id, record.label) for record in records]
     matches = []
     for index, name in enumerate(names):
-        found = match(name, known)
+        found = match(name, known, prefixes)
         matches.append(
             NameMatch(
                 kind=kind,
@@ -119,8 +130,9 @@ def _link(kind: str, names: list[str], records: list[Record]) -> list[NameMatch]
 
 def character(parsed: ParsedSheet, definition: Definition) -> SheetCharacter:
     warnings: list[FieldWarning] = []
-    abilities = _link("ability", [name for name, _ in parsed.abilities], definition.abilities)
-    items = _link("item", parsed.items, definition.items)
+    names = [name for name, _ in parsed.abilities]
+    abilities = _link("ability", names, definition.abilities, parsed.name_prefixes)
+    items = _link("item", parsed.items, definition.items, parsed.name_prefixes)
     card_fields = {record.id for record in definition.cardFields}
     for key in sorted(parsed.fields.keys() - card_fields):
         warnings.append(FieldWarning(field=f"fields.{key}", message="The definition has no such card field."))
@@ -148,13 +160,13 @@ def character(parsed: ParsedSheet, definition: Definition) -> SheetCharacter:
             for found, (_, text) in zip(abilities, parsed.abilities, strict=True)
         ],
         items=[CharacterItem(id=found.id, label=found.label) for found in items],
-        background=[_block(heading, text, parsed.choices) for heading, text in parsed.background],
+        background=[_block(heading, text, parsed) for heading, text in parsed.background],
         pools=_pools(parsed, definition.pools, warnings),
     )
     return SheetCharacter(
         pages=parsed.pages,
         data=data,
-        skills=_values(parsed.skills, definition.skills, "skills", warnings),
+        skills=_values(parsed.skills, definition.skills, "skills", warnings, parsed.optional_skills),
         matches=[*abilities, *items],
         warnings=warnings,
     )

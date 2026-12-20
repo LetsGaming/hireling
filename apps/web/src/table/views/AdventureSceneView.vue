@@ -4,10 +4,12 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import GmSeal from "../../components/GmSeal.vue";
-import { sceneFacts, sceneName, setUp, testIds, tooLong } from "../adventure";
+import { sceneName, scenePassages, setUp, testIds } from "../adventure";
 import RuleRows from "../RuleRows.vue";
 import AdventureStatus from "../AdventureStatus.vue";
+import DeclareAs from "../DeclareAs.vue";
 import { tableApi, words } from "../api";
+import ScenePassages from "../ScenePassages.vue";
 import TableScreen from "../TableScreen.vue";
 import { rulePath } from "../rules";
 import { useSession } from "../session";
@@ -20,7 +22,7 @@ const { adventure, problem, load } = useAdventure();
 
 const scene = computed(() => adventure.value?.scenes[Number(index)]);
 const name = computed(() => (scene.value ? sceneName(scene.value) : "Scene"));
-const facts = computed(() => (scene.value ? sceneFacts(scene.value) : []));
+const passages = computed(() => (scene.value ? scenePassages(scene.value) : []));
 const found = computed(() => setUp(Number(index), scene.value, store.view?.scenes ?? []));
 
 const threats = computed(() =>
@@ -30,6 +32,7 @@ const threats = computed(() =>
       .map(([id, max]) => `${store.definition?.pools.find((p) => p.id === id)?.label ?? id} ${max}`)
       .join(", "),
     entry: npc.entry,
+    bare: !Object.keys(npc.pools ?? {}).length,
   })),
 );
 
@@ -38,6 +41,8 @@ const tests = computed(() =>
     const ids = testIds(store.definition, test);
     return {
       id: String(at),
+      category: test.category,
+      skill: test.skill,
       ids,
       label: ids
         ? testName(store.definition, ids.test, ids.skill)
@@ -59,13 +64,16 @@ const choices = computed(() =>
 );
 const unknown = computed(() => tests.value.filter((t) => !t.ids));
 
-function declare(id: string) {
-  const chosen = tests.value.find((t) => t.id === id);
-  if (!chosen?.ids) return;
-  store.send(
-    { type: "test.declare", who: { table: true }, ...chosen.ids },
-    { done: `${chosen.label} declared`, short: chosen.label },
-  );
+/** The last declaration, so that a second tap on it does not declare the test again. */
+let last = { id: "", at: 0 };
+
+function declare(id: string, ids = tests.value.find((t) => t.id === id)?.ids) {
+  if (!ids) return;
+  const key = `${id} ${ids.test} ${ids.skill ?? ""}`;
+  if (last.id === key && Date.now() - last.at < 2000) return;
+  last = { id: key, at: Date.now() };
+  const label = testName(store.definition, ids.test, ids.skill);
+  store.send({ type: "test.declare", who: { table: true }, ...ids }, { done: `${label} declared`, short: label });
 }
 
 /** Sent and not yet in the view, so that the button is not offered twice. */
@@ -91,8 +99,9 @@ async function openScene() {
 <template>
   <TableScreen
     :title="name"
-    :subtitle="scene ? `Adventure, page ${scene.page}` : undefined"
+    :subtitle="scene ? (scene.title.trim() ? `Adventure, page ${scene.page}` : 'Adventure') : undefined"
     :anchor-bottom="false"
+    wide
   >
     <template #back>
       <RouterLink
@@ -134,102 +143,109 @@ async function openScene() {
         <span v-if="!found.current">Using it switches to it and adds nothing.</span>
       </p>
 
-      <section
-        v-if="tests.length"
-        class="section"
-      >
-        <h2>Tests</h2>
-        <p
-          v-if="nobody || choices.length"
-          class="sub"
-        >
-          {{ nobody ? "Nobody has a character yet." : choices.length ? "One tap declares it for the whole table." : "" }}
-        </p>
-        <ChoiceList
-          :choices="choices"
-          @choose="declare"
-        />
-        <p
-          v-for="test in unknown"
-          :key="test.id"
-        >
-          {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook, so it cannot be declared here.
-        </p>
-      </section>
-
-      <section
-        v-if="threats.length"
-        class="section"
-      >
-        <h2>Threats</h2>
-        <ul class="scene-parts">
-          <li
-            v-for="(threat, at) in threats"
-            :key="at"
+      <div class="scene-columns">
+        <div>
+          <section
+            v-if="tests.length"
+            data-part="tests"
+            class="section"
           >
-            <RouterLink
-              v-if="threat.entry"
-              class="threat-link"
-              :to="rulePath(threat.entry)"
-            >
-              <b>{{ threat.name }}</b><AppIcon
-                name="go"
-                :size="14"
-              />
-            </RouterLink>
-            <b v-else>{{ threat.name }}</b>
-            <span
-              v-if="threat.pools"
-              class="sub"
-            >{{ threat.pools }}</span>
-          </li>
-        </ul>
-      </section>
-
-      <section
-        v-if="scene.links?.length"
-        class="section"
-      >
-        <h2>Named here</h2>
-        <RuleRows :items="scene.links" />
-      </section>
-
-      <section
-        v-if="scene.text"
-        class="section"
-      >
-        <h2>Text</h2>
-        <p class="book-text">
-          {{ scene.text }}
-        </p>
-      </section>
-
-      <section
-        v-if="facts.length"
-        class="section"
-      >
-        <h2>Facts</h2>
-        <p class="sub">
-          Using the scene prepares these. Nobody sees one until you reveal it on the table screen.
-        </p>
-        <ul class="scene-parts">
-          <li
-            v-for="(fact, at) in facts"
-            :key="at"
-          >
-            <h3>{{ fact.title }}</h3>
-            <p class="book-text">
-              {{ fact.text }}
-            </p>
+            <h2>Tests</h2>
             <p
-              v-if="tooLong(fact)"
+              v-if="nobody || choices.length"
               class="sub"
             >
-              Too long for one reveal: only the start is prepared.
+              {{ nobody ? "Nobody has a character yet." : choices.length ? "One tap declares it for the whole table." : "" }}
             </p>
-          </li>
-        </ul>
-      </section>
+            <ChoiceList
+              :choices="choices"
+              @choose="declare"
+            />
+            <template
+              v-for="test in unknown"
+              :key="`${index}-${test.id}`"
+            >
+              <p>
+                {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook{{ store.definition?.testCategories.length ? ": pick the test type to declare it." : ", so it cannot be declared here." }}
+              </p>
+              <DeclareAs
+                v-if="store.definition?.testCategories.length"
+                :category="test.category"
+                :skill="test.skill"
+                :disabled="!store.online || nobody"
+                @declare="(ids) => declare(test.id, ids)"
+              />
+            </template>
+          </section>
+
+          <section
+            v-if="threats.length"
+            data-part="threats"
+            class="section"
+          >
+            <h2>Threats</h2>
+            <ul class="scene-parts">
+              <li
+                v-for="(threat, at) in threats"
+                :key="at"
+              >
+                <RouterLink
+                  v-if="threat.entry"
+                  class="threat-link"
+                  :to="rulePath(threat.entry)"
+                >
+                  <b>{{ threat.name }}</b><AppIcon
+                    name="go"
+                    :size="14"
+                  />
+                </RouterLink>
+                <b v-else>{{ threat.name }}</b>
+                <span
+                  v-if="threat.pools"
+                  class="sub"
+                >{{ threat.pools }}</span>
+                <span
+                  v-if="threat.bare"
+                  class="sub"
+                >No statblock of this name. To track damage, use the scene, then tap Edit on one of them on the table screen.</span>
+              </li>
+            </ul>
+          </section>
+
+          <section
+            v-if="scene.links?.length"
+            data-part="links"
+            class="section"
+          >
+            <h2>Named here</h2>
+            <RuleRows :items="scene.links" />
+          </section>
+        </div>
+        <div>
+          <section
+            v-if="scene.text"
+            data-part="text"
+            class="section"
+          >
+            <h2>Text</h2>
+            <p class="book-text">
+              {{ scene.text }}
+            </p>
+          </section>
+
+          <section
+            v-if="passages.length"
+            data-part="passages"
+            class="section"
+          >
+            <h2>Passages</h2>
+            <p class="sub">
+              For you to read. A player can only be told one after you make it a fact and reveal it.
+            </p>
+            <ScenePassages :passages="passages" />
+          </section>
+        </div>
+      </div>
     </template>
     <AdventureStatus
       v-else
@@ -263,6 +279,18 @@ async function openScene() {
 </template>
 
 <style>
+.scene-columns {
+  min-width: 0;
+}
+/* A laptop has what is done on the left and what is read on the right. */
+@media (min-width: 53.75em) {
+  .scene-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-6);
+  }
+}
 .scene-seal {
   padding-top: var(--space-3);
 }

@@ -7,7 +7,7 @@ import AudiencePicker from "./AudiencePicker.vue";
 import { tableApi, words } from "./api";
 import { type Line, type Note, timeOf } from "./journal";
 import { useSession } from "./session";
-import { audienceName, people } from "./sheet";
+import { audienceName, noteReaders } from "./sheet";
 
 const { lines, editable = false } = defineProps<{
   lines: Line[];
@@ -16,7 +16,7 @@ const { lines, editable = false } = defineProps<{
 }>();
 
 const store = useSession();
-const others = computed(() => people(store.view));
+const others = computed(() => noteReaders(store.view));
 
 /** How a note is signed: by whom, and who else reads it. */
 function signature(note: Note) {
@@ -82,7 +82,7 @@ async function ask(id: string) {
 
 function remove(note: Note) {
   removing.value = "";
-  store.send({ type: "note.remove", note: note.id }, { done: "Note removed", short: "Removing a note" });
+  store.send({ type: "note.remove", note: note.id }, { done: "Note deleted", short: "Deleting a note" });
 }
 </script>
 
@@ -187,7 +187,7 @@ function remove(note: Note) {
         v-if="editable && row.signed?.note.mine && !row.signed.note.waiting"
         class="details"
       >
-        <summary>Share or remove</summary>
+        <summary>Share or delete</summary>
         <AudiencePicker
           :model-value="row.signed.to"
           :people="others"
@@ -198,15 +198,15 @@ function remove(note: Note) {
           v-if="removing === row.signed.note.id"
           class="confirm"
           role="group"
-          aria-label="Remove this note?"
+          aria-label="Delete this note?"
         >
-          <p>Remove this note? It cannot be brought back.</p>
+          <p>Delete this note? This cannot be undone.</p>
           <button
             type="button"
             class="btn destructive"
             @click="remove(row.signed.note)"
           >
-            Remove
+            Delete
           </button>
           <button
             type="button"
@@ -223,7 +223,7 @@ function remove(note: Note) {
           class="link note-remove"
           @click="ask(row.signed.note.id)"
         >
-          Remove note
+          Delete note
         </button>
       </details>
     </li>

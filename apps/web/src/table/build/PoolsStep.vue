@@ -65,7 +65,7 @@ function remove(pool: { id: string; label: string }) {
   <p class="sub">
     Set a maximum for each pool this character uses. Remove the ones it does not use.
   </p>
-  <ul>
+  <ul class="pool-settings">
     <li
       v-for="pool in pools"
       :key="pool.id"

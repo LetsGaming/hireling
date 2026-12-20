@@ -200,6 +200,12 @@ function pick(event: MouseEvent) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Enlarged text: the name takes a line rather than splitting beside what names the pool's owner. */
+@media (max-width: 19em) {
+  .pool-title {
+    flex-wrap: wrap;
+  }
+}
 /* The link is 44px high and overlaps the value below it, so it must paint above it. */
 a.pool-title {
   position: relative;
@@ -281,8 +287,9 @@ a.pool-title {
   background: none;
   border: 0;
 }
+/* The boxes are the value: they stay as clear offline as online. */
 .track:disabled {
-  opacity: 0.55;
+  color: inherit;
 }
 .role-harm .pool-name,
 .role-harm .boxes {
@@ -381,6 +388,23 @@ a.pool-title {
   .pool .box {
     width: 1.125rem;
     height: 1.125rem;
+  }
+}
+/* The narrowest phones: smaller boxes and steps keep a pool of eight on one line, above the dock. */
+@media (min-width: 20em) and (max-width: 22em) and (max-height: 60em) {
+  .pool {
+    column-gap: var(--space-1);
+  }
+  .pool .box {
+    width: 1rem;
+    height: 1rem;
+  }
+  .pool-step {
+    gap: var(--space-1);
+  }
+  .pool .step-btn:not(.square) {
+    min-width: 4rem;
+    padding: 0 var(--space-1);
   }
 }
 @media (forced-colors: active) {

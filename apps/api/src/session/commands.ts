@@ -1,4 +1,4 @@
-import { type Command, MAX_ZONES, type ShareAudience, type SystemDefinition, type Target } from "@hireling/shared";
+import { type BackgroundSection, type Command, MAX_ZONES, type ShareAudience, type SystemDefinition, type Target } from "@hireling/shared";
 import type { Viewer } from "./project.js";
 import { crossed, readsOthers, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
@@ -16,6 +16,8 @@ export class CommandError extends Error {
 export interface Rules {
   definition: SystemDefinition;
   hasGm: boolean;
+  /** A GM seat exists, so there are things only the GM may read. */
+  gmSecrets?: boolean;
   /** The seats of the campaign, to which something may be addressed. */
   seats?: ReadonlySet<string>;
 }
@@ -25,16 +27,32 @@ const fail = (reason: CommandError["reason"]): never => {
 };
 
 const MAX_ENTRIES = 200;
+/** As many as the command schema takes, so that the owner can still save what the GM added to. */
+const MAX_SECTIONS = 20;
+
+/**
+ * The GM was sent only part of a sheet's blocks, so a GM's list replaces the plain ones alone:
+ * blocks with options and blocks kept from the GM stay as they are, where they are.
+ */
+function withUnreadKept(stored: BackgroundSection[], sent: BackgroundSection[]): BackgroundSection[] {
+  const plain = sent.filter((section) => !section.choices).map(({ heading, text }) => ({ heading, text }));
+  const merged = stored.flatMap((section) => (section.choices || section.gmHidden ? [section] : plain.splice(0, 1)));
+  return [...merged, ...plain];
+}
+/** Notes one seat may have, so that no seat can fill the table's history without end. */
+export const MAX_NOTES = 500;
 
 /** Checks that the sender may do this, and resolves it into events with all ids chosen. */
 export function resolve(
   command: Exclude<Command, { type: "undo" }>,
   viewer: Viewer,
   state: SessionState,
-  { definition, hasGm, seats }: Rules,
+  { definition, hasGm, gmSecrets, seats }: Rules,
   newId: () => string = () => crypto.randomUUID(),
 ): SessionEvent[] {
   const gm = viewer.kind === "gm";
+  /** How an event names who made a change that others are told about. */
+  const by = gm ? "gm" : viewer.seat;
   const gmOnly = (): void => {
     if (!gm) fail("not-allowed");
   };
@@ -92,7 +110,7 @@ export function resolve(
         target: command.target,
         pool: command.pool,
         delta: command.delta,
-        ...(command.target.kind === "shared" ? { by: gm ? "gm" : viewer.seat } : {}),
+        ...(command.target.kind === "shared" ? { by } : {}),
       };
       if (command.target.kind !== "character" || !crossed(definition, command.pool, pool.value, next)) return [changed];
       const happened = { threshold: command.pool, actor: command.target.id };
@@ -151,16 +169,19 @@ export function resolve(
       if (command.type === "scene.add") {
         const { name, notes } = command;
         const table = gm ? {} : { table: true as const };
-        return [{ type: "scene-added", id: newId(), name, ...table, ...(notes !== undefined ? { notes } : {}) }];
+        return [{ type: "scene-added", id: newId(), name, by, ...table, ...(notes !== undefined ? { notes } : {}) }];
       }
       if (!own(state.scenes, command.scene)) fail("not-found");
-      return [{ type: "scene-opened", scene: command.scene }];
+      return [{ type: "scene-opened", scene: command.scene, by }];
     }
 
     case "scene.rename":
     case "scene.remove": {
       if (!gm && hasGm) fail("not-allowed");
-      if (!own(state.scenes, command.scene)) fail("not-found");
+      const named = own(state.scenes, command.scene) ?? fail("not-found");
+      // Notes a player is not shown are not theirs to write over.
+      if (command.type === "scene.rename" && command.notes !== undefined && !gm && gmSecrets && !named.table)
+        fail("not-allowed");
       return command.type === "scene.rename"
         ? [
             {
@@ -170,7 +191,7 @@ export function resolve(
               ...(command.notes !== undefined ? { notes: command.notes } : {}),
             },
           ]
-        : [{ type: "scene-removed", scene: command.scene }];
+        : [{ type: "scene-removed", scene: command.scene, by }];
     }
 
     case "zone.add":
@@ -199,7 +220,7 @@ export function resolve(
       const current = state.scene;
       const scene = current === null ? undefined : own(state.scenes, current);
       if (current === null || !scene || (command.zone !== null && !own(scene.zones, command.zone))) return fail("not-found");
-      return [{ type: "character-placed", scene: current, character: command.character, zone: command.zone }];
+      return [{ type: "character-placed", scene: current, character: command.character, zone: command.zone, by }];
     }
 
     case "npc.rename":
@@ -242,9 +263,14 @@ export function resolve(
       ];
     }
 
-    case "fact.add":
+    case "fact.add": {
       gmOnly();
-      return [{ type: "fact-added", id: newId(), text: command.text, to: factAudience(command.to) }];
+      const to = factAudience(command.to);
+      const id = newId();
+      const added: SessionEvent = { type: "fact-added", id, text: command.text, to: [] };
+      // Telling is its own event, so that it can be taken back without the words.
+      return to.length ? [added, { type: "fact-revealed", fact: id, to }] : [added];
+    }
 
     case "fact.reveal":
       gmOnly();
@@ -255,13 +281,20 @@ export function resolve(
     case "fact.remove": {
       gmOnly();
       const fact = own(state.facts, command.fact) ?? fail("not-found");
-      // What a player has been told cannot be taken back.
+      // A player may have read it: it is not reworded or removed while they are told it.
       if (fact.to.length) fail("not-allowed");
       return [
         command.type === "fact.edit"
           ? { type: "fact-edited", fact: command.fact, text: command.text }
           : { type: "fact-removed", fact: command.fact },
       ];
+    }
+
+    case "fact.meant": {
+      gmOnly();
+      if (!own(state.facts, command.fact)) fail("not-found");
+      if (command.character !== null && !own(state.characters, command.character)) fail("not-found");
+      return [{ type: "fact-meant", fact: command.fact, character: command.character }];
     }
 
     case "entry.add": {
@@ -297,9 +330,9 @@ export function resolve(
     }
 
     case "pool.max": {
-      // A pool of the definition, or one this sheet added for itself.
+      // A pool of the definition, or one the sheet already holds.
       const held = own(editable(command.character).data.pools, command.pool);
-      if (held?.label === undefined && poolScope(command.pool) !== "entity") fail("not-found");
+      if (!held && poolScope(command.pool) !== "entity") fail("not-found");
       const pool = definition.pools.find((p) => p.id === command.pool);
       // A pool new to the sheet starts where the definition says a character's pools start.
       const value = !held && pool && (pool.start ?? (pool.role === "harm" ? "empty" : "full")) === "full" ? command.max : 0;
@@ -406,20 +439,23 @@ export function resolve(
       editable(command.character);
       return [{ type: "intro-set", character: command.character, text: command.text }];
 
-    case "character.background":
-      editable(command.character);
+    case "character.background": {
+      const { data } = editable(command.character);
+      const sections = gm ? withUnreadKept(data.background, command.sections) : command.sections;
+      if (sections.length > MAX_SECTIONS) fail("invalid");
       return [
         {
           type: "background-set",
           character: command.character,
           // The text of a block with options is what is kept of them, so that the two cannot disagree.
-          sections: command.sections.map((section) =>
+          sections: sections.map((section) =>
             section.choices
               ? { ...section, text: section.choices.filter((choice) => choice.kept).map((choice) => choice.text).join("\n") }
               : section,
           ),
         },
       ];
+    }
 
     case "skill.set":
       editable(command.character);
@@ -428,7 +464,11 @@ export function resolve(
 
     case "test.declare": {
       const category = definition.testCategories.find((c) => c.id === command.test) ?? fail("not-found");
-      if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) fail("not-found");
+      if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) {
+        // A skill the book does not name is on one sheet, and only who may change that sheet names it.
+        const sheet = "character" in command.who ? editable(command.who.character).data : undefined;
+        if (!sheet?.own?.some((entry) => entry.kind === "skill" && entry.id === command.skill)) fail("not-found");
+      }
       // Anyone may declare for anyone, so reminders also work for players without the app.
       // The whole table is who plays: a character nobody has taken is not at it. A table where
       // nobody has one yet, such as a GM alone, means all of them.
@@ -512,6 +552,7 @@ export function resolve(
     }
 
     case "note.add":
+      if (Object.values(state.notes).filter((n) => n.author === viewer.seat).length >= MAX_NOTES) fail("out-of-bounds");
       return [
         { type: "note-added", id: newId(), author: viewer.seat, text: command.text, audience: reaches(command.audience) },
       ];

@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import type { Command } from "@hireling/shared";
-import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, ref, type Ref, useId, useTemplateRef, watch } from "vue";
 import ChoiceList from "../../components/ChoiceList.vue";
 import { type Asset, tableApi } from "../api";
 import { maximaOf } from "../assets";
+import { useDraft } from "../build/drafts";
 import { useSession } from "../session";
 
 const emit = defineEmits<{ added: [] }>();
+/** The form as last left, so that Back or a tab tap loses nothing that was typed. */
+const draft = useDraft("enemy add");
 const store = useSession();
 const label = ref("");
 const count = ref<number | string>(1);
@@ -15,7 +18,17 @@ const poolId = ref("");
 const listed = ref(false);
 const leader = ref("");
 const leaderMax = ref<number | string>("");
-const problem = ref("");
+type Wrong = "name" | "count" | "max" | "leader" | `max-${string}`;
+/** What is wrong, by the field it is wrong in. */
+const problems = ref<Partial<Record<Wrong, string>>>({});
+const base = useId();
+const wrong = (at: Wrong) => ({
+  "aria-invalid": problems.value[at] ? true : undefined,
+  "aria-describedby":
+    [problems.value[at] ? `${base}-${at}` : "", at === "max" ? `${base}-max-hint` : ""].filter(Boolean).join(" ") ||
+    undefined,
+});
+const form = useTemplateRef<HTMLFormElement>("form");
 
 const pools = computed(() => store.definition?.pools.filter((p) => p.scope === "entity") ?? []);
 const pool = computed(
@@ -36,10 +49,21 @@ function choosePool(id: string) {
   poolId.value = id;
 }
 
+const fields = { label, count, max, poolId, listed, leader, leaderMax, more };
+if (draft.value) {
+  const kept = JSON.parse(draft.value) as Record<string, unknown>;
+  for (const [key, field] of Object.entries(fields)) (field as Ref<unknown>).value = kept[key];
+}
+watch(
+  () => Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])),
+  (held) => (draft.value = JSON.stringify(held)),
+  { deep: true, flush: "sync" },
+);
+
 const SHOWN = 5;
 const offers = ref<Asset[]>([]);
 /** The name as last picked, which needs no further offers. */
-const picked = ref("");
+const picked = ref(label.value.trim());
 const filled = ref("");
 const status = useTemplateRef<HTMLElement>("status");
 let asked = 0;
@@ -94,14 +118,19 @@ function add() {
   const chief = leader.value.trim();
   // An empty maximum is the same as the others'.
   const chiefTop = leaderMax.value === "" ? top : Number(leaderMax.value);
-  problem.value = !name
-    ? "Give it a name."
-    : !Number.isInteger(many) || many < 1 || many > 50
-      ? "Add 1 to 50 at a time."
-      : (top !== undefined && !valid(top)) || (chief && chiefTop !== undefined && !valid(chiefTop)) || !extra.every((other) => valid(other.max))
-        ? "A maximum is 1 to 999, or empty."
-        : "";
-  if (problem.value || !store.online) return;
+  const range = "A maximum is 1 to 999, or empty.";
+  problems.value = {
+    ...(name ? {} : { name: "Give it a name." }),
+    ...(Number.isInteger(many) && many >= 1 && many <= 50 ? {} : { count: "Add 1 to 50 at a time." }),
+    ...(top !== undefined && !valid(top) ? { max: range } : {}),
+    ...(chief && leaderMax.value !== "" && !valid(Number(leaderMax.value)) ? { leader: range } : {}),
+    ...Object.fromEntries(extra.filter((other) => !valid(other.max)).map((other) => [`max-${other.id}`, range])),
+  };
+  if (Object.keys(problems.value).length) {
+    void nextTick(() => form.value?.querySelector<HTMLElement>("[aria-invalid]")?.focus());
+    return;
+  }
+  if (!store.online) return;
   const added = many === 1 ? `${name} added` : `${many} added: ${name}`;
   const group = (label: string, size: number, most: number | undefined): Command => ({
     type: "npc.add",
@@ -115,6 +144,7 @@ function add() {
     done: chief ? `${added} and ${chief}` : added,
     short: name,
   });
+  draft.value = "";
   emit("added");
 }
 </script>
@@ -122,19 +152,33 @@ function add() {
 <template>
   <form
     id="npc-add"
+    ref="form"
     class="npc-add"
     novalidate
     @submit.prevent="add"
   >
-    <label class="field wide-field">
-      Name
-      <input
-        v-model="label"
-        name="npc-name"
-        maxlength="100"
-        autocomplete="off"
+    <div
+      class="wide-field"
+    >
+      <label class="field">
+        Name
+        <input
+          v-model="label"
+          name="npc-name"
+          v-bind="wrong('name')"
+          maxlength="100"
+          autocomplete="off"
+        >
+      </label>
+      <p
+        v-if="problems.name"
+        :id="`${base}-name`"
+        class="field-problem"
+        role="alert"
       >
-    </label>
+        {{ problems.name }}
+      </p>
+    </div>
     <p
       class="sr"
       role="status"
@@ -173,17 +217,30 @@ function add() {
         class="tick"
       >Players see the name
     </label>
-    <label class="field">
-      How many
-      <input
-        v-model="count"
-        name="npc-count"
-        type="number"
-        inputmode="numeric"
-        min="1"
-        max="50"
+    <div
+      class="part"
+    >
+      <label class="field">
+        How many
+        <input
+          v-model="count"
+          name="npc-count"
+          v-bind="wrong('count')"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="50"
+        >
+      </label>
+      <p
+        v-if="problems.count"
+        :id="`${base}-count`"
+        class="field-problem"
+        role="alert"
       >
-    </label>
+        {{ problems.count }}
+      </p>
+    </div>
     <label
       v-if="pools.length > 1"
       class="field"
@@ -200,67 +257,109 @@ function add() {
         >{{ item.label }}</option>
       </select>
     </label>
-    <label
+    <div
       v-if="pool"
-      class="field"
+      class="part"
     >
-      {{ pool.label }}, maximum
-      <span class="hint">Leave empty for no boxes.</span>
-      <input
-        v-model="max"
-        name="npc-max"
-        type="number"
-        inputmode="numeric"
-        min="1"
-        max="999"
+      <label
+        class="field"
       >
-    </label>
-    <label
+        {{ pool.label }}, maximum
+        <span
+          :id="`${base}-max-hint`"
+          class="hint"
+          aria-hidden="true"
+        >Leave empty for no boxes.</span>
+        <input
+          v-model="max"
+          name="npc-max"
+          v-bind="wrong('max')"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="999"
+        >
+      </label>
+      <p
+        v-if="problems.max"
+        :id="`${base}-max`"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problems.max }}
+      </p>
+    </div>
+    <div
       v-for="other in more"
       :key="other.id"
-      class="field"
+      class="part"
     >
-      {{ poolName(other.id) }}, maximum
-      <input
-        v-model="other.max"
-        :name="`npc-max-${other.id}`"
-        type="number"
-        inputmode="numeric"
-        min="1"
-        max="999"
+      <label
+        class="field"
       >
-    </label>
+        {{ poolName(other.id) }}, maximum
+        <input
+          v-model="other.max"
+          :name="`npc-max-${other.id}`"
+          v-bind="wrong(`max-${other.id}`)"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="999"
+        >
+      </label>
+      <p
+        v-if="problems[`max-${other.id}`]"
+        :id="`${base}-max-${other.id}`"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problems[`max-${other.id}`] }}
+      </p>
+    </div>
     <label class="field wide-field">
       Leader (optional)
-      <span class="hint">Their name, if they have one.</span>
+      <span
+        :id="`${base}-leader-hint`"
+        class="hint"
+        aria-hidden="true"
+      >Their name, if they have one.</span>
       <input
         v-model="leader"
         name="npc-leader"
+        :aria-describedby="`${base}-leader-hint`"
         maxlength="100"
         autocomplete="off"
       >
     </label>
-    <label
+    <div
       v-if="pool && leader.trim()"
-      class="field"
+      class="part"
     >
-      Leader, {{ pool.label }} maximum
-      <input
-        v-model="leaderMax"
-        name="npc-leader-max"
-        type="number"
-        inputmode="numeric"
-        min="1"
-        max="999"
-        :placeholder="String(max)"
+      <label
+        class="field"
       >
-    </label>
-    <p
-      class="wide-field"
-      role="alert"
-    >
-      {{ problem }}
-    </p>
+        Leader, {{ pool.label }} maximum
+        <input
+          v-model="leaderMax"
+          name="npc-leader-max"
+          v-bind="wrong('leader')"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="999"
+          :placeholder="String(max)"
+        >
+      </label>
+      <p
+        v-if="problems.leader"
+        :id="`${base}-leader`"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problems.leader }}
+      </p>
+    </div>
   </form>
 </template>
 
@@ -271,8 +370,9 @@ function add() {
   align-items: flex-end;
   gap: var(--space-2);
 }
-.npc-add .field {
+.npc-add .part {
   flex: 1 1 8rem;
+  min-width: 0;
 }
 .npc-add .wide-field {
   flex: 1 1 100%;

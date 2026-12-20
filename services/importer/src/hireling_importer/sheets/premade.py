@@ -68,6 +68,8 @@ class Skills(Part):
     box: BBox
     color: int = 0
     """Skill names are told apart from other words in the block by their colour."""
+    optional: list[str] = []
+    """Skills only some characters have, so a sheet without one says nothing about it."""
 
 
 class Pool(Part):
@@ -98,7 +100,11 @@ class Sheet(Part):
     abilities_heading: str
     entry_size: float
     bullet_fonts: list[str] = []
+    name_prefixes: list[str] = []
+    """Words printed before the name of an ability or item that the book does not print."""
     choose: list[Choose] = []
+    gm_hidden: list[str] = []
+    """Headings of owner-only blocks the GM may not read. The GM may read every other one."""
 
 
 class Profile(SheetProfile):
@@ -352,10 +358,17 @@ def _entries(lines: Sequence[Line], rule: Sheet, words: Words) -> tuple[list[tup
     return [(name, "\n".join(_paragraphs(body, words))) for name, body in entries], before
 
 
+def _listed(lines: Sequence[Line], box: BBox) -> list[str]:
+    """Names of a comma separated list, without the marks of a sub-list."""
+    names = (name for line in _within(lines, box) for name in line.text.split(","))
+    return [stripped for name in names if (stripped := name.strip().lstrip("-•").strip())]
+
+
 def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet) -> bool:
     """Fills `parsed` from the sheet page and says whether it has the ability block."""
     parsed.attributes = _attributes(lines, rule.attributes)
     parsed.skills = _skills(lines, rule.skills)
+    parsed.optional_skills = frozenset(rule.skills.optional)
     parsed.pools = _pools(lines, rule.pools)
     parsed.optional_pools = frozenset(key for key, pool in rule.pools.items() if pool.optional)
     parsed.items = _items(lines, rule.items)
@@ -372,16 +385,13 @@ def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet
             text = "\n".join(_paragraphs(body, words, section.bullets))
             shown = display_name(heading) or "Notes"
             parsed.background.append((shown, text))
+            if shown.casefold() in {name.casefold() for name in rule.gm_hidden}:
+                parsed.gm_hidden.add(shown)
             for pick in rule.choose:
                 if pick.heading.casefold() == shown.casefold():
                     parsed.choices[shown] = (pick.min, pick.max)
-    listed = [
-        name.strip()
-        for line in _within(lines, rule.ability_names)
-        for name in line.text.split(",")
-        if name.strip()
-    ]
-    for name in listed:
+    parsed.name_prefixes = tuple(rule.name_prefixes)
+    for name in _listed(lines, rule.ability_names):
         if not any(same_name(name, known) for known, _ in parsed.abilities):
             parsed.abilities.append((name, ""))
     return has_abilities

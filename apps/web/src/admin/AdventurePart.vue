@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { useAskWhileSending } from "./sending";
-import { onMounted, onUnmounted, ref } from "vue";
+import FileField from "../components/FileField.vue";
+import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "./sending";
+import { onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
-import { type AdventureCounts, adminApi, ApiError, MAX_BOOK_BYTES, type Profile } from "./api";
+import { type AdventureCounts, adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type Profile } from "./api";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import { size } from "./format";
+
+const hintId1 = useId();
+const hintId2 = useId();
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
@@ -23,15 +27,19 @@ const asking = ref<"replace" | "delete" | null>(null);
 const sending = ref<AbortController | null>(null);
 const deleting = ref(false);
 const percent = ref(0);
+const stalled = useStalled(
+  () => sending.value !== null,
+  () => percent.value,
+);
+/** What is wrong with the chosen file, said at its field. */
+const fileProblem = ref("");
+const fileProblemId = useId();
 
 async function load() {
   problem.value = "";
   try {
     // What is stored is shown and can be deleted even while the importer, which has the profiles, is down.
-    counts.value = await adminApi.adventure(campaign).catch((error: unknown) => {
-      if (error instanceof ApiError && error.status === 404) return null;
-      throw error;
-    });
+    counts.value = (await adminApi.adventure(campaign)) ?? null;
     profiles.value = await adminApi.adventureProfiles();
     profile.value = profiles.value[0]?.id ?? "";
   } catch (error) {
@@ -41,14 +49,14 @@ async function load() {
 
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
 }
 
 async function ask(what: typeof asking.value) {
   const was = asking.value;
   asking.value = what;
   file.value = null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
   notice.value = "";
   await focusOn(what ? "[data-keep-adventure]" : `[data-adventure="${was}"]`);
 }
@@ -57,8 +65,9 @@ async function submit() {
   if (sending.value) return;
   const book = file.value;
   notice.value = "";
-  problem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
-  if (!book || problem.value) return focusOn(".adventure .problem");
+  problem.value = "";
+  fileProblem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
+  if (!book || fileProblem.value) return focusOn(".adventure input[name=adventure]");
   const controller = new AbortController();
   sending.value = controller;
   percent.value = 0;
@@ -72,7 +81,9 @@ async function submit() {
     file.value = null;
   } catch (error) {
     if (!controller.signal.aborted) {
-      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      const text = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      if (fileRefused(error)) fileProblem.value = text;
+      else problem.value = text;
     }
   } finally {
     if (sending.value === controller) sending.value = null;
@@ -102,6 +113,7 @@ function cancel() {
 }
 
 useAskWhileSending(() => sending.value !== null);
+useAskWhileFilled(() => file.value !== null && (counts.value === null || asking.value === "replace"));
 onMounted(load);
 onUnmounted(cancel);
 </script>
@@ -149,7 +161,7 @@ onUnmounted(cancel);
       <div><dt>Scenes</dt><dd>{{ counts.scenes }}</dd></div>
       <div><dt>Threats</dt><dd>{{ counts.threats }}</dd></div>
       <div><dt>Tests</dt><dd>{{ counts.tests }}</dd></div>
-      <div><dt>Facts</dt><dd>{{ counts.facts }}</dd></div>
+      <div><dt>Passages</dt><dd>{{ counts.facts }}</dd></div>
     </dl>
 
     <template v-if="counts !== undefined">
@@ -180,6 +192,7 @@ onUnmounted(cancel);
             v-model="profile"
             name="adventure-profile"
             :disabled="!!sending"
+            :aria-describedby="hintId1"
           >
             <option
               v-for="item in profiles"
@@ -187,20 +200,37 @@ onUnmounted(cancel);
               :value="item.id"
             >{{ item.name }}</option>
           </select>
-          <span class="hint">Only the adventures listed here are supported.</span>
+          <span
+            :id="hintId1"
+            class="hint"
+            aria-hidden="true"
+          >Only the adventures listed here are supported.</span>
         </label>
         <label class="field">
           Adventure file
-          <input
-            type="file"
+          <FileField
             name="adventure"
             accept="application/pdf,.pdf"
             :disabled="!!sending"
+            :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
+            :aria-invalid="fileProblem ? true : undefined"
+            :aria-describedby="fileProblem ? `${fileProblemId} ${hintId2}` : hintId2"
             @change="choose"
-          >
-          <span v-if="file">{{ file.name }}, {{ size(file.size) }}</span>
-          <span class="hint">A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+          />
+          <span
+            :id="hintId2"
+            class="hint"
+            aria-hidden="true"
+          >A PDF of at most 150 MB. The file is read, then deleted from the server.</span>
         </label>
+        <p
+          v-if="fileProblem"
+          :id="fileProblemId"
+          class="field-problem"
+          role="alert"
+        >
+          {{ fileProblem }}
+        </p>
         <template v-if="sending">
           <p role="status">
             <AppIcon name="clock" /> {{ percent < 100 ? "Sending the file." : "Sent. The server is reading it." }}
@@ -211,6 +241,13 @@ onUnmounted(cancel);
             max="100"
             aria-label="Adventure upload"
           />
+          <p
+            v-if="stalled"
+            class="field-problem"
+            role="alert"
+          >
+            {{ STALLED }}
+          </p>
           <div class="actions">
             <button
               type="button"
@@ -229,7 +266,8 @@ onUnmounted(cancel);
         >
           <button
             type="submit"
-            class="btn primary"
+            class="btn"
+            :class="counts ? 'primary' : 'line'"
           >
             {{ counts ? "Replace it" : "Upload the adventure" }}
           </button>
@@ -248,7 +286,7 @@ onUnmounted(cancel);
         v-else-if="asking === 'delete'"
         class="part"
       >
-        <p>Delete the adventure? Scenes already set up at the table stay.</p>
+        <p>Delete the adventure? Scenes already set up at the table stay. This cannot be undone.</p>
         <div class="actions">
           <button
             type="button"

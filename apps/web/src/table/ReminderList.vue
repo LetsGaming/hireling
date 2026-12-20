@@ -17,6 +17,7 @@ function read(rule: string | undefined) {
 
 <template>
   <SidePanel
+    class="reminder-panel"
     title="Reminders"
     close-label="Close"
     @close="store.remind(false)"

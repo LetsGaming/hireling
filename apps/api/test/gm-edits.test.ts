@@ -12,6 +12,14 @@ const reasonOf = (work: () => unknown): string => {
   }
 };
 
+test("a fact is meant for a character who exists, or for nobody in particular", () => {
+  const state = newGame();
+  run(state, gm, { type: "fact.add", text: "The bridge is out", to: [] });
+  const fact = view(state, gm).facts[0]?.id as string;
+  expect(reasonOf(() => run(state, gm, { type: "fact.meant", fact, character: "nobody" }))).toBe("not-found");
+  expect(reasonOf(() => run(state, gm, { type: "fact.meant", fact, character: "constructor" }))).toBe("not-found");
+});
+
 test("a fact nobody knows can be changed and removed, one that is known cannot", () => {
   const state = newGame();
   run(state, gm, { type: "fact.add", text: "The bridge is out", to: [] });

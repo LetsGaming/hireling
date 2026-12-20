@@ -13,6 +13,7 @@ const { name, size = 20, label = undefined } = defineProps<{
 <template>
   <svg
     class="icon"
+    :data-icon="name"
     :style="{ width: `${(size / 17).toFixed(2)}rem`, height: `${(size / 17).toFixed(2)}rem` }"
     viewBox="0 0 24 24"
     :role="label ? 'img' : undefined"

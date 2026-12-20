@@ -306,6 +306,33 @@ ALTER TABLE seats ADD COLUMN holder_locked_until timestamptz;
 ALTER TABLE assets ADD COLUMN seat_id uuid;
 `,
   },
+  {
+    // Setting up an adventure scene used to make facts of its text, with no sender. Those nobody was told and
+    // nobody reworded are no longer the GM's choice to reveal. Their content stays in the row.
+    id: 22,
+    sql: `
+UPDATE events AS prepared SET type = 'removed'
+WHERE prepared.type = 'fact-added' AND prepared.actor IS NULL AND prepared.payload->'to' = '[]'::jsonb
+  AND NOT EXISTS (
+    SELECT 1 FROM events later
+    WHERE later.session_id = prepared.session_id AND later.type IN ('fact-revealed', 'fact-edited')
+      AND later.payload->>'fact' = prepared.payload->>'id'
+  );
+`,
+  },
+  {
+    // A name for an invite that is not its code or the code's hash, so that the admin can revoke one.
+    id: 23,
+    sql: "ALTER TABLE invites ADD COLUMN id uuid NOT NULL DEFAULT gen_random_uuid();",
+  },
+  {
+    // A deleted profile must not leave its imports named by an id.
+    id: 24,
+    sql: `
+ALTER TABLE import_jobs ADD COLUMN profile_name text;
+UPDATE import_jobs j SET profile_name = p.name FROM book_profiles p WHERE p.id = j.profile;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

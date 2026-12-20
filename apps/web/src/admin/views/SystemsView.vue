@@ -1,17 +1,23 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import FileField from "../../components/FileField.vue";
+import { onMounted, ref, useId } from "vue";
 import { RouterLink } from "vue-router";
 import LicenceNotice from "../../components/LicenceNotice.vue";
 import AdminScreen from "../AdminScreen.vue";
 import ProblemNote from "../ProblemNote.vue";
-import { adminApi, type BundledSystem, MAX_DEFINITION_BYTES } from "../api";
+import { adminApi, type BundledSystem, fileRefused, MAX_DEFINITION_BYTES } from "../api";
 import { useExplain } from "../explain";
 import { focusOn } from "../focus";
+
+const hintId = useId();
 
 const explain = useExplain();
 const bundled = ref<BundledSystem[] | null>(null);
 const file = ref<File | null>(null);
 const problem = ref("");
+/** What is wrong with the chosen file, said at its field. */
+const fileProblem = ref("");
+const fileProblemId = useId();
 const done = ref("");
 const busy = ref(false);
 
@@ -28,16 +34,17 @@ onMounted(load);
 async function act(work: () => Promise<string>) {
   if (busy.value) return;
   busy.value = true;
-  problem.value = done.value = "";
+  problem.value = done.value = fileProblem.value = "";
   try {
     done.value = await work();
     bundled.value = await adminApi.bundledSystems();
   } catch (error) {
-    problem.value = explain(error);
+    if (error instanceof FileFault || fileRefused(error)) fileProblem.value = explain(error);
+    else problem.value = explain(error);
   } finally {
     busy.value = false;
   }
-  await focusOn(problem.value ? ".problem" : ".notice");
+  await focusOn(fileProblem.value ? "input[name=definition]" : problem.value ? ".problem" : ".notice");
 }
 
 const install = (system: BundledSystem) =>
@@ -48,23 +55,26 @@ const install = (system: BundledSystem) =>
 
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
-  problem.value = done.value = "";
+  problem.value = done.value = fileProblem.value = "";
 }
 
+/** A fault found here, before the file is sent. */
+class FileFault extends Error {}
+
 async function read(chosen: File): Promise<unknown> {
-  if (chosen.size > MAX_DEFINITION_BYTES) throw new Error("The file is too large. The limit is 10 MB.");
+  if (chosen.size > MAX_DEFINITION_BYTES) throw new FileFault("The file is too large. The limit is 10 MB.");
   try {
     return JSON.parse(await chosen.text()) as unknown;
   } catch {
-    throw new Error("The file is not JSON that can be read.");
+    throw new FileFault("The file is not JSON that can be read.");
   }
 }
 
 async function upload() {
   const chosen = file.value;
   if (!chosen) {
-    problem.value = "Choose a definition file first.";
-    return focusOn(".problem");
+    fileProblem.value = "Choose a rulebook file first.";
+    return focusOn("input[name=definition]");
   }
   await act(async () => {
     await adminApi.uploadDefinition(await read(chosen));
@@ -76,7 +86,7 @@ async function upload() {
 <template>
   <AdminScreen
     title="Try without a book"
-    subtitle="A game as a ready-made file"
+    subtitle="A rulebook as a ready-made file"
     sign-out
   >
     <p
@@ -103,9 +113,10 @@ async function upload() {
 
     <section
       v-if="bundled?.length"
+      data-part="bundled"
       class="part"
     >
-      <h2>Ready-made games</h2>
+      <h2>Ready-made rulebooks</h2>
       <div
         v-for="system in bundled"
         :key="system.id"
@@ -134,18 +145,32 @@ async function upload() {
       novalidate
       @submit.prevent="upload"
     >
-      <h2>Install a definition file</h2>
+      <h2>Install a rulebook file</h2>
       <label class="field">
-        Definition file
-        <input
-          type="file"
+        Rulebook file
+        <FileField
           name="definition"
           accept="application/json,.json"
           :disabled="busy"
+          :chosen="file?.name"
+          :aria-invalid="fileProblem ? true : undefined"
+          :aria-describedby="fileProblem ? `${fileProblemId} ${hintId}` : hintId"
           @change="choose"
-        >
-        <span class="hint">A JSON file of at most 10 MB. A file for a game you already have adds a new version of it.</span>
+        />
+        <span
+          :id="hintId"
+          class="hint"
+          aria-hidden="true"
+        >A JSON file of at most 10 MB. A file for a rulebook you already have adds a new version of it.</span>
       </label>
+      <p
+        v-if="fileProblem"
+        :id="fileProblemId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ fileProblem }}
+      </p>
       <button
         type="submit"
         class="btn line"
@@ -169,5 +194,9 @@ async function upload() {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.bundled + .bundled {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
 }
 </style>

@@ -18,10 +18,12 @@ export interface JournalEntry {
   id: string;
   at: string;
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet";
+  part?: "entry" | "attribute" | "skill" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   who?: string;
   ref?: string;
   text?: string;
+  skill?: string;
   amount?: number;
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
   npc?: string;

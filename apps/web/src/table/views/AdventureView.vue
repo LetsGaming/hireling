@@ -19,7 +19,10 @@ const items = computed(() =>
     return {
       id: String(index),
       label: sceneName(scene),
-      hint: `${found ? (found.current ? "Running" : "Set up") : "Not set up"}, page ${scene.page}`,
+      // An untitled scene is already named by its page.
+      hint: [found ? (found.current ? "Running" : "Used") : "Not used yet", scene.title.trim() ? `page ${scene.page}` : ""]
+        .filter(Boolean)
+        .join(", "),
       ...(found ? { icon: "ok" as const } : {}),
       href: `/adventure/${index}`,
     };
@@ -38,6 +41,7 @@ function go(id: string, event: MouseEvent) {
     title="Adventure"
     subtitle="Only the GM sees this"
     :anchor-bottom="false"
+    wide
   >
     <template #back>
       <RouterLink
@@ -59,6 +63,7 @@ function go(id: string, event: MouseEvent) {
     </p>
     <RuledList
       v-else-if="adventure"
+      class="adventure-list"
       :items="items"
       @select="go"
     />
@@ -71,3 +76,13 @@ function go(id: string, event: MouseEvent) {
     />
   </TableScreen>
 </template>
+
+<style>
+@media (min-width: 53.75em) {
+  .adventure-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
+}
+</style>

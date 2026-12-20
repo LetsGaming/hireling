@@ -24,7 +24,8 @@ const problem = ref("");
 const SAVED = { word: "Saved", icon: "ok" } as const;
 const state = (item: ImportSummary) => (item.status === "done" && item.saved ? SAVED : STATES[item.status]);
 
-const name = (profile: string) => profiles.find((item) => item.id === profile)?.name ?? profile;
+const name = ({ profile, profileName }: ImportSummary) =>
+  profiles.find((item) => item.id === profile)?.name ?? profileName ?? "a deleted profile";
 const when = (date: string) => new Date(date).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 async function load() {
@@ -62,6 +63,7 @@ onMounted(load);
   <section
     v-if="imports.length"
     ref="root"
+    class="earlier-imports"
     aria-labelledby="earlier"
   >
     <h2
@@ -76,7 +78,7 @@ onMounted(load);
         :key="item.id"
       >
         <b>{{ item.fileName ?? "unnamed book" }}</b>
-        <span class="sub">{{ name(item.profile) }}, {{ when(item.createdAt) }}</span>
+        <span class="sub">{{ name(item) }}, {{ when(item.createdAt) }}</span>
         <span class="tag"><AppIcon
           :name="state(item).icon"
           :size="18"

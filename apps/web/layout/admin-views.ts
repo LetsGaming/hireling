@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { Scenario } from "./admin-api.ts";
+import { NETWORK } from "./network.ts";
 
 export interface View {
   url: string;
@@ -38,6 +39,35 @@ export const VIEWS: Record<string, View> = {
   "adding a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Add a document") },
   "replacing a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Replace House rules") },
   "deleting a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete House rules") },
+  "freeing a seat": { url: "/admin/campaigns/c1", act: (page) => click(page, /Free the seat/) },
+  "freeing the GM seat": { url: "/admin/campaigns/c1", act: (page) => click(page, "Free the GM seat") },
+  "the QR code unfolded": { url: `${NETWORK}/admin/campaigns/c1`, act: (page) => page.locator(".join-qr summary").click() },
+  "change the password": { url: "/admin/password", act: (page) => click(page, "Change the password") },
+  "a new GM code": { url: "/admin/campaigns/c1", act: (page) => click(page, "Move the GM seat to another phone") },
+  "gaps and plain gear unfolded": {
+    url: "/admin/characters",
+    act: async (page) => {
+      await page.locator("input[name=file]").setInputFiles({ name: "sheets.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
+      await click(page, "Read the sheets");
+      await expect(page.getByRole("button", { name: "Add to the campaign" })).toBeVisible();
+      for (const summary of await page.locator("summary").all()) await summary.click();
+    },
+  },
+  "the filters unfolded": {
+    url: REVIEW,
+    act: async (page) => {
+      const filters = page.getByRole("button", { name: /^Filters/ });
+      if (await filters.isVisible()) await filters.click();
+    },
+  },
+  "the admin menu": {
+    url: "/admin",
+    act: async (page) => {
+      const menu = page.getByRole("button", { name: "Menu" });
+      if (await menu.isVisible()) await menu.click();
+    },
+  },
+  "revoking an invite code": { url: "/admin/invite", act: (page) => click(page, /^Revoke/) },
   "resetting a PIN": { url: "/admin/campaigns/c1", act: (page) => click(page, /Reset PIN/) },
   "deleting a character": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete Osk") },
   "deleting a campaign": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete this campaign") },
@@ -55,6 +85,20 @@ export const VIEWS: Record<string, View> = {
       await click(page, "Finish without them");
       await expect(page.getByRole("heading", { name: "Rulebook saved" })).toBeVisible();
     },
+  },
+  "asking to take the new version": {
+    url: REVIEW,
+    scenario: { saves: true },
+    act: async (page) => {
+      await click(page, "Finish");
+      await click(page, "Finish without them");
+      await click(page, /Update to the new version/);
+      await expect(page.getByRole("button", { name: "Keep the current one" })).toBeFocused();
+    },
+  },
+  "asking to update a campaign": {
+    url: "/admin/campaigns/c1",
+    act: (page) => click(page, "Update to the new version"),
   },
   "setup with a refused code": {
     url: "/admin/setup",
@@ -95,11 +139,12 @@ export const VIEWS: Record<string, View> = {
       await expect(page.getByText("This profile cannot be used.")).toBeVisible();
     },
   },
-  "removing an earlier import": { url: "/admin/import", act: (page) => click(page, "Remove import") },
+  "removing an earlier import": { url: "/admin/import", act: (page) => click(page, "Delete import") },
   "sending a book": {
     url: "/admin/import",
     scenario: { stuck: true },
     act: async (page) => {
+      await page.locator("select[name=profile]").selectOption("synthetic");
       await page.locator("input[name=file]").setInputFiles({
         name: "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf",
         mimeType: "application/pdf",

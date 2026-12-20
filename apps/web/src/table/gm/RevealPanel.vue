@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import type { Command } from "@hireling/shared";
 import { computed, ref } from "vue";
+import { type Adventure, MAX_FACT, sceneName, scenePassages, setUp } from "../adventure";
+import ScenePassages from "../ScenePassages.vue";
 import { useSession } from "../session";
 
+const { adventure = null } = defineProps<{ adventure?: Adventure | null | undefined }>();
 const store = useSession();
 const text = ref("");
 const to = ref<string[]>([]);
@@ -9,13 +13,17 @@ const to = ref<string[]>([]);
 const players = computed(() =>
   (store.view?.characters ?? []).flatMap((c) => (c.seat ? [{ seat: c.seat, name: c.name }] : [])),
 );
+const characters = computed(() => store.view?.characters ?? []);
 const facts = computed(() =>
   (store.view?.facts ?? []).map((fact) => {
     const known = fact.to ?? [];
+    const meant = characters.value.find((c) => c.id === fact.meant);
+    const rest = players.value.filter((p) => !known.includes(p.seat));
     return {
       ...fact,
       readers: players.value.filter((p) => known.includes(p.seat)).map((p) => p.name),
-      rest: players.value.filter((p) => !known.includes(p.seat)),
+      intended: meant,
+      rest: [...rest.filter((p) => p.seat === meant?.seat), ...rest.filter((p) => p.seat !== meant?.seat)],
     };
   }),
 );
@@ -24,6 +32,14 @@ const names = (seats: string[]) =>
     .filter((p) => seats.includes(p.seat))
     .map((p) => p.name)
     .join(", ");
+
+/** The adventure's scene the table is in, with its text. */
+const running = computed(() => {
+  const scenes = store.view?.scenes ?? [];
+  const scene = adventure?.scenes.find((s, index) => setUp(index, s, scenes)?.current);
+  const passages = scene ? scenePassages(scene) : [];
+  return scene && passages.length ? { name: sceneName(scene), passages } : null;
+});
 
 function add() {
   const value = text.value.trim();
@@ -35,19 +51,31 @@ function add() {
   to.value = [];
 }
 
-/** The fact being reworded; only one nobody knows can be. */
+/** The fact being changed; only one nobody knows can be. */
 const changing = ref("");
 const reword = ref("");
+const meant = ref("");
 
-function change(fact: { id: string; text: string }) {
+type Fact = { id: string; text: string; meant?: string };
+
+function change(fact: Fact) {
   changing.value = changing.value === fact.id ? "" : fact.id;
   reword.value = fact.text;
+  meant.value = fact.meant ?? "";
 }
 
-function save(fact: { id: string; text: string }) {
+function save(fact: Fact) {
   const value = reword.value.trim();
-  if (!value || value === fact.text) return;
-  if (store.send({ type: "fact.edit", fact: fact.id, text: value }, { done: "Fact changed", short: "Fact" })) changing.value = "";
+  if (!value || !store.online) return;
+  const commands: Command[] = [
+    ...(value !== fact.text ? [{ type: "fact.edit" as const, fact: fact.id, text: value }] : []),
+    ...(meant.value !== (fact.meant ?? "")
+      ? [{ type: "fact.meant" as const, fact: fact.id, character: meant.value || null }]
+      : []),
+  ];
+  if (!commands.length) return;
+  store.sendAll(commands, { done: "Fact changed", short: "Fact" });
+  changing.value = "";
 }
 
 function drop(fact: string) {
@@ -71,7 +99,7 @@ function reveal(fact: string, seats: string[]) {
         v-model="text"
         name="fact"
         rows="2"
-        maxlength="2000"
+        :maxlength="MAX_FACT"
       />
     </label>
     <fieldset class="readers">
@@ -106,6 +134,12 @@ function reveal(fact: string, seats: string[]) {
     >
       {{ to.length ? "Reveal" : "Save for later" }}
     </button>
+    <p
+      v-if="!store.online"
+      class="sub"
+    >
+      Revealing needs a connection.
+    </p>
   </form>
   <ul class="facts-known">
     <li
@@ -115,6 +149,12 @@ function reveal(fact: string, seats: string[]) {
       <p>{{ fact.text }}</p>
       <p class="sub">
         {{ fact.readers.length ? `Known to ${fact.readers.join(", ")}` : "Nobody knows it yet" }}
+      </p>
+      <p
+        v-if="fact.intended && !fact.readers.includes(fact.intended.name)"
+        class="sub"
+      >
+        Meant for {{ fact.intended.name }}{{ fact.intended.seat ? "" : ", who has no player yet" }}
       </p>
       <div
         v-if="!fact.readers.length"
@@ -138,8 +178,8 @@ function reveal(fact: string, seats: string[]) {
         </button>
       </div>
       <form
-        v-if="changing === fact.id"
-        class="reveal"
+        v-if="changing === fact.id && !fact.readers.length"
+        class="reveal fact-change"
         @submit.prevent="save(fact)"
       >
         <label class="field">
@@ -148,8 +188,22 @@ function reveal(fact: string, seats: string[]) {
             v-model="reword"
             name="fact-change"
             rows="2"
-            maxlength="2000"
+            :maxlength="MAX_FACT"
           />
+        </label>
+        <label class="field">
+          Meant for
+          <select
+            v-model="meant"
+            name="fact-meant"
+          >
+            <option value="">Nobody in particular</option>
+            <option
+              v-for="character in characters"
+              :key="character.id"
+              :value="character.id"
+            >{{ character.name }}</option>
+          </select>
         </label>
         <button
           type="submit"
@@ -159,35 +213,43 @@ function reveal(fact: string, seats: string[]) {
           Save the change
         </button>
       </form>
-      <details
+      <div
         v-if="fact.rest.length"
-        class="details"
+        class="reveal-to"
+        role="group"
+        aria-label="Reveal to"
       >
-        <summary>Reveal to someone</summary>
-        <div class="reveal-to">
-          <button
-            v-for="player in fact.rest"
-            :key="player.seat"
-            type="button"
-            class="btn line"
-            :disabled="!store.online"
-            @click="reveal(fact.id, [player.seat])"
-          >
-            <span class="sr">Reveal to </span>{{ player.name }}
-          </button>
-          <button
-            v-if="fact.rest.length > 1"
-            type="button"
-            class="btn line"
-            :disabled="!store.online"
-            @click="reveal(fact.id, fact.rest.map((p) => p.seat))"
-          >
-            <span class="sr">Reveal to </span>Everyone else
-          </button>
-        </div>
-      </details>
+        <span
+          class="sub"
+          aria-hidden="true"
+        >Reveal to</span>
+        <button
+          v-for="player in fact.rest"
+          :key="player.seat"
+          type="button"
+          class="btn"
+          :class="player.seat === fact.intended?.seat ? 'primary' : 'line'"
+          :disabled="!store.online"
+          @click="reveal(fact.id, [player.seat])"
+        >
+          <span class="sr">Reveal to </span>{{ player.name }}
+        </button>
+        <button
+          v-if="fact.rest.length > 1"
+          type="button"
+          class="btn line"
+          :disabled="!store.online"
+          @click="reveal(fact.id, fact.rest.map((p) => p.seat))"
+        >
+          <span class="sr">Reveal to </span>Everyone else
+        </button>
+      </div>
     </li>
   </ul>
+  <template v-if="running">
+    <h3>Passages of {{ running.name }}</h3>
+    <ScenePassages :passages="running.passages" />
+  </template>
 </template>
 
 <style>
@@ -215,6 +277,7 @@ function reveal(fact: string, seats: string[]) {
 .reveal-to {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   padding-top: var(--space-2);
 }

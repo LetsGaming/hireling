@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, inject, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import BookLink from "./BookLink.vue";
 import {
@@ -9,22 +9,29 @@ import {
   fieldLabel,
   fromFields,
   type NameOf,
+  POOL_HINTS,
   PROSE_KEYS,
   type ReviewEntry,
   toFields,
+  wordsOf,
 } from "./entries";
+import { TARGETS } from "./shapes";
 import EntryMeta from "./EntryMeta.vue";
 import { focusOn } from "./focus";
 import { type Links, prose } from "./links";
 import ProblemNote from "./ProblemNote.vue";
 import RowsEditor from "./RowsEditor.vue";
 
+const hintId = useId();
+
 /** Already shown in the heading and the line under it, or the importer's own mark. */
 const HEADED = new Set(["id", "title", "label", "audience", "setting"]);
 /** Shown as links to the sections they name. */
 const LINKED = new Set(["parent", "ruleEntry"]);
 
-const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere } = defineProps<{
+const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere, keys } = defineProps<{
+  /** Whether single keys act, so that the buttons name theirs. */
+  keys: boolean;
   entries: ReviewEntry[];
   links: Links;
   /** How many entries of this section and below it are still pending. */
@@ -64,8 +71,15 @@ const shown = computed(() =>
 const titleAt = (index: number) => entryTitle(entries[index] as ReviewEntry);
 const nameOf: NameOf = (lists, id) => {
   const found = entries.find((other) => other.id === id && lists.includes(other.list));
-  return found ? entryTitle(found) : id;
+  return found ? entryTitle(found) : wordsOf(id);
 };
+const targets = inject(TARGETS, () => []);
+/** What a naming field offers, keeping a current value that is not among them so it is never lost. */
+function namesFor(field: Field) {
+  const offered = targets(field.lists ?? []);
+  const known = !field.value || offered.some(([id]) => id === field.value);
+  return known ? offered : [[field.value, wordsOf(field.value)] as const, ...offered];
+}
 const explanation = computed(() => (links.linked === null ? [] : prose(entries[links.linked] as ReviewEntry)));
 const lists = computed(() =>
   [
@@ -101,10 +115,14 @@ async function ask(value: boolean) {
 }
 
 defineExpose({
+  edit,
+  isEditing: () => fields.value !== null,
   isDirty: () => !!fields.value && JSON.stringify(fields.value) !== before.value,
   discard: () => (fields.value = null),
   focusForm: () => focusOn(FIRST_CONTROL, root.value),
 });
+
+const hintFor = (key: string): string => (entry.list === "pools" && Object.hasOwn(POOL_HINTS, key) ? (POOL_HINTS[key] ?? "") : "");
 </script>
 
 <template>
@@ -221,6 +239,8 @@ defineExpose({
         <button
           type="button"
           class="btn primary"
+          :data-shortcut="keys ? 'A' : undefined"
+          :aria-keyshortcuts="keys ? 'a' : undefined"
           :disabled="busy || entry.status === 'accepted'"
           @click="emit('accept')"
         >
@@ -229,6 +249,8 @@ defineExpose({
         <button
           type="button"
           class="btn line"
+          :data-shortcut="keys ? 'S' : undefined"
+          :aria-keyshortcuts="keys ? 's' : undefined"
           :disabled="busy || entry.status === 'skipped'"
           @click="emit('skip')"
         >
@@ -248,6 +270,8 @@ defineExpose({
           class="btn line"
           :disabled="busy"
           data-edit
+          :data-shortcut="keys ? 'E' : undefined"
+          :aria-keyshortcuts="keys ? 'e' : undefined"
           @click="edit"
         >
           Edit
@@ -257,7 +281,14 @@ defineExpose({
         Reason: {{ entry.reason }}
       </p>
       <p
-        v-if="entry.page"
+        v-if="entry.list === 'pools'"
+        class="sub"
+      >
+        The book gives the name. The settings below come from the book profile, so check them against how your table
+        uses this pool.
+      </p>
+      <p
+        v-else-if="entry.page"
         class="sub"
       >
         Accept if the text matches the book page.
@@ -280,19 +311,33 @@ defineExpose({
           v-for="field in fields"
           :key="field.key"
         >
-          <RowsEditor
+          <div
             v-if="field.shape && field.rows"
-            v-model:rows="field.rows"
-            :field-key="field.key"
-            :label="field.label"
-            :shape="field.shape"
-            :invalid="invalid"
-          />
+            class="field-rows"
+          >
+            <p
+              v-if="hintFor(field.key)"
+              class="hint"
+            >
+              {{ hintFor(field.key) }}
+            </p>
+            <RowsEditor
+              v-model:rows="field.rows"
+              :field-key="field.key"
+              :label="field.label"
+              :shape="field.shape"
+              :invalid="invalid"
+            />
+          </div>
           <label
             v-else
             class="field"
           >
             {{ field.label }}
+            <span
+              v-if="hintFor(field.key)"
+              class="hint"
+            >{{ hintFor(field.key) }}</span>
             <textarea
               v-if="field.kind === 'long' || field.kind === 'json'"
               v-model="field.value"
@@ -300,19 +345,42 @@ defineExpose({
               :rows="field.kind === 'long' ? 6 : 4"
               :spellcheck="field.kind === 'long'"
               :aria-invalid="invalid?.at === field.key || undefined"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             />
             <select
               v-else-if="field.kind === 'audience'"
               v-model="field.value"
               :name="field.key"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             >
               <option value="player">Players</option>
               <option value="gm">GM only</option>
             </select>
             <select
+              v-else-if="field.kind === 'ref' || field.kind === 'choice'"
+              v-model="field.value"
+              :name="field.key"
+              :aria-invalid="invalid?.at === field.key || undefined"
+            >
+              <option
+                v-if="field.kind === 'ref'"
+                value=""
+              >
+                {{ field.optional ? "None" : "Choose one" }}
+              </option>
+              <option
+                v-for="[value, text] in field.kind === 'ref' ? namesFor(field) : field.choices"
+                :key="value"
+                :value="value"
+              >
+                {{ text }}
+              </option>
+            </select>
+            <select
               v-else-if="field.kind === 'boolean'"
               v-model="field.value"
               :name="field.key"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             >
               <option value="true">Yes</option>
               <option value="false">No</option>
@@ -323,10 +391,13 @@ defineExpose({
               :name="field.key"
               :inputmode="field.kind === 'number' ? 'numeric' : undefined"
               :aria-invalid="invalid?.at === field.key || undefined"
+              :aria-describedby="field.example ? `${hintId}-${field.key}` : undefined"
             >
             <span
               v-if="field.example"
+              :id="`${hintId}-${field.key}`"
               class="hint"
+              aria-hidden="true"
             >Written as JSON. Example: {{ field.example }}</span>
             <span
               v-if="invalid?.at === field.key"
@@ -335,7 +406,7 @@ defineExpose({
             >{{ invalid.problem }}</span>
           </label>
         </template>
-        <div class="actions">
+        <div class="actions save-bar">
           <button
             type="submit"
             class="btn primary"
@@ -436,6 +507,19 @@ defineExpose({
   border: 1px solid var(--rule);
   border-radius: var(--radius-sheet);
 }
+/* Stays in reach however long the form is. */
+.save-bar {
+  padding-block: var(--space-2);
+  background: var(--paper-raised);
+  border-top: 1px solid var(--rule);
+}
+@media (min-height: 30em) {
+  .save-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+}
 .detail-back {
   align-self: flex-start;
 }
@@ -443,6 +527,11 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.field-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 .detail-entry textarea {
   field-sizing: content;

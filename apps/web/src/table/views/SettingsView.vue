@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import SourceLink from "../../components/SourceLink.vue";
 import TableScreen from "../TableScreen.vue";
 import { reasonOf, tableApi, words } from "../api";
 import { canKeepAwake, device } from "../device";
+import { TOUCH_ONLY, useMedia } from "../media";
 import { useSession } from "../session";
 
 const PIN_LENGTH = 6;
@@ -18,13 +19,21 @@ const hasPin = computed(() =>
 );
 const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
 const secure = window.isSecureContext;
+const touch = useMedia(TOUCH_ONLY);
 const someOnly = computed(() => Array.isArray(mine.value?.sharing?.["intro"]));
 
 const current = ref("");
 const pin = ref("");
 const again = ref("");
 const message = ref("");
-const failed = ref(false);
+/** What is wrong, and the field it is wrong in. */
+const problem = ref<{ at: "current" | "pin" | "again"; text: string }>();
+const wrongId = useId();
+const hints = { awake: useId(), intro: useId(), keys: useId() };
+const wrong = (at: "current" | "pin" | "again") => ({
+  "aria-invalid": problem.value?.at === at ? true : undefined,
+  "aria-describedby": problem.value?.at === at ? wrongId : undefined,
+});
 const shown = ref(false);
 const busy = ref(false);
 
@@ -36,27 +45,28 @@ function showIntro(on: boolean) {
 }
 
 async function setPin() {
-  message.value =
+  message.value = "";
+  problem.value =
     pin.value.length < PIN_LENGTH
-      ? `Use at least ${PIN_LENGTH} characters.`
+      ? { at: "pin", text: `Use at least ${PIN_LENGTH} characters.` }
       : pin.value === again.value
-        ? ""
-        : "The two PINs do not match.";
-  failed.value = Boolean(message.value);
-  if (message.value) return;
+        ? undefined
+        : { at: "again", text: "The two PINs do not match." };
+  if (problem.value) return;
   busy.value = true;
   try {
     await tableApi.setPin(pin.value, current.value);
     current.value = pin.value = again.value = "";
     message.value = "PIN set.";
-    failed.value = false;
     store.reload();
   } catch (error) {
-    failed.value = true;
-    message.value =
-      reasonOf(error) === "not-allowed"
-        ? "Only the phone that first took this character can set its PIN. The GM or the admin can reset that."
-        : words(error);
+    problem.value = {
+      at: hasPin.value ? "current" : "pin",
+      text:
+        reasonOf(error) === "not-allowed"
+          ? "Only the phone that first took this character can set its PIN. The GM or the admin can reset that."
+          : words(error),
+    };
   } finally {
     busy.value = false;
   }
@@ -85,9 +95,14 @@ async function setPin() {
       v-if="canKeepAwake()"
       class="setting"
     >
-      <span><b>Keep the screen on</b><br><span class="sub">So reminders are seen.</span></span>
+      <span><b>Keep the screen on</b><br><span
+        :id="hints.awake"
+        class="sub"
+        aria-hidden="true"
+      >So reminders are seen.</span></span>
       <input
         v-model="device.keepAwake"
+        :aria-describedby="hints.awake"
         type="checkbox"
         class="tick"
       >
@@ -96,7 +111,11 @@ async function setPin() {
       v-if="mine"
       class="setting"
     >
-      <span><b>Show my introduction</b><br><span class="sub">{{
+      <span><b>Show my introduction</b><br><span
+        :id="hints.intro"
+        class="sub"
+        aria-hidden="true"
+      >{{
         !store.online
           ? "Changing this needs a connection."
           : someOnly
@@ -108,6 +127,7 @@ async function setPin() {
         class="tick"
         :checked="introShown"
         :disabled="!store.online"
+        :aria-describedby="hints.intro"
         @change="showIntro(($event.target as HTMLInputElement).checked)"
       >
     </label>
@@ -117,6 +137,22 @@ async function setPin() {
     >
       This page is open over plain HTTP, so it cannot work offline or be installed. Open it over HTTPS for that.
     </p>
+    <label
+      v-if="gm && !touch"
+      class="setting"
+    >
+      <span><b>Keyboard shortcuts</b><br><span
+        :id="hints.keys"
+        class="sub"
+        aria-hidden="true"
+      >Single keys on the table and in the book review.</span></span>
+      <input
+        v-model="device.keys"
+        :aria-describedby="hints.keys"
+        type="checkbox"
+        class="tick"
+      >
+    </label>
     <label class="field gap">
       Colours
       <select v-model="device.theme">
@@ -141,29 +177,59 @@ async function setPin() {
         Current PIN
         <input
           v-model="current"
+          name="pin-current"
           :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="current-password"
+          v-bind="wrong('current')"
         >
       </label>
+      <p
+        v-if="problem?.at === 'current'"
+        :id="wrongId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem.text }}
+      </p>
       <label class="field">
         New PIN, {{ PIN_LENGTH }} characters or more
         <input
           v-model="pin"
+          name="pin-new"
           :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="new-password"
+          v-bind="wrong('pin')"
         >
       </label>
+      <p
+        v-if="problem?.at === 'pin'"
+        :id="wrongId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem.text }}
+      </p>
       <label class="field">
         New PIN again
         <input
           v-model="again"
+          name="pin-again"
           :type="shown ? 'text' : 'password'"
           maxlength="20"
           autocomplete="new-password"
+          v-bind="wrong('again')"
         >
       </label>
+      <p
+        v-if="problem?.at === 'again'"
+        :id="wrongId"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem.text }}
+      </p>
       <label class="check">
         <input
           v-model="shown"
@@ -179,16 +245,12 @@ async function setPin() {
         {{ hasPin ? "Change PIN" : "Set PIN" }}
       </button>
       <p
-        v-if="failed"
-        class="field-problem"
-        role="alert"
+        v-if="!store.online"
+        class="sub"
       >
-        {{ message }}
+        Changing the PIN needs a connection.
       </p>
-      <p
-        v-else
-        role="status"
-      >
+      <p role="status">
         {{ message }}
       </p>
       <p class="sub">
@@ -207,19 +269,6 @@ async function setPin() {
 </template>
 
 <style>
-.setting {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 4rem;
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--rule);
-  overflow-wrap: anywhere;
-}
-.setting > span {
-  min-width: 0;
-}
 .gap {
   margin-top: var(--space-4);
 }

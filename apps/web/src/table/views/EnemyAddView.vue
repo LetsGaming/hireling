@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { focusNextScreen } from "../focus";
 import AddNpcForm from "../gm/AddNpcForm.vue";
+import { gmScreen } from "../gm/screen";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
 
@@ -13,6 +14,7 @@ const scene = computed(() => store.view?.scenes.find((s) => s.current)?.name);
 
 function added() {
   focusNextScreen(router);
+  gmScreen.tab = "enemies";
   void router.push("/gm");
 }
 </script>

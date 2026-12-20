@@ -37,6 +37,8 @@ class ParsedSheet:
     """Label as printed to value."""
     pools: dict[str, int] = field(default_factory=dict)
     """Pool id to maximum."""
+    optional_skills: frozenset[str] = frozenset()
+    """Skills, as printed, that only some characters have."""
     optional_pools: frozenset[str] = frozenset()
     """Pools only some characters have."""
     abilities: list[tuple[str, str]] = field(default_factory=list)
@@ -46,3 +48,7 @@ class ParsedSheet:
     """Owner-only heading and text."""
     choices: dict[str, tuple[int, int | None]] = field(default_factory=dict)
     """Background headings whose bulleted paragraphs are options, to the least and most that are kept."""
+    name_prefixes: tuple[str, ...] = ()
+    """Words printed before a name that are not part of it."""
+    gm_hidden: set[str] = field(default_factory=set)
+    """Background headings the GM may not read."""

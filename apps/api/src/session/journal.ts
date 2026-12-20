@@ -1,5 +1,5 @@
-import type { Target } from "@hireling/shared";
-import { apply, emptyState, own, type SessionEvent, type SessionState } from "./state.js";
+import type { BackgroundSection, Target } from "@hireling/shared";
+import { apply, type DeclaredTest, emptyState, own, ownSkill, type SessionEvent, type SessionState } from "./state.js";
 import type { Viewer } from "./project.js";
 
 export interface JournalEntry {
@@ -8,12 +8,16 @@ export interface JournalEntry {
   at: string;
   /** The number of the session it happened in. */
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet";
+  /** Which part of a sheet was edited. What was written there is not repeated. */
+  part?: "entry" | "attribute" | "skill" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   /** Who it happened to, by name. Absent for the table as a whole. */
   who?: string;
   /** A pool, condition or test category id, for the screen to name. */
   ref?: string;
   text?: string;
+  /** The skill a test uses. */
+  skill?: string;
   /** A pool change, or damage done. */
   amount?: number;
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
@@ -42,7 +46,7 @@ export interface May {
   partyPools: ReadonlySet<string>;
   /** The GM's seat, if the table has one. */
   gm?: string;
-  undo: (actor: string | null, type: SessionEvent["type"]) => boolean;
+  undo: (event: Recorded) => boolean;
 }
 
 /**
@@ -54,13 +58,19 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const state = emptyState();
   const gm = viewer.kind === "gm";
   const entries: JournalEntry[] = [];
-  for (const { id, at, actor, payload } of events) {
+  for (const recorded of events) {
+    const { id, at, actor, payload } = recorded;
     const event = payload as SessionEvent;
     // Read before applying: a removed condition is named by what was there.
     const lines = read(event, state, viewer, gm, may);
     const author = actor === null ? undefined : actor === may.gm ? "GM" : nameAt(state, actor);
     apply(state, event);
     for (const line of lines) {
+      // Ticking through the options of one block is one thing to read: the last of a run stands for it.
+      const last = entries.at(-1);
+      if (line.part === "background" && last?.part === "background" && last.who === line.who && last.text === line.text) {
+        entries.pop();
+      }
       // A note is signed where it is shown, and a change to one's own sheet needs no name.
       const by = line.kind !== "note" && author !== line.who ? author : undefined;
       entries.push({
@@ -69,13 +79,19 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
         session: state.session.number,
         ...line,
         ...(by !== undefined ? { by } : {}),
-        // Undoing a note would remove it for good; its author does that where it is shown.
-        ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(actor, event.type) ? { undo: true as const } : {}),
+        // Notes, reveals and scenes are taken back only right after they were done, not from the record.
+        ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(recorded) ? { undo: true as const } : {}),
       });
     }
   }
   return entries;
 }
+
+const tested = (state: SessionState, declared: DeclaredTest) => {
+  const { test, skill } = declared;
+  const text = ownSkill(state, declared);
+  return { ref: test, ...(skill !== undefined ? { skill } : {}), ...(text !== undefined ? { text } : {}) };
+};
 
 const nameAt = (state: SessionState, seat: string): string | undefined =>
   Object.values(state.characters).find((character) => character.seat === seat)?.data.name;
@@ -89,6 +105,13 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     return mine(target.id) ? (name(target.id) ?? null) : null;
   };
   const line = (who: Line["who"], rest: Omit<Line, "who">): Line => ({ ...(who !== undefined ? { who } : {}), ...rest });
+  /** A change to a sheet, for its owner and the GM. */
+  const edited = (character: string, rest: Omit<Line, "who" | "kind">): Line[] => {
+    const who = mine(character) ? name(character) : undefined;
+    return who === undefined ? [] : [{ who, kind: "sheet", ...rest }];
+  };
+  const sheet = (character: string) => own(state.characters, character)?.data;
+  const to = (value: number | null) => (value === null ? {} : { amount: value });
 
   switch (event.type) {
     case "session-started":
@@ -125,11 +148,11 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     case "tests-declared":
       return event.tests
         .filter((test) => mine(test.character) || test.by === viewer.seat)
-        .map((test) => line(name(test.character), { kind: "test", what: "declared", ref: test.test }));
+        .map((test) => line(name(test.character), { kind: "test", what: "declared", ...tested(state, test) }));
     case "test-outcome": {
       const test = own(state.tests, event.declared);
       if (!test || !(mine(test.character) || test.by === viewer.seat)) return [];
-      return [line(name(test.character), { kind: "test", what: event.outcome, ref: test.test })];
+      return [line(name(test.character), { kind: "test", what: event.outcome, ...tested(state, test) })];
     }
     case "damage-logged":
       return gm || event.by === viewer.seat ? [{ kind: "damage", text: event.against, amount: event.amount }] : [];
@@ -152,6 +175,49 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     case "fact-revealed": {
       const fact = own(state.facts, event.fact);
       return gm && fact ? [{ kind: "reveal", text: fact.text }] : [];
+    }
+    case "npc-added":
+      return gm ? [{ kind: "npc", what: "added", text: event.label }] : [];
+    case "entry-added":
+    case "entry-removed":
+      return edited(event.character, { part: "entry", what: event.type === "entry-added" ? "added" : "removed", text: event.label });
+    case "attribute-set":
+      return edited(event.character, { part: "attribute", ref: event.attribute, ...to(event.value) });
+    case "skill-set":
+      return edited(event.character, { part: "skill", ref: event.skill, ...to(event.value) });
+    case "own-added":
+      return edited(event.character, { part: "score", text: event.label, amount: event.value });
+    case "own-set": {
+      const held = sheet(event.character)?.own?.find((entry) => entry.id === event.id);
+      return held ? edited(event.character, { part: "score", text: held.label, ...to(event.value) }) : [];
+    }
+    case "pool-max-set":
+    case "pool-removed": {
+      const label = own(sheet(event.character)?.pools ?? {}, event.pool)?.label;
+      const named = { ref: event.pool, ...(label !== undefined ? { text: label } : {}) };
+      return edited(
+        event.character,
+        event.type === "pool-max-set" ? { part: "maximum", ...named, amount: event.max } : { part: "pool", what: "removed", ...named },
+      );
+    }
+    case "pool-added":
+      return edited(event.character, { part: "pool", what: "added", ref: event.pool, text: event.label });
+    case "character-renamed":
+      return edited(event.character, { part: "name", text: event.name });
+    case "field-set":
+      return edited(event.character, { part: "field", ref: event.field });
+    case "intro-set":
+      return edited(event.character, { part: "intro" });
+    case "background-set":
+    {
+      // Headings only, and of a block kept from the GM only for its owner.
+      const owns = own(state.characters, event.character)?.seat === viewer.seat;
+      const readable = (sections: BackgroundSection[]) =>
+        new Map(sections.filter((s) => owns || !s.gmHidden).map((s) => [s.heading, JSON.stringify(s)]));
+      const before = readable(sheet(event.character)?.background ?? []);
+      const after = readable(event.sections);
+      const changed = [...new Set([...before.keys(), ...after.keys()])].filter((h) => before.get(h) !== after.get(h));
+      return edited(event.character, { part: "background", ...(changed.length ? { text: changed.join(", ") } : {}) });
     }
     case "note-added":
       return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];

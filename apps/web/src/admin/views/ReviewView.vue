@@ -5,6 +5,8 @@ import AppIcon from "../../components/AppIcon.vue";
 import AdminScreen from "../AdminScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
 import { tableApi } from "../../table/api";
+import { device } from "../../table/device";
+import { TOUCH_ONLY, useMedia } from "../../table/media";
 import { TARGETS } from "../shapes";
 import { adminApi, ApiError } from "../api";
 import {
@@ -26,6 +28,7 @@ import { focusOn } from "../focus";
 import { linksOf, search, tally, topSections, within } from "../links";
 import SectionStatus from "../SectionStatus.vue";
 import ProblemNote from "../ProblemNote.vue";
+import UpdateRulebook from "../UpdateRulebook.vue";
 
 /** A whole book has too many entries to draw at once on a phone. */
 const CHUNK = 100;
@@ -50,12 +53,17 @@ const problem = ref("");
 const entryProblem = ref("");
 const notice = ref("");
 const asking = ref<"bulk" | "finish" | null>(null);
+const touch = useMedia(TOUCH_ONLY);
 const refusal = ref<({ message: string } & ReturnType<typeof explainProblems>) | null>(null);
 /** Set once the accepted entries are saved as the rulebook. */
 const wasSaved = ref(false);
 const startedAs = ref("");
 /** What the last bulk acceptance of a section changed, so that it can be taken back. */
 const undoable = ref<number[]>([]);
+/** The same for the accept of the sure entries, as the server named them. */
+const undoableBulk = ref<{ list: string; id: string }[]>([]);
+/** The filters are folded away on a phone, until asked for. */
+const filtering = ref(false);
 const saved = ref<{ name: string; behind: { id: string; name: string; taken: boolean }[] } | null>(null);
 const pane = ref<HTMLElement>();
 const detail = useTemplateRef("detail");
@@ -116,6 +124,7 @@ const counts = computed(() => {
 });
 const signature = () => (entries.value ?? []).map((e) => `${e.status}${e.edited ? "e" : ""}`).join();
 const changed = computed(() => signature() !== startedAs.value);
+const filtersSet = computed(() => Object.values(filters).filter(Boolean).length);
 const sure = computed(() => (entries.value ?? []).filter((e) => e.status === "pending" && e.confidence === "high"));
 const gmAmong = (list: ReviewEntry[]) => list.filter((e) => e.audience === "gm").length;
 const unsure = computed(
@@ -142,13 +151,17 @@ const nothing = computed(() => {
   if (wasSaved.value && !changed.value) return "This review is already saved. Change an entry to save a new version.";
   return empty.value;
 });
-/** What the table loses without the open entries of a kind. */
+const inWords = new Intl.ListFormat("en-GB");
+/** What the table loses without the open entries of a kind, by name. */
 const consequences = computed(() => {
-  const open = new Set(leftOut.value.map((item) => item.name));
+  const open = (list: ReviewEntry["list"]) =>
+    (entries.value ?? []).filter((e) => e.list === list && e.status === "pending" && e.audience !== "gm").map(entryTitle);
+  const pools = open("pools");
+  const tests = open("testCategories");
   return [
-    open.has("pools") ? "Without a pool, sheets cannot count it." : "",
-    open.has("testCategories")
-      ? "Without a test type, players cannot declare that test. With none, there is no Declare button."
+    pools.length ? `Without ${inWords.format(pools)}, sheets cannot count ${pools.length === 1 ? "it" : "them"}.` : "",
+    tests.length
+      ? `Without ${inWords.format(tests)}, players cannot declare ${tests.length === 1 ? "that test" : "those tests"}. With no test type at all, there is no Declare button.`
       : "",
   ].filter(Boolean);
 });
@@ -231,6 +244,25 @@ function warn(event: BeforeUnloadEvent) {
 }
 onMounted(() => window.addEventListener("beforeunload", warn));
 onUnmounted(() => window.removeEventListener("beforeunload", warn));
+
+/** Single keys for the entry on screen. They can be switched off, and never act while something is typed or asked. */
+function shortcut(event: KeyboardEvent) {
+  if (!device.keys || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return;
+  if ((event.target as Element).closest?.("input:not([type=checkbox]), textarea, select, [contenteditable]")) return;
+  const entry = current.value;
+  if (!entry || saved.value || asking.value || leaving.value || busy.value || detail.value?.isEditing()) return;
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (key === "ArrowLeft") void go(previous.value);
+  else if (key === "ArrowRight") void go(following.value);
+  else if (!entry.body) return;
+  else if (key === "a" && entry.status !== "accepted") void setStatus("accepted");
+  else if (key === "s" && entry.status !== "skipped") void setStatus("skipped");
+  else if (key === "e") void detail.value?.edit();
+  else return;
+  event.preventDefault();
+}
+onMounted(() => window.addEventListener("keydown", shortcut));
+onUnmounted(() => window.removeEventListener("keydown", shortcut));
 
 function nextAfter(index: number) {
   const next = nextPending(entries.value ?? [], listed.value, index);
@@ -325,6 +357,9 @@ async function finishing(work: () => Promise<void>) {
   problem.value = "";
   notice.value = "";
   refusal.value = null;
+  // Only what was done last can be taken back.
+  undoable.value = [];
+  undoableBulk.value = [];
   try {
     await work();
   } catch (error) {
@@ -345,10 +380,20 @@ async function ask(value: "bulk" | "finish" | null) {
 
 const acceptSure = () =>
   finishing(async () => {
-    const { accepted } = await adminApi.acceptHigh(id);
+    const { accepted, entries: taken } = await adminApi.acceptHigh(id);
     await reload();
+    undoableBulk.value = taken ?? [];
     notice.value = `${plural(accepted, "entry", "entries")} accepted.`;
   });
+
+function undoBulk() {
+  const taken = undoableBulk.value;
+  return finishing(async () => {
+    await adminApi.unaccept(id, taken);
+    await reload();
+    notice.value = "Taken back.";
+  });
+}
 
 async function saveBook() {
   const { systemId } = await adminApi.seed(id);
@@ -416,6 +461,7 @@ const acceptSection = () =>
         done.push(index);
       }
     } finally {
+      undoableBulk.value = [];
       undoable.value = done;
       notice.value = done.length ? `${plural(done.length, "entry", "entries")} accepted.` : "";
     }
@@ -539,16 +585,13 @@ onMounted(load);
       </p>
       <h2>What next</h2>
       <div class="what-next">
-        <button
+        <UpdateRulebook
           v-for="campaign in saved.behind.filter((c) => !c.taken)"
           :key="campaign.id"
-          type="button"
-          class="btn primary"
-          :disabled="busy"
-          @click="take(campaign)"
-        >
-          Update to the new version<span class="sr"> in </span><span class="btn-hint">{{ campaign.name }}</span>
-        </button>
+          :campaign="campaign.name"
+          :busy="busy"
+          @update="take(campaign)"
+        />
         <ChoiceLink
           to="/campaigns/new?from=admin"
           label="Start a campaign"
@@ -593,6 +636,13 @@ onMounted(load);
           role="status"
         >
           <AppIcon name="ok" /> A rulebook is already saved from this review.
+        </p>
+        <p
+          v-if="counts.pending"
+          class="instruction sub"
+        >
+          High confidence: the importer read it cleanly. To check: the reason on the entry says what to look at. Low
+          confidence: likely wrong or incomplete, compare it with the book.
         </p>
         <p class="tally">
           <span class="tag tone-plain"><AppIcon
@@ -662,17 +712,17 @@ onMounted(load);
               >
                 {{ item.text }}
               </li>
-              <li v-if="gmPending">
-                {{ gmPending }} {{ gmPending === 1 ? "is GM-only. It is" : "are GM-only. They are" }} accepted without being shown to you.
-              </li>
             </ul>
+            <p v-if="gmPending">
+              {{ gmPending }} {{ gmPending === 1 ? "is GM-only. It is" : "are GM-only. They are" }} accepted without being shown to you.
+            </p>
             <p
               v-for="line in consequences"
               :key="line"
             >
               {{ line }}
             </p>
-            <p v-if="unsure">
+            <p v-if="unsure && unsure !== counts.pending">
               {{ unsure }} of the open entries {{ unsure === 1 ? "is" : "are" }} marked To check or worse.
             </p>
             <p v-if="empty">
@@ -728,11 +778,11 @@ onMounted(load);
         <template v-if="notice">
           <AppIcon name="ok" /> {{ notice }}
           <button
-            v-if="undoable.length"
+            v-if="undoable.length || undoableBulk.length"
             type="button"
             class="link"
             :disabled="busy"
-            @click="undoSection"
+            @click="undoable.length ? undoSection() : undoBulk()"
           >
             Undo
           </button>
@@ -836,7 +886,20 @@ onMounted(load);
             </ul>
             <h2>All entries</h2>
           </template>
-          <div class="filters">
+          <button
+            type="button"
+            class="btn line filters-toggle"
+            :aria-expanded="filtering"
+            @click="filtering = !filtering"
+          >
+            Filters<template v-if="filtersSet">
+              ({{ filtersSet }} set)
+            </template>
+          </button>
+          <div
+            class="filters"
+            :class="{ folded: !filtering }"
+          >
             <label class="field">
               Kind of entry
               <select v-model="filters.list">
@@ -961,6 +1024,8 @@ onMounted(load);
             <button
               type="button"
               class="btn line"
+              :data-shortcut="device.keys ? '←' : undefined"
+              :aria-keyshortcuts="device.keys ? 'ArrowLeft' : undefined"
               :disabled="previous === undefined"
               @click="go(previous)"
             >
@@ -969,6 +1034,8 @@ onMounted(load);
             <button
               type="button"
               class="btn line"
+              :data-shortcut="device.keys ? '→' : undefined"
+              :aria-keyshortcuts="device.keys ? 'ArrowRight' : undefined"
               :disabled="following === undefined"
               @click="go(following)"
             >
@@ -1012,6 +1079,7 @@ onMounted(load);
             :entries="entries"
             :links="links"
             :open-here="openBelow.length"
+            :keys="device.keys"
             @open="open"
             @accept-unopened="acceptUnopened"
             @leave="leaveForGm"
@@ -1022,8 +1090,20 @@ onMounted(load);
             @go="(index) => select(index, true)"
             @accept-section="acceptSection"
           />
+          <label
+            v-if="current && !touch"
+            class="setting"
+          >
+            <span><b>Keyboard shortcuts</b><br><span class="sub">A accept, S skip, E edit, left and right arrows for the previous and next entry.</span></span>
+            <input
+              v-model="device.keys"
+              name="shortcuts"
+              type="checkbox"
+              class="tick"
+            >
+          </label>
           <p
-            v-else
+            v-else-if="!current"
             class="detail-empty sub"
           >
             Choose an entry to read it.
@@ -1102,16 +1182,11 @@ onMounted(load);
   flex-direction: column;
   gap: var(--space-2);
 }
-.what-next .btn-hint {
-  display: block;
-  font-weight: 400;
-}
+/* Not a grid: inside the wrapping toolbar its height is measured as one column, which leaves a gap. */
 .confirm .left-out {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
-  grid-auto-rows: auto;
-  align-content: start;
-  gap: var(--space-1) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
 }
 .snippet {
   font-weight: 400;
@@ -1162,6 +1237,35 @@ onMounted(load);
 .detail-empty {
   display: none;
 }
+/* Stays in reach while a long entry is read. In em, so that where enlarged text makes it tall it scrolls away. */
+@media (min-height: 30em) and (min-width: 20em) {
+  .step-entries {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: var(--space-2);
+    background: var(--paper);
+  }
+  /* A control that takes the focus stops clear of it, in the page and in the pane of its own. */
+  html:has(.step-entries),
+  .detail {
+    scroll-padding-top: 5.5rem;
+  }
+  .detail {
+    scroll-padding-bottom: 5.5rem;
+  }
+}
+/* In em, so that enlarged text folds them too. */
+@media (width < 60em) {
+  .filters.folded {
+    display: none;
+  }
+}
+@media (min-width: 60em) {
+  .filters-toggle {
+    display: none;
+  }
+}
 .toolbar.has-selection,
 .review.has-selection > .review-list,
 .review:not(.has-selection) > .detail {
@@ -1189,6 +1293,12 @@ onMounted(load);
     top: var(--space-4);
     max-height: calc(100dvh - 2 * var(--space-4));
     overflow: auto;
+  }
+  /* While a form is open the page scrolls it, so that its save bar stays at the foot of the window. */
+  .detail:has(.save-bar) {
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
   .detail-back,
   .all-checked {

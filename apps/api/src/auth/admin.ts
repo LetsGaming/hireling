@@ -20,6 +20,15 @@ interface Attempts {
   locked_until: Date | null;
 }
 
+interface Account extends Attempts {
+  password_hash: string;
+}
+
+type Checked =
+  | { ok: true; known: boolean }
+  | { ok: false; reason: "wrong-password" }
+  | { ok: false; reason: "locked"; retryAfter: number };
+
 export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
   // Both are written while the admin's row is held, so that a reset cannot run between the password and them.
   async function openSession(tx: Tx): Promise<string> {
@@ -34,6 +43,41 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
     await tx.query("INSERT INTO admin_devices (token_hash) VALUES ($1)", [digest(token)]);
     return token;
   }
+
+  /**
+   * Checks the admin's password and counts a failure. A known browser is counted on its own, so
+   * strangers failing on purpose cannot lock the admin out. Everyone else shares the account's count.
+   */
+  async function check(tx: Tx, account: Account, password: string, device?: string): Promise<Checked> {
+    const known = device
+      ? (
+          await tx.query<Attempts>(
+            "SELECT failed_count, locked_until FROM admin_devices WHERE token_hash = $1 FOR UPDATE",
+            [digest(device)],
+          )
+        ).rows[0]
+      : undefined;
+    const counter = known ?? account;
+    const left = (counter.locked_until?.getTime() ?? 0) - now().getTime();
+    if (left > 0) return { ok: false, reason: "locked", retryAfter: Math.ceil(left / 1000) };
+
+    const right = await verifyPassword(password, account.password_hash);
+    const failed = right ? 0 : counter.failed_count + 1;
+    const until = right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000);
+    if (known) {
+      await tx.query("UPDATE admin_devices SET failed_count = $2, locked_until = $3 WHERE token_hash = $1", [
+        digest(device as string),
+        failed,
+        until,
+      ]);
+    } else {
+      await tx.query("UPDATE admin SET failed_count = $1, locked_until = $2", [failed, until]);
+    }
+    return right ? { ok: true, known: known !== undefined } : { ok: false, reason: "wrong-password" };
+  }
+
+  const accountOf = async (tx: Tx): Promise<Account | undefined> =>
+    (await tx.query<Account>("SELECT password_hash, failed_count, locked_until FROM admin FOR UPDATE")).rows[0];
 
   return {
     async hasAdmin(): Promise<boolean> {
@@ -80,50 +124,46 @@ export function createAdminAuth(db: Db, now: () => Date = () => new Date()) {
       });
     },
 
-    /**
-     * A known browser is counted on its own, so strangers failing on purpose cannot lock the admin
-     * out. Everyone else shares the account's count.
-     */
     async login(password: string, device?: string): Promise<LoginResult> {
       return db.transaction(async (tx): Promise<LoginResult> => {
-        const admin = await tx.query<Attempts & { password_hash: string }>(
-          "SELECT password_hash, failed_count, locked_until FROM admin FOR UPDATE",
-        );
-        const account = admin.rows[0];
+        const account = await accountOf(tx);
         if (!account) return { ok: false, reason: "no-admin" };
 
-        const known = device
-          ? (
-              await tx.query<Attempts>(
-                "SELECT failed_count, locked_until FROM admin_devices WHERE token_hash = $1 FOR UPDATE",
-                [digest(device)],
-              )
-            ).rows[0]
-          : undefined;
-        const counter = known ?? account;
-        const left = (counter.locked_until?.getTime() ?? 0) - now().getTime();
-        if (left > 0) return { ok: false, reason: "locked", retryAfter: Math.ceil(left / 1000) };
-
-        const right = await verifyPassword(password, account.password_hash);
-        const failed = right ? 0 : counter.failed_count + 1;
-        const until = right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000);
-        if (known) {
-          await tx.query("UPDATE admin_devices SET failed_count = $2, locked_until = $3 WHERE token_hash = $1", [
-            digest(device as string),
-            failed,
-            until,
-          ]);
-        } else {
-          await tx.query("UPDATE admin SET failed_count = $1, locked_until = $2", [failed, until]);
-        }
-        if (!right) return { ok: false, reason: "wrong-password" };
+        const checked = await check(tx, account, password, device);
+        if (!checked.ok) return checked;
         return {
           ok: true,
           session: await openSession(tx),
-          device: known ? (device as string) : await rememberDevice(tx),
+          device: checked.known ? (device as string) : await rememberDevice(tx),
         };
       });
 
+    },
+
+    /**
+     * Replaces the password. Every other sign-in ends, and every other browser loses its own failure
+     * count, and unused invite and GM handover codes end: whoever knew the old password keeps nothing.
+     */
+    async changePassword(
+      session: string,
+      current: string,
+      password: string,
+      device?: string,
+    ): Promise<{ ok: true } | { ok: false; reason: "unchanged" } | Exclude<Checked, { ok: true }>> {
+      const passwordHash = await hashPassword(password);
+      return db.transaction(async (tx) => {
+        const account = await accountOf(tx);
+        if (!account) return { ok: false, reason: "wrong-password" } as const;
+        const checked = await check(tx, account, current, device);
+        if (!checked.ok) return checked;
+        if (password === current) return { ok: false, reason: "unchanged" } as const;
+        await tx.query("UPDATE admin SET password_hash = $1", [passwordHash]);
+        await tx.query("DELETE FROM admin_sessions WHERE token_hash <> $1", [digest(session)]);
+        await tx.query("DELETE FROM admin_devices WHERE token_hash <> $1", [digest(device ?? "")]);
+        await tx.query("DELETE FROM invites");
+        await tx.query("DELETE FROM gm_handovers");
+        return { ok: true } as const;
+      });
     },
 
     async isSession(token: string | undefined): Promise<boolean> {

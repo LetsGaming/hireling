@@ -27,9 +27,20 @@ const job = ref<Job | null>(null);
 const problem = ref("");
 const missing = ref(false);
 const checkedAt = ref("");
+/** When the file arrived, from the list of imports. */
+const uploadedAt = ref("");
+const minutes = ref(0);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let gone = false;
 
+/** A stalled job is days old, which no one reads off a count of minutes. */
+const age = computed(() => {
+  const passed = minutes.value;
+  if (passed < 1) return "less than a minute";
+  if (passed < 60) return plural(passed, "minute");
+  if (passed < 24 * 60) return plural(Math.floor(passed / 60), "hour");
+  return plural(Math.floor(passed / (24 * 60)), "day");
+});
 const running = computed(() => job.value?.status === "queued" || job.value?.status === "running");
 const total = computed(() => Object.values(job.value?.counts ?? {}).reduce((sum, n) => sum + n, 0));
 const announcement = computed(() => {
@@ -48,6 +59,7 @@ async function check() {
   try {
     job.value = await adminApi.job(id);
     checkedAt.value = clock(new Date());
+    if (uploadedAt.value) minutes.value = Math.max(0, Math.floor((Date.now() - Date.parse(uploadedAt.value)) / 60_000));
     problem.value = "";
     if (running.value) again(POLL_MS);
   } catch (error) {
@@ -65,7 +77,12 @@ function removed() {
   void router.push({ name: "import" });
 }
 
-onMounted(check);
+onMounted(async () => {
+  // Without it the page only lacks the age, so a failure is left to the check that follows.
+  const imports = await adminApi.imports().catch(() => []);
+  uploadedAt.value = imports.find((item) => item.id === id)?.createdAt ?? "";
+  await check();
+});
 onUnmounted(() => {
   gone = true;
   clearTimeout(timer);
@@ -119,6 +136,9 @@ onUnmounted(() => {
       v-if="running && checkedAt"
       class="sub"
     >
+      <template v-if="uploadedAt">
+        Uploaded {{ age }} ago.
+      </template>
       Last checked {{ checkedAt }}.
     </p>
     <template v-if="job?.status === 'failed'">

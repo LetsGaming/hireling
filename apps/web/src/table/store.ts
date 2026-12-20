@@ -67,7 +67,12 @@ const CACHE = "hireling.cache";
 const UNSENT = "hireling.unsent";
 export const LOOKED_UP = "hireling.looked-up";
 
+/** A phone that stays away longer than this no longer shows what only the GM may read. */
+const GM_KEPT_MS = 12 * 60 * 60 * 1000;
+
 interface Cache {
+  /** When the server last spoke. */
+  at?: number;
   view: SessionView;
   lobby: Lobby | null;
   definition: PublicDefinition | null;
@@ -102,7 +107,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     last: null as LastChange | null,
     notice: "",
     /** What somebody else just did to something shared. */
-    heard: null as { pool: string; value: number; by: string } | null,
+    heard: null as string | null,
     /** What somebody else changed that is not named above, for a screen reader. */
     told: "",
     /** Said once everything on its way has arrived. */
@@ -118,6 +123,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     asking: [] as string[],
     /** Changes that could not be delivered because the seat was gone. */
     dropped: 0,
+    /** The copy on this phone is too old to show. */
+    stale: false,
   });
 
   let socket: SocketLike | null = null;
@@ -153,9 +160,14 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     else storage.removeItem(UNSENT);
   };
 
+  let seenAt = Date.now();
+
+  const outdated = (kind: SessionView["me"]["kind"]): boolean => kind === "gm" && Date.now() - seenAt > GM_KEPT_MS;
+
   const cache = (): void => {
     if (!state.base) return;
-    const data: Cache = { view: state.base, lobby: state.lobby, definition: state.definition };
+    if (state.status === "synced") seenAt = Date.now();
+    const data: Cache = { at: seenAt, view: state.base, lobby: state.lobby, definition: state.definition };
     storage.setItem(CACHE, JSON.stringify(data));
   };
 
@@ -281,6 +293,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
 
   function receive(message: ServerMessage): void {
     awaiting = false;
+    seenAt = Date.now();
     if (message.type === "view") arrived(message.view);
     else if (message.type === "ack") acked(message.id, message.events);
     else if (message.type === "refused") refused(message.id, message.reason);
@@ -297,7 +310,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       state.asking = [];
     } else if (before && next.me.kind === "player" && next.facts.some((f) => !before.facts.some((o) => o.id === f.id))) {
       state.unread = !state.reading;
-    }
+    } else if (!next.facts.length) state.unread = false;
     if (before && before.me.seat === next.me.seat && next.me.kind === "player") {
       const known = new Set(before.tests.map((t) => t.id));
       const fresh = next.tests.filter((t) => t.mine && !t.outcome && !known.has(t.id)).map((t) => t.id);
@@ -306,6 +319,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     // Only what changes while this phone is listening, not what it missed.
     if (ready && before && before.me.seat === next.me.seat) hear(before, next);
     state.base = next;
+    state.stale = false;
     state.settling = [];
     state.status = "synced";
     const people = (v: SessionView | null) => v?.characters.map((c) => `${c.id}:${c.seat}`).join() ?? "";
@@ -325,13 +339,40 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     pump();
   }
 
+  function say(message: string): void {
+    state.heard = message;
+    clearTimeout(heardTimer);
+    heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
+  }
+
+  /** Another scene, or a character moved within the same one, by somebody else. */
+  function hearPlaces(before: SessionView, next: SessionView): void {
+    const scene = next.sceneChange;
+    if (scene?.count !== before.sceneChange?.count) {
+      // A count that falls is a change taken back, not a new one by whoever made the earlier one.
+      if (!scene || scene.mine || scene.count < (before.sceneChange?.count ?? 0)) return;
+      const name = next.scenes.find((s) => s.current)?.name;
+      say(`${name ? `Scene now ${name}` : "New scene"}, by ${scene.by}.`);
+      return;
+    }
+    const zoneOf = (view: SessionView, id: string) => view.zones.find((z) => z.characters.includes(id));
+    for (const [id, { by, mine }] of Object.entries(next.placeChanges ?? {})) {
+      const zone = zoneOf(next, id);
+      const character = next.characters.find((c) => c.id === id);
+      if (mine || !character || zone?.id === zoneOf(before, id)?.id) continue;
+      const who = character.mine ? "You are" : `${character.name} is`;
+      // Who moved themselves is named once.
+      say(`${who} now ${zone ? `in ${zone.name}` : "in no zone"}${by === character.name ? "" : `, by ${by}`}.`);
+    }
+  }
+
   function hear(before: SessionView, next: SessionView): void {
+    hearPlaces(before, next);
     for (const [pool, { by, mine }] of Object.entries(next.sharedChanges ?? {})) {
       const value = next.sharedPools[pool]?.value;
       if (mine || value === undefined || value === before.sharedPools[pool]?.value) continue;
-      state.heard = { pool, value, by };
-      clearTimeout(heardTimer);
-      heardTimer = setTimeout(() => (state.heard = null), HEARD_MS);
+      const label = state.definition?.pools.find((p) => p.id === pool)?.label ?? "A pool";
+      say(`${label} now ${value}, by ${by}.`);
     }
     // With nothing of this phone's on its way, and none lately, a change to the own sheet is somebody else's.
     if (inflight || state.queue.length || Date.now() < ownUntil) return;
@@ -384,11 +425,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       // A removed note's words are gone for good, so no Undo is offered for it.
       if (item.command.type !== "note.remove") {
         const earlier = state.last?.action === item.action ? state.last : null;
+        // Taking back a fact that was typed and revealed at once takes back the reveal, the last event.
+        const own = item.command.type === "fact.add" && item.command.to.length ? events.slice(-1) : events;
         state.last = {
           action: item.action,
           kind: item.command.type,
           label: item.done,
-          events: [...(earlier?.events ?? []), ...events],
+          events: [...(earlier?.events ?? []), ...own],
           pools: [...(earlier?.pools ?? []), ...movedPools(item.command), ...(item.spends ?? [])],
         };
       } else state.last = null;
@@ -452,6 +495,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   }
 
   return {
+    get stale() {
+      return state.stale;
+    },
     get status() {
       return state.status;
     },
@@ -491,9 +537,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     get waiting() {
       return state.queue.length;
     },
-    /** A confirmation belongs to the screen it was made on. */
+    /** A confirmation, and the offer to undo with it, belongs to the screen it was made on. */
     leftScreen(): void {
-      if (state.notice === "Undone.") state.notice = "";
+      state.notice = "";
+      state.last = null;
     },
 
     get last() {
@@ -543,6 +590,11 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       const mine = view.value?.characters.find((c) => c.mine)?.id;
       return [...open].sort((a, b) => Number(b.character === mine) - Number(a.character === mine));
     },
+    /** Asks again about declarations without a result, with the reminders put off shown again. */
+    ask(tests: string[]): void {
+      state.asking = tests;
+      state.later = [];
+    },
     stopAsking(): void {
       state.asking = [];
     },
@@ -560,9 +612,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
         // A copy cached by an earlier version lacks the newer lists.
         const { reminders = [], tests = [], abilityRules = [], resets = [], session = { number: 1, status: "open" } } = cached.view;
         const sharedChanges = cached.view.sharedChanges ?? {};
-        state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
-        state.lobby = cached.lobby;
-        state.definition = cached.definition && complete(cached.definition);
+        seenAt = cached.at ?? Date.now();
+        state.stale = outdated(cached.view.me.kind);
+        if (!state.stale) {
+          state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
+          state.lobby = cached.lobby;
+          state.definition = cached.definition && complete(cached.definition);
+        }
         const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
         const own = unsent?.seat === cached.view.me.seat ? unsent : null;
         state.queue = (own?.queue ?? []).map((item) => ({ ...item, offline: true }));
@@ -588,6 +644,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       if (stopped) return;
       attempt = 0;
       close();
+      // A device that slept may still count itself as synced.
+      if (state.base && outdated(state.base.me.kind)) {
+        Object.assign(state, { base: null, lobby: null, definition: null, stale: true, status: "connecting" });
+      }
       open();
     },
 

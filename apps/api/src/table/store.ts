@@ -349,6 +349,20 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return code;
     },
 
+    /** The codes that still work. A code itself is shown only when it is made: only its hash is kept. */
+    async invites(): Promise<{ id: string; expiresAt: Date }[]> {
+      const { rows } = await db.query<{ id: string; expiresAt: Date }>(
+        'SELECT id, expires_at AS "expiresAt" FROM invites WHERE expires_at > $1 ORDER BY expires_at DESC, id',
+        [now()],
+      );
+      return rows;
+    },
+
+    async revokeInvite(id: string): Promise<void> {
+      const gone = await db.query("DELETE FROM invites WHERE id = $1 RETURNING 1", [id]);
+      if (gone.rows.length === 0) throw new TableError("not-found");
+    },
+
     async createCampaign(input: {
       name: string;
       systemId: string;

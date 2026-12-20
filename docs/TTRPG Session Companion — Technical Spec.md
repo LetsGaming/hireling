@@ -100,10 +100,12 @@ Per-player separate views are built from v1. Every fact carries a Scope.
 
 - Scopes: GM only, owner only, revealed to named players, public.
 - The GM view sees truth; player views see only what their character knows.
-- A GM reveal flips one fact into a player's scope (optional; skipping keeps information spoken only).
+- A GM reveal flips one fact into a player's scope (optional; skipping keeps information spoken only). Revealing a prepared fact takes one tap. A fact may note which character it is meant for, which puts that player first. Facts have no tier. The GM can reword or remove a fact only while nobody knows it. Undo of a reveal takes back the reveal and keeps the words.
 - Players log damage they deal without ever seeing NPC totals; the GM sees the pool fill.
 
-**Sharing defaults.** The character card is public. Its introduction can be set private by the owner. Everything else on a sheet is owner only until the owner shares it. New journal notes are "Only you" until shared. A GM sees the whole sheet.
+**Sharing defaults.** The character card is public. Its introduction can be set private by the owner. Everything else on a sheet is owner only until the owner shares it. New journal notes are "Only you" until shared, and a player can address a note to the GM alone. A GM reads the sheet, with two exceptions: of a block with options the GM receives the picked ones only, and a sheet profile can keep a whole block from the GM (`sheet.gm_hidden`).
+
+**Choices.** Options on a sheet are picked on a Choices screen of their own. The sheet links to it and marks it while a choice is open. It lists what is picked. Others read the picked options only, so only the owner changes them: a GM cannot pick for a player who has no phone.
 
 Claiming a character is trust-based by default, so a stand-in can play an absent player's character. A player who wants their secrets protected sets a PIN (6 digits or more). A character is held by one device at a time; claiming a held character asks first and requires the PIN if one is set.
 
@@ -150,8 +152,8 @@ A session is an append-only event stream; all state derives from it (undo, resum
 - **Transport**: WebSocket per session for realtime; REST for CRUD and import. On reconnect the client gets a full snapshot of its projection.
 - **Commands**: a client sends commands with a unique id, so a repeat is applied once. Pool changes are sent as differences ("Vigour +2"), not totals, so two devices cannot overwrite each other. A change beyond a bound is rejected and reported.
 - **Pause/resume**: snapshot the stream and reload it next session. On resume the tool offers the system's start-of-session pool resets and a person confirms them.
-- **Offline**: a disconnected phone shows its last projection. Changes to the player's own pools, own notes and own spends are queued and sent on reconnect. Conditions, party pools, declaring tests, reveals and GM actions need a connection. A queued change that fails is shown with Retry and Discard. Reminders do not arrive while offline, and the screen says so.
-- **Correction/undo**: every change shows a line with Undo; the GM can undo any event and gets a view of all tracked pools.
+- **Offline**: a disconnected phone shows its last projection. Changes to the player's own pools, own notes and own spends are queued and sent on reconnect. Conditions, party pools, declaring tests, reveals and GM actions need a connection. A GM's copy that the server has not confirmed for 12 hours is not shown until the phone connects again. A queued change that fails is shown with Retry and Discard. Reminders do not arrive while offline, and the screen says so.
+- **Correction/undo**: every change to the record of play shows a line with Undo, except the deletion of a note, which cannot be taken back. The journal offers Undo for its lines of pools, conditions, tests, damage, sheet changes and enemies. The GM can undo any event of the current session, except another person's note, and gets a view of all tracked pools. Nothing from before the current session started can be undone.
 - Events are named to a phone by an opaque id, never by their position in the log, so that a position counts no hidden work. A command to undo names that id, and the acknowledgement of a command lists the ids it made.
 - **Reminders and locked phones**: an optional "Keep the screen on" setting, and reminders that arrived while the phone was asleep wait in a list. Push notifications are a possible later addition.
 
@@ -171,7 +173,7 @@ A session is an append-only event stream; all state derives from it (undo, resum
 
 **Who edits what.** A player edits their own character: sheet, notes and reminders. The GM edits game and story content: rules, overrides, scenes and adventures. The admin can edit everything. With no GM seat, game content is edited by the admin.
 
-**Deletion.** The admin can permanently delete campaigns, characters and imported books. A user can delete their own notes. Deletion removes the content from the event log too. Export is a later feature; backups cover moving an instance.
+**Deletion.** The admin can permanently delete campaigns, characters, imported books, adventures and documents. A user can delete their own notes. Deletion of campaigns, characters and notes removes the content from the event log too. The interface says "Delete" and "This cannot be undone" for what is lost, and "Remove" for what Undo brings back or what only leaves a list. Export is a later feature; backups cover moving an instance.
 
 ## Rulebook importer (Python sidecar)
 
@@ -199,7 +201,7 @@ A deterministic, profile-driven parser that turns a rulebook PDF into a reviewed
 
 A sheet is mostly references and numbers. Talents and wargear link by name to imported definitions, and the ability text printed on the sheet comes along. Trigger-rules are authored by hand, once per ability.
 
-**v1 path**: a premade character PDF with a text layer and no form fields. A layout profile reads each labelled block by position: attributes, skills, weapons table, talents with their text, gear, pool maximums, and the character card fields including the portrait. The cover page fills the public card. The background, connections, secrets and objectives blocks import as owner only, so no other player sees a character's secrets, including whoever uploads the file; a GM can see them.
+**v1 path**: a premade character PDF with a text layer and no form fields. A layout profile reads each labelled block by position: attributes, skills, weapons table, talents with their text, gear, pool maximums, and the character card fields including the portrait. The cover page fills the public card. The background, connections, secrets and objectives blocks import as owner only, so no other player sees a character's secrets, including whoever uploads the file; a GM can see them, within the limits under Sharing defaults. A sheet file is at most 50 MB.
 
 **Built to extend** (pluggable importers behind one interface): later fillable PDF forms, a fast entry form with autocomplete from the archetype, and virtual tabletop exports.
 
@@ -213,8 +215,8 @@ The project is open source and self-hosted: each group runs its own instance and
 
 - **No publisher content in the repository.** No rulebook PDF, page text, extracted definition or screenshot is committed, and no names or wordings from published books are used in documentation, mockups or fixtures. CI tests the importer on synthetic PDFs; tests on real pages run locally.
 - **Interface language** is English. Imported rule text stays in the book's language.
-- **Admin role.** The first admin is created with a one-time setup code printed to the server log. Importing and reviewing a system is an admin job done once per system.
-- **Adventure import.** A premade adventure imports through its own extraction profile into a GM-only scene graph: scenes and branches, their NPCs, the tests each scene calls for and page references. The GM activates a scene to put its NPCs on the roster; nothing reaches players unless the GM reveals it. A setting book imports the same way into GM-only lookup entries linked from scenes. Free-text entry stays available for everything.
+- **Admin role.** The first admin is created with a one-time setup code printed to the server log. Importing and reviewing a system is an admin job done once per system. The admin can change the password, which signs out every other browser, list and revoke unused invite codes, and free a seat whose phone is lost. The character and its sheet stay; its PIN is deleted.
+- **Adventure import.** A premade adventure imports through its own extraction profile into a GM-only scene graph: scenes and branches, their NPCs, the tests each scene calls for and page references. The GM activates a scene to put its NPCs on the roster; nothing reaches players unless the GM reveals it. The passages of a scene are reading text for the GM. They become facts only where the GM makes one from a passage; the import makes none. A setting book imports the same way into GM-only lookup entries linked from scenes. Free-text entry stays available for everything.
 - **Rule overrides.** A campaign can turn a rule off, edit it, or apply a named variant imported from a short rules document. All three are one override layer on top of the system definition. Lookups show the campaign's version first and keep the original one tap away.
 - **Stored text.** Text extracted from an owner's PDFs stays inside that instance, for search and summaries.
 
@@ -228,6 +230,7 @@ The instance may be reachable from the internet.
 - Campaigns are created by the admin, or by a person holding a one-time invite code from the admin.
 - Room codes have at least 6 unambiguous characters from a secure generator. Failed joins are rate limited. A device receives a long random token after joining.
 - PINs and the admin password are hashed with argon2id. Failed attempts are counted per account with growing delays.
+- One seat can keep at most 500 notes, and a player can save at most 200 names.
 - WebSocket connections check the Origin header; message size and rate are capped; tokens never appear in URLs.
 - Proxies are trusted by explicit address only.
 - **HTTPS is required** for installing the app, offline use and keeping the screen on, also on a local network. The documentation shows how to set it up.
@@ -296,6 +299,14 @@ Dice rolling, automatic mechanics resolution, tactical grid maps, combat math, A
 **After v1.0:** a turn tracker (the group plays without strict turns, with one rule: whoever acted last cannot act again next turn), push notifications, campaign export.
 
 ## Change log
+
+**2026-12-16.** After an end to end audit and owner decisions.
+
+- A prepared fact is revealed in one tap and may be meant for a character. No tiers.
+- Adventure passages are GM reading text; the GM makes facts from them.
+- Options on a sheet are picked on a Choices screen, and the GM reads the picked ones only.
+- Undo stops at the start of the current session.
+- Added password change, invite list and revoke, and freeing a seat.
 
 **2026-12-13.** After an audit of the four documents, research and owner decisions.
 

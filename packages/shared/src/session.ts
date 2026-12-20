@@ -7,6 +7,8 @@ import type { SystemDefinition } from "./definition.js";
 const closed = { additionalProperties: false } as const;
 const Id = Type.String({ minLength: 1, maxLength: 80 });
 const Text = Type.String({ minLength: 1, maxLength: 2000 });
+/** A fact may be a whole passage of an adventure. */
+const FactText = Type.String({ minLength: 1, maxLength: 4000 });
 const Short = Type.String({ minLength: 1, maxLength: 120, pattern: "\\S" });
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
@@ -83,11 +85,13 @@ export const Command = Type.Union([
     { type: Type.Literal("damage.log"), against: Short, npc: Type.Optional(Id), pool: Id, amount: Type.Integer({ minimum: 1, maximum: 999 }) },
     closed,
   ),
-  Type.Object({ type: Type.Literal("fact.add"), text: Text, to: Type.Array(Id, { maxItems: 20 }) }, closed),
+  Type.Object({ type: Type.Literal("fact.add"), text: FactText, to: Type.Array(Id, { maxItems: 20 }) }, closed),
   Type.Object({ type: Type.Literal("fact.reveal"), fact: Id, to: Type.Array(Id, { minItems: 1, maxItems: 20 }) }, closed),
   /** Only a fact nobody knows yet can be changed or removed. */
-  Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: Text }, closed),
+  Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: FactText }, closed),
   Type.Object({ type: Type.Literal("fact.remove"), fact: Id }, closed),
+  /** Whom the GM has in mind for a fact, or `null` for nobody. A note to themself: it tells nobody anything. */
+  Type.Object({ type: Type.Literal("fact.meant"), fact: Id, character: Type.Union([Id, Type.Null()]) }, closed),
   Type.Object({ type: Type.Literal("note.add"), text: Text, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.share"), note: Id, audience: Audience_ }, closed),
   Type.Object({ type: Type.Literal("note.remove"), note: Id }, closed),
@@ -177,6 +181,7 @@ export const Command = Type.Union([
             choose: Type.Optional(Type.Integer({ minimum: 0, maximum: 20 })),
             most: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
             note: Type.Optional(Type.String({ maxLength: 1000 })),
+            gmHidden: Type.Optional(Type.Boolean()),
           },
           closed,
         ),
@@ -259,7 +264,10 @@ export interface CharacterData {
   pools: Record<string, PoolValue>;
 }
 
-/** A block of owner-only text. With `choices`, the text holds the kept ones and at least `choose` stay kept. */
+/**
+ * A block of owner-only text. With `choices`, the text holds the kept ones and at least `choose` stay kept.
+ * Others, a GM included, get only the kept options, and nothing of a `gmHidden` block.
+ */
 export interface BackgroundSection {
   heading: string;
   text: string;
@@ -267,6 +275,7 @@ export interface BackgroundSection {
   choose?: number;
   most?: number;
   note?: string;
+  gmHidden?: boolean;
 }
 
 /** What one viewer knows about a character. Sections that are not shared are absent, not empty. */
@@ -334,6 +343,8 @@ export interface TestView {
   character: string;
   test: string;
   skill?: string;
+  /** The name of a skill only that character's sheet has. */
+  skillName?: string;
   outcome?: "passed" | "failed" | "skipped";
   /** This viewer declared it or owns the character. */
   mine: boolean;
@@ -369,20 +380,28 @@ export interface SessionView {
   abilityRules: AbilityRuleView[];
   me: { seat: string; kind: "player" | "gm" };
   hasGm: boolean;
+  /** The GM's seat while somebody holds it, so that a note can be addressed to it. */
+  gmSeat?: string;
   characters: CharacterView[];
   npcs: NpcView[];
   /** The GM's list; without a GM, everyone's. With a GM, players never learn a scene's name. */
-  scenes: { id: string; name: string; current: boolean; notes?: string; source?: string }[];
+  /** `sealed` marks a scene whose notes this viewer may neither read nor write. */
+  scenes: { id: string; name: string; current: boolean; notes?: string; source?: string; sealed?: true }[];
   /** The current scene's zones. */
   zones: ZoneView[];
   sharedPools: Record<string, PoolValue>;
   /** Who last changed each shared pool the viewer sees, by character name or "GM". */
   sharedChanges: Record<string, { by: string; mine: boolean }>;
+  /** Who last changed which scene runs. `count` grows with each change and names no scene. */
+  sceneChange?: { count: number; by: string; mine: boolean };
+  /** Who last moved each character of the current scene, by character id. */
+  placeChanges?: Record<string, { by: string; mine: boolean }>;
   /** Grows when the rules of the table changed, so that a phone reads them again. */
   revision?: number;
   /** The viewer's own logged hits; without a GM, the whole party's. */
   tally: TallyView[];
-  facts: { id: string; text: string; to?: string[] }[];
+  /** `to` and `meant`, a character, are the GM's alone. */
+  facts: { id: string; text: string; to?: string[]; meant?: string }[];
   notes: { id: string; text: string; author: string; audience?: ShareAudience; mine: boolean }[];
 }
 

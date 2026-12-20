@@ -1,0 +1,810 @@
+/*
+ * Instrument: flat modules on a grid, numbers as the readout, segmented gauges.
+ * Atkinson Hyperlegible Next for reading, Barlow Condensed for figures and labels.
+ */
+@import "tokens.css";
+
+/* Frame: the header and the foot are fixed plates of the case. */
+.screen-head {
+  background: var(--paper-raised);
+  border-bottom: 1px solid var(--rule);
+}
+.screen-head.sticky {
+  background: var(--paper-raised);
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+h1 {
+  font-size: 1.875rem;
+  line-height: 1.16;
+  letter-spacing: 0.005em;
+}
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.2;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+h3 {
+  font-size: 1.25rem;
+  line-height: 1.2;
+  font-weight: 600;
+}
+@media (max-width: 16em) {
+  h1 {
+    font-size: 1.375rem;
+  }
+  h2,
+  h3 {
+    font-size: 1.125rem;
+    letter-spacing: 0.01em;
+  }
+}
+@media (min-width: 64em) {
+  .screen-titles h1 {
+    font-size: 2.25rem;
+  }
+}
+
+/* A short phone keeps the header small, so that the pools stay above the dock. */
+@media (max-height: 45em) and (min-width: 22em) and (max-width: 40em) {
+  h1 {
+    font-size: 1.375rem;
+  }
+  .screen-head {
+    padding-block: var(--space-1);
+  }
+}
+
+/* Reading text stays in the reading face. */
+.prose,
+.book-text,
+.rule-text,
+.related .rule-text {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+.prose.summary {
+  font-weight: 700;
+}
+
+/* Keys. */
+.btn {
+  border-width: 1px;
+  border-radius: var(--radius-control);
+  font: 600 1.25rem/1.2 var(--font-display);
+  letter-spacing: 0.025em;
+}
+.btn.primary {
+  border-color: var(--key-edge);
+}
+.btn.line {
+  background: var(--paper-raised);
+  border-color: var(--rule-strong);
+}
+.btn.destructive {
+  background: var(--paper-raised);
+}
+.btn:active:not(:disabled) {
+  filter: none;
+  translate: 0 1px;
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 30%);
+}
+.btn:disabled {
+  background: var(--paper-sunken);
+  border-color: var(--rule-strong);
+}
+.link {
+  color: var(--ink);
+  text-decoration-color: var(--lantern-ink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+/* Where a key or link means more than its kind, that meaning stays. */
+.btn.line[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.handover-copy .btn.line {
+  background: var(--lantern);
+  border-color: var(--key-edge);
+  color: var(--on-lantern);
+}
+.link.harm,
+.entries .details > .link.note-remove {
+  color: var(--harm);
+}
+@media (forced-colors: active) {
+  .btn.line[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+}
+input,
+select,
+textarea,
+.chip,
+.chip.add {
+  border-width: 1px;
+}
+input[type="checkbox"].tick {
+  border: 0;
+}
+input.tick::before {
+  border-radius: 3px;
+}
+.head-btn {
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+.head-btn span {
+  font: 600 1rem/1.1 var(--font-display);
+  letter-spacing: 0.03em;
+}
+
+/* Status word: a small lamp window. */
+.screen-sub > .tag,
+.screen-status > .tag {
+  font: 600 1.0625rem/1.3 var(--font-display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The dock is the control deck; its status line is a readout window. */
+.dock {
+  background: var(--paper-raised);
+}
+.dock:has(.strip.empty) {
+  background: transparent;
+}
+.dock .strip:not(.empty) {
+  padding-inline: var(--space-3);
+  background: var(--paper-sunken);
+  border-radius: var(--radius-control);
+}
+@media (max-width: 19em) {
+  .dock:has(.strip.empty) {
+  background: transparent;
+}
+.dock .strip:not(.empty) {
+    padding-inline: var(--space-1);
+  }
+}
+
+/* Section keys: a row of equal keys, the lit bar marks the one in use. */
+.bottom-nav {
+  gap: 1px;
+  background: var(--rule);
+  border-top: 1px solid var(--rule);
+}
+.bottom-nav a {
+  background: var(--paper-raised);
+  border-top-width: 4px;
+  font: 600 1.0625rem/1.2 var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.bottom-nav a[aria-current="page"] {
+  background: var(--paper);
+}
+
+/* A selector switch: the chosen position is filled solid. */
+.tabs {
+  gap: 2px;
+  padding: 3px;
+  background: var(--paper-sunken);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.tabs [role="tab"] {
+  border: 0;
+  border-radius: var(--radius-control);
+  padding-inline: var(--space-2);
+  font: 600 1.1875rem/1.2 var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.tabs [role="tab"][aria-selected="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+@media (max-width: 16em) {
+  .tabs [role="tab"] {
+    font-size: 1.0625rem;
+    letter-spacing: 0;
+  }
+}
+@media (forced-colors: active) {
+  .tabs [role="tab"][aria-selected="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Pools: one module each, the figure is the readout, the gauge sits in a slot. */
+.pools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  margin-top: 3px;
+}
+.pool {
+  min-width: 0;
+  padding: 2px var(--space-2);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.pool.changed {
+  margin-inline: 0;
+  padding-inline: var(--space-2);
+  background: var(--paper-raised);
+  border-color: var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 0;
+}
+.pool-info {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "figure name"
+    "figure word";
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.pool-value {
+  display: contents;
+}
+.pool-figure {
+  grid-area: figure;
+  min-width: 2.6em;
+  font: 700 1rem/1 var(--font-display);
+}
+.pool .pool-num {
+  font-size: 2.75rem;
+  line-height: 0.95;
+}
+.pool-max {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.pool-name {
+  grid-area: name;
+  margin: 0;
+  font: 600 1.25rem/1.15 var(--font-display);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+a.pool-title {
+  margin: -6px 0 -18px;
+}
+.pool-scope {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.pool-word {
+  grid-area: word;
+  font: 500 1rem/1.2 var(--font-sans);
+}
+.pool-step {
+  gap: 3px;
+}
+.step-btn {
+  background: var(--paper);
+  font: 600 1.1875rem/1 var(--font-display);
+  letter-spacing: 0.03em;
+}
+.step-btn:active:not(:disabled) {
+  background: var(--paper-sunken);
+  translate: 0 1px;
+}
+.step-btn:disabled {
+  background: transparent;
+}
+.track {
+  min-width: 0;
+}
+.boxes {
+  flex: 1 1 auto;
+  gap: 2px;
+  padding: 3px;
+  background: var(--paper-sunken);
+  border-radius: 3px;
+}
+.pool .box,
+.box {
+  border-width: 1px;
+  border-radius: 1px;
+}
+/* Segments share the gauge's width. Only a long pool takes a second row. */
+.pool .boxes {
+  flex-wrap: nowrap;
+}
+.pool .boxes:has(> :nth-child(17)) {
+  flex-wrap: wrap;
+}
+.pool .box {
+  flex: 0 1 var(--pool-box);
+  min-width: 0.4375rem;
+}
+.pool .role-gm .box,
+.pool.role-gm .box {
+  flex: none;
+}
+.role-party .box,
+.pool.role-party .box {
+  border-radius: var(--radius-pill);
+}
+.box.limit {
+  margin-right: 7px;
+  box-shadow: 6px 0 0 -3px var(--ink);
+}
+.pool .boxes {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+@media (max-height: 60em) and (min-width: 20em) {
+  .pool {
+    padding-block: 1px;
+  }
+  .pool-info {
+    display: grid;
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+  .pool .pool-num {
+    font-size: 2.5rem;
+  }
+  .pool .pool-max {
+    font-size: 1.25rem;
+  }
+  .pool .box {
+    height: 1.25rem;
+  }
+}
+@media (min-width: 20em) and (max-width: 22em) and (max-height: 60em) {
+  .pool {
+    padding-inline: 6px;
+  }
+  .pool .pool-num {
+    font-size: 2rem;
+  }
+  .pool-word {
+    line-height: 1.1;
+  }
+  .pool .box {
+    height: 1.125rem;
+  }
+  .pool .boxes {
+    gap: 1px;
+    padding: 2px;
+  }
+}
+/* A short phone: name, readout and word share one line, so that every pool stays above the dock. */
+@media (max-height: 45em) and (min-width: 20em) {
+  .pool-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+  }
+  .pool-figure {
+    order: 1;
+    min-width: 0;
+  }
+  .pool-word {
+    order: 2;
+    line-height: 1.1;
+  }
+  .pools {
+    gap: 1px;
+    margin-top: 1px;
+  }
+  .pool {
+    padding-block: 0;
+  }
+  .pool .pool-num {
+    font-size: 1.625rem;
+    line-height: 0.9;
+  }
+  .pool .pool-max {
+    font-size: 1.125rem;
+  }
+  .pool-name {
+    font-size: 1.125rem;
+    line-height: 1.1;
+  }
+  .pool .step-btn,
+  .pool > .track {
+    min-height: 2.75rem;
+  }
+}
+/* Enlarged text: the figure takes its own line. */
+@media (max-width: 19em) {
+  .pool-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+  }
+  .pool-name {
+    flex-basis: 100%;
+    letter-spacing: 0.01em;
+  }
+}
+@media (forced-colors: active) {
+  .pool .boxes {
+    border: 1px solid CanvasText;
+  }
+  .pool .box.limit {
+    box-shadow: 6px 0 0 -3px CanvasText;
+  }
+}
+
+/* Sheet strip and chips. */
+.chip,
+.known {
+  border-radius: var(--radius-control);
+}
+.known {
+  border-width: 1px;
+  background: var(--paper-raised);
+}
+
+/* Lists are stacks of modules, not ruled lines. */
+.ruled > li,
+.rule-rows > li,
+.hits > li,
+.entries > li,
+.mates > li,
+.past li,
+.players li,
+.scene-list > li,
+.saved-list > li,
+.help-key li,
+.help-list li,
+.todo > li,
+.steps li,
+.unused li,
+.imports > li,
+.document-list li,
+.own-profiles > li,
+.table-list li,
+.picked li,
+.known-facts li,
+.resets li,
+.kept li,
+.declared {
+  margin-bottom: 3px;
+  padding-inline: var(--space-3);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.setting {
+  margin-bottom: 3px;
+  padding-inline: var(--space-3);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.gm-panel .declared,
+.gm-panel .table-list li,
+.part .players li,
+.part .imports > li,
+.part .document-list li,
+.part .own-profiles > li,
+.part .unused li {
+  background: var(--paper);
+}
+.entry-time {
+  font: 600 1.125rem/1.4 var(--font-display);
+  letter-spacing: 0.02em;
+}
+.ruled-main,
+.sheet-row-name,
+.rule-title,
+.hit-title,
+.entry-title,
+.choice-main,
+.choice-link-main,
+.mate h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.3125rem;
+  line-height: 1.2;
+  letter-spacing: 0.015em;
+}
+.choice-hint,
+.choice-link-hint {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.sheet-line {
+  margin-bottom: 3px;
+  padding-inline: var(--space-3);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.sheet-row-value.numeral {
+  font: 700 2.25rem/1 var(--font-display);
+}
+.card-facts > div {
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Choices. */
+.choice,
+.choice-link,
+.leave-choices a,
+.card {
+  border-width: 1px;
+  border-radius: var(--radius-sheet);
+}
+.choice.primary,
+.choice-link.next {
+  border-width: 3px;
+  border-color: var(--lantern);
+}
+.card.checked {
+  border-width: 3px;
+}
+
+/* Panels. */
+.gm-panel,
+.detail-entry,
+.gm-character {
+  border-radius: var(--radius-sheet);
+}
+.gm-panel.setup {
+  padding: var(--space-3);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.gm-panel .pools > .pool,
+.gm-character .pools > .pool {
+  background: var(--paper);
+}
+.gm-panel .pool.changed,
+.gm-character .pool.changed {
+  background: var(--paper);
+}
+.gm-head h2 {
+  margin-right: var(--space-2);
+}
+.npc {
+  border-color: var(--rule);
+}
+.npc .count,
+.npc-pool .count {
+  font: 700 1.75rem/1 var(--font-display);
+}
+.npc-name,
+.gm-name,
+.mate b {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.3125rem;
+}
+.over {
+  background: var(--paper-raised);
+  border-top: 2px solid var(--rule-strong);
+}
+
+/* A laptop keeps an enemy on one line. */
+@media (min-width: 53.75em) {
+  .gm-grid {
+    gap: var(--space-3);
+  }
+  .gm-panel[data-part="enemies"] {
+    padding-inline: var(--space-2);
+  }
+  .npc-title {
+    line-height: 1.1;
+  }
+  .npc {
+    --pool-box: 1rem;
+    column-gap: var(--space-1);
+  }
+  .npc .pick {
+    flex-basis: 7rem;
+  }
+  .npc .npc-name {
+    font-size: 1.1875rem;
+  }
+  .npc .boxes {
+    gap: 1px;
+    padding: 2px;
+  }
+  .npc .count {
+    font-size: 1.5rem;
+  }
+  .npc .step-btn:not(.square) {
+    min-width: 4rem;
+    padding-inline: var(--space-1);
+  }
+  .npc .chip {
+    padding-inline: var(--space-2);
+  }
+  .npc .chip.linked {
+    padding: 0;
+  }
+  .npc .npc-state {
+    line-height: 1.1;
+  }
+}
+
+/* The reminder stays a slip of paper: title strip, then what applies. */
+.slip {
+  border-width: 2px;
+  border-radius: 2px;
+}
+.slip-head {
+  margin: 0 calc(-1 * var(--space-3)) var(--space-2);
+  padding: 0 var(--space-3) var(--space-1);
+  border-bottom: 2px dashed var(--on-note);
+}
+@media (max-width: 19em) {
+  .slip-head {
+    margin-inline: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
+  }
+}
+
+/* On the slip everything is drawn in the slip's own ink. */
+.slip .link {
+  color: var(--on-note);
+  text-decoration-color: currentColor;
+}
+.slip .btn.line {
+  background: transparent;
+  border-color: var(--on-note);
+  color: var(--on-note);
+}
+
+/* Codes read as figures. */
+.room,
+.gm-code,
+.code,
+.handover-code {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.room {
+  font-size: 1.5rem;
+}
+.join-code.big .room {
+  font-size: 3rem;
+}
+.adventure-counts dd {
+  font: 700 2rem/1 var(--font-display);
+}
+
+.zones {
+  padding: var(--space-2);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.zone:last-of-type {
+  border-bottom: 0;
+}
+
+/* Admin: each part of a page is a module. */
+.admin .part {
+  padding: var(--space-4);
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+.admin .npc-add .part {
+  padding: 0;
+  border: 0;
+}
+.admin .part.danger {
+  border-color: var(--harm);
+}
+.setting b {
+  font: 600 1.25rem/1.2 var(--font-display);
+  letter-spacing: 0.015em;
+}
+/* Enlarged text needs the width that a module's edges would take. */
+@media (max-width: 19em) {
+  .admin .part {
+    padding-inline: 0;
+    background: none;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .setting {
+    padding-inline: 0;
+    border-inline: 0;
+    gap: var(--space-1);
+  }
+  .setting b {
+    font-size: 1.0625rem;
+    letter-spacing: 0;
+  }
+}
+.todo .mark {
+  border-radius: var(--radius-control);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+.sheet legend,
+.shares legend {
+  font-family: var(--font-display);
+}
+
+/* The party fits a phone's screen, so that opening its panel scrolls nothing. */
+:root[data-screen="party"] .section {
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
+/* A laptop sets the sheet's modules side by side. */
+@media (min-width: 64em) and (min-height: 30em) {
+  :root[data-screen="play"] .screen {
+    max-width: 62rem;
+  }
+  :root[data-screen="play"] .sheet-strip {
+    max-width: 38rem;
+  }
+  :root[data-screen="play"] .pools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  :root[data-screen="play"] .pool {
+    flex: 1 1 24rem;
+    align-content: center;
+  }
+}
+
+/* A short phone: the first enemy and its buttons stay above the dock. */
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .screen-head {
+    padding-block: 4px;
+  }
+  .gm-top {
+    gap: 4px;
+    padding-block: 4px 0;
+  }
+  .gm-top .scene-card {
+    padding-block: 2px;
+  }
+  .gm-top > .tabs {
+    margin-block: 0;
+    padding-block: 0;
+  }
+  .gm-grid {
+    gap: 4px;
+    padding-block: 2px;
+  }
+  .gm-grid .gm-panel {
+    padding-block: 2px;
+  }
+  .gm-grid .gm-head {
+    margin-block: 0;
+    row-gap: 0;
+  }
+  .npcs .npc {
+    row-gap: 0;
+    padding-block: 0;
+  }
+}

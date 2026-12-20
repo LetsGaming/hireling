@@ -50,6 +50,18 @@ function edit(zone: ZoneView) {
   asking.value = "";
 }
 
+// Another phone may rename the zone or empty it while it is open here.
+watch(
+  () => zones.value.find((zone) => zone.id === editing.value)?.name,
+  (name) => (reworded.value = name ?? ""),
+);
+watch(
+  () => zones.value.find((zone) => zone.id === asking.value)?.characters.length,
+  (count) => {
+    if (!count) asking.value = "";
+  },
+);
+
 function rename(zone: ZoneView) {
   const value = reworded.value.trim();
   if (!value || value === zone.name || !scene.value) return;
@@ -259,6 +271,11 @@ function remove(zone: ZoneView) {
   min-width: 3rem;
   min-height: 3rem;
   padding: 0 var(--space-3);
+}
+.zone-row .chip[aria-expanded="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
 }
 .zone-edit {
   display: flex;

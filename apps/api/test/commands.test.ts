@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import type { SessionView, Command } from "@hireling/shared";
-import { CommandError } from "../src/session/commands.js";
+import { CommandError, MAX_NOTES, resolve } from "../src/session/commands.js";
 import type { Viewer } from "../src/session/project.js";
 import { apply } from "../src/session/state.js";
-import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
+import { definition, gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
 
 const refusal = (viewer: Viewer, command: Command, prepare = newGame()): string => {
   try {
@@ -26,6 +26,8 @@ test.each<[string, Viewer, Command, string]>([
   ["the GM's pool by a player", osk, { type: "pool.change", target: shared, pool: "gloom", delta: 1 }, "not-found"],
   ["adding an NPC as a player", wren, { type: "npc.add", label: "x", count: 1, listed: true }, "not-allowed"],
   ["adding a fact as a player", wren, { type: "fact.add", text: "x", to: [] }, "not-allowed"],
+  ["saying as a player who a fact is for", wren, { type: "fact.meant", fact: "f", character: "wren" }, "not-allowed"],
+  ["saying who a missing fact is for", gm, { type: "fact.meant", fact: "f", character: "wren" }, "not-found"],
   ["a condition without content", wren, { type: "condition.add", target: own }, "invalid"],
   ["an unknown condition", wren, { type: "condition.add", target: own, condition: "nope" }, "not-found"],
 ])("%s", (_name, viewer, command, expected) => {
@@ -305,4 +307,40 @@ test("a test for the whole table leaves out a character nobody has taken", () =>
   apply(state, { type: "character-added", id: "pre", seat: null, data: state.characters["wren"]?.data as never });
   const [event] = run(state, wren, { type: "test.declare", who: { table: true }, test: "saving-throw" });
   expect(event?.type === "tests-declared" && event.tests.map((t) => t.character)).toEqual(["wren", "osk"]);
+});
+
+test("a player cannot write over the notes of a scene they are not shown them of", () => {
+  const state = newGame();
+  apply(state, { type: "scene-added", id: "book", name: "Toll House", notes: "GM" });
+  apply(state, { type: "scene-added", id: "own", name: "Camp", table: true });
+  const write = (scene: string) => () =>
+    resolve({ type: "scene.rename", scene, name: "x", notes: "mine" }, wren, state, {
+      definition,
+      hasGm: false,
+      gmSecrets: true,
+    });
+  expect(write("book")).toThrow(CommandError);
+  expect(write("own")).not.toThrow();
+});
+
+test("a seat cannot add notes without end", () => {
+  const state = newGame();
+  for (let i = 0; i < MAX_NOTES; i++) state.notes[`n${i}`] = { author: wren.seat, text: "x", audience: "owner" };
+  expect(refusal(wren, { type: "note.add", text: "one more", audience: "owner" }, state)).toBe("out-of-bounds");
+  expect(run(state, osk, { type: "note.add", text: "mine", audience: "owner" })).toHaveLength(1);
+});
+
+test("a held pool that a newer definition no longer names stays on the sheet and can be changed", () => {
+  const state = newGame();
+  const newer = { ...definition, pools: definition.pools.filter((p: { id: string }) => p.id !== "spell-slots") };
+  const held = (viewer: Viewer) => view(state, viewer, { definition: newer }).characters[0]?.pools["spell-slots"];
+  expect(held(wren)).toMatchObject({ value: 1, label: "Spell slots" });
+  const change = (command: Exclude<Command, { type: "undo" }>) => {
+    for (const event of resolve(command, wren, state, { definition: newer, hasGm: true })) apply(state, event);
+  };
+  change({ type: "pool.change", target: own, pool: "spell-slots", delta: -1 });
+  change({ type: "pool.max", character: "wren", pool: "spell-slots", max: 4 });
+  expect(held(gm)).toMatchObject({ value: 0, max: 4 });
+  change({ type: "pool.remove", character: "wren", pool: "spell-slots" });
+  expect(held(wren)).toBeUndefined();
 });

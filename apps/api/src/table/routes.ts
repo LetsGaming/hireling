@@ -1,7 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
 import { ADMIN_COOKIE, requireAdmin, secureFor } from "../auth/routes.js";
-import { unstorable } from "../input.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
@@ -29,10 +28,6 @@ export interface TableRouteOptions {
 }
 
 export function registerTableRoutes(app: FastifyInstance, { tables, auth, secureCookies }: TableRouteOptions): void {
-  app.addHook("preValidation", async (request, reply) => {
-    if (!unstorable(request.body) && !unstorable(request.query)) return undefined;
-    return reply.code(400).send({ error: "The text has a character the server cannot store, such as a control code. Remove it and try again." });
-  });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof TableError) return reply.code(STATUS[error.reason]).send({ error: error.reason });
     throw error;
@@ -127,6 +122,21 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
   app.post("/api/admin/invites", { preHandler: requireAdmin(auth) }, async () => ({
     invite: await tables.createInvite(),
   }));
+
+  app.get("/api/admin/invites", { preHandler: requireAdmin(auth) }, () => tables.invites());
+
+  app.delete<{ Params: { id: string } }>(
+    "/api/admin/invites/:id",
+    {
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
+      onRequest: requireAdmin(auth),
+      schema: { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } },
+    },
+    async (request, reply) => {
+      await tables.revokeInvite(request.params.id);
+      return reply.code(204).send();
+    },
+  );
 
   app.post<{ Body: { name: string; systemId: string; invite?: string } }>(
     "/api/campaigns",

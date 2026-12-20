@@ -47,6 +47,7 @@ const list = (item: string, label: string, extra: Partial<Column> = {}): Shape =
 
 const LISTS: Record<string, Shape> = {
   keywords: list("keyword", "Keyword", { refers: ["keywords"] }),
+  abilities: list("ability", "Ability", { refers: ["abilities"] }),
   traits: list("trait", "Keyword", { refers: ["keywords"] }),
   attributes: list("attribute", "Attribute", { refers: ["attributes"] }),
   pools: list("pool", "Pool", { refers: ["pools"] }),
@@ -108,6 +109,26 @@ const MAPS: Record<string, Shape> = {
     ],
   },
 };
+
+const sample = ({ key, type, choices, refers }: Column): string | number =>
+  type === "number" ? 1 : (choices?.[0]?.[0] ?? (refers ? "an-id" : key === "label" ? "A name" : "Text"));
+
+/** A value of the right form for a key whose value is written as JSON, built from what that key holds. */
+export function exampleOf(key: string, value: unknown): unknown {
+  const own = (shapes: Record<string, Shape>) => (Object.hasOwn(shapes, key) ? shapes[key] : undefined);
+  const object = (columns: Column[]) => Object.fromEntries(columns.map((column) => [column.key, sample(column)]));
+  if (Array.isArray(value)) {
+    const plain = own(LISTS)?.columns[0];
+    if (plain) return [sample(plain)];
+    const records = own(RECORDS);
+    if (records) return [object(records.columns)];
+    return value.some(isObject) ? [{ name: "Text" }] : ["first", "second"];
+  }
+  const map = own(MAPS);
+  if (!map) return { name: "Text" };
+  const rest = map.columns.slice(1);
+  return { "an-id": map.nested ? object(rest) : sample(rest[0] as Column) };
+}
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

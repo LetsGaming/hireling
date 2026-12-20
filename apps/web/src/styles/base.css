@@ -4,6 +4,43 @@
 @import "@fontsource/alegreya-sans/latin-500.css";
 @import "@fontsource/alegreya-sans/latin-700.css";
 
+/* Names with letters beyond Western Europe's. Loaded only where such a letter is on screen. */
+@font-face {
+  font-family: "Alegreya";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya/files/alegreya-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya/files/alegreya-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   color-scheme: dark;
 }
@@ -48,6 +85,12 @@ h2 {
   font-size: 1.25rem;
   line-height: 1.3;
 }
+/* Enlarged text: a title of the usual size would take the screen. */
+@media (max-width: 16em) {
+  h1 {
+    font-size: 1.375rem;
+  }
+}
 h3 {
   font-family: var(--font-sans);
   font-size: 1.0625rem;
@@ -56,6 +99,17 @@ h3 {
 p {
   margin: 0;
   text-wrap: pretty;
+}
+li {
+  text-wrap: pretty;
+}
+/* A laptop must not set a sentence across its whole width. */
+.sub,
+.book-text,
+.attribution,
+.written,
+[id$="-warning"] {
+  max-width: 60ch;
 }
 ul {
   list-style: none;
@@ -75,11 +129,18 @@ textarea {
   accent-color: var(--lantern);
   caret-color: var(--lantern-ink);
 }
+/* The browsers' own grey is too faint on a field's ground. */
+::placeholder {
+  color: var(--soot);
+  opacity: 1;
+}
 button {
   cursor: pointer;
 }
+/* Off, but still read: a control's words can carry state, so it is marked by its edge and not faded. */
 button:disabled {
-  opacity: 0.4;
+  color: var(--soot);
+  border-style: dashed;
   cursor: default;
 }
 :focus-visible {
@@ -151,12 +212,27 @@ button:disabled {
   filter: brightness(0.92);
 }
 .btn:disabled {
-  opacity: 0.6;
-}
-.btn.primary:disabled {
   background: var(--paper-sunken);
   border-color: var(--rule-strong);
-  color: var(--ink);
+  color: var(--soot);
+}
+/* The key that does the same, drawn on its button. */
+[data-shortcut]::after {
+  content: attr(data-shortcut);
+  content: attr(data-shortcut) / "";
+  min-width: 1.5em;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+/* A finger has no keys to press, and a narrow window no room for their caps. */
+@media (pointer: coarse), (max-width: 40em) {
+  [data-shortcut]::after {
+    display: none;
+  }
 }
 .link {
   display: inline-flex;
@@ -194,22 +270,6 @@ input[type="search"]::-webkit-search-cancel-button {
   height: 1.25rem;
   background: var(--ink);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='black' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-input[type="file"] {
-  padding: 0 var(--space-3) 0 0;
-  cursor: pointer;
-}
-input::file-selector-button {
-  min-height: calc(3rem - 4px);
-  margin: 0 var(--space-3) 0 0;
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--paper-raised);
-  border: 0;
-  border-right: 2px solid var(--rule-strong);
-  cursor: pointer;
 }
 .form {
   display: flex;
@@ -276,6 +336,17 @@ input.tick:checked::after {
   border-width: 0 3px 3px 0;
   transform: translateY(-2px) rotate(45deg);
 }
+/* One of several is round, so that it does not read as one of many. */
+input.tick[type="radio"]::before {
+  border-radius: 50%;
+}
+input.tick[type="radio"]:checked::before {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 4px var(--paper);
+}
+input.tick[type="radio"]:checked::after {
+  display: none;
+}
 input.tick:disabled {
   opacity: 0.55;
 }
@@ -295,4 +366,72 @@ input.tick:disabled {
   min-height: 3rem;
   min-width: 3rem;
   overflow-wrap: anywhere;
+}
+/* A header button: icon over label. */
+.head-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: clamp(var(--touch-min), 3.25rem, 52px);
+  min-height: var(--touch-min);
+  padding: 2px;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  line-height: 1.1;
+}
+/* Enlarged text must not make the header take the screen. */
+.head-btn .icon {
+  max-width: 24px;
+  max-height: 24px;
+}
+.head-btn span {
+  font-size: 1rem;
+}
+/* With enlarged text the labels would take the header: the icons stay, the names go to screen readers. */
+@media (width < 20em) {
+  .head-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* A choice with its box at the far end. */
+.setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.setting > span {
+  min-width: 0;
+}
+
+/* Drawn from the tokens: the browser's own empty bar can look full on parchment. */
+progress {
+  appearance: none;
+  width: 100%;
+  height: var(--space-3);
+  overflow: hidden;
+  background: var(--paper-sunken);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+}
+progress::-webkit-progress-bar {
+  background: var(--paper-sunken);
+}
+progress::-webkit-progress-value {
+  background: var(--lantern);
+}
+progress::-moz-progress-bar {
+  background: var(--lantern);
 }

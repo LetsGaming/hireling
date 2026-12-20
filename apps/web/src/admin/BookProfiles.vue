@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
+import FileField from "../components/FileField.vue";
+import { computed, ref, useTemplateRef, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
-import { adminApi, ApiError, MAX_PROFILE_BYTES, type Profile } from "./api";
+import { adminApi, ApiError, MAX_PROFILE_BYTES, type Profile, profileFault } from "./api";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import ProblemNote from "./ProblemNote.vue";
+
+const hintId = useId();
 
 const GUIDE = "https://github.com/LetsGaming/hireling/blob/main/docs/writing-a-profile.md";
 
@@ -33,11 +36,11 @@ function choose(event: Event) {
 
 async function fail(error: unknown) {
   problem.value = explain(error);
-  if (error instanceof ApiError) faults.value = (error.problems as unknown[]).map(String);
+  if (error instanceof ApiError) faults.value = (error.problems as unknown[]).map((line) => profileFault(String(line)));
   await focusOn(".book-profiles .problem");
 }
 
-const input = useTemplateRef<HTMLInputElement>("input");
+const input = useTemplateRef<InstanceType<typeof FileField>>("input");
 
 async function add() {
   if (busy.value) return;
@@ -56,7 +59,7 @@ async function add() {
     busy.value = false;
     // A file corrected on disk cannot be sent from the old choice: it has to be chosen again.
     file.value = null;
-    if (input.value) input.value.value = "";
+    input.value?.clear();
   }
 }
 
@@ -152,14 +155,20 @@ async function remove(profile: Profile) {
     >
       <label class="field">
         Profile file
-        <input
+        <FileField
           ref="input"
-          type="file"
           name="profile-file"
           accept=".yaml,.yml"
+          :chosen="file?.name"
+          :aria-invalid="problem ? true : undefined"
+          :aria-describedby="hintId"
           @change="choose"
-        >
-        <span class="hint">A YAML file of at most 64 KB. A file with the same id replaces the earlier one.</span>
+        />
+        <span
+          :id="hintId"
+          class="hint"
+          aria-hidden="true"
+        >A YAML file of at most 64 KB. A file with the same id replaces the earlier one.</span>
       </label>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
@@ -171,6 +180,13 @@ async function remove(profile: Profile) {
             {{ fault }}
           </li>
         </ul>
+        <a
+          v-if="faults.length"
+          class="link"
+          :href="GUIDE"
+          target="_blank"
+          rel="noopener noreferrer"
+        >How to write a profile</a>
       </ProblemNote>
       <button
         type="submit"

@@ -88,6 +88,7 @@ watch(
         <CopyButton
           :text="code"
           label="Copy the code"
+          primary
         />
       </div>
       <h2 class="handover-steps-head">
@@ -118,7 +119,7 @@ watch(
   padding-block: var(--space-3);
   font-family: var(--font-serif);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.3;
   /* Enlarged text must not break the code, which is read out as one. */
   font-size: min(2rem, 9vw);
   letter-spacing: 0.08em;

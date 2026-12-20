@@ -49,9 +49,14 @@ const emit = defineEmits<{ select: [id: string, event: MouseEvent] }>();
   color: var(--soot);
   border-top: 3px solid transparent;
 }
-/* Keeps four labels side by side on narrow screens with enlarged text. */
-.bottom-nav span {
-  font-size: min(1rem, max(16px, 4.6vw));
+/* Enlarged text: four labels do not fit side by side, so they take two rows and grow with the rest. */
+@media (width < 20em) {
+  .bottom-nav {
+    flex-wrap: wrap;
+  }
+  .bottom-nav a {
+    flex-basis: 40%;
+  }
 }
 .bottom-nav a[aria-current="page"] {
   color: var(--ink);

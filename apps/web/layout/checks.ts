@@ -51,6 +51,36 @@ export function screenChecks(width: number) {
     expect(small).toEqual([]);
   });
 
+  if (width === 320) {
+    test("breaks no short word in the middle", async ({ page }) => {
+      const broken = await page.evaluate(() => {
+        // A longer word may have no room on any line; breaking it keeps it on the screen.
+        const SHORT = 12;
+        const found = new Set<string>();
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const parent = node.parentElement;
+          if (!parent || parent.closest(".sr, .skip, svg, option") || !parent.checkVisibility()) continue;
+          let seen: Element | null = parent;
+          while (seen && (getComputedStyle(seen).display === "inline" || seen.getBoundingClientRect().width > 1)) {
+            seen = seen.parentElement;
+          }
+          if (seen) continue;
+          for (const word of (node.textContent ?? "").matchAll(/[^\s\u002d/]+/g)) {
+            if (word[0].length < 2 || word[0].length > SHORT) continue;
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const lines = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+            if (lines.size > 1) found.add(`${word[0]} in ${parent.tagName}.${parent.getAttribute("class")}`);
+          }
+        }
+        return [...found];
+      });
+      expect(broken).toEqual([]);
+    });
+  }
+
   test("never fully hides a focused control", async ({ page }) => {
     const count = await page.evaluate(
       () =>

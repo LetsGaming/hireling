@@ -10,10 +10,10 @@ import { dayOf, useJournal } from "../journal";
 import TableScreen from "../TableScreen.vue";
 import RecordTimeline from "../RecordTimeline.vue";
 import { useSession } from "../session";
-import { people } from "../sheet";
+import { audienceName, noteReaders } from "../sheet";
 
 const store = useSession();
-const others = computed(() => people(store.view));
+const others = computed(() => noteReaders(store.view));
 /** No PIN keeps the next holder of this seat away from what is written here. */
 const unguarded = computed(() =>
   store.view?.me.kind === "gm"
@@ -50,9 +50,11 @@ const state = computed(() => ({ open: "", paused: ", paused", ended: ", ended" }
 function add() {
   const value = text.value.trim();
   if (!value) return;
+  const to = audience.value;
+  const seen = to === "owner" ? "only you see it" : `seen by ${to === "party" ? "the party" : audienceName(to, others.value)}`;
   const sent = store.send(
-    { type: "note.add", text: value, audience: audience.value },
-    { done: "Note added", short: "Note" },
+    { type: "note.add", text: value, audience: to },
+    { done: `Note added, ${seen}`, short: "Note" },
   );
   if (!sent) return;
   text.value = "";
@@ -85,114 +87,125 @@ function leave(event: FocusEvent) {
   <TableScreen
     title="Journal"
     :subtitle="store.lobby?.campaign.name"
+    quiet-subtitle
     current="journal"
     :anchor-bottom="false"
+    wide
   >
-    <div
-      v-if="!store.online"
-      class="table-notice sub"
-    >
-      <p>The journal needs a connection. {{ read ? "This is what had arrived." : "Your notes are below." }}</p>
-    </div>
-    <div
-      v-else-if="problem"
-      class="table-notice"
-    >
-      <p role="alert">
-        {{ problem }}
-      </p>
-      <button
-        type="button"
-        class="btn line"
-        @click="load"
-      >
-        Try again
-      </button>
-    </div>
-    <div class="journal-links">
-      <RouterLink
-        class="link"
-        to="/saved"
-      >
-        Saved names
-      </RouterLink>
-      <a
-        v-if="past.length"
-        class="link past-link"
-        href="#past"
-        @click.prevent="jumpTo('past')"
-      >Past sessions</a>
-    </div>
-    <p class="sub">
-      Saved names are people and places you keep to use again.
-    </p>
-    <label class="field journal-search">
-      Search the journal
-      <input
-        v-model="query"
-        type="search"
-        maxlength="100"
-        enterkeyhint="search"
-      >
-    </label>
-    <p class="sub">
-      Searches every session. Type a word from a note or its title.
-    </p>
-    <template v-if="query.trim()">
-      <h2 class="journal-head">
-        Found in all sessions
-      </h2>
-      <p
-        v-if="!found.length"
-        class="table-notice sub"
-        role="status"
-      >
-        Nothing found.
-      </p>
-      <RecordTimeline
-        :lines="found"
-        editable
-      />
-    </template>
-    <template v-else>
-      <h2 class="journal-head">
-        Session {{ number }}{{ state }}
-      </h2>
-      <p
-        v-if="!current.length"
-        class="table-notice sub"
-      >
-        Nothing recorded yet. A new note is only yours until you share it.
-      </p>
-      <RecordTimeline
-        :lines="current"
-        editable
-      />
-    </template>
-    <template v-if="past.length && !query.trim()">
-      <h2
-        id="past"
-        class="journal-head"
-        tabindex="-1"
-      >
-        Past sessions
-      </h2>
-      <ul class="past">
-        <li
-          v-for="item in past"
-          :key="item.session"
+    <div class="journal-columns">
+      <div class="journal-find">
+        <div
+          v-if="!store.online"
+          class="table-notice sub"
         >
-          <RouterLink :to="`/journal/${item.session}`">
-            <b>Session {{ item.session }}</b>
-            <span class="sub">{{ item.date }}</span>
-            <AppIcon
-              name="go"
-              :size="18"
-            />
+          <p>The journal needs a connection. {{ read ? "This is what had arrived." : "Your notes are below." }}</p>
+        </div>
+        <div
+          v-else-if="problem"
+          class="table-notice"
+        >
+          <p role="alert">
+            {{ problem }}
+          </p>
+          <button
+            type="button"
+            class="btn line"
+            @click="load"
+          >
+            Try again
+          </button>
+        </div>
+        <div class="journal-links">
+          <RouterLink
+            class="link"
+            to="/saved?back=journal"
+          >
+            Saved names
           </RouterLink>
-        </li>
-      </ul>
-    </template>
+          <a
+            v-if="past.length"
+            class="link past-link"
+            href="#past"
+            @click.prevent="jumpTo('past')"
+          >Past sessions</a>
+        </div>
+        <p class="sub">
+          Saved names are people and places you keep to use again.
+        </p>
+        <label class="field journal-search">
+          Search the journal
+          <input
+            v-model="query"
+            type="search"
+            maxlength="100"
+            enterkeyhint="search"
+          >
+        </label>
+        <p class="sub">
+          Searches every session. Type a word from a note or its title.
+        </p>
+      </div>
+      <div class="journal-log">
+        <template v-if="query.trim()">
+          <h2 class="journal-head">
+            Found in all sessions
+          </h2>
+          <p
+            v-if="!found.length"
+            class="table-notice sub"
+            role="status"
+          >
+            Nothing found.
+          </p>
+          <RecordTimeline
+            :lines="found"
+            editable
+          />
+        </template>
+        <template v-else>
+          <h2 class="journal-head">
+            Session {{ number }}{{ state }}
+          </h2>
+          <p
+            v-if="!current.length"
+            class="table-notice sub"
+          >
+            Nothing recorded yet. A new note is only yours until you share it.
+          </p>
+          <RecordTimeline
+            :lines="current"
+            editable
+          />
+        </template>
+      </div>
+      <div
+        v-if="past.length && !query.trim()"
+        class="journal-past"
+      >
+        <h2
+          id="past"
+          class="journal-head"
+          tabindex="-1"
+        >
+          Past sessions
+        </h2>
+        <ul class="past">
+          <li
+            v-for="item in past"
+            :key="item.session"
+          >
+            <RouterLink :to="`/journal/${item.session}`">
+              <b>Session {{ item.session }}</b>
+              <span class="sub">{{ item.date }}</span>
+              <AppIcon
+                name="go"
+                :size="18"
+              />
+            </RouterLink>
+          </li>
+        </ul>
+      </div>
+    </div>
 
     <template #action>
       <form
@@ -237,6 +250,25 @@ function leave(event: FocusEvent) {
 </template>
 
 <style>
+.journal-columns {
+  min-width: 0;
+}
+/* A laptop has finding on the left and the record beside it. */
+@media (min-width: 53.75em) {
+  .journal-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    column-gap: var(--space-6);
+  }
+  .journal-log {
+    grid-area: 1 / 2 / 3;
+  }
+  .journal-past {
+    grid-area: 2 / 1;
+  }
+}
 .journal-head {
   padding-top: var(--space-3);
 }
@@ -265,6 +297,9 @@ function leave(event: FocusEvent) {
   margin-left: auto;
 }
 .compose {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

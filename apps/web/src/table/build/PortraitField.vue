@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import FileField from "../../components/FileField.vue";
 import type { CharacterView } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, ref, useId } from "vue";
 import { ApiError } from "../../admin/api";
 import { tableApi, words } from "../api";
 import { ownPicture } from "../sheet";
 import { shrink } from "./picture";
+
+const hintId = useId();
 
 const { character, label } = defineProps<{ character: CharacterView; label: string }>();
 
@@ -12,10 +15,10 @@ const message = ref("");
 const picture = computed(() => ownPicture(character.portrait));
 
 async function remove() {
-  message.value = "Removing the picture.";
+  message.value = "Deleting the picture.";
   try {
     await tableApi.removePortrait(character.id);
-    message.value = "Picture removed.";
+    message.value = "Picture deleted.";
   } catch (error) {
     message.value = words(error);
   }
@@ -54,12 +57,17 @@ async function upload(event: Event) {
     >
     <label class="field">
       {{ label }}
-      <span class="hint">A photo or a drawing. Others at the table can see it.</span>
-      <input
-        type="file"
+      <span
+        :id="hintId"
+        class="hint"
+        aria-hidden="true"
+      >A photo or a drawing. Others at the table can see it.</span>
+      <FileField
         accept="image/png,image/jpeg"
+        choose="Choose a picture"
+        :aria-describedby="hintId"
         @change="upload"
-      >
+      />
     </label>
     <button
       v-if="picture"
@@ -67,7 +75,7 @@ async function upload(event: Event) {
       class="link"
       @click="remove"
     >
-      Remove the picture
+      Delete the picture
     </button>
     <p role="status">
       {{ message }}

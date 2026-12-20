@@ -162,4 +162,51 @@ function read(event: MouseEvent) {
   border-color: var(--on-note);
   color: var(--on-note);
 }
+/* Enlarged text: tighter, and the answers stay at the foot of the panel while the words scroll. */
+@media (max-width: 19em) {
+  .slip {
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+  .slip-head > .icon {
+    display: none;
+  }
+  .slip-head h2 {
+    flex-basis: 8rem;
+    font-size: 1rem;
+  }
+  .slip-head .link {
+    margin-left: auto;
+    min-height: 2rem;
+  }
+  .slip p {
+    margin-bottom: var(--space-1);
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .slip-answers {
+    position: sticky;
+    bottom: -10px;
+    margin-top: var(--space-3);
+    padding-block: var(--space-1);
+    background: var(--note);
+  }
+  /* The words fade out where they run under the answers, so that a cut line reads as more to scroll. */
+  .slip-answers::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: var(--space-3);
+    background: linear-gradient(transparent, var(--note));
+    pointer-events: none;
+  }
+  .slip-answers .btn {
+    flex: 1 1 5rem;
+    min-width: 0;
+    padding-inline: var(--space-1);
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+  }
+}
 </style>

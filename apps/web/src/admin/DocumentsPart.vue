@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { useAskWhileSending } from "./sending";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import FileField from "../components/FileField.vue";
+import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "./sending";
+import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "./ProblemNote.vue";
-import { adminApi, ApiError, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "./api";
+import { adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "./api";
+import { plural } from "./entries";
 import { useExplain } from "./explain";
 import { focusOn } from "./focus";
 import { size } from "./format";
+
+const hintId1 = useId();
+const hintId2 = useId();
+const hintId3 = useId();
 
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 const KINDS: Record<ReferenceKind, { noun: string; readers: string; gone: string }> = {
@@ -29,6 +35,13 @@ const asking = ref<{ what: "add" | "replace" | "delete"; document?: ReferenceDoc
 const sending = ref<AbortController | null>(null);
 const deleting = ref(false);
 const percent = ref(0);
+const stalled = useStalled(
+  () => sending.value !== null,
+  () => percent.value,
+);
+/** What is wrong with the chosen file, said at its field. */
+const fileProblem = ref("");
+const fileProblemId = useId();
 
 /** A replacement has to be of the same kind. */
 const offered = computed(() => {
@@ -49,7 +62,7 @@ async function load() {
 
 function choose(event: Event) {
   file.value = (event.target as HTMLInputElement).files?.[0] ?? null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
 }
 
 async function ask(next: typeof asking.value) {
@@ -58,7 +71,7 @@ async function ask(next: typeof asking.value) {
   name.value = next?.document?.name ?? "";
   profile.value = offered.value[0]?.id ?? "";
   file.value = null;
-  problem.value = "";
+  problem.value = fileProblem.value = "";
   notice.value = "";
   const back = was?.document ? `[data-document="${was.what}-${was.document.id}"]` : '[data-document="add"]';
   await focusOn(next ? "[data-keep-documents]" : back);
@@ -68,14 +81,10 @@ async function submit() {
   if (sending.value) return;
   const book = file.value;
   notice.value = "";
-  problem.value = !name.value.trim()
-    ? "Give it a name."
-    : !book
-      ? "Choose a PDF file first."
-      : book.size > MAX_BOOK_BYTES
-        ? TOO_LARGE
-        : "";
-  if (!book || problem.value) return focusOn(".documents .problem");
+  problem.value = name.value.trim() ? "" : "Give it a name.";
+  if (problem.value) return focusOn(".documents .problem");
+  fileProblem.value = !book ? "Choose a PDF file first." : book.size > MAX_BOOK_BYTES ? TOO_LARGE : "";
+  if (!book || fileProblem.value) return focusOn(".documents input[type=file]");
   const controller = new AbortController();
   sending.value = controller;
   percent.value = 0;
@@ -87,12 +96,14 @@ async function submit() {
       controller.signal,
       (share) => (percent.value = Math.floor(share * 100)),
     );
-    notice.value = `${stored.name} is stored: ${stored.sections} sections.`;
+    notice.value = `${stored.name} is stored: ${plural(stored.sections, "section")}.`;
     asking.value = undefined;
     documents.value = await adminApi.documents(campaign);
   } catch (error) {
     if (!controller.signal.aborted) {
-      problem.value = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      const text = error instanceof ApiError && error.status === 413 ? TOO_LARGE : explain(error);
+      if (fileRefused(error)) fileProblem.value = text;
+      else problem.value = text;
     }
   } finally {
     if (sending.value === controller) sending.value = null;
@@ -122,12 +133,20 @@ function cancel() {
 }
 
 useAskWhileSending(() => sending.value !== null);
+useAskWhileFilled(() => {
+  const form = asking.value;
+  if (!form || form.what === "delete") return false;
+  return file.value !== null || name.value.trim() !== (form.document?.name ?? "");
+});
 onMounted(load);
 onUnmounted(cancel);
 </script>
 
 <template>
-  <section class="part documents">
+  <section
+    id="documents"
+    class="part documents"
+  >
     <h2>Setting books and rule variants</h2>
     <p>
       A setting book adds entries that only the GM can open. A rule variant changes the wording of rules for everybody.
@@ -165,13 +184,13 @@ onUnmounted(cancel);
       >
         <p>
           <b>{{ item.name }}</b>
-          <span>{{ KINDS[item.kind].noun }}, {{ item.sections }} sections, {{ KINDS[item.kind].readers }}.</span>
+          <span>{{ KINDS[item.kind].noun }}, {{ plural(item.sections, "section") }}, {{ KINDS[item.kind].readers }}.</span>
         </p>
         <div
           v-if="asking?.what === 'delete' && asking.document?.id === item.id"
           class="actions"
         >
-          <p>Delete {{ item.name }}? {{ KINDS[item.kind].gone }} To have it back, upload the file again.</p>
+          <p>Delete {{ item.name }}? {{ KINDS[item.kind].gone }} This cannot be undone. You can upload the file again.</p>
           <button
             type="button"
             class="btn destructive"
@@ -232,6 +251,7 @@ onUnmounted(cancel);
             v-model="profile"
             name="document-profile"
             :disabled="!!sending"
+            :aria-describedby="hintId1"
           >
             <option
               v-for="item in offered"
@@ -239,7 +259,16 @@ onUnmounted(cancel);
               :value="item.id"
             >{{ item.name }} ({{ KINDS[item.kind].readers }})</option>
           </select>
-          <span class="hint">Only the documents listed here are supported.</span>
+          <span
+            :id="hintId1"
+            class="hint"
+            aria-hidden="true"
+          >Only the documents listed here are supported.</span>
+          <!-- A phone's select cuts a long name. -->
+          <span
+            class="hint chosen-full"
+            aria-hidden="true"
+          >{{ offered.find((item) => item.id === profile)?.name }}</span>
         </label>
         <label class="field">
           Name
@@ -248,21 +277,39 @@ onUnmounted(cancel);
             name="document-name"
             maxlength="60"
             :disabled="!!sending"
+            :aria-describedby="hintId2"
           >
-          <span class="hint">Shown with the entries it brings or changes.</span>
+          <span
+            :id="hintId2"
+            class="hint"
+            aria-hidden="true"
+          >Shown with the entries it brings or changes.</span>
         </label>
         <label class="field">
           Document file
-          <input
-            type="file"
+          <FileField
             name="document"
             accept="application/pdf,.pdf"
             :disabled="!!sending"
+            :chosen="file ? `${file.name}, ${size(file.size)}` : ''"
+            :aria-invalid="fileProblem ? true : undefined"
+            :aria-describedby="fileProblem ? `${fileProblemId} ${hintId3}` : hintId3"
             @change="choose"
-          >
-          <span v-if="file">{{ file.name }}, {{ size(file.size) }}</span>
-          <span class="hint">A PDF of at most 150 MB. The file is read, then removed from the server.</span>
+          />
+          <span
+            :id="hintId3"
+            class="hint"
+            aria-hidden="true"
+          >A PDF of at most 150 MB. The file is read, then deleted from the server.</span>
         </label>
+        <p
+          v-if="fileProblem"
+          :id="fileProblemId"
+          class="field-problem"
+          role="alert"
+        >
+          {{ fileProblem }}
+        </p>
         <template v-if="sending">
           <p role="status">
             <AppIcon name="clock" /> {{ percent < 100 ? "Sending the file." : "Sent. The server is reading it." }}
@@ -273,6 +320,13 @@ onUnmounted(cancel);
             max="100"
             aria-label="Document upload"
           />
+          <p
+            v-if="stalled"
+            class="field-problem"
+            role="alert"
+          >
+            {{ STALLED }}
+          </p>
           <div class="actions">
             <button
               type="button"

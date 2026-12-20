@@ -28,6 +28,8 @@ export interface AssetOptions {
 }
 
 const MAX_HITS = 20;
+/** Saved names one player seat may have. */
+const MAX_SAVED = 200;
 const NAME = { type: "string", minLength: 1, maxLength: 120 } as const;
 
 /**
@@ -136,6 +138,13 @@ export function registerAssetRoutes(app: FastifyInstance, { db, sessions, member
       }
       if (!name || !kind) return reply.code(400).send({ error: "Give it a name." });
       const audience = gm ? "gm" : "player";
+      if (!gm) {
+        const { rows } = await db.query<{ count: number }>("SELECT count(*)::int AS count FROM assets WHERE seat_id = $1", [
+          who.viewer.seat,
+        ]);
+        if ((rows[0]?.count ?? 0) >= MAX_SAVED)
+          return reply.code(409).send({ error: "You have saved too many names. Delete some first." });
+      }
       const id = crypto.randomUUID();
       await db.query(
         `INSERT INTO assets (id, campaign_id, version, kind, name, audience, body, seat_id)

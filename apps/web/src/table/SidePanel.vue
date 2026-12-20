@@ -56,6 +56,12 @@ onUnmounted(() => opener?.focus({ preventScroll: true }));
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* On a wide screen the choices stay together, not spread across it. */
+.panel-body {
+  width: 100%;
+  max-width: 42rem;
+  margin-inline: auto;
+}
 .panel-head {
   display: flex;
   flex-wrap: wrap;
@@ -63,12 +69,13 @@ onUnmounted(() => opener?.focus({ preventScroll: true }));
   align-items: center;
   gap: var(--space-2);
 }
-/* With enlarged text the title wraps inside its own space and the close button stays on its line. */
+/* A title that has no room beside the button keeps its words whole and sends the button below. */
 .panel-head > h2 {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .panel-head > .link {
   flex: none;
+  margin-left: auto;
 }
 </style>

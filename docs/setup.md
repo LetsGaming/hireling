@@ -4,17 +4,13 @@ Hireling runs as four containers: `web`, `api`, `importer` and `postgres`. You n
 
 ## Install
 
-There is no release and no published image yet, so install from source (below). Once there is one:
+No release and no image are published yet. Install from source: clone the repository, then run `docker compose up -d --build`. The backup script is `scripts/backup.mjs`.
 
-From a release: put the `compose.yaml` and `backup.mjs` of the [release](https://github.com/LetsGaming/hireling/releases) into one folder. Then run:
+After the first release you can also install without the source:
 
-```sh
-docker compose up -d
-```
-
-A release does not start without a database password. Before the first start, write a line `POSTGRES_PASSWORD=` with a long random value of letters and digits into the file `.env` in that folder.
-
-From source: clone the repository and run `docker compose up -d --build`. The backup script is then `scripts/backup.mjs`.
+1. Put the `compose.yaml` and `backup.mjs` of the [release](https://github.com/LetsGaming/hireling/releases) into one folder.
+2. In that folder, write a line `POSTGRES_PASSWORD=` into the file `.env`, followed by a long random value of letters and digits. A release does not start without it.
+3. Run `docker compose up -d`.
 
 Read the one-time setup code and open http://localhost:8080/admin:
 
@@ -35,6 +31,7 @@ Put settings into a file named `.env` next to `compose.yaml`.
 | `COOKIE_SECURE` | empty | See below. |
 | `IMPORTER_MEMORY` | `2g` | Memory limit of the importer. |
 | `PROXY_ADDRESSES` | empty | Addresses or ranges of the proxies in front of Hireling, separated by commas. See below. |
+| `DESIGN` | empty | Another look for the whole app. See [designs.md](designs.md). |
 
 ## HTTPS or plain HTTP
 
@@ -68,7 +65,7 @@ Sign-in and join attempts are limited to 10 a minute for each client address and
 PROXY_ADDRESSES=192.168.1.10
 ```
 
-A proxy on the same server reaches Hireling through Docker, so its address is not `127.0.0.1` but the gateway of the Compose network. Name that one:
+A proxy on the same server reaches Hireling through Docker. Its address is therefore not `127.0.0.1` but the gateway address of the Compose network. Put that address into `PROXY_ADDRESSES`. This command shows it:
 
 ```
 docker network inspect hireling_default -f '{{(index .IPAM.Config 0).Gateway}}'
@@ -121,9 +118,17 @@ The database is migrated when `api` starts. A line that begins with `Incompatibl
 
 To go back to an older release, restore the backup that you made with it. An older release refuses a newer database.
 
+## Admin tasks
+
+**Change the admin password.** Open `/admin`, then **Change password** in the header (on a phone under **Menu**). Enter the current password and the new one, at least 10 characters. Every other browser is signed out, and invite codes and GM handover codes that were not used yet stop working: make new ones where needed. Campaigns and players are not affected.
+
+**Invite codes.** **Make an invite code** on the checklist also lists the codes that are not used yet, each with the time it was made and until when it works. A code cannot be shown again, only revoked.
+
+**Free a seat** when a phone is lost or no longer used: open the campaign, then **Free the seat** beside the character, or **Free the GM seat**. That device is signed out of the campaign and has to join with the room code again. The character, its sheet and its notes stay, and the PIN of a character is deleted. Anyone with the room code can then take the character and read its notes, also the private ones. For the GM seat, make a GM code for the new device; what only the GM may see stays hidden, and a PIN the GM set stays.
+
 ## Reset the admin password
 
-This needs shell access to the server:
+When the password is forgotten. This needs shell access to the server:
 
 ```sh
 docker compose exec api node dist/reset-admin.js

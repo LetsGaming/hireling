@@ -12,6 +12,8 @@ import JoinSteps from "../JoinSteps.vue";
 import { reasonOf, tableApi, words } from "../api";
 import { resetSession } from "../session";
 
+const hintId = useId();
+
 const WAYS = [
   { id: "alone", label: "Alone" },
   { id: "group", label: "Group, no GM" },
@@ -22,7 +24,7 @@ const router = useRouter();
 const route = useRoute();
 const fromAdmin = route.query["from"] === "admin";
 /** Only decides what is offered first; a campaign can gain or lose a GM at any time. */
-const way = ref<(typeof WAYS)[number]["id"]>("alone");
+const way = ref<(typeof WAYS)[number]["id"] | "">("");
 const systems = ref<{ id: string; name: string; attribution?: string }[] | null>(null);
 const signedIn = ref(false);
 const name = ref("");
@@ -46,6 +48,7 @@ async function refuse(field: "invite" | "campaign", text: string) {
 
 /** Set once the campaign exists. */
 const roomCode = ref("");
+const created = ref("");
 // The form is replaced by the result: the heading says so to a screen reader and starts the new part.
 watch(roomCode, async (code) => {
   if (!code) return;
@@ -73,7 +76,10 @@ onMounted(async () => {
   held.value = lobby !== null;
   // The ready screen has an address, so Back and a reload come to it again while this phone is at that table.
   const ready = route.query["ready"];
-  if (typeof ready === "string" && lobby?.campaign.roomCode === ready) roomCode.value = ready;
+  if (typeof ready === "string" && lobby?.campaign.roomCode === ready) {
+    created.value = lobby.campaign.name;
+    roomCode.value = ready;
+  }
 });
 
 const seats = computed(() => {
@@ -84,18 +90,20 @@ const seats = computed(() => {
 
 async function create() {
   problem.value = "";
-  if (!name.value.trim()) return refuse("campaign", "Name the campaign.");
+  // In the order of the fields, so that the first one left empty is the one named.
   if (!signedIn.value && !invite.value.trim()) return refuse("invite", "Enter your invite code.");
+  if (!name.value.trim()) return refuse("campaign", "Name the campaign.");
   busy.value = true;
   try {
-    const created = await tableApi.createCampaign({
+    const made = await tableApi.createCampaign({
       name: name.value.trim(),
       systemId: system.value,
       ...(signedIn.value ? {} : { invite: invite.value.trim() }),
     });
     resetSession();
-    roomCode.value = created.roomCode;
-    await router.replace({ query: { ...route.query, ready: created.roomCode } });
+    created.value = name.value.trim();
+    roomCode.value = made.roomCode;
+    await router.replace({ query: { ...route.query, ready: made.roomCode } });
   } catch (error) {
     if (reasonOf(error) === "not-allowed") void refuse("invite", "The invite code is wrong or already used.");
     else problem.value = words(error);
@@ -106,8 +114,7 @@ async function create() {
 
 <template>
   <AppScreen
-    title="Start a campaign"
-    subtitle="This phone becomes the one that can take the GM seat."
+    :title="roomCode ? 'Campaign created' : 'Start a campaign'"
     :anchor-bottom="false"
   >
     <template #back>
@@ -130,7 +137,7 @@ async function create() {
           class="created-title"
           tabindex="-1"
         >
-          Campaign ready
+          {{ created }} is ready
         </h2>
         <h3>Your character</h3>
         <button
@@ -191,11 +198,12 @@ async function create() {
         novalidate
         @submit.prevent="create"
       >
+        <p>This device becomes the one that can take the GM seat.</p>
         <p
           v-if="held"
           class="held"
         >
-          This phone is already at a table. Starting a new campaign gives that seat up, and with it
+          This device is already at a table. Starting a new campaign gives that seat up, and with it
           the right to take its GM seat.
         </p>
         <label
@@ -211,9 +219,13 @@ async function create() {
             autocapitalize="characters"
             spellcheck="false"
             :aria-invalid="problemOf('invite') ? true : undefined"
-            :aria-describedby="problemOf('invite') ? `${wrongId}-invite` : undefined"
+            :aria-describedby="[problemOf('invite') ? `${wrongId}-invite` : undefined, hintId].filter(Boolean).join(' ')"
           >
-          <span class="hint">From whoever runs this server. Each works once.</span>
+          <span
+            :id="hintId"
+            class="hint"
+            aria-hidden="true"
+          >From whoever runs this server. Each works once.</span>
         </label>
         <p
           v-if="problemOf('invite')"
@@ -341,7 +353,7 @@ async function create() {
   padding: var(--space-1) var(--space-2);
   overflow-wrap: anywhere;
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.3;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);
 }

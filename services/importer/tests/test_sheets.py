@@ -1,5 +1,6 @@
 import base64
 import json
+from dataclasses import replace
 
 import pymupdf
 import pytest
@@ -7,9 +8,10 @@ from conftest import ROOT, SHEET_DEFINITION, SHEETS
 from fastapi.testclient import TestClient
 
 from hireling_importer.app import app
+from hireling_importer.pdf import Line, Span
 from hireling_importer.sheets import IMPORTERS, SheetError, load_sheet_profile, read_sheets
 from hireling_importer.sheets.assemble import Definition, character
-from hireling_importer.sheets.premade import Choose
+from hireling_importer.sheets.premade import Choose, _listed
 
 OWNER_ONLY = ("ferrywoman", "cannot swim", "seventh beacon", "drowned bell", "causeway lamps")
 
@@ -116,6 +118,16 @@ def test_a_block_listed_to_choose_from_comes_as_options_none_kept_yet(parsed) ->
     assert other.text
 
 
+def test_the_profile_names_the_blocks_kept_from_the_gm() -> None:
+    profile = load_sheet_profile("synthetic")
+    chosen = profile.model_copy(update={"sheet": profile.sheet.model_copy(update={"gm_hidden": ["secrets"]})})
+    definition = Definition.model_validate(SHEET_DEFINITION)
+    sheets = [character(sheet, definition) for sheet in read_sheets(SHEETS.read_bytes(), chosen)]
+    blocks = {b.heading: b for b in sheets[1].data.background}
+    assert blocks["Secrets"].gmHidden is True
+    assert blocks["Objectives"].gmHidden is None
+
+
 def test_owner_only_text_reaches_no_other_part(characters) -> None:
     for entry in characters:
         outside = entry.model_dump(exclude={"data": {"background", "portrait"}})
@@ -202,7 +214,10 @@ def test_the_endpoint_returns_characters_and_keeps_no_file(client) -> None:
 
 
 def test_the_endpoint_refuses_bad_uploads(client, monkeypatch) -> None:
-    assert post(client, b"not a pdf").status_code == 415
+    wrong = post(client, b"not a pdf")
+    assert (wrong.status_code, wrong.json()["detail"]) == (415, "The file is not a PDF.")
+    large = post(client, b"%PDF-" + b"x" * (50 * 1024 * 1024))
+    assert (large.status_code, large.json()["detail"]) == (413, "The file is too large. The limit is 50 MB.")
     assert post(client, b"%PDF-1.7 broken").status_code == 422
     assert post(client, SHEETS.read_bytes(), profile="../synthetic").status_code == 422
     assert post(client, SHEETS.read_bytes(), definition=b"{secret").status_code == 422
@@ -226,3 +241,16 @@ def test_test_profiles_are_not_offered(client) -> None:
     assert "synthetic" not in ids
     assert len(ids) == 1
     assert "synthetic" not in [p["id"] for p in client.get("/profiles").json()]
+
+
+def test_a_list_mark_is_not_part_of_a_listed_name() -> None:
+    span = Span("- Night Watch, Second Wind", "x", 8, 0, (0, 0, 100, 10), 1)
+    assert _listed([Line((span,), (0, 0, 100, 10))], (0, 0, 200, 20)) == ["Night Watch", "Second Wind"]
+
+
+def test_a_skill_only_some_sheets_carry_is_not_reported_missing(parsed) -> None:
+    definition = Definition.model_validate(SHEET_DEFINITION)
+    sheet = replace(parsed[0], skills={}, optional_skills=frozenset({"Climb"}))
+    fields = [w.field for w in character(sheet, definition).warnings]
+    assert "skills.climb" not in fields
+    assert "skills.listen" in fields

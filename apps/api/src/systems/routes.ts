@@ -20,7 +20,7 @@ export function registerSystemRoutes(
   { db, guard }: { db: Db; guard: preHandlerAsyncHookHandler },
 ): void {
   const systems = createSystemStore(db);
-  const refused = "This is not a valid definition file.";
+  const refused = "This is not a valid rulebook file.";
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error instanceof InvalidDefinitionError) {
@@ -42,7 +42,7 @@ export function registerSystemRoutes(
   // Checked before the body is read, so that nobody else can make the server take it in.
   const admin = { onRequest: guard };
 
-  app.post("/api/admin/systems", { ...admin, bodyLimit: MAX_DEFINITION_BYTES }, async (request, reply) => {
+  app.post("/api/admin/systems", { ...admin, bodyLimit: MAX_DEFINITION_BYTES, config: { checksText: true } }, async (request, reply) => {
     const problem = limitProblem(request.body);
     if (problem) return reply.code(422).send({ error: `${refused} It breaks a limit: ${problem}.` });
     return reply.code(201).send(await systems.save(request.body));

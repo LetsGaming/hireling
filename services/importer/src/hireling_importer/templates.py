@@ -156,7 +156,7 @@ def presets(entries: Iterable[Entry], profile: Profile, terms: Terms) -> list[Fo
         }
         confidence, reason = doubts(
             None if values or rule.attributes not in fields else "no attribute value was read",
-            f"{unknown} keywords are not in the keyword list" if unknown else None,
+            f"{unknown} of its keywords are not in the book's keyword list" if unknown else None,
         )
         found.append(Found("entities", record, entry.page, confidence, reason))
         name, *text = fields[rule.ability]
@@ -164,7 +164,7 @@ def presets(entries: Iterable[Entry], profile: Profile, terms: Terms) -> list[Fo
             ability = {"id": ability_ids.take(name), "label": name, "text": " ".join(text), "triggers": []}
             # The record itself: its id may still change when templates share a name.
             record["abilities"] = [ability]
-            confidence, reason = doubts(None if text else "name and text are not separated")
+            confidence, reason = doubts(None if text else "the name could not be told apart from the text")
             found.append(Found("abilities", ability, entry.page, confidence, reason))
     return found
 
@@ -256,10 +256,12 @@ def statblocks(document: Document, entries: Iterable[Entry], profile: Profile, t
                 "keywords": keywords,
             }
             confidence, reason = doubts(
-                None if banner or not rule.name_banner else "no name above the card; the heading is used",
+                None
+                if banner or not rule.name_banner
+                else "no name is printed above the card; the heading is used",
                 None if len(attributes) == len(shorts) else "not every attribute has a number",
                 None if len(maxima) == len(rule.pools) else "not every pool has a number",
-                f"{unknown} keywords are not in the player keyword list" if unknown else None,
+                f"{unknown} of its keywords are not in the keyword list for players" if unknown else None,
             )
             if not attributes:
                 confidence = Confidence.low

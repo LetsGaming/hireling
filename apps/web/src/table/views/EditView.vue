@@ -212,10 +212,17 @@ const subtitle = computed(() =>
   overflow-wrap: anywhere;
 }
 .step-buttons {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* Side by side while each keeps its words whole, else one below the other. */
+.step-buttons > :first-child {
+  flex: 1 1 5rem;
+}
+.step-buttons > :last-child {
+  flex: 2 1 10rem;
 }
 .add-row {
   display: flex;

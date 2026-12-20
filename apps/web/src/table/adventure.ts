@@ -17,15 +17,24 @@ export interface Adventure {
   scenes: AdventureScene[];
 }
 
-/** The server keeps no more of a fact or a scene's text than this. */
-const MAX_TEXT = 4000;
+/** A passage of a scene, which the GM reads and may make a fact of. */
+export type Passage = AdventureScene["facts"][number];
 
-/** Counted in code units, as the server cuts. */
-export const tooLong = ({ title, text }: AdventureScene["facts"][number]): boolean =>
-  [title.trim(), text.trim()].filter(Boolean).join(": ").length > MAX_TEXT;
+/** The server keeps no more of a fact than this. */
+export const MAX_FACT = 4000;
+
+const whole = ({ title, text }: Passage): string => [title.trim(), text.trim()].filter(Boolean).join(": ");
+
+export const tooLong = (passage: Passage): boolean => whole(passage).length > MAX_FACT;
+
+/** The fact a passage makes. Cut between characters: half a one cannot be stored. */
+export const factText = (passage: Passage): string =>
+  whole(passage)
+    .slice(0, MAX_FACT)
+    .replace(/[\uD800-\uDBFF]$/, "");
 
 /** Book sections that only repeat the scene's tests and threats, which are shown as their own parts. */
-export function sceneFacts({ facts, tests, npcs }: AdventureScene): AdventureScene["facts"] {
+export function scenePassages({ facts, tests, npcs }: AdventureScene): AdventureScene["facts"] {
   return facts.filter((fact) => {
     const heading = fact.title.trim().toLowerCase();
     return !((heading === "tests" && tests.length) || (heading === "threats" && npcs.length));

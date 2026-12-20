@@ -22,15 +22,25 @@ watch(
   },
 );
 const chosen = computed(() => (Array.isArray(modelValue) ? modelValue : []));
-const mode = computed(() => (choosing.value || Array.isArray(modelValue) ? "some" : modelValue));
+const gm = computed(() => people.find((person) => person.gm));
+/** Set while names are being ticked, so that ticking the GM alone does not close the list. */
+const listing = ref(false);
+const mode = computed(() => {
+  if (choosing.value) return "some";
+  if (!Array.isArray(modelValue)) return modelValue;
+  return !listing.value && modelValue.length === 1 && modelValue[0] === gm.value?.seat ? "gm" : "some";
+});
 
-function pick(next: "owner" | "party" | "some") {
+function pick(next: "owner" | "party" | "some" | "gm") {
   choosing.value = next === "some";
+  listing.value = next === "some";
+  if (next === "gm") return emit("update:modelValue", gm.value ? [gm.value.seat] : "owner");
   // Nobody is ticked yet, so whatever was shared before must end now.
   emit("update:modelValue", next === "some" ? "owner" : next);
 }
 
 function toggle(seat: string, on: boolean) {
+  listing.value = true;
   const next = on ? [...chosen.value, seat] : chosen.value.filter((s) => s !== seat);
   choosing.value = next.length === 0;
   emit("update:modelValue", next.length ? next : "owner");
@@ -69,7 +79,20 @@ function toggle(seat: string, on: boolean) {
           class="tone-party"
         />Party</span>
       </label>
-      <label v-if="people.length">
+      <label v-if="gm">
+        <input
+          type="radio"
+          :name="name"
+          :checked="mode === 'gm'"
+          @change="pick('gm')"
+        >
+        <span><AppIcon
+          name="gm"
+          :size="16"
+          class="tone-gm"
+        />GM</span>
+      </label>
+      <label v-if="people.some((person) => !person.gm)">
         <input
           type="radio"
           :name="name"
@@ -144,7 +167,7 @@ function toggle(seat: string, on: boolean) {
   min-height: 3rem;
   padding: 0 var(--space-1);
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.3;
   overflow-wrap: anywhere;
   border: 2px solid var(--rule-strong);
   border-radius: var(--radius-control);

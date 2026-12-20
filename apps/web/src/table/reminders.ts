@@ -40,7 +40,7 @@ export function slipFor(
   const no: SlipAnswer = { id: "no", label: reminder.range && !short ? "Not in range" : "Dismiss" };
   let answers: SlipAnswer[] = [no];
   if (!short && reminder.range) {
-    answers = [{ id: "yes", label: cost ? `In range, ${spend}` : "In range" }, no];
+    answers = [{ id: "yes", label: cost ? `In range: spend ${cost.amount} ${pool}` : "In range" }, no];
   } else if (!short && reminder.type === "cta") {
     answers = [{ id: "yes", label: cost ? spend : "Do it" }, no];
   }

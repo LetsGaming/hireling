@@ -96,6 +96,8 @@ class BackgroundBlock(Contract):
     """How many of the options may be kept, without a limit when absent."""
     note: str | None = None
     """What the sheet says about choosing."""
+    gmHidden: bool | None = None
+    """Set for a block the GM may not read, not even what is picked of it."""
 
 
 class CharacterData(Contract):

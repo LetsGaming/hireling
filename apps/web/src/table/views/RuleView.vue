@@ -11,6 +11,9 @@ import { bookLink, cachedRule, connections, noteLookedUp, paragraphs, rulePath, 
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
+/** Above this the name needs the header's full width. */
+const LONG_NAME = 24;
+
 const store = useSession();
 const route = useRoute();
 const router = useRouter();
@@ -97,9 +100,17 @@ async function toggle() {
   <TableScreen
     :title="entry?.title ?? 'Rule'"
     :subtitle="store.definition?.system.name"
+    quiet-subtitle
     current="rules"
     :anchor-bottom="false"
+    :long-title="(entry?.title.length ?? 0) > LONG_NAME"
   >
+    <template
+      v-if="entry?.off"
+      #title
+    >
+      <s class="head-title">{{ entry.title }}</s>
+    </template>
     <template #back>
       <button
         type="button"
@@ -145,6 +156,10 @@ async function toggle() {
       v-if="entry"
       class="rule-entry"
     >
+      <RuleMarks
+        v-if="entry.off"
+        :entry="entry"
+      />
       <p
         v-if="entry.partOf"
         class="crumb"
@@ -172,7 +187,10 @@ async function toggle() {
       >
         {{ part }}
       </p>
-      <RuleMarks :entry="entry" />
+      <RuleMarks
+        v-if="!entry.off"
+        :entry="entry"
+      />
       <details
         v-if="original"
         class="original"
@@ -189,6 +207,7 @@ async function toggle() {
       </details>
       <section
         v-if="entry.sections.length"
+        data-part="sections"
         class="section"
         aria-labelledby="sections"
       >
@@ -199,6 +218,7 @@ async function toggle() {
       </section>
       <section
         v-if="connected.length"
+        data-part="connected"
         class="section"
         aria-labelledby="connected"
       >
@@ -269,7 +289,7 @@ async function toggle() {
   padding-top: var(--space-2);
 }
 .prose {
-  max-width: 65ch;
+  max-width: 60ch;
   font: 400 1.1875rem/1.6 var(--font-serif);
   white-space: pre-line;
 }
@@ -278,6 +298,12 @@ async function toggle() {
 }
 .prose.off {
   color: var(--soot);
+}
+/* A rule's name is read in full: no other line on the screen repeats it. */
+.screen:has(.rule-entry) .screen-titles .head-title {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
 }
 .crumb {
   display: flex;

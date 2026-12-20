@@ -1,6 +1,7 @@
 import type { Command, SessionView } from "@hireling/shared";
 import type { Page } from "@playwright/test";
 import { definition, gmView, lobby, playerView } from "../test/table-data.ts";
+import { serveByNetworkName } from "./network.ts";
 
 const NOTICE =
   "This work includes material from a document by its publisher, available at https://example.com/a-long-address/that-does-not-wrap-by-itself/at-all. It is licensed under an open licence.";
@@ -25,6 +26,10 @@ export interface TableScenario {
   noGm?: boolean;
   /** Before a seat is chosen, someone already runs the game. */
   gmTaken?: boolean;
+  /** An adventure scene is running, with a fact to reveal and enemies without a tracker. */
+  running?: boolean;
+  /** Declarations of the player's that have no result yet. */
+  openTest?: boolean;
 }
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
@@ -115,6 +120,10 @@ const JOURNAL = [
   { id: "e8", at, session: 3, kind: "npc", text: LONG, what: "removed", npc: "gone", undo: true },
   { id: "e5", at, session: 3, kind: "test", who: LONG, ref: "saving-throw", what: "failed" },
   { id: "e6", at, session: 3, kind: "note", text: WORDS },
+  { id: "e9", at, session: 3, kind: "sheet", part: "maximum", who: LONG, ref: "vigour", amount: 9, undo: true },
+  { id: "e10", at, session: 3, kind: "sheet", part: "score", who: LONG, text: "Standing with the ferry families", amount: 3 },
+  { id: "e11", at, session: 3, kind: "npc", text: LONG, what: "added", undo: true },
+  { id: "e12", at, session: 3, kind: "test", who: LONG, ref: "skill-test", skill: "rowing", what: "declared" },
   { id: "e7", at, session: 2, kind: "damage", text: "Toll keeper", amount: 3 },
 ];
 
@@ -174,7 +183,7 @@ const HITS = [
 ];
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, running = false, openTest = false }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { owner: true, mine: "seat-gm" }
@@ -199,6 +208,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
           }
         : {},
   );
+  await serveByNetworkName(page);
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/admin/state") return route.fulfill({ json: { hasAdmin: true, signedIn: false } });
@@ -257,10 +267,17 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     shown.session = { number: 3, status: status ?? "open" };
     shown.resets = definition.pools.filter((pool) => pool.scope === "entity").map((pool) => pool.id);
     if (seat === "gm" || noGm) shown.scenes = SCENES;
+      if (running) {
+        shown.scenes = SCENES.map((scene, index) => (index ? scene : { ...scene, source: "adventure:0" }));
+        shown.facts.push({ id: "f2", text: WORDS, to: [], meant: "wren" });
+        for (const n of [1, 2]) shown.npcs.push({ id: `b${n}`, label: `Reed stalker ${n}`, listed: false, pools: {}, conditions: [] });
+      }
     if (noGm) {
       shown.hasGm = false;
       shown.zones = shown.zones.map((zone) => ({ ...zone, next: [] }));
     }
+    if (seat === "player" && !noGm) shown.gmSeat = "seat-gm";
+    if (openTest) shown.tests.push({ id: "t3", character: "wren", test: "skill-test", skill: "own-2", skillName: "Whistling", mine: true });
     const mine = shown.characters[0];
     if (mine && conditions !== undefined) mine.conditions = mine.conditions?.slice(0, conditions) ?? [];
     for (let n = 1; n <= npcs; n++) {

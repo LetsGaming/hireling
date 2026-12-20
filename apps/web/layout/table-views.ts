@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { TableScenario } from "./table-api.ts";
+import { NETWORK } from "./network.ts";
 
 export interface TableView {
   url: string;
@@ -12,6 +13,18 @@ const unjoined = { seat: "unjoined" } as const;
 const choosing = { seat: "none" } as const;
 const gm = { seat: "gm" } as const;
 const synced = (page: Page) => expect(page.getByText("Synced", { exact: true })).toBeVisible();
+const tab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
+const fold = (page: Page, name: string) => page.getByRole("heading", { name }).click();
+const reveal = async (page: Page) => {
+  await tab(page, "Tools");
+  await fold(page, "Reveal facts");
+};
+const card = async (page: Page, name: RegExp) => {
+  await tab(page, "Characters");
+  const header = page.locator(".gm-open").filter({ hasText: name });
+  // A wide screen starts with the cards open.
+  if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+};
 
 export const TABLE_VIEWS: Record<string, TableView> = {
   start: { url: "/" },
@@ -54,7 +67,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
     },
   },
-  "sheet with the condition panel": { url: "/play", act: (page) => click(page, "Add a condition") },
+  "sheet with the condition panel": { url: "/play", act: (page) => click(page, "Add condition") },
   "sheet with what you know": { url: "/play", act: (page) => click(page, /What you know/) },
   "sheet with a failed send": {
     url: "/play",
@@ -78,12 +91,17 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "party with the damage panel": { url: "/party", act: (page) => click(page, "Log damage") },
   "sheet with the condition list": { url: "/play", scenario: { more: 5 }, act: (page) => click(page, /more conditions/) },
   "GM table with the QR code": {
-    url: "/gm",
+    url: `${NETWORK}/gm`,
     scenario: gm,
     act: async (page) => {
-      await page.getByText("Join by QR code").click();
+      await tab(page, "Tools");
+      await fold(page, "Join code");
     },
   },
+  "GM characters": { url: "/gm", scenario: gm, act: (page) => tab(page, "Characters") },
+  "GM with a character open": { url: "/gm", scenario: gm, act: (page) => card(page, /^Wren/) },
+  "GM tools": { url: "/gm", scenario: gm, act: (page) => tab(page, "Tools") },
+  choices: { url: "/choices", act: synced },
   "what I share": {
     url: "/share",
     act: async (page) => {
@@ -152,19 +170,55 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByText(/set up$/)).toBeVisible();
     },
   },
+  "GM table with a passage and a fact to reveal": {
+    url: "/gm",
+    scenario: { seat: "gm", running: true },
+    act: async (page) => {
+      await reveal(page);
+      await page.locator("details.passage > summary").first().click();
+    },
+  },
+  "GM changing a fact": {
+    url: "/gm",
+    scenario: { seat: "gm", running: true },
+    act: async (page) => {
+      await reveal(page);
+      await click(page, "Change this fact");
+    },
+  },
+  "GM giving a tracker": {
+    url: "/gm",
+    scenario: { seat: "gm", running: true },
+    act: async (page) => {
+      await click(page, "Edit Reed stalker 1");
+      await page.getByRole("textbox", { name: /Statblock or saved enemy/ }).fill("toll");
+      await expect(page.getByRole("button", { name: /^Toll hound/ })).toBeVisible();
+    },
+  },
   "GM party": { url: "/party", scenario: gm, act: synced },
   "leave, GM": { url: "/leave", scenario: gm, act: synced },
   "give up the character": { url: "/leave/free", act: synced },
   journal: {
     url: "/journal",
     act: async (page) => {
-      await page.getByText("Share or remove").first().click();
+      await page.getByText("Share or delete").first().click();
     },
   },
   settings: { url: "/settings", act: synced },
   leave: { url: "/leave", act: synced },
   "GM table": { url: "/gm", scenario: gm, act: synced },
-  "GM reading scene notes": { url: "/gm", scenario: gm, act: (page) => click(page, "Your notes") },
+  "GM reading scene notes": {
+    url: "/gm",
+    scenario: gm,
+    act: async (page) => {
+      await page.getByRole("button", { name: "Scene", exact: true }).click();
+      await click(page, "Your notes");
+    },
+  },
+  "GM scene menu": { url: "/gm", scenario: gm, act: (page) => page.getByRole("button", { name: "Scene", exact: true }).click() },
+  help: { url: "/help", act: synced },
+  "GM help": { url: "/help", scenario: gm, act: synced },
+  "GM settings": { url: "/settings", scenario: gm, act: synced },
   "GM with damage selected": {
     url: "/gm",
     scenario: gm,
@@ -179,6 +233,20 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: { offline: true },
     act: async (page) => {
       await expect(page.getByText("Offline. No reminders until you are back.", { exact: true })).toBeVisible();
+    },
+  },
+  "sheet with an open test": { url: "/play", scenario: { openTest: true }, act: synced },
+  "sheet asking about an open test": {
+    url: "/play",
+    scenario: { openTest: true },
+    act: (page) => click(page, /^Open test/),
+  },
+  "journal writing a note to chosen readers": {
+    url: "/journal",
+    act: async (page) => {
+      await synced(page);
+      await page.getByRole("textbox", { name: "Add a note" }).focus();
+      await page.getByRole("radio", { name: "Choose" }).first().check();
     },
   },
   "sheet with the declare panel": { url: "/play", act: (page) => click(page, "Declare a test") },
@@ -223,7 +291,10 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: gm,
     act: async (page) => {
       await click(page, "Declare a test");
-      await page.getByRole("radio", { name: "Chosen players" }).check();
+      // With enlarged text the ways to pick who is tested are one list.
+      const list = page.getByRole("combobox", { name: "Who is testing?" });
+      if (await list.count()) await list.selectOption("chosen");
+      else await page.getByRole("radio", { name: "Chosen players" }).check();
     },
   },
   "session options": { url: "/session", act: synced },
@@ -307,7 +378,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "saved, GM removing one": {
     url: "/saved",
     scenario: gm,
-    act: (page) => click(page, /^Remove Toll keeper/),
+    act: (page) => click(page, /^Delete Toll keeper/),
   },
   "saved, from a note": { url: "/saved?from=n2", act: synced },
   "party without a GM": { url: "/party", scenario: { noGm: true }, act: synced },
@@ -318,5 +389,12 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await page.getByRole("group", { name: "Where are you?" }).scrollIntoViewIfNeeded();
     },
   },
-  "GM adding a condition": { url: "/gm", scenario: gm, act: (page) => click(page, /a condition to Osk/) },
+  "GM adding a condition": {
+    url: "/gm",
+    scenario: gm,
+    act: async (page) => {
+      await card(page, /^Osk/);
+      await click(page, /^Add condition to Osk/);
+    },
+  },
 };

@@ -163,7 +163,9 @@ def vocabulary(document: Document, entries: list[Entry], profile: Profile) -> li
             seen.add(key)
             record: dict = {"label": label}
             unfound = (
-                "read from a table" if anchor.columns else "named in the profile; no section has this name"
+                "read from a table, not from a section of its own"
+                if anchor.columns
+                else "the book profile names it, but no section of the book has this name"
             )
             reasons = [None if entry else unfound]
             if anchor.list == "attributes":
@@ -178,9 +180,9 @@ def vocabulary(document: Document, entries: list[Entry], profile: Profile) -> li
                 if label not in profile.pool_rules:
                     raise MissingRule
                 record |= _pool(profile.pool_rules[label])
-                reasons.append("pool settings come from the profile")
+                reasons.append("its settings come from the book profile, not from the book")
                 if "maxFrom" in record:
-                    reasons.append("check where the maximum comes from")
+                    reasons.append("check where its maximum comes from")
             elif anchor.list == "testCategories":
                 rule = profile.test_rules.get(label, TestRule())
                 record["outcomes"] = list(rule.outcomes)
@@ -197,6 +199,6 @@ def vocabulary(document: Document, entries: list[Entry], profile: Profile) -> li
                     attributes[record["short"].casefold()] = record["id"]
             confidence, reason = doubts(*reasons)
             if anchor.list == "testCategories":
-                confidence, reason = Confidence.check, reason or "check the outcomes and the attribute"
+                confidence, reason = Confidence.check, reason or "check its results and the attribute it uses"
             found.append(Found(anchor.list, record, entry.page if entry else None, confidence, reason))
     return found

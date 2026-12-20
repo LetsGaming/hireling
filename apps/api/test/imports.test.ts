@@ -133,7 +133,7 @@ test("lists doubtful entries first and folds GM-only content until asked", async
 test("bulk accepts the sure entries, then seeds only what was accepted", async () => {
   const base = await imported();
   const before = draft.entries.length;
-  expect((await call("POST", `${base}/accept-high`)).json()).toEqual({ accepted: before - 1 });
+  expect((await call("POST", `${base}/accept-high`)).json()).toMatchObject({ accepted: before - 1 });
   expect((await call("GET", base)).json().counts).toEqual({ pending: 1, accepted: before - 1, skipped: 0 });
   expect((await call("POST", `${base}/seed`)).json()).toEqual({ systemId: "emberdeep", version: 1 });
   const stored = await createSystemStore(db).load("emberdeep");
@@ -430,4 +430,38 @@ test("refuses a profile that would file a book under a system read from elsewher
     payload: body,
   });
   expect(answer.statusCode).toBe(409);
+});
+
+test("an accept of the sure entries can be taken back, without naming a GM entry", async () => {
+  const base = await imported();
+  const sure = draft.entries.length - 1;
+  await call("POST", `${base}/entries/ruleEntries/frightened/status`, { status: "skipped" });
+  const done = (await call("POST", `${base}/accept-high`)).json() as { accepted: number; entries: { list: string; id: string }[] };
+  expect(done.entries).toHaveLength(sure);
+  expect(JSON.stringify(done)).not.toMatch(/marsh-wight/);
+  expect((await call("POST", `${base}/unaccept`, { entries: done.entries })).statusCode).toBe(204);
+  expect((await call("GET", base)).json().counts).toEqual({ pending: sure, accepted: 0, skipped: 1 });
+});
+
+test("only the admin takes an accept back, and only what is still accepted", async () => {
+  const base = await imported();
+  const { entries } = (await call("POST", `${base}/accept-high`)).json() as { entries: { list: string; id: string }[] };
+  const url = `${base}/unaccept`;
+  expect((await app.inject({ method: "POST", url, payload: { entries } })).statusCode).toBe(401);
+  const [first] = entries;
+  await call("POST", `${base}/entries/${first?.list}/${first?.id}/status`, { status: "skipped" });
+  await call("POST", url, { entries });
+  expect((await call("GET", base)).json().counts).toMatchObject({ accepted: 0, skipped: 1 });
+});
+
+test("an import keeps its profile's name after the profile is deleted", async () => {
+  await db.query("INSERT INTO book_profiles (id, name, content) VALUES ('synthetic', 'My Book', 'id: synthetic')");
+  await imported();
+  await call("DELETE", "/api/admin/import/profiles/synthetic");
+  expect((await call("GET", "/api/admin/imports")).json()).toMatchObject([{ profileName: "My Book" }]);
+});
+
+test("a shipped profile's name is kept too", async () => {
+  await imported();
+  expect((await call("GET", "/api/admin/imports")).json()).toMatchObject([{ profileName: "Synthetic" }]);
 });

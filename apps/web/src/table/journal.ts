@@ -32,35 +32,74 @@ export const whenOf = (at: string): string =>
 export function sentence(entry: JournalEntry, definition: PublicDefinition | null, view: ShownView | null): string {
   const ref = entry.ref ?? "";
   const named = (list: { id: string; label: string }[] | undefined) => list?.find((item) => item.id === ref)?.label;
+  /** A pool a sheet added for itself is named only on that sheet. */
+  const poolName = () =>
+    entry.text ?? named(definition?.pools) ?? view?.characters.map((c) => c.pools[ref]?.label).find(Boolean) ?? "A pool";
+  const edit = (): string => {
+    const to = entry.amount === undefined ? undefined : `set to ${entry.amount}`;
+    switch (entry.part) {
+      case "entry":
+        return `${entry.text} ${entry.what}`;
+      case "attribute":
+        return `${named(definition?.attributes) ?? "A score"} ${to ?? "cleared"}`;
+      case "skill":
+        return `${named(definition?.skills) ?? "A skill"} ${to ?? "cleared"}`;
+      case "score":
+        return `${entry.text} ${to ?? "removed"}`;
+      case "maximum":
+        return `${poolName()} maximum ${to}`;
+      case "pool":
+        return `${poolName()} ${entry.what}`;
+      case "name":
+        return `Name changed to ${entry.text}`;
+      case "field":
+        return `${named(definition?.cardFields) ?? "A field"} changed`;
+      case "intro":
+        return `${definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction"} changed`;
+      default:
+        return `${entry.text ?? "Background"} changed`;
+    }
+  };
   const body = (): string => {
     switch (entry.kind) {
       case "session":
         return `Session ${entry.session} ${entry.what}`;
       case "pool": {
-        // A pool a sheet added for itself is named only on that sheet.
-        const label =
-          named(definition?.pools) ?? view?.characters.map((c) => c.pools[ref]?.label).find(Boolean) ?? "A pool";
+        const label = poolName();
         const amount = entry.amount ?? 0;
         const harm = definition?.pools.find((p) => p.id === ref)?.role === "harm";
-        return `${label} ${harm ? `${amount < 0 ? "heal" : "hurt"} ${Math.abs(amount)}` : signed(amount)}`;
+        // No verb with a count: a pool's name is the system's, plural or not.
+        const change = harm ? `${amount < 0 ? "healed" : "hurt"} ${Math.abs(amount)}` : signed(amount);
+        return entry.who ? `${entry.who}: ${label} ${change}` : `${label} ${change}`;
       }
-      case "condition":
-        return `${entry.text ?? named(definition?.conditions) ?? "A condition"} ${entry.what}`;
-      case "test":
-        return `${named(definition?.testCategories) ?? "A test"} ${entry.what}`;
+      // What follows the colon is a name or a sentence of somebody's own, and ends as it was written.
+      case "condition": {
+        const what = entry.text ?? named(definition?.conditions) ?? "a condition";
+        const verb = entry.what === "added" ? "gained" : "lost";
+        return entry.who ? `${entry.who} ${verb}: ${what}` : `${verb === "gained" ? "Gained" : "Lost"}: ${what}`;
+      }
+      case "test": {
+        const used = definition?.skills.find((skill) => skill.id === entry.skill)?.label ?? entry.text;
+        const name = named(definition?.testCategories) ?? "A test";
+        return `${used ? `${name} (${used})` : name} ${entry.what}`;
+      }
       case "damage":
         return `${entry.amount} damage on ${entry.text}`;
       case "note":
         return entry.text ?? "";
       case "npc":
-        return `${entry.text} left the table`;
+        return entry.what === "added" ? `${entry.text} added to the table` : `${entry.text} removed`;
+      case "sheet":
+        return edit();
       case "scene":
         return `Scene ${entry.what}: ${entry.text}`;
       case "reveal":
         return `Revealed: ${entry.text}`;
     }
   };
-  const said = entry.kind === "note" || !entry.who ? body() : `${entry.who}: ${body()}`;
+  /** These name whom they happened to in their own words. */
+  const whole = entry.kind === "pool" || entry.kind === "condition";
+  const said = entry.kind === "note" || !entry.who || whole ? body() : `${entry.who}: ${body()}`;
   return entry.by ? `${said} (by ${entry.by})` : said;
 }
 

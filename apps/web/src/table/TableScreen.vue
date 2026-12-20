@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import AppScreen from "../components/AppScreen.vue";
@@ -13,9 +13,11 @@ import ReminderList from "./ReminderList.vue";
 import ResultPanel from "./ResultPanel.vue";
 import SessionChoices from "./SessionChoices.vue";
 import SidePanel from "./SidePanel.vue";
+import StartNext from "./StartNext.vue";
 import { answer, slipFor } from "./reminders";
-import { peek, peekKey, sessionSince, sessionState } from "./running";
+import { coversTable, mayRun, sessionSince, sessionState } from "./running";
 import { useSession } from "./session";
+import { arrival } from "../arrival";
 import { testName } from "./tests";
 
 const {
@@ -27,6 +29,8 @@ const {
   announcement = "",
   stripInHead = false,
   home = false,
+  longTitle = false,
+  quietSubtitle = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -39,6 +43,9 @@ const {
   stripInHead?: boolean;
   /** The sheet or the table: a paused or ended session takes its place until it is looked past. */
   home?: boolean;
+  longTitle?: boolean;
+  /** The subtitle repeats what is known anyway, so enlarged text may do without it. */
+  quietSubtitle?: boolean;
 }>();
 
 const store = useSession();
@@ -50,13 +57,17 @@ const stopped = computed(() => {
   const session = store.status === "unseated" ? undefined : store.view?.session;
   return session && session.status !== "open" ? session : undefined;
 });
-const covered = computed(() => home && stopped.value !== undefined && peek.key !== peekKey(stopped.value));
+const covered = computed(() => home && coversTable(stopped.value));
+const startsNext = computed(() => covered.value && stopped.value?.status === "ended" && Boolean(store.view && mayRun(store.view)));
 const heading = computed(() => {
   // A phone without a seat is on no screen of the table, whatever its address says.
   if (store.status === "unseated") return "Not at the table";
   if (!covered.value || !stopped.value) return title;
   return stopped.value.status === "paused" ? "Paused" : `Session ${stopped.value.number} ended`;
 });
+
+/** A covered screen has its action in the dock at every width. */
+const inHead = computed(() => stripInHead && !covered.value);
 
 const coveredSubtitle = computed(() => {
   if (!stopped.value) return undefined;
@@ -78,8 +89,8 @@ const items = computed<NavItem[]>(() => [
 ]);
 
 /** A second tap on a button that has just taken the person here lands on the navigation under it. */
-// Only when this screen was reached from another one of the app: opened by its address nothing came before.
-const arrivedAt = history.state?.back ? Date.now() : 0;
+// Only when this screen was reached from another one of the app: opened or reloaded, nothing was tapped before.
+const arrivedAt = arrival.inApp ? Date.now() : 0;
 const SETTLE_MS = 400;
 
 function go(id: string, event: MouseEvent) {
@@ -96,7 +107,18 @@ const status = computed(() => {
   return { tone: "plain", icon: "offline", word: "Offline" } as const;
 });
 
+/** Takes back the last change from the keys, on every screen of the table. */
+function undoKey(event: KeyboardEvent) {
+  const target = event.target as HTMLInputElement;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "checkbox";
+  if (typing || event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
+  event.preventDefault();
+  store.undo();
+}
+onMounted(() => window.addEventListener("keydown", undoKey));
+
 onUnmounted(() => {
+  window.removeEventListener("keydown", undoKey);
   store.read(false);
   store.remind(false);
 });
@@ -129,7 +151,7 @@ const declared = computed(() => {
   const test = asking.value ? store.asking[0] : undefined;
   if (!test) return "";
   const who = store.view?.characters.find((c) => c.id === test.character)?.name;
-  return `${testName(store.definition, test.test, test.skill)} declared${who ? ` for ${who}` : ""}`;
+  return `${testName(store.definition, test.test, test.skill, test.skillName)} declared${who ? ` for ${who}` : ""}`;
 });
 const said = computed(() => (slip.value ? `Reminder: ${slip.value.title}` : declared.value || announcement));
 const slipLeft = ref(-Infinity);
@@ -157,13 +179,16 @@ watch(
 
 <template>
   <AppScreen
+    class="table-screen"
+    :class="{ quiet: quietSubtitle && !covered }"
     :title="heading"
     :subtitle="store.status === 'unseated' ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
     :announcement="said"
     :modal="store.reading || (!covered && Boolean($slots['overlay']))"
-    :sticky-head="stripInHead"
+    :sticky-head="inHead"
+    :long-title="longTitle"
     skip-label="Go to the open panel"
     @focusin="focusMoved($event.target)"
     @focusout="focusMoved($event.relatedTarget)"
@@ -181,12 +206,12 @@ watch(
       <slot name="back" />
     </template>
     <template
-      v-if="!stripInHead && store.status !== 'unseated'"
+      v-if="!inHead && store.status !== 'unseated'"
       #meta
     >
       <span
         class="tag"
-        :class="`tone-${status.tone}`"
+        :class="[`tone-${status.tone}`, { settled: status.word === 'Synced' }]"
       ><AppIcon
         :name="status.icon"
         :size="16"
@@ -197,17 +222,14 @@ watch(
         <slot name="actions" />
         <!-- Where the strip is beside it, the strip already says "Offline". -->
         <span
-          v-if="stripInHead && store.status !== 'unseated' && !(store.status === 'offline' && !store.failed.length)"
+          v-if="inHead && store.status !== 'unseated' && !(store.status === 'offline' && !store.failed.length)"
           class="tag"
           :class="`tone-${status.tone}`"
         ><AppIcon
           :name="status.icon"
           :size="16"
         />{{ status.word }}</span>
-        <ChangeStrip
-          v-if="stripInHead && store.status !== 'unseated'"
-          class="head-strip"
-        />
+        <ChangeStrip v-if="inHead && store.status !== 'unseated'" />
         <HeaderTools v-if="store.view && store.status !== 'unseated'" />
       </span>
     </template>
@@ -216,7 +238,10 @@ watch(
       v-if="stopped && !covered && !route.path.startsWith('/session')"
       #notice
     >
-      <p class="session-banner">
+      <aside
+        class="session-banner"
+        aria-label="Session"
+      >
         <AppIcon
           :name="stopped.status === 'paused' ? 'clock' : 'ok'"
           :size="20"
@@ -228,7 +253,7 @@ watch(
         >
           Session
         </RouterLink>
-      </p>
+      </aside>
     </template>
 
     <div
@@ -263,7 +288,12 @@ watch(
       class="table-notice sub"
       role="status"
     >
-      {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Loading the table." }}
+      <template v-if="store.stale">
+        The copy of the table on this phone is too old to show to anyone. It needs a connection.
+      </template>
+      <template v-else>
+        {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Loading the table." }}
+      </template>
     </p>
     <SessionChoices
       v-else-if="covered"
@@ -277,6 +307,7 @@ watch(
     >
       <SidePanel
         v-if="store.reading"
+        class="facts-panel"
         title="What you know"
         close-label="Close"
         @close="store.read(false)"
@@ -311,7 +342,7 @@ watch(
       />
     </template>
     <template
-      v-if="!stripInHead && store.status !== 'unseated'"
+      v-if="!inHead && store.status !== 'unseated'"
       #dock
     >
       <ScreenDock>
@@ -319,10 +350,14 @@ watch(
           <ChangeStrip />
         </template>
         <template
-          v-if="$slots['action'] && !covered"
+          v-if="startsNext || ($slots['action'] && !covered)"
           #default
         >
-          <slot name="action" />
+          <StartNext v-if="startsNext" />
+          <slot
+            v-else
+            name="action"
+          />
         </template>
       </ScreenDock>
     </template>
@@ -357,9 +392,34 @@ watch(
   flex-wrap: nowrap;
   padding-left: var(--space-4);
 }
-.head-strip {
+.screen-head.sticky .screen-status > .strip {
   flex: 1 1 0;
+  justify-content: flex-end;
   min-width: 14rem;
+}
+/* Undo stands right after what it undoes, and stays put whatever the sentence says. */
+.screen-head.sticky .screen-status > .strip p {
+  flex: 0 1 auto;
+}
+/* Enlarged text: the header keeps the title, and only what is not said elsewhere. */
+@media (max-width: 17em) {
+  .table-screen.quiet .screen-subtitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* A small phone too: "Synced" says nothing that needs a line of its own. */
+@media (max-width: 22em) {
+  .table-screen .screen-sub > .tag.settled {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .session-banner {
   display: flex;

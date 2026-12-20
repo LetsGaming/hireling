@@ -192,6 +192,17 @@
             ],
             "title": "Choose"
           },
+          "gmHidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmhidden"
+          },
           "heading": {
             "title": "Heading",
             "type": "string"

@@ -95,3 +95,10 @@ def test_a_grid_that_only_looks_like_scores_stays_a_table(monkeypatch, book, pro
     monkeypatch.setattr(tables, "raw_tables", lambda document, number: [((0, 0, 10, 10), grid)])
     monkeypatch.setattr(tables, "read_lines", lambda document, number: ())
     assert extract_tables(book, 1, profile)[0].kind is None
+
+
+def test_numbers_beside_names_without_a_modifier_are_not_scores(monkeypatch, book, profile) -> None:
+    grid = [["Fly 30", "", "Run 40"], ["Swim 20", "", "Walk 25"]]
+    monkeypatch.setattr(tables, "raw_tables", lambda document, number: [((0, 0, 10, 10), grid)])
+    monkeypatch.setattr(tables, "read_lines", lambda document, number: ())
+    assert extract_tables(book, 1, profile)[0].kind is None

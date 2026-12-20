@@ -1,29 +1,33 @@
 <script setup lang="ts">
 import type { Target } from "@hireling/shared";
-import { computed, ref, watch } from "vue";
-import { RouterLink } from "vue-router";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import GmSeal from "../../components/GmSeal.vue";
-import ConditionChips from "../ConditionChips.vue";
+import TabBar from "../../components/TabBar.vue";
 import ConditionPanel from "../ConditionPanel.vue";
 import DeclarePanel from "../DeclarePanel.vue";
 import JoinCode from "../JoinCode.vue";
 import PoolBlock from "../PoolBlock.vue";
-import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
+import GmActions from "../gm/GmActions.vue";
+import GmCharacter from "../gm/GmCharacter.vue";
 import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
 import TestList from "../gm/TestList.vue";
+import { gmScreen } from "../gm/screen";
 import SceneCard from "../SceneCard.vue";
 import ZonesPanel from "../ZonesPanel.vue";
 import { jumpTo } from "../focus";
 import { useAdventure } from "../useAdventure";
-import { sessionAction } from "../running";
+import { coversTable, sessionAction } from "../running";
 import { useMedia } from "../media";
 import { useSession } from "../session";
+import { device } from "../device";
 import { playerName, poolItems } from "../sheet";
 
 const store = useSession();
+const route = useRoute();
 const { adventure } = useAdventure();
 /** Where the header has room for the last change and stays in view. */
 const roomy = useMedia("(min-width: 53.75em) and (min-height: 40em)");
@@ -32,6 +36,34 @@ const adding = ref<Target[] | null>(null);
 const declaring = ref(false);
 /** While enemies are ticked, their bar above the dock is the action. */
 const ticked = ref(0);
+const picked = ref<string[]>([]);
+const enemies = computed(() => store.view?.npcs ?? []);
+const allPicked = computed(() => enemies.value.every((npc) => picked.value.includes(npc.id)));
+const pickAll = () => (picked.value = allPicked.value ? [] : enemies.value.map((npc) => npc.id));
+
+const TABS = [
+  { id: "enemies", label: "Enemies" },
+  { id: "characters", label: "Characters" },
+  { id: "tools", label: "Tools" },
+] as const;
+const tabs = computed(() => {
+  const open = store.view?.tests.filter((test) => !test.outcome).length ?? 0;
+  return TABS.map((tab, at) => ({
+    ...tab,
+    key: device.keys ? String(at + 1) : undefined,
+    waiting: tab.id === "tools" ? { count: open, what: open === 1 ? "open test" : "open tests" } : undefined,
+  }));
+});
+
+/** The tab that holds each heading a link or a jump may name. */
+const TAB_OF: Record<string, string> = {
+  enemies: "enemies",
+  party: "characters",
+  tests: "tools",
+  shared: "tools",
+  reveal: "tools",
+  table: "tools",
+};
 
 const characters = computed(() =>
   (store.view?.characters ?? []).map((character) => ({
@@ -49,6 +81,45 @@ const characters = computed(() =>
       : [],
   })),
 );
+/** No phone holds these: they wait behind a count. */
+const unclaimed = computed(() => (store.lobby ? characters.value.filter((c) => !c.player) : []));
+const groups = computed(() => [
+  { id: "claimed", list: characters.value.filter((c) => !unclaimed.value.includes(c)) },
+  { id: "unclaimed", list: gmScreen.unclaimed ? unclaimed.value : [] },
+]);
+
+function toggle(id: string) {
+  gmScreen.open = gmScreen.open.includes(id) ? gmScreen.open.filter((o) => o !== id) : [...gmScreen.open, id];
+}
+
+const listed = computed(() => groups.value.flatMap((group) => group.list.map((c) => c.character.id)));
+const allOpen = computed(() => listed.value.every((id) => gmScreen.open.includes(id)));
+const toggleAll = () => (gmScreen.open = allOpen.value ? [] : listed.value);
+
+const router = useRouter();
+/** The room code covers the screen. */
+const bigCode = ref(false);
+const declarable = computed(
+  () => Boolean(store.definition?.testCategories.length) && store.online && Boolean(store.view?.characters.length),
+);
+
+/** D declares, A adds enemies, 1 to 3 change the tab. While enemies are ticked the digits are their amounts. */
+function keys(event: KeyboardEvent) {
+  const target = event.target as HTMLInputElement;
+  if (!device.keys || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (/^(TEXTAREA|SELECT)$/.test(target.tagName) || (target.tagName === "INPUT" && target.type !== "checkbox")) return;
+  if (adding.value || declaring.value || store.reading || store.reminding) return;
+  if (bigCode.value || coversTable(store.view?.session)) return;
+  const key = event.key.toLowerCase();
+  const tab = TABS[Number(key) - 1];
+  if (tab && !(ticked.value && gmScreen.tab === "enemies")) gmScreen.tab = tab.id;
+  else if (key === "d" && declarable.value) declaring.value = true;
+  else if (key === "a") void router.push("/enemies/add");
+  else return;
+  event.preventDefault();
+}
+onMounted(() => window.addEventListener("keydown", keys));
+onUnmounted(() => window.removeEventListener("keydown", keys));
 
 const shared = computed(() =>
   store.definition && store.view
@@ -62,26 +133,57 @@ const shared = computed(() =>
     : [],
 );
 
-/** Decided once, when the table is first known, and the GM's from then on. */
-const nobody = computed(() => !characters.value.some((c) => c.player));
-const qrOpen = ref<boolean | null>(null);
 watch(
-  () => Boolean(store.view && store.lobby),
-  (known) => {
-    if (known && qrOpen.value === null) qrOpen.value = nobody.value;
+  () => store.lobby?.campaign.roomCode,
+  (code) => {
+    if (!code || code === gmScreen.campaign) return;
+    if (gmScreen.campaign) Object.assign(gmScreen, { tab: "enemies", open: [], unclaimed: false, reveal: false, join: null });
+    gmScreen.campaign = code;
   },
   { immediate: true },
 );
 
-/** Everything the GM has is on this screen or one tap from it. */
-const parts = computed(() => [
-  { id: "enemies", label: "Enemies" },
-  { id: "party", label: "Characters" },
-  ...(store.definition?.testCategories.length ? [{ id: "tests", label: "Tests" }] : []),
-  { id: "shared", label: "Shared pools" },
-  { id: "reveal", label: "Reveal" },
-  { id: "table", label: "Join code" },
-]);
+/** Decided once, when the table is first known, and the GM's from then on. */
+const nobody = computed(() => !characters.value.some((c) => c.player));
+/** Whether the join code is above the tabs. It does not move while it is shown big. */
+const codeFirst = ref(nobody.value);
+watch([nobody, bigCode], () => {
+  if (!bigCode.value) codeFirst.value = nobody.value;
+});
+
+async function showedBig(shown: boolean) {
+  bigCode.value = shown;
+  if (shown) return;
+  await nextTick();
+  // Closed after somebody joined, its button is in a tab that is not shown.
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus();
+}
+watch(
+  () => Boolean(store.view && store.lobby),
+  (known) => {
+    if (!known || gmScreen.join !== null) return;
+    gmScreen.join = nobody.value;
+    // A wide screen has the room to show everybody at once.
+    if (window.matchMedia("(min-width: 53.75em)").matches) {
+      gmScreen.open = characters.value.map((c) => c.character.id);
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  [() => Boolean(store.view && store.definition), () => route.hash],
+  ([known]) => {
+    const part = route.hash.slice(1);
+    const tab = TAB_OF[part];
+    if (!known || !tab) return;
+    gmScreen.tab = tab;
+    if (part === "reveal") gmScreen.reveal = true;
+    if (part === "table") gmScreen.join = true;
+    void nextTick(() => jumpTo(part));
+  },
+  { immediate: true },
+);
 
 const subtitle = computed(() => {
   const code = store.lobby?.campaign.roomCode;
@@ -90,6 +192,8 @@ const subtitle = computed(() => {
   const seat = session ? `Session ${session.number}${state}, GM` : "GM seat";
   return code ? `${seat}. Room code ${code}` : seat;
 });
+
+const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 </script>
 
 <template>
@@ -102,145 +206,166 @@ const subtitle = computed(() => {
     wide
     :strip-in-head="roomy"
   >
-    <nav
-      class="gm-jump"
-      aria-label="On this screen"
-    >
-      <a
-        v-for="part in parts"
-        :key="part.id"
-        class="link"
-        :href="`#${part.id}`"
-        @click.prevent="jumpTo(part.id)"
-      >
-        {{ part.label }}
-      </a>
-      <RouterLink
-        v-if="roomy"
-        class="link"
-        to="/session"
-      >
-        <AppIcon
-          name="clock"
-          :size="18"
-        />{{ sessionAction[store.view?.session.status ?? "open"] }}
-      </RouterLink>
-    </nav>
     <div
       id="join-first"
       class="gm-first"
     />
-    <div class="gm-grid">
-      <div class="gm-column">
-        <section
-          class="gm-panel"
-          aria-labelledby="scene"
-        >
-          <SceneCard />
-          <div class="gm-head">
-            <h3
-              id="enemies"
-              tabindex="-1"
-            >
-              Enemies
-            </h3>
-            <span
-              v-if="!store.online"
-              class="sub"
-            >Changes need a connection.</span>
-            <GmSeal />
-          </div>
-          <NpcRoster
-            @condition="(targets) => (adding = targets)"
-            @ticked="(count) => (ticked = count)"
-          />
-          <RouterLink
-            v-if="roomy"
-            class="btn line"
-            to="/enemies/add"
-          >
-            <AppIcon
-              name="plus"
-              :size="18"
-            />Add enemies
-          </RouterLink>
-          <RouterLink
-            class="btn line"
-            to="/saved"
-          >
-            <AppIcon
-              name="paper"
-              :size="18"
-            />Saved
-          </RouterLink>
+    <div class="gm-top">
+      <section
+        data-part="scene"
+        class="gm-panel"
+        aria-labelledby="scene"
+      >
+        <SceneCard>
           <RouterLink
             v-if="adventure"
-            class="btn line"
+            class="link"
             to="/adventure"
           >
-            <AppIcon
-              name="book"
-              :size="18"
-            />Adventure
+            Adventure
           </RouterLink>
-          <!-- Below the enemies, so that a short phone still opens on them. -->
-          <ZonesPanel />
-        </section>
-      </div>
-      <div class="gm-column">
-        <section
-          class="gm-panel"
-          aria-labelledby="party"
+        </SceneCard>
+      </section>
+      <!-- Pausing or ending the session is in the menu; a wide screen keeps it beside the actions. -->
+      <GmActions
+        v-if="roomy"
+        @declare="declaring = true"
+      >
+        <RouterLink
+          class="link"
+          to="/session"
         >
+          <AppIcon
+            name="clock"
+            :size="18"
+          />{{ sessionAction[store.view?.session.status ?? "open"] }}
+        </RouterLink>
+      </GmActions>
+      <TabBar
+        v-model="gmScreen.tab"
+        :tabs="tabs"
+        label="Table"
+      />
+    </div>
+
+    <div
+      v-show="gmScreen.tab === 'enemies'"
+      id="panel-enemies"
+      class="gm-grid"
+      role="tabpanel"
+      aria-labelledby="tab-enemies"
+    >
+      <section
+        data-part="enemies"
+        class="gm-panel"
+        aria-labelledby="enemies"
+      >
+        <div class="gm-head">
           <h2
-            id="party"
+            id="enemies"
             tabindex="-1"
           >
-            Characters
+            Enemies
           </h2>
-          <p
-            v-if="!characters.length"
-            class="sub"
+          <button
+            v-if="enemies.length > 1"
+            type="button"
+            class="link select-all"
+            @click="pickAll"
           >
-            Nobody has joined yet. Players join with the room code {{ store.lobby?.campaign.roomCode }}.
-          </p>
-          <ul>
-            <li
-              v-for="{ character, player, target, rows } in characters"
-              :key="character.id"
-              class="gm-character"
-            >
-              <h3>{{ character.name }}</h3>
-              <p class="sub">
-                {{ player ? `${player}, on a phone` : "Not on a phone yet" }}
-              </p>
-              <RouterLink
-                class="link"
-                :to="{ path: '/edit', query: { character: character.id } }"
-              >
-                Change {{ character.name }}'s sheet and reminders
-              </RouterLink>
-              <PoolBlock
-                :rows="rows"
-                :target="target"
-                :who="character.name"
-              />
-              <ConditionChips
-                :conditions="character.conditions ?? []"
-                :target="target"
-                :who="character.name"
-                @add="adding = [target]"
-              />
-              <SheetDetails
-                :level="4"
-                :character="character"
-                :label="`${character.name}'s sheet`"
-              />
-            </li>
-          </ul>
-        </section>
+            {{ allPicked ? "Select none" : "Select all" }}
+          </button>
+          <span
+            v-if="!store.online"
+            class="sub"
+          >Changes need a connection.</span>
+          <GmSeal label="Numbers: GM only" />
+        </div>
+        <NpcRoster
+          v-model:selected="picked"
+          @condition="(targets) => (adding = targets)"
+          @ticked="(count) => (ticked = count)"
+        />
+      </section>
+      <div class="gm-column">
+        <ZonesPanel />
+      </div>
+    </div>
+
+    <div
+      v-show="gmScreen.tab === 'characters'"
+      id="panel-characters"
+      class="gm-characters"
+      role="tabpanel"
+      aria-labelledby="tab-characters"
+    >
+      <h2
+        id="party"
+        class="sr"
+        tabindex="-1"
+      >
+        Characters
+      </h2>
+      <p
+        v-if="!characters.length"
+        class="sub"
+      >
+        Nobody has joined yet. Players join with the room code {{ store.lobby?.campaign.roomCode }}.
+      </p>
+      <button
+        v-if="listed.length > 1"
+        type="button"
+        class="link gm-all"
+        @click="toggleAll"
+      >
+        {{ allOpen ? "Close all" : "Open all" }}
+      </button>
+      <template
+        v-for="group in groups"
+        :key="group.id"
+      >
+        <button
+          v-if="group.id === 'unclaimed' && unclaimed.length"
+          type="button"
+          class="btn line gm-more"
+          :aria-expanded="gmScreen.unclaimed"
+          @click="gmScreen.unclaimed = !gmScreen.unclaimed"
+        >
+          <AppIcon
+            name="go"
+            :size="16"
+          />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
+        </button>
+        <ul
+          v-if="group.list.length"
+          class="gm-cards"
+        >
+          <GmCharacter
+            v-for="{ character, player, target, rows } in group.list"
+            :key="character.id"
+            :character="character"
+            :player="player"
+            :target="target"
+            :rows="rows"
+            :open="gmScreen.open.includes(character.id)"
+            @toggle="toggle(character.id)"
+            @condition="adding = [target]"
+          />
+        </ul>
+      </template>
+    </div>
+
+    <div
+      v-show="gmScreen.tab === 'tools'"
+      id="panel-tools"
+      class="gm-grid tools"
+      role="tabpanel"
+      aria-labelledby="tab-tools"
+    >
+      <div class="gm-column">
         <section
           v-if="store.definition?.testCategories.length"
+          data-part="tests"
           class="gm-panel"
           aria-labelledby="tests"
         >
@@ -250,29 +375,10 @@ const subtitle = computed(() => {
           >
             Tests
           </h2>
-          <button
-            type="button"
-            class="btn line"
-            :disabled="!store.online || !characters.length"
-            @click="declaring = true"
-          >
-            Declare a test
-          </button>
-          <p
-            v-if="!store.online"
-            class="sub"
-          >
-            Declaring a test needs a connection.
-          </p>
-          <p
-            v-else-if="!characters.length"
-            class="sub"
-          >
-            Nobody has a character yet.
-          </p>
           <TestList />
         </section>
         <section
+          data-part="shared-pools"
           class="gm-panel setup"
           aria-labelledby="shared"
         >
@@ -287,77 +393,93 @@ const subtitle = computed(() => {
             :target="{ kind: 'shared' }"
           />
         </section>
+      </div>
+      <div class="gm-column">
         <section
+          data-part="reveal"
           class="gm-panel setup"
           aria-labelledby="reveal"
         >
-          <h2
-            id="reveal"
-            tabindex="-1"
+          <details
+            class="gm-fold"
+            :open="gmScreen.reveal"
+            @toggle="gmScreen.reveal = opened($event)"
           >
-            Reveal
-          </h2>
-          <RevealPanel />
+            <summary>
+              <h2
+                id="reveal"
+                tabindex="-1"
+              >
+                Reveal facts
+              </h2>
+            </summary>
+            <RevealPanel :adventure="adventure" />
+          </details>
         </section>
         <!-- While nobody has joined, the code is what the GM needs first. -->
         <Teleport
           to="#join-first"
           defer
-          :disabled="!nobody"
+          :disabled="!codeFirst"
         >
           <section
+            data-part="codes"
             class="gm-panel setup"
             aria-labelledby="table"
           >
-            <h2
-              id="table"
-              tabindex="-1"
-            >
-              Table
-            </h2>
-            <ul class="table-list">
-              <li
-                v-for="{ character, player } in characters"
-                :key="character.id"
-              >
-                <span>{{ character.name }}</span>
-                <span
-                  class="tag"
-                  :class="player ? 'tone-ink' : 'tone-plain'"
-                ><AppIcon
-                  :name="player ? 'ok' : 'paper'"
-                  :size="16"
-                />{{ player ? "On a phone" : "Not on a phone yet" }}</span>
-              </li>
-            </ul>
             <details
-              v-if="store.lobby"
-              class="details qr"
-              :open="qrOpen === true"
-              @toggle="qrOpen = ($event.target as HTMLDetailsElement).open"
+              class="gm-fold qr"
+              :open="gmScreen.join === true"
+              @toggle="gmScreen.join = opened($event)"
             >
-              <summary>Join by QR code</summary>
-              <JoinCode :code="store.lobby.campaign.roomCode" />
+              <summary>
+                <h2
+                  id="table"
+                  tabindex="-1"
+                >
+                  Join code
+                </h2>
+              </summary>
+              <ul class="table-list">
+                <li
+                  v-for="{ character, player } in characters"
+                  :key="character.id"
+                >
+                  <span>{{ character.name }}</span>
+                  <span
+                    class="tag"
+                    :class="player ? 'tone-ink' : 'tone-plain'"
+                  ><AppIcon
+                    :name="player ? 'ok' : 'paper'"
+                    :size="16"
+                  />{{ player ? "On a phone" : "Not on a phone yet" }}</span>
+                </li>
+              </ul>
+              <JoinCode
+                v-if="store.lobby"
+                :code="store.lobby.campaign.roomCode"
+                @big="showedBig"
+              />
             </details>
           </section>
         </Teleport>
+        <RouterLink
+          class="btn line"
+          to="/saved"
+        >
+          <AppIcon
+            name="paper"
+            :size="18"
+          />Saved names
+        </RouterLink>
       </div>
     </div>
 
-    <!-- Pausing or ending the session is in the menu; the wide screen keeps it beside the jump links. -->
     <template
-      v-if="!roomy && !ticked"
+      v-if="!roomy && !(ticked && gmScreen.tab === 'enemies')"
       #action
     >
-      <RouterLink
-        class="btn line"
-        to="/enemies/add"
-      >
-        <AppIcon
-          name="plus"
-          :size="18"
-        />Add enemies
-      </RouterLink>
+      <GmActions @declare="declaring = true" />
     </template>
 
     <template
@@ -379,39 +501,82 @@ const subtitle = computed(() => {
 </template>
 
 <style>
+.gm-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  overflow-wrap: break-word;
+}
+/* A laptop has the actions beside the scene, which leaves the height to the lists. */
+@media (min-width: 53.75em) and (min-height: 40em) {
+  .gm-top {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+  .gm-top > .gm-panel {
+    flex: 1 1 24rem;
+  }
+  .gm-top > .tabs {
+    flex: 1 1 100%;
+  }
+}
 .gm-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--space-4);
-  padding-block: var(--space-4);
+  padding-block: var(--space-3) var(--space-4);
   overflow-wrap: break-word;
 }
 @media (min-width: 53.75em) {
   .gm-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
     gap: var(--space-6);
   }
+  /* What is read at length gets the wide column. */
+  .gm-grid.tools {
+    grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  }
+}
+.gm-characters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-3) var(--space-4);
+}
+.gm-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: var(--space-2);
+}
+.gm-more {
+  align-self: flex-start;
+}
+.gm-all {
+  align-self: flex-end;
+}
+.gm-more[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
 }
 .gm-first:not(:empty) {
-  padding-top: var(--space-4);
+  padding-top: var(--space-3);
 }
-.gm-panel h2,
-#enemies {
+.gm-panel h2 {
   scroll-margin-top: 8rem;
 }
-.gm-jump {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  padding-top: var(--space-2);
-  overflow-x: auto;
-  border-bottom: 1px solid var(--rule);
+.gm-fold > summary {
+  min-height: 3rem;
+  padding: var(--space-2) 0;
+  cursor: pointer;
 }
-.gm-jump .link {
-  flex: none;
-  padding-inline: var(--space-3);
-  white-space: nowrap;
+.gm-fold > summary h2 {
+  display: inline;
+}
+.gm-fold[open] > :not(summary) {
+  margin-bottom: var(--space-3);
 }
 .table-list li {
   display: flex;
@@ -450,25 +615,24 @@ const subtitle = computed(() => {
   align-items: center;
   gap: var(--space-3);
 }
+/* Beside the heading, without making its line taller. */
+.gm-head .select-all {
+  margin: -0.625rem auto -0.625rem 0;
+}
 .gm-panel h3 {
   margin-top: var(--space-2);
 }
-.gm-head h3 {
-  margin: 0;
-}
-.gm-character {
-  padding-bottom: var(--space-3);
-}
-.gm-panel .pool.changed {
+.gm-panel .pool.changed,
+.gm-character .pool.changed {
   background: var(--paper-sunken);
 }
 /* A short phone shows the first enemy without scrolling. */
 @media (max-width: 40em) {
-  .gm-jump {
+  .gm-top {
     padding-top: var(--space-2);
   }
   .gm-grid {
-    padding-top: 0;
+    padding-top: var(--space-2);
   }
   .gm-panel {
     gap: var(--space-2);

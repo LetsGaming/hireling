@@ -1,0 +1,950 @@
+/*
+ * Counters: cards, tokens and keys on a table. The table is one solid colour, what lies on it is a card,
+ * and only what can be pressed has a thick lower edge that goes down with it.
+ */
+
+@font-face {
+  font-family: "Counters Display";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/gabarito-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Counters Display";
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/gabarito-latin-800-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Counters Display";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/gabarito-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Counters Display";
+  font-weight: 800;
+  font-display: swap;
+  src: url("fonts/gabarito-latin-ext-800-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Counters Text";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Counters Text";
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Counters Text";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Counters Text";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Counters Text";
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-ext-500-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Counters Text";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Dark: the table after sunset. */
+:root {
+  --paper: #0f211c;
+  --c-card: #1b342c;
+  --c-well: #0a1814;
+  --c-ink: #f2f8f4;
+  --c-soot: #b3cbc0;
+  --c-rule: #31504a;
+  --c-rule-strong: #72968a;
+  --c-link: #ffd46e;
+  --c-harm: #ff9a8e;
+  --c-resource: #6ad8dc;
+  --c-party: #9dbdff;
+  --c-gm: #d8abff;
+  --c-ok: #a5e58f;
+  --c-edge: #04100c;
+  --felt: #21493d;
+}
+:root[data-theme="light"] {
+  --paper: #d9e7df;
+  --c-card: #ffffff;
+  --c-well: #edf4f0;
+  --c-ink: #13261f;
+  --c-soot: #3f564c;
+  --c-rule: #c2d4ca;
+  --c-rule-strong: #587367;
+  --c-link: #0d5744;
+  --c-harm: #ab2319;
+  --c-resource: #07616a;
+  --c-party: #1f46a8;
+  --c-gm: #6a2b9f;
+  --c-ok: #1c6630;
+  --c-edge: #86a597;
+  --felt: #15483a;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --paper: #d9e7df;
+    --c-card: #ffffff;
+    --c-well: #edf4f0;
+    --c-ink: #13261f;
+    --c-soot: #3f564c;
+    --c-rule: #c2d4ca;
+    --c-rule-strong: #587367;
+    --c-link: #0d5744;
+    --c-harm: #ab2319;
+    --c-resource: #07616a;
+    --c-party: #1f46a8;
+    --c-gm: #6a2b9f;
+    --c-ok: #1c6630;
+    --c-edge: #86a597;
+    --felt: #15483a;
+  }
+}
+
+:root,
+:root[data-theme] {
+  /* The counters' own colours: the same in both themes, always under white. */
+  --f-harm: #b02a20;
+  --f-own: #06656c;
+  --f-party: #214cb0;
+  --f-gm: #692a9f;
+  --lantern: #ffc531;
+  --lantern-edge: #a87700;
+  --on-lantern: #1f1700;
+  --note: #ffedab;
+  --on-note: #1f1700;
+  --lantern-pool: transparent;
+  --shadow-lift: 0 8px 28px rgb(0 0 0 / 0.35);
+  --radius-sheet: 14px;
+  --radius-control: 12px;
+  --font-serif: "Counters Display", "Trebuchet MS", sans-serif;
+  --font-sans: "Counters Text", system-ui, sans-serif;
+}
+
+/* Every token that a felt band or a menu turns around is derived, so that it can be turned back. */
+:root,
+.head-menu,
+.admin-links.folds.open {
+  --paper-raised: var(--c-card);
+  --paper-sunken: var(--c-well);
+  --ink: var(--c-ink);
+  --soot: var(--c-soot);
+  --rule: var(--c-rule);
+  --rule-strong: var(--c-rule-strong);
+  --lantern-ink: var(--c-link);
+  --harm: var(--c-harm);
+  --resource: var(--c-resource);
+  --party: var(--c-party);
+  --gm: var(--c-gm);
+  --ok: var(--c-ok);
+  --edge: var(--c-edge);
+}
+
+body {
+  line-height: 1.5;
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  letter-spacing: 0;
+}
+h1 {
+  font-weight: 800;
+  font-size: 1.5rem;
+}
+@media (min-width: 64em) {
+  .screen-titles h1 {
+    font-size: 2.25rem;
+  }
+}
+@media (max-width: 16em) {
+  h1 {
+    font-size: 1.3125rem;
+  }
+}
+.screen-subtitle {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+h3 {
+  font-family: var(--font-sans);
+}
+.rule-text,
+.book-text,
+.prose {
+  font-family: var(--font-sans);
+}
+
+/* ---------- The screen: a felt band on top, the table, and a tray at the thumb. ---------- */
+
+.screen {
+  background: none;
+}
+.screen-head {
+  --ink: #ffffff;
+  --soot: #cfe6dc;
+  --paper-raised: #2b5e4f;
+  --paper-sunken: #0f362b;
+  --rule: #4f7d6e;
+  --rule-strong: #a5ccbd;
+  --lantern-ink: #ffd46e;
+  --harm: #ffb4aa;
+  --resource: #9be8ea;
+  --party: #bdd3ff;
+  --gm: #e4c4ff;
+  --ok: #c0f0ae;
+  --edge: #0a2b21;
+  background: var(--felt);
+  color: var(--ink);
+  border-bottom: 0;
+  border-radius: 0 0 22px 22px;
+  padding-bottom: 10px;
+}
+.screen-head.sticky {
+  background: var(--felt);
+}
+.screen-head :focus-visible {
+  outline-color: #ffd46e;
+}
+.head-menu,
+.admin-links.folds.open {
+  color: var(--ink);
+}
+.screen-main {
+  padding-top: 6px;
+}
+
+.screen-foot {
+  background: var(--paper);
+}
+
+.dock {
+  background: var(--paper-raised);
+  border-top: 0;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -2px 0 var(--rule);
+}
+.dock:has(.strip.empty) {
+  background: transparent;
+  box-shadow: none;
+}
+.dock:has(.strip.empty) .dock-action {
+  background: var(--paper-raised);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -2px 0 var(--rule);
+}
+
+.bottom-nav {
+  gap: 4px;
+  padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+  background: var(--paper-raised);
+  border-top: 2px solid var(--rule);
+}
+.bottom-nav a {
+  min-height: 3.25rem;
+  border: 0;
+  border-radius: 18px;
+}
+.bottom-nav a[aria-current="page"] {
+  background: var(--lantern);
+  color: var(--on-lantern);
+}
+
+.over {
+  background: var(--paper-raised);
+  border-top: 1px solid var(--rule-strong);
+  border-radius: 6px 6px 0 0;
+  box-shadow: var(--shadow-lift);
+}
+
+/* ---------- Keys: what can be pressed has thickness. ---------- */
+
+.btn,
+.step-btn,
+.head-btn,
+.num-btn {
+  border-radius: var(--radius-control);
+  box-shadow: 0 3px 0 var(--edge);
+}
+.btn {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  letter-spacing: 0.01em;
+}
+.btn.line:not([aria-pressed="true"]) {
+  background: var(--paper-raised);
+  border-color: var(--rule-strong);
+}
+.btn.destructive {
+  background: var(--paper-raised);
+}
+.btn.primary {
+  background: var(--lantern);
+  color: var(--on-lantern);
+  border-color: transparent;
+  box-shadow: 0 4px 0 var(--lantern-edge);
+}
+.btn:active:not(:disabled),
+.step-btn:active:not(:disabled),
+.head-btn:active:not(:disabled),
+.num-btn:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: 0 0 0 var(--edge);
+}
+.btn:disabled,
+.step-btn:disabled,
+.num-btn:disabled {
+  background: var(--paper-sunken);
+  border-color: var(--rule-strong);
+  color: var(--soot);
+  border-style: dashed;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .step-btn,
+  .head-btn,
+  .num-btn {
+    transition: translate 80ms ease-out, box-shadow 80ms ease-out;
+  }
+}
+.head-btn {
+  border: 0;
+}
+
+.link {
+  text-decoration-thickness: 2px;
+}
+
+input,
+select,
+textarea {
+  background: var(--paper-raised);
+}
+.over :is(input, select, textarea),
+.over .btn.line:not([aria-pressed="true"]) {
+  background: var(--paper-sunken);
+}
+input.tick {
+  background: none;
+}
+input.tick::before {
+  width: 1.875rem;
+  height: 1.875rem;
+  border-width: 3px;
+  border-radius: 9px;
+}
+input.tick:not(:checked)::before {
+  background: var(--paper-raised);
+}
+
+/* ---------- Pool cards: one solid colour each, counters in slots. ---------- */
+
+.pool {
+  --ink: #ffffff;
+  --soot: #ffffff;
+  --paper-raised: #ffffff;
+  --paper-sunken: #ffffff;
+  --rule-strong: #ffffff;
+  --lantern-ink: #ffffff;
+  --field: var(--f-own);
+  margin-bottom: 8px;
+  padding: 8px 10px 6px;
+  background: var(--field);
+  color: #fff;
+  border: 0;
+  border-radius: 18px;
+}
+.pool.role-harm {
+  --field: var(--f-harm);
+}
+.pool.role-party {
+  --field: var(--f-party);
+}
+.pool.role-gm {
+  --field: var(--f-gm);
+}
+.pool.changed,
+.gm-panel .pool.changed,
+.gm-character .pool.changed {
+  margin-inline: 0;
+  padding-inline: 10px;
+  background: var(--field);
+  border-radius: 18px;
+  outline: 4px solid var(--lantern);
+  outline-offset: -1px;
+}
+.pool :focus-visible {
+  outline-color: var(--lantern);
+}
+.pool-name,
+.pool-value,
+.pool-num {
+  font-family: var(--font-serif);
+}
+.pool-name {
+  font-size: 1.125rem;
+}
+.role-harm .pool-name,
+.role-own .pool-name,
+.role-party .pool-name,
+.role-gm .pool-name {
+  color: #fff;
+}
+.pool-num {
+  font-weight: 800;
+}
+.pool-max {
+  color: #fff;
+}
+.pool-note {
+  color: #fff;
+}
+
+.pool .step-btn {
+  background: #fff;
+  color: var(--field);
+  border: 0;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.4);
+}
+.pool .step-btn.square .icon {
+  width: 24px;
+  height: 24px;
+}
+.pool .step-btn:active:not(:disabled) {
+  background: #fff;
+  box-shadow: none;
+}
+.pool .step-btn:disabled {
+  background: none;
+  color: #fff;
+  border: 2px dashed rgb(255 255 255 / 0.75);
+  box-shadow: none;
+}
+
+/* A slot is a hole in the card; a counter lies in it. Square, square, round and diamond name the role. */
+.role-harm .boxes,
+.role-own .boxes,
+.role-party .boxes,
+.role-gm .boxes {
+  color: #fff;
+}
+.pool .box {
+  border: 2px solid rgb(255 255 255 / 0.8);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.28);
+}
+.pool.role-party .box {
+  border-radius: 999px;
+}
+.pool.role-gm .box {
+  border-radius: 3px;
+}
+.pool .box.on {
+  border-color: #fff;
+  background: #fff;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.4);
+}
+.pool.role-harm .box.on {
+  background:
+    linear-gradient(to top left, transparent calc(50% - 3px), var(--f-harm) calc(50% - 2px), var(--f-harm) calc(50% + 2px), transparent calc(50% + 3px)),
+    #fff;
+}
+.pool.role-harm .cross .box.on {
+  background:
+    linear-gradient(to top left, transparent calc(50% - 2px), var(--f-harm) calc(50% - 1px), var(--f-harm) calc(50% + 1px), transparent calc(50% + 2px)),
+    linear-gradient(to top right, transparent calc(50% - 2px), var(--f-harm) calc(50% - 1px), var(--f-harm) calc(50% + 1px), transparent calc(50% + 2px)),
+    #fff;
+}
+.pool .box.limit {
+  box-shadow: 7px 0 0 -3px #fff;
+}
+.pool .box.on.limit {
+  box-shadow: 7px 0 0 -3px #fff;
+}
+
+@media (max-height: 60em) and (min-width: 20em) {
+  .pool {
+    margin-bottom: 6px;
+    padding: 4px 10px 4px;
+    border-radius: 16px;
+    row-gap: 0;
+  }
+  .pool.changed {
+    padding-block: 4px;
+  }
+  .pool .pool-step {
+    padding-bottom: 3px;
+  }
+}
+@media (min-width: 20em) and (max-width: 22em) {
+  .screen-main {
+    padding-inline: 10px;
+  }
+  .pool {
+    padding-inline: 8px;
+  }
+  .pool.changed {
+    padding-inline: 8px;
+  }
+}
+@media (forced-colors: active) {
+  .pool {
+    border: 2px solid CanvasText;
+  }
+  .pool .boxes {
+    color: CanvasText;
+  }
+  .pool .box,
+  .pool.role-harm .box.on {
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+  .pool .box:not(.on) {
+    background: Canvas;
+  }
+  .pool.role-own .box.on,
+  .pool.role-party .box.on,
+  .pool.role-gm .box.on {
+    background: CanvasText;
+  }
+  .pool.role-harm .box.on {
+    background:
+      linear-gradient(to top left, transparent calc(50% - 3px), CanvasText calc(50% - 2px), CanvasText calc(50% + 2px), transparent calc(50% + 3px)),
+      Canvas;
+  }
+  .bottom-nav a[aria-current="page"],
+  .btn,
+  .step-btn,
+  .pool .step-btn,
+  .head-btn {
+    border: 2px solid ButtonText;
+  }
+  .bottom-nav a[aria-current="page"] {
+    border-color: Highlight;
+  }
+}
+
+/* ---------- Conditions and chips: small cards. ---------- */
+
+.chip {
+  border-radius: 14px;
+}
+.sheet-strip {
+  margin-bottom: 4px;
+}
+
+/* ---------- GM only: a solid plum mark with its shape and its words. ---------- */
+
+.gm-seal.tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--f-gm);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ---------- The GM's table. ---------- */
+
+.tabs {
+  gap: 4px;
+  padding: 4px;
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: 18px;
+}
+.tabs [role="tab"] {
+  border: 0;
+  border-radius: 14px;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+.tabs [role="tab"][aria-selected="true"] {
+  background: var(--felt);
+  color: #fff;
+}
+.tabs [role="tab"][aria-selected="true"]:focus-visible {
+  outline-color: var(--lantern);
+  outline-offset: -5px;
+}
+@media (forced-colors: active) {
+  .tabs [role="tab"][aria-selected="true"] {
+    border: 3px solid Highlight;
+  }
+}
+
+.scene-card {
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: 18px;
+}
+
+.npc {
+  padding-inline: 10px;
+  background: var(--paper-sunken);
+  border: 0;
+  border-radius: 16px;
+}
+.npc.changed {
+  background: var(--paper-sunken);
+  outline: 3px solid var(--lantern);
+}
+.npcs {
+  gap: 8px;
+}
+.npc .box {
+  border-radius: 5px;
+  border-color: var(--rule-strong);
+}
+.npc .box.on {
+  border-color: var(--f-harm);
+  background:
+    linear-gradient(to top left, transparent calc(50% - 3px), #fff calc(50% - 2px), #fff calc(50% + 2px), transparent calc(50% + 3px)),
+    var(--f-harm);
+}
+.npc .count {
+  font-weight: 800;
+}
+.npc .chip:not(.on, [aria-expanded="true"]) {
+  background: var(--paper-raised);
+}
+.hit-bar {
+  padding-inline: 10px;
+  background: var(--paper-raised);
+  border: 2px solid var(--rule-strong);
+  border-radius: 18px;
+}
+@media (max-width: 40em) {
+  .npc {
+    padding-block: 4px;
+  }
+}
+
+.gm-character {
+  padding-inline: 6px;
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: 18px;
+}
+.gm-open {
+  font-family: var(--font-serif);
+}
+
+/* ---------- The reminder: a bright card dealt onto the table. ---------- */
+
+.slip {
+  --edge: rgb(31 23 0 / 0.35);
+  border: 3px solid var(--on-note);
+  border-radius: 20px;
+}
+.slip .btn.line:not([aria-pressed="true"]) {
+  background: transparent;
+  border-color: var(--on-note);
+}
+
+/* ---------- Lists: each row a card. ---------- */
+
+.rule-rows > li,
+.hits > li,
+.past li,
+.known-facts li {
+  margin-bottom: 8px;
+  padding-inline: 14px;
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: 16px;
+}
+.over .known-facts li {
+  background: var(--paper-sunken);
+}
+.entries > li {
+  margin-bottom: 8px;
+  padding-inline: 12px;
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: 16px;
+}
+.entries > li .btn.line:not([aria-pressed="true"]) {
+  background: var(--paper-sunken);
+}
+.hit-title,
+.rule-title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+}
+
+/* ---------- Administration: each part is a card. ---------- */
+
+.admin .part {
+  padding: 8px 14px 16px;
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: 20px;
+  margin-top: 12px;
+}
+.admin .part :is(input, select, textarea, .btn.line:not([aria-pressed="true"])) {
+  background: var(--paper-sunken);
+}
+.admin .part .part {
+  padding-inline: 0;
+  background: none;
+  border-radius: 0;
+}
+@media (max-width: 22em) {
+  .admin .part {
+    padding-inline: 8px;
+  }
+}
+.detail-entry {
+  border: 0;
+  border-radius: 20px;
+}
+.detail-entry :is(input, select, textarea, .btn.line:not([aria-pressed="true"])) {
+  background: var(--paper-sunken);
+}
+
+/* A laptop keeps one line to an enemy: the zones give up a little width. */
+@media (min-width: 53.75em) {
+  .gm-grid:not(.tools) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 16rem);
+    gap: 16px;
+  }
+}
+@media (min-width: 40.01em) {
+  .npc,
+  .npc .chip {
+    padding-inline: 6px;
+  }
+  .npcs > ul {
+    column-gap: 6px;
+    grid-template-columns: minmax(8rem, 1fr) auto auto auto;
+  }
+}
+
+/* A short phone: every pool stays above the tray, so the band and the cards close up. */
+@media (max-height: 45em) and (min-width: 20em) {
+  .screen-head {
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 0 0 16px 16px;
+  }
+  .screen-titles h1 {
+    font-size: 1.3125rem;
+    line-height: 1.15;
+  }
+  .screen-titles .sub {
+    line-height: 1.25;
+  }
+  .screen-main {
+    padding-top: 0;
+  }
+  .sheet-strip {
+    margin-bottom: 0;
+  }
+  .sheet-strip .chip {
+    line-height: 1.15;
+  }
+  .bottom-nav {
+    padding-block: 2px;
+  }
+  .bottom-nav a {
+    min-height: 3rem;
+  }
+  .pool {
+    margin-bottom: 3px;
+    padding-block: 3px;
+    border-radius: 14px;
+  }
+  .pool.changed {
+    padding-block: 3px;
+  }
+  .pool .pool-step {
+    padding-bottom: 0;
+  }
+  .pool {
+    padding-bottom: 3px;
+  }
+  .dock {
+    --dock-pad: 4px;
+  }
+  .pool .pool-num {
+    font-size: 1.5rem;
+  }
+  .pool-name {
+    line-height: 1.25;
+  }
+  .pool a.pool-title {
+    margin-block: -10px -16px;
+  }
+}
+
+.gm-character .pool {
+  padding-inline: 8px;
+}
+
+/* A zoomed small phone: the cards give their padding to the words. */
+@media (max-width: 16em) {
+  .screen-main {
+    padding-inline: 8px;
+  }
+  .admin .part {
+    padding-inline: 4px;
+  }
+  .setting {
+    gap: 4px;
+    font-size: 0.9375rem;
+  }
+  .attribution {
+    font-size: 0.875rem;
+  }
+  .admin .gm-code {
+    font-size: 0.875rem;
+    letter-spacing: 0;
+  }
+}
+
+/* A short phone shows the first enemy above the tray, and the party screen needs no scroll. */
+@media (max-height: 45em) and (max-width: 40em) {
+  .gm-top {
+    gap: 4px;
+    padding-top: 4px;
+  }
+  .gm-top .scene-card {
+    padding: 4px 8px;
+  }
+  .scene-card h2 {
+    font-size: 1.0625rem;
+    line-height: 1.2;
+  }
+  .gm-top > .tabs {
+    padding: 2px;
+  }
+  .gm-grid {
+    padding-top: 4px;
+  }
+  .gm-grid .gm-panel {
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .gm-panel .gm-seal.tag {
+    padding-block: 0;
+  }
+  .npc {
+    padding-block: 0;
+  }
+  .dock-action .btn {
+    padding-inline: 8px;
+    font-size: 1rem;
+  }
+}
+:root[data-screen="party"] .screen-main {
+  padding-top: 0;
+}
+:root[data-screen="party"] .pool {
+  margin-bottom: 4px;
+}
+
+/* A short phone: the first enemy and its buttons stay above the dock. */
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .screen-head {
+    padding-block: 4px;
+  }
+  .gm-top {
+    gap: 4px;
+    padding-block: 4px 0;
+  }
+  .gm-top .scene-card {
+    padding-block: 2px;
+  }
+  .gm-top > .tabs {
+    margin-block: 0;
+    padding-block: 0;
+  }
+  .gm-grid {
+    gap: 4px;
+    padding-block: 2px;
+  }
+  .gm-grid .gm-panel {
+    padding-block: 2px;
+  }
+  .gm-grid .gm-head {
+    margin-block: 0;
+    row-gap: 0;
+  }
+  .npcs .npc {
+    row-gap: 0;
+    padding-block: 0;
+  }
+}
+
+/* An enemy stays on one line of its own height on a laptop. */
+@media (min-width: 53.75em) {
+  .npcs .npc .pick {
+    min-height: 3rem;
+    padding-block: 0;
+  }
+}
+
+/* A downed enemy's name and mark fit the row's height. */
+@media (min-width: 53.75em) {
+  .npcs .npc .npc-title,
+  .npcs .npc .npc-title * {
+    line-height: 1.1;
+  }
+  .npcs .npc .npc-state {
+    padding-block: 0;
+    margin-block: 0;
+  }
+}
+
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .screen-head {
+    padding-block: 2px;
+  }
+  .gm-top > .tabs {
+    padding: 0;
+  }
+  .gm-top > .tabs [role="tab"] {
+    min-height: 2.75rem;
+  }
+  .npcs .npc {
+    margin-block: 0;
+  }
+}
+
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .gm-grid {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .gm-grid .gm-panel {
+    padding-top: 0;
+  }
+}

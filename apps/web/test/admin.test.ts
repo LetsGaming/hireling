@@ -5,6 +5,7 @@ import { createMemoryHistory } from "vue-router";
 import App from "../src/App.vue";
 import type { ReviewEntry } from "../src/admin/entries.ts";
 import { createAppRouter } from "../src/router.ts";
+import { device } from "../src/table/device.ts";
 import { gmBody, reviewEntries, steps } from "./admin-data.ts";
 
 type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
@@ -109,6 +110,9 @@ const click = async (app: VueWrapper, name: string | RegExp) => {
 };
 const submit = async (app: VueWrapper) => {
   await app.get("form").trigger("submit");
+  await flushPromises();
+  // A form that leads to another screen loads it on demand.
+  await vi.dynamicImportSettled();
   await flushPromises();
 };
 const sent = (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path);
@@ -314,7 +318,7 @@ describe("upload", () => {
     await press("Delete");
     await press("Delete profile");
     expect(app.text()).toContain("My Book is deleted.");
-    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("synthetic");
+    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("");
   });
 
   test("says what is wrong with a profile that cannot be used", async () => {
@@ -326,20 +330,27 @@ describe("upload", () => {
       },
     });
     await addProfile(app);
-    expect(app.get(".book-profiles [role=alert]").text()).toContain("layout: Field required");
+    expect(app.get(".book-profiles [role=alert]").text()).toContain('The section "layout" is missing.');
   });
 
   const choose = async (app: VueWrapper, file = new File(["%PDF-1.7"], "book.pdf", { type: "application/pdf" })) => {
+    await app.get("select[name=profile]").setValue("synthetic");
     const input = app.get<HTMLInputElement>("input[type=file]");
     Object.defineProperty(input.element, "files", { value: [file], configurable: true });
     await input.trigger("change");
   };
 
-  test("asks for a file first", async () => {
+  test("asks for the book and then for a file, each at its field", async () => {
     const { app } = await open("/admin/import", profiles);
-    expect(app.get("option").text()).toBe("Synthetic rules book");
+    expect((app.get("select[name=profile]").element as HTMLSelectElement).value).toBe("");
+    expect(app.get("select[name=profile] option").text()).toBe("Choose your book");
+    await submit(app);
+    expect(app.get("[role=alert]").text()).toBe("Choose your book.");
+    expect(app.get("select[name=profile]").attributes("aria-invalid")).toBe("true");
+    await app.get("select[name=profile]").setValue("synthetic");
     await submit(app);
     expect(app.get("[role=alert]").text()).toContain("Choose a PDF");
+    expect(app.get("input[name=file]").attributes("aria-invalid")).toBe("true");
   });
 
   test("sends the profile before the file and follows the job", async () => {
@@ -383,7 +394,7 @@ describe("upload", () => {
   test("shows the whole name and size of the chosen file", async () => {
     const { app } = await open("/admin/import", profiles);
     await choose(app, new File([new Uint8Array(3 * 1024 * 1024)], "a-long-name-of-a-book.pdf"));
-    expect(app.get(".chosen").text()).toBe("a-long-name-of-a-book.pdf, 3.0 MB");
+    expect(app.get(".file-chosen").text()).toBe("a-long-name-of-a-book.pdf, 3.0 MB");
   });
 
   test("shows how far the upload is, and keeps the focus on the way out", async () => {
@@ -422,7 +433,7 @@ describe("upload", () => {
 
 describe("earlier imports", () => {
   const listed = [
-    { id: "j2", profile: "synthetic", status: "running", createdAt: "2026-12-12T10:00:00Z" },
+    { id: "j2", profile: "synthetic", status: "running", createdAt: "2026-12-12T10:00:00Z", fileName: null },
     { id: "j1", profile: "synthetic", status: "done", createdAt: "2026-12-11T10:00:00Z", fileName: "rules.pdf" },
   ];
   const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> => ({
@@ -446,19 +457,19 @@ describe("earlier imports", () => {
   test("removes a finished draft only once its file name is typed", async () => {
     const { app } = await open("/admin/import", routes({ "DELETE /api/admin/imports/j1": {} }));
     expect(items(app)[1]?.get("b").text()).toBe("rules.pdf");
-    await click(app, "Remove import");
+    await click(app, "Delete import");
     await click(app, "Keep it");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(0);
     await items(app)[1]?.get("button").trigger("click");
     await flushPromises();
-    expect(items(app)[1]?.text()).toContain('Remove "rules.pdf"?');
+    expect(items(app)[1]?.text()).toContain('Delete "rules.pdf"?');
     expect(items(app)[1]?.text()).toContain("review work");
     expect(items(app)[1]?.text()).toContain("A rulebook saved from it is deleted too");
-    expect(button(app, "Remove import").element.disabled).toBe(true);
+    expect(button(app, "Delete import").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules");
-    expect(button(app, "Remove import").element.disabled).toBe(true);
+    expect(button(app, "Delete import").element.disabled).toBe(true);
     await items(app)[1]?.get("input").setValue("rules.pdf");
-    await click(app, "Remove import");
+    await click(app, "Delete import");
     expect(sent("DELETE", "/api/admin/imports/j1")).toHaveLength(1);
     expect(items(app)).toHaveLength(1);
   });
@@ -509,6 +520,29 @@ describe("progress", () => {
     const count = calls.length;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(calls).toHaveLength(count);
+  });
+
+  test("says how long ago the file was uploaded while it is read", async () => {
+    const createdAt = new Date(Date.now() - 3 * 60_000 - 1000).toISOString();
+    const { app } = await open("/admin/imports/j1", {
+      ...signedIn,
+      "GET /api/admin/imports": { body: [{ id: "j1", status: "running", createdAt }] },
+      "GET /api/admin/imports/j1": { body: { ...done, status: "running", counts: null, steps: steps("running") } },
+    });
+    expect(app.text()).toContain("Uploaded 3 minutes ago.");
+  });
+
+  test.each([
+    [5 * 60, "5 hours"],
+    [5620, "3 days"],
+  ])("counts an upload %i minutes old in %s", async (minutes, said) => {
+    const createdAt = new Date(Date.now() - minutes * 60_000 - 1000).toISOString();
+    const { app } = await open("/admin/imports/j1", {
+      ...signedIn,
+      "GET /api/admin/imports": { body: [{ id: "j1", status: "running", createdAt }] },
+      "GET /api/admin/imports/j1": { body: { ...done, status: "running", counts: null, steps: steps("running") } },
+    });
+    expect(app.text()).toContain(`Uploaded ${said} ago.`);
   });
 
   test("shows why an import failed and offers another upload", async () => {
@@ -570,17 +604,17 @@ describe("adding without a book", () => {
   });
 
   test("sends a chosen file and shows why the server refused it", async () => {
-    const refused = "This is not a valid definition file. skill climb: unknown attributes id.";
+    const refused = "This is not a valid rulebook file. skill climb: unknown attributes id.";
     const { app } = await open("/admin/systems", {
       ...signedIn,
       "GET /api/admin/systems/bundled": listed(true),
       "POST /api/admin/systems": { status: 422, body: { error: refused } },
     });
     await choose(app, "not json");
-    expect(app.get(".problem").text()).toContain("not JSON");
+    expect(app.get(".field-problem").text()).toContain("not JSON");
     expect(calls.filter((call) => call.method === "POST")).toEqual([]);
     await choose(app, `{"system":{}}`);
-    expect(app.get(".problem").text()).toContain(refused);
+    expect(app.get(".field-problem").text()).toContain(refused);
     expect(calls.find((call) => call.method === "POST")?.init.body).toBe(`{"system":{}}`);
   });
 });
@@ -621,6 +655,7 @@ describe("review", () => {
     await flushPromises();
   };
   const detail = (app: VueWrapper) => app.get(".detail");
+
 
   test("lists doubtful first and gives a GM-only entry no name", async () => {
     const { app } = await review();
@@ -724,10 +759,10 @@ describe("review", () => {
       expect(text).toContain("Low confidence");
       expect(text).toContain("Pending");
       expect(text).toContain("GM only");
-      expect(text).not.toMatch(/Entity|PDF page|Edited/);
+      expect(text).not.toMatch(/Stat block|PDF page|Edited/);
     }
     const [kind] = app.findAll("select");
-    expect(kind?.text()).not.toContain("Entities");
+    expect(kind?.text()).not.toContain("Stat blocks");
     await kind?.setValue("ruleEntries");
     expect(rows(app).join()).not.toContain("GM-only");
   });
@@ -1000,7 +1035,8 @@ describe("review", () => {
     }, oneAccepted());
     await click(app, "Finish");
     expect(app.text()).toContain(`${reviewEntries().length - 1} are still open`);
-    expect(app.text()).toContain("sheets cannot count it");
+    expect(app.text()).toContain("Without Hit Points, Spell Slots and Resolve Dice, sheets cannot count them.");
+    expect(app.text()).toContain("Without Saving Throw and Skill Test, players cannot declare those tests.");
     expect(sent("POST", `${base}/seed`)).toHaveLength(0);
     await click(app, "Finish without them");
     const alert = app.get("[role=alert]");
@@ -1019,6 +1055,38 @@ describe("review", () => {
   const book = (campaigns: unknown[] = []): Record<string, Handler> => ({
     "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
     "GET /api/admin/campaigns": { body: campaigns },
+  });
+
+  test("says how many open entries are doubtful only when that is not all of them", async () => {
+    const { app } = await review("", {}, oneAccepted());
+    await click(app, "Finish");
+    expect(app.text()).toContain("of the open entries");
+    mounted?.unmount();
+    const doubtful = oneAccepted().map((e) => (e.status === "pending" ? { ...e, confidence: "check" as const } : e));
+    const { app: all } = await review("", {}, doubtful);
+    await click(all, "Finish");
+    expect(all.text()).not.toContain("of the open entries");
+  });
+
+  test("explains a pool's settings and does not send the reader to the book page for them", async () => {
+    const at = reviewEntries().findIndex((e) => e.list === "pools");
+    const { app } = await review(`?entry=${at}`);
+    expect(detail(app).text()).toContain("come from the book profile");
+    expect(detail(app).text()).not.toContain("matches the book page");
+    await click(app, "Edit");
+    const form = detail(app).get("form").text();
+    expect(form).toContain("Who has one: each character, the whole party, or the GM.");
+    expect(form).toContain("When it goes back to where it starts.");
+    expect(form).toContain("Never by itself");
+  });
+
+  test("offers no keyboard shortcut switch on a device worked by touch", async () => {
+    const real = window.matchMedia.bind(window);
+    vi.stubGlobal("matchMedia", (query: string) =>
+      query.includes("pointer: coarse") ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query),
+    );
+    const { app } = await review("?entry=1");
+    expect(app.find("input[name=shortcuts]").exists()).toBe(false);
   });
 
   test("says in plain words what was saved, and offers the next step", async () => {
@@ -1063,6 +1131,7 @@ describe("review", () => {
     );
     await click(app, "Finish");
     await click(app, "Update to the new version in The causeway");
+    await click(app, "Update the table now");
     expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
     expect(app.text()).toContain("Now on the new version: The causeway.");
   });
@@ -1076,7 +1145,7 @@ describe("review", () => {
     });
     await click(app, "Finish");
     expect(app.findAll(".left-out li").length).toBeGreaterThan(0);
-    expect(app.get(".left-out").text()).toContain("1 is GM-only. It is accepted without being shown to you.");
+    expect(app.get(".confirm").text()).toContain("1 is GM-only. It is accepted without being shown to you.");
     await click(app, `Accept these ${reviewEntries().length} and finish`);
     expect(sent("POST", `${base}/accept-rest`)).toHaveLength(1);
     expect(sent("POST", `${base}/accept-gm-unseen`)).toHaveLength(1);
@@ -1135,6 +1204,23 @@ describe("review", () => {
     ];
   };
 
+  test("takes back the later bulk action, not the section accepted before it", async () => {
+    const taken = [{ list: "skills", id: "climb" }];
+    const { app } = await review("", {
+      [`POST ${base}/accept-high`]: { body: { accepted: 1, entries: taken } },
+      [`POST ${base}/unaccept`]: {},
+      [`POST ${base}/entries/ruleEntries/travel/status`]: {},
+      [`POST ${base}/entries/ruleEntries/fords/status`]: {},
+      [`POST ${base}/entries/skills/wading/status`]: {},
+    }, [...chapters(), { ...(chapters()[2] as ReviewEntry), id: "apart", confidence: "high", body: { id: "apart", label: "Apart" } }]);
+    await click(app, /^Travel3/);
+    await click(app, "Accept the 3 open in this section");
+    await click(app, /^Accept \d+ high-confidence/);
+    await click(app, /^Accept \d+ entr/);
+    await click(app, "Undo");
+    expect(json(sent("POST", `${base}/unaccept`)[0])).toEqual({ entries: taken });
+  });
+
   test("searches titles and text, never a GM-only entry", async () => {
     const { app } = await review("", {}, chapters());
     const field = app.get("input[type=search]");
@@ -1151,7 +1237,7 @@ describe("review", () => {
   test("shows sections with what they hold, and what they are part of", async () => {
     const { app, router } = await review("", { [`POST ${base}/entries/ruleEntries/travel/status`]: {}, [`POST ${base}/entries/ruleEntries/fords/status`]: {}, [`POST ${base}/entries/skills/wading/status`]: {} }, chapters());
     const sections = app.findAll(".section-row");
-    expect(sections.map((row) => row.text())).toEqual(["Travel3 to check", "For the GM1 to check"]);
+    expect(sections.map((row) => row.text())).toEqual(["Travel3 pending", "For the GM1 pending"]);
     await sections[0]?.trigger("click");
     await flushPromises();
     expect(detail(app).text()).toContain("Sub-sections");
@@ -1273,7 +1359,7 @@ describe("the adventure of a campaign", () => {
   });
 
   test("offers an upload when there is none, and asks for a file", async () => {
-    const { app } = await open("/admin/campaigns/c1", routes({ status: 404, body: { error: "Not found." } }));
+    const { app } = await open("/admin/campaigns/c1", routes({ status: 204 }));
     expect(app.get(".adventure").text()).toContain("Demo adventure");
     await app.get(".adventure form").trigger("submit");
     await flushPromises();
@@ -1319,5 +1405,485 @@ describe("the setting chapter of a campaign", () => {
     });
     expect(app.text()).toContain("import the rulebook again");
     expect(app.text()).not.toContain("Close the setting chapter");
+  });
+});
+
+const table = (over: object = {}) => ({
+  name: "The causeway",
+  roomCode: "ABC234",
+  systemId: "emberdeep",
+  system: "Emberdeep",
+  version: 1,
+  latest: 1,
+  setting: { open: true, known: false, book: false },
+  adventure: false,
+  seats: [
+    { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
+    { kind: "player", character: "c9", player: "Mira", pin: true, held: true },
+  ],
+  characters: [{ id: "c9", name: "Wren", claimed: true }],
+  ...over,
+});
+
+describe("the admin password", () => {
+  const routes = (reply: Reply = {}) => ({ ...signedIn, "POST /api/admin/password": reply });
+  const fill = async (app: VueWrapper, current: string, password: string, repeat = password) => {
+    await app.get("input[name=current]").setValue(current);
+    await app.get("input[name=password]").setValue(password);
+    await app.get("input[name=repeat]").setValue(repeat);
+    await submit(app);
+  };
+
+  test("is checked at its fields before anything is sent", async () => {
+    const { app } = await open("/admin/password", routes());
+    await fill(app, "old password", "short");
+    expect(app.get("[role=alert]").text()).toBe("Use at least 10 characters.");
+    await fill(app, "old password", "long enough one", "long enough two");
+    expect(app.get("[role=alert]").text()).toBe("The two passwords do not match.");
+    await fill(app, "old password", "old password");
+    expect(app.get("[role=alert]").text()).toBe("The new password is the same as the current one.");
+    expect(sent("POST", "/api/admin/password")).toEqual([]);
+  });
+
+  test("says a wrong current password at that field, and confirms a change", async () => {
+    let reply: Reply = { status: 403, body: { error: "The current password is wrong." } };
+    const { app } = await open("/admin/password", { ...signedIn, "POST /api/admin/password": () => reply });
+    await fill(app, "not it", "long enough one");
+    expect(app.get("input[name=current]").attributes("aria-invalid")).toBe("true");
+    reply = {};
+    await fill(app, "old password", "long enough one");
+    expect(app.get(".notice").text()).toContain("Every other browser is signed out.");
+    expect(json(sent("POST", "/api/admin/password")[1])).toEqual({ current: "old password", password: "long enough one" });
+  });
+
+  test("is reached from the header, which folds into a menu", async () => {
+    const { app } = await open("/admin/password", routes());
+    const menu = button(app, "Menu");
+    expect(menu.attributes("aria-expanded")).toBe("false");
+    await menu.trigger("click");
+    expect(menu.attributes("aria-expanded")).toBe("true");
+    expect(app.get(".admin-links").text()).toContain("Change password");
+  });
+
+  test("gives the focus back to Menu when Escape folds it", async () => {
+    const { app } = await open("/admin/password", routes());
+    const menu = button(app, "Menu");
+    await menu.trigger("click");
+    const link = app.get(".admin-links a");
+    (link.element as HTMLElement).focus();
+    await link.trigger("keydown", { key: "Escape" });
+    expect(menu.attributes("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(menu.element);
+  });
+});
+
+describe("unused invite codes", () => {
+  test("are listed by date, without a code, and one is revoked after a question", async () => {
+    let invites = [{ id: "i1", expiresAt: "2026-12-20T10:00:00Z" }];
+    const { app } = await open("/admin/invite", {
+      ...signedIn,
+      "GET /api/admin/invites": () => ({ body: invites }),
+      "DELETE /api/admin/invites/i1": () => {
+        invites = [];
+        return {};
+      },
+    });
+    expect(app.get(".unused").text()).toContain("Made 13 Dec 2026");
+    await click(app, /^Revoke the|^Revoke/);
+    expect(sent("DELETE", "/api/admin/invites/i1")).toEqual([]);
+    await click(app, "Revoke this code");
+    expect(sent("DELETE", "/api/admin/invites/i1")).toHaveLength(1);
+    expect(app.get(".unused").text()).toContain("None.");
+  });
+});
+
+describe("freeing a seat", () => {
+  const routes = (): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/admin/campaigns/c1": { body: table() },
+    "POST /api/admin/campaigns/c1/free": {},
+  });
+
+  test("lists a character once, with who plays it, and frees it after a question", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes());
+    expect(app.findAll(".players li")).toHaveLength(1);
+    expect(app.get(".players li").text()).toContain("played by Mira");
+    await click(app, /^Free the seat of/);
+    expect(app.get("#free-warning").text()).toContain("reads its notes");
+    await click(app, "Free the seat");
+    expect(json(sent("POST", "/api/admin/campaigns/c1/free")[0])).toEqual({ character: "c9" });
+    expect(app.get(".notice").text()).toContain("Wren is free to take.");
+  });
+
+  test("frees the GM seat too", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes());
+    await click(app, "Free the GM seat");
+    await click(app, "Free the GM seat");
+    expect(json(sent("POST", "/api/admin/campaigns/c1/free")[0])).toEqual({ gm: true });
+  });
+
+  test("says under the GM code that using it moves the seat, and how freeing differs", async () => {
+    const { app } = await open("/admin/campaigns/c1", {
+      ...routes(),
+      "POST /api/admin/campaigns/c1/gm-code": { body: { code: "CODE234567" } },
+    });
+    await click(app, "Move the GM seat to another phone");
+    const said = app.get("[data-gm-code]").text();
+    expect(said).toContain("moves the GM seat to the phone that uses it");
+    expect(said).toContain("takes it from the GM's phone at once and leaves it empty");
+  });
+
+  test("folds the QR code behind the room code", async () => {
+  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
+    const { app } = await open("/admin/campaigns/c1", routes());
+    expect(app.get("details.join-qr").attributes("open")).toBeUndefined();
+    expect(app.get(".join-say").text()).toContain("ABC234");
+  });
+});
+
+describe("the checklist", () => {
+  const routes: Record<string, Handler> = {
+    ...signedIn,
+    "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+    "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+    "GET /api/admin/campaigns/c1": { body: table() },
+    "POST /api/admin/campaigns/c1/gm-code": { body: { code: "CODE234567" } },
+  };
+
+  test("names the campaign each count belongs to", async () => {
+    const { app } = await open("/admin", routes);
+    expect(app.text()).toContain("The causeway: 1 character, 0 free to take.");
+    expect(app.text()).toContain("The causeway: has a GM.");
+  });
+
+  test("makes the GM code with the tap that asks for it, once", async () => {
+    const { app, router } = await open("/admin", routes);
+    await app.findAll("a").find((a) => a.text().startsWith("Make a GM code"))?.trigger("click");
+    await flushPromises();
+    expect(app.get(".gm-code").text()).toBe("CODE234567");
+    expect(router.currentRoute.value.query["gm"]).toBeUndefined();
+    expect(sent("POST", "/api/admin/campaigns/c1/gm-code")).toHaveLength(1);
+  });
+});
+
+describe("the review of a book, at work", () => {
+  const base = "/api/admin/imports/j1";
+  const api = (extra: Record<string, Handler> = {}, entries = reviewEntries()): Record<string, Handler> => ({
+    ...signedIn,
+    [`GET ${base}`]: { body: done },
+    [`GET ${base}/entries`]: { body: entries },
+    ...extra,
+  });
+
+  test("takes an accept of the sure entries back", async () => {
+    const taken = [{ list: "skills", id: "climb" }];
+    const { app } = await open(
+      `/admin/imports/j1/review`,
+      api({
+        [`POST ${base}/accept-high`]: { body: { accepted: 1, entries: taken } },
+        [`POST ${base}/unaccept`]: {},
+      }),
+    );
+    await click(app, /^Accept \d+ high-confidence/);
+    await click(app, /^Accept \d+ entr/);
+    await click(app, "Undo");
+    expect(json(sent("POST", `${base}/unaccept`)[0])).toEqual({ entries: taken });
+    expect(app.get(".notice").text()).toContain("Taken back.");
+  });
+
+  test("folds the filters until asked, and says how many are set", async () => {
+    const { app } = await open("/admin/imports/j1/review", api());
+    expect(app.get(".filters").classes()).toContain("folded");
+    await click(app, "Filters");
+    expect(app.get(".filters").classes()).not.toContain("folded");
+    await app.findAll(".filters select")[1]?.setValue("check");
+    expect(app.get(".filters-toggle").text()).toBe("Filters (1 set)");
+  });
+
+  test("edits a reference by name, not by id", async () => {
+    const entries = reviewEntries();
+    const at = entries.findIndex((entry) => entry.id === "climb");
+    const { app } = await open(`/admin/imports/j1/review?entry=${at}`, api({}, entries));
+    await click(app, "Edit");
+    const select = app.get<HTMLSelectElement>("select[name=attribute]");
+    expect(select.element.value).toBe(entries[at]?.body?.["attribute"]);
+    expect(select.findAll("option").length).toBeGreaterThan(1);
+    expect(select.element.selectedOptions[0]?.textContent?.trim()).not.toBe(select.element.value);
+  });
+});
+
+test("a value written as JSON has an example of its own form", async () => {
+  const { exampleOf } = await import("../src/admin/shapes.ts");
+  expect(exampleOf("keywords", [1])).toEqual(["an-id"]);
+  expect(exampleOf("outcomes", "x" as unknown)).toEqual({ name: "Text" });
+  expect(exampleOf("pools", { a: 1 })).toEqual({ "an-id": { max: 1 } });
+  expect(exampleOf("modifiers", [])).toEqual([{ target: "an-id", value: 1 }]);
+});
+
+test("a refused definition names its fields, not their paths", async () => {
+  const { app } = await open("/admin/systems", {
+    ...signedIn,
+    "GET /api/admin/systems/bundled": { body: [] },
+    "POST /api/admin/systems": {
+      status: 422,
+      body: { error: "This is not a valid rulebook file. /pools/0/max must be integer; /system must have required property 'id'." },
+    },
+  });
+  const input = app.get("input[type=file]");
+  Object.defineProperty(input.element, "files", { value: [new File(["{}"], "game.json")], configurable: true });
+  await input.trigger("change");
+  await submit(app);
+  expect(app.get(".field-problem").text()).toContain(
+    "Pool 1, max: must be a whole number; System: id is missing.",
+  );
+});
+
+test("gaps of every sheet are said once, and plain gear is folded", async () => {
+  const warnings = [{ field: "portrait", message: "Not found on the sheet." }];
+  const plain = { kind: "item", index: 0, label: "Blanket", confidence: 0, suggestions: [] };
+  const { app } = await open("/admin/characters", {
+    ...signedIn,
+    "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+    "GET /api/admin/sheet-profiles": { body: [{ id: "s", name: "Sheets" }] },
+    "POST /api/admin/campaigns/c1/characters/import": {
+      body: {
+        id: "r",
+        characters: [
+          { index: 0, name: "Wren", matches: [plain], warnings },
+          { index: 1, name: "Osk", matches: [], warnings },
+        ],
+      },
+    },
+  });
+  const input = app.get("input[name=file]");
+  Object.defineProperty(input.element, "files", { value: [new File(["%PDF"], "s.pdf")], configurable: true });
+  await input.trigger("change");
+  await submit(app);
+  expect(app.text().match(/Portrait: Not found/g)).toHaveLength(1);
+  expect(app.get(".sheet details summary").text()).toBe("1 item kept as plain text");
+  expect(app.findAll(".sheet li").map((li) => li.text())).toEqual(["Blanket"]);
+});
+
+test("an upload that stands still says so", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { app } = await open("/admin/import", {
+    ...signedIn,
+    "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic" }] },
+    "POST /api/admin/imports": () => new Promise<Reply>(() => undefined),
+  });
+  await app.get("select[name=profile]").setValue("synthetic");
+  const input = app.get("input[name=file]");
+  Object.defineProperty(input.element, "files", { value: [new File(["%PDF"], "b.pdf")], configurable: true });
+  await input.trigger("change");
+  await submit(app);
+  expect(app.text()).not.toContain("Nothing has been sent");
+  vi.advanceTimersByTime(20_000);
+  await flushPromises();
+  expect(app.text()).toContain("Nothing has been sent for a while.");
+});
+
+test("an import of a deleted profile is not named by its id", async () => {
+  const item = { id: "j1", status: "done", createdAt: "2026-12-12T10:00:00Z", fileName: "b.pdf", saved: false };
+  const { app } = await open("/admin/import", {
+    ...signedIn,
+    "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic" }] },
+    "GET /api/admin/imports": {
+      body: [
+        { ...item, profile: "gone-book", profileName: "Gone Book" },
+        { ...item, id: "j2", profile: "older-book", profileName: null },
+      ],
+    },
+  });
+  expect(app.get(".imports").text()).toContain("Gone Book");
+  expect(app.get(".imports").text()).toContain("a deleted profile");
+  expect(app.get(".imports").text()).not.toMatch(/gone-book|older-book/);
+});
+
+test("one section is one section", async () => {
+  const { app } = await open("/admin/campaigns/c1", {
+    ...signedIn,
+    "GET /api/admin/campaigns/c1": { body: table() },
+    "GET /api/admin/campaigns/c1/documents": { body: [{ id: "d", kind: "setting", name: "Gazetteer", sections: 1 }] },
+    "GET /api/admin/reference-profiles": { body: [] },
+  });
+  expect(app.get(".document-list").text()).toContain("1 section,");
+});
+
+test("a new campaign asks how you play without choosing for you", async () => {
+  const { app } = await open("/campaigns/new", {
+    "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+    "GET /api/admin/state": { body: { hasAdmin: true, signedIn: true } },
+    "GET /api/table": { status: 401, body: { error: "Join first." } },
+    "POST /api/campaigns": { status: 201, body: { id: "c1", roomCode: "ABC234" } },
+  });
+  expect(app.findAll("input[name=way]").map((i) => (i.element as HTMLInputElement).checked)).toEqual([false, false, false]);
+  expect(app.text()).not.toContain("phone");
+  await app.get("input[name=campaign]").setValue("The causeway");
+  await app.get("form").trigger("submit");
+  await flushPromises();
+  expect(app.get("h1").text()).toBe("Campaign created");
+  expect(app.get(".created h2").text()).toBe("The causeway is ready");
+});
+
+describe("the adventure step of the checklist", () => {
+  const routes = (adventure: boolean): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
+    "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+    "GET /api/admin/campaigns/c1": { body: table({ adventure }) },
+  });
+  const step = (app: VueWrapper) => app.findAll(".todo > li").find((li) => li.get("h2").text() === "Adventure");
+
+  test("is done once a campaign has one", async () => {
+    const { app } = await open("/admin", routes(true));
+    expect(step(app)?.classes()).toContain("is-done");
+    expect(step(app)?.text()).toContain("The causeway: has an adventure.");
+  });
+
+  test("stays open without one", async () => {
+    const { app } = await open("/admin", routes(false));
+    expect(step(app)?.classes()).not.toContain("is-done");
+  });
+});
+
+describe("the campaign screen", () => {
+  const routes = (over: object = {}): Record<string, Handler> => ({
+    ...signedIn,
+    "GET /api/admin/campaigns/c1": { body: table(over) },
+    "GET /api/admin/campaigns/c1/adventure": { status: 204 },
+    "GET /api/admin/adventure-profiles": { body: [{ id: "demo", name: "Demo" }] },
+    "GET /api/admin/campaigns/c1/documents": { body: [] },
+    "GET /api/admin/reference-profiles": { body: [{ id: "v", name: "Variant", kind: "variant" }] },
+  });
+
+  test("has an index of its parts and one filled button", async () => {
+    const { app } = await open("/admin/campaigns/c1", routes({ latest: 2 }));
+    const links = app.get("nav[aria-label='On this page']").findAll("a");
+    expect(links.map((a) => a.attributes("href"))).toEqual(
+      ["#room-code", "#rulebook", "#players", "#adventure", "#documents", "#more", "#delete"],
+    );
+    for (const link of links) expect(app.find(link.attributes("href") as string).exists()).toBe(true);
+    expect(app.findAll(".btn.primary").map((b) => b.text())).toEqual(["Update to the new version"]);
+  });
+
+  test("asks before what was typed into a form is lost", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const { app, router } = await open("/admin/campaigns/c1", routes());
+    await click(app, "Add a document");
+    await app.get("input[name=document-name]").setValue("House rules");
+    await router.push("/admin");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(router.currentRoute.value.path).toBe("/admin/campaigns/c1");
+  });
+
+  test("leaves without asking while nothing was typed", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const { app, router } = await open("/admin/campaigns/c1", {
+      ...routes(),
+      "GET /api/systems": { body: [] },
+      "GET /api/admin/campaigns": { body: [] },
+    });
+    await click(app, "Add a document");
+    await click(app, "Rename this campaign");
+    await router.push("/admin");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/admin");
+  });
+});
+
+describe("a refused profile", () => {
+  test("is said in plain words", async () => {
+    const problems = ["layout: Field required", "headings.0.font: Field required", "surprise: Extra inputs are not permitted", "Not valid YAML in line 1: x."];
+    const { app } = await open("/admin/import", {
+      ...signedIn,
+      "GET /api/admin/import/profiles": { body: [] },
+      "POST /api/admin/import/profiles": { status: 422, body: { error: "This profile cannot be used.", problems } },
+    });
+    const input = app.get<HTMLInputElement>("input[name=profile-file]");
+    Object.defineProperty(input.element, "files", { value: [new File(["id: mine"], "mine.yaml")], configurable: true });
+    await input.trigger("change");
+    await app.get(".book-profiles form").trigger("submit");
+    await flushPromises();
+    const alert = app.get(".book-profiles [role=alert]");
+    expect(alert.findAll("li").map((li) => li.text())).toEqual([
+      "The section \"layout\" is missing.",
+      "Heading 1, font is missing.",
+      "\"surprise\" is not a part of a profile.",
+      "Not valid YAML in line 1: x.",
+    ]);
+    expect(alert.get("a").text()).toBe("How to write a profile");
+  });
+});
+
+describe("the review, by keyboard and on the saved screen", () => {
+  const base = "/api/admin/imports/j1";
+  const sure = () =>
+    reviewEntries().filter((entry) => entry.audience !== "gm").map((entry) => ({ ...entry, status: "pending" as const }));
+  const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> => ({
+    ...signedIn,
+    [`GET ${base}`]: { body: done },
+    [`GET ${base}/entries`]: () => ({ body: structuredClone(sure()) }),
+    ...extra,
+  });
+  const press = async (key: string, on: Element = document.body) => {
+    on.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    await flushPromises();
+  };
+  const statuses = () => calls.filter((c) => c.method === "POST" && c.path.endsWith("/status"));
+  const answering = () =>
+    Object.fromEntries(sure().map((e) => [`POST ${base}/entries/${e.list}/${e.id}/status`, { status: 204 }]));
+
+  afterEach(() => {
+    device.keys = true;
+  });
+
+  test("accepts, skips, edits and steps by single keys", async () => {
+    const { app, router } = await open("/admin/imports/j1/review?entry=0", routes(answering()));
+    await press("ArrowRight");
+    expect(router.currentRoute.value.query["entry"]).toBe("1");
+    await press("ArrowLeft");
+    expect(router.currentRoute.value.query["entry"]).toBe("0");
+    await press("a");
+    expect(json(statuses()[0])).toEqual({ status: "accepted" });
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    await press("s");
+    expect(json(statuses()[1])).toEqual({ status: "skipped" });
+    await press("e");
+    expect(app.find("form").exists()).toBe(true);
+  });
+
+  test("leaves the keys to a field, to a modifier and to who switched them off", async () => {
+    const { app } = await open("/admin/imports/j1/review?entry=0", routes(answering()));
+    await press("a", app.get("input[type=search]").element);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true }));
+    await app.get("input[name=shortcuts]").setValue(false);
+    await press("a");
+    expect(statuses()).toHaveLength(0);
+    expect(device.keys).toBe(false);
+  });
+
+  test("says what the confidence words mean", async () => {
+    const { app } = await open("/admin/imports/j1/review", routes());
+    expect(app.text()).toContain("High confidence: the importer read it cleanly.");
+  });
+
+  test("asks before a campaign takes the new version", async () => {
+    const behind = table({ version: 1, latest: 2, systemId: "synthetic" });
+    const { app } = await open("/admin/imports/j1/review", routes({
+      [`GET ${base}/entries`]: () => ({ body: sure().map((e) => ({ ...e, status: "accepted" })) }),
+      [`POST ${base}/seed`]: { body: { systemId: "synthetic", version: 2 } },
+      "GET /api/systems": { body: [{ id: "synthetic", name: "Synthetic" }] },
+      "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
+      "GET /api/admin/campaigns/c1": { body: behind },
+      "POST /api/admin/campaigns/c1/update": { status: 204 },
+    }));
+    await click(app, "Finish");
+    await click(app, /Update to the new version/);
+    expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(0);
+    await click(app, "Update the table now");
+    expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
+    expect(app.text()).toContain("Now on the new version");
   });
 });

@@ -3,7 +3,8 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { dayOf } from "../journal";
-import { homeOf, sessionSince } from "../running";
+import { homeOf, mayRun, sessionSince } from "../running";
+import StartNext from "../StartNext.vue";
 import SessionChoices from "../SessionChoices.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
@@ -11,6 +12,7 @@ import { useSession } from "../session";
 const store = useSession();
 const home = computed(() => homeOf(store.view));
 const session = computed(() => store.view?.session);
+const next = computed(() => Boolean(store.view && mayRun(store.view) && store.view.session.status === "ended"));
 const subtitle = computed(() => {
   if (!session.value) return undefined;
   const { status, lastPlayed } = session.value;
@@ -42,7 +44,9 @@ const subtitle = computed(() => {
     <SessionChoices />
 
     <template #action>
+      <StartNext v-if="next" />
       <RouterLink
+        v-else
         class="btn line"
         :to="home"
       >

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { gmBody, reviewEntries, sheetImport, steps } from "../test/admin-data.ts";
+import { serveByNetworkName } from "./network.ts";
 
 export interface Scenario {
   hasAdmin?: boolean;
@@ -34,10 +35,11 @@ const CAMPAIGN = {
   version: 1,
   setting: { open: false, known: true, book: false },
   latest: 2,
+  adventure: false,
   seats: [
-    { kind: "gm", character: null, player: "Gwen", pin: false },
-    { kind: "player", character: "wren", player: LONG, pin: true },
-    { kind: "player", character: "osk", player: "Mira", pin: false },
+    { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
+    { kind: "player", character: "wren", player: LONG, pin: true, held: true },
+    { kind: "player", character: "osk", player: "Mira", pin: false, held: false },
   ],
   characters: [
     { id: "wren", name: LONG, claimed: true },
@@ -50,7 +52,7 @@ const CAMPAIGN = {
 function entries() {
   return reviewEntries().map((entry) => {
     if (entry.id === "frightened" && entry.list === "ruleEntries") {
-      return { ...entry, body: { ...entry.body, title: LONG, sourceAnchorIdentifier: "x".repeat(80) } };
+      return { ...entry, body: { ...entry.body, title: LONG, unbrokenFieldName: "x".repeat(80) } };
     }
     if (entry.id === "saving-throw-rule") return { ...entry, body: { ...entry.body, parent: "frightened" } };
     if (entry.id === "climb") return { ...entry, body: { ...entry.body, ruleEntry: "frightened" } };
@@ -63,6 +65,7 @@ function entries() {
 /** Answers the API as the server would, so the real app can be laid out without one. */
 export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
   const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false, adventure = false } = scenario;
+  await serveByNetworkName(page);
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/admin/", "");
@@ -74,7 +77,7 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     if (path === "setup") return reply({ error: "The setup code is wrong or already used." }, 403);
     if (path === "/api/systems") return reply(fresh ? [] : [{ id: "synthetic", name: CAMPAIGN.system }]);
     if (path === "campaigns") return reply(fresh ? [] : [{ id: "c1", name: LONG, roomCode: "ABC234" }]);
-    if (path === "campaigns/c1") return reply(CAMPAIGN);
+    if (path === "campaigns/c1") return reply({ ...CAMPAIGN, adventure });
     if (path === "adventure-profiles") return reply([{ id: "synthetic", name: "Synthetic adventure" }]);
     if (path === "campaigns/c1/adventure") {
       return adventure ? reply({ scenes: 14, threats: 37, tests: 52, facts: 120 }) : reply({ error: "Not found." }, 404);
@@ -97,9 +100,22 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
         { id: "other", name: "Another game", installed: true },
       ]);
     }
-    if (path === "invites") return reply({ invite: "K7M2Q9XDAB" });
+    if (path === "invites") {
+      return route.request().method() === "GET"
+        ? reply([
+            { id: "i1", expiresAt: "2026-12-20T10:00:00Z" },
+            { id: "i2", expiresAt: "2026-12-18T18:30:00Z" },
+          ])
+        : reply({ invite: "K7M2Q9XDAB" });
+    }
     if (path === "sheet-profiles") return reply([{ id: "synthetic", name: "Synthetic sheet" }]);
-    if (path === "campaigns/c1/characters/import") return reply(sheetImport);
+    if (path === "campaigns/c1/characters/import") {
+      const gap = { field: "attributes.willpower-of-a-very-long-name", message: "Not found on the sheet." };
+      const blanket = { kind: "item", index: 7, label: LONG, confidence: 0, suggestions: [] };
+      const characters = sheetImport.characters.map((c) => ({ ...c, warnings: [...c.warnings, gap], matches: [...c.matches, blanket] }));
+      return reply({ ...sheetImport, characters });
+    }
+    if (path === "campaigns/c1/gm-code") return reply({ code: "K7M2Q9XDAB" });
     if (path === "imports") {
       if (route.request().method() === "POST") return stuck ? undefined : reply({ id: "j1" }, 202);
       if (fresh) return reply([]);
@@ -129,7 +145,7 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
         fileName: FILE_NAME,
         playerEdition,
         status: job,
-        error: job === "failed" ? "The file has no text layer, so nothing could be read from it." : null,
+        error: job === "failed" ? "It holds no readable text: it is damaged, or its pages are pictures. Use the publisher's own PDF, not a scan." : null,
         steps:
           job === "done"
             ? steps("done", "done", "done", "done", "done")

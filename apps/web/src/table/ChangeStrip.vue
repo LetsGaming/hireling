@@ -10,12 +10,17 @@ const store = useSession();
 const UNDO: StripAction = { id: "undo", label: "Undo", icon: "undo" };
 /** Kept to a few words: a longer line would make the dock grow and move what is above it. */
 const CAUSES: Record<string, string> = {
-  "not-found": "it is gone",
-  "not-allowed": "not allowed",
-  invalid: "rejected",
+  "not-found": "it is gone, discard it",
+  "not-allowed": "not allowed, discard it",
+  invalid: "rejected, reload and try again",
   "out-of-bounds": "at its limit",
-  unconfirmed: "no connection",
+  unconfirmed: "no connection, retry",
 };
+/** A player is mostly refused what became the GM's to do, so that says where to turn. */
+const cause = (reason: string) =>
+  reason === "not-allowed" && store.view?.me.kind === "player"
+    ? "only the GM can do that"
+    : (CAUSES[reason] ?? "server error, retry");
 
 /** One line: a failed send first, then the connection, then what was just done. */
 const line = computed((): { message: string; tone: StripTone; icon?: IconName; actions: StripAction[] } => {
@@ -25,7 +30,7 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
     const discard = { id: "discard", label: "Discard" };
     const unpaid = failed.command.type === "reminder.answer" && failed.reason === "out-of-bounds";
     return {
-      message: `${failed.short} not sent: ${unpaid ? "not enough left" : (CAUSES[failed.reason] ?? "server error")}.${more}`,
+      message: `${failed.short} not sent: ${unpaid ? "not enough left" : cause(failed.reason)}.${more}`,
       tone: "ink",
       icon: "no",
       actions: store.retryable(failed) ? [{ id: "retry", label: "Retry" }, discard] : [discard],
@@ -55,11 +60,7 @@ const line = computed((): { message: string; tone: StripTone; icon?: IconName; a
   // Whatever the line says, what was just done here can still be taken back.
   const undo = store.last ? [UNDO] : [];
   if (store.notice) return { message: store.notice, tone: "ok", icon: "ok", actions: undo };
-  const heard = store.heard;
-  if (heard) {
-    const pool = store.definition?.pools.find((p) => p.id === heard.pool)?.label ?? "A pool";
-    return { message: `${pool} now ${heard.value}, by ${heard.by}.`, tone: "plain", icon: "note", actions: undo };
-  }
+  if (store.heard) return { message: store.heard, tone: "plain", icon: "note", actions: undo };
   if (store.last) return { message: store.last.label, tone: "ok", icon: "ok", actions: [UNDO] };
   return { message: "", tone: "plain", actions: [] };
 });

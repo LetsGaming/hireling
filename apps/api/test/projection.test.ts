@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { apply, type SessionState } from "../src/session/state.js";
-import { gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
+import { definition, gm, newGame, osk, run, view, wren } from "./session-fixtures.js";
 
 const json = (value: unknown) => JSON.stringify(value);
 const addNpcs = (state: SessionState, listed = true) =>
@@ -45,6 +45,16 @@ describe("characters", () => {
 });
 
 describe("NPCs", () => {
+  test("keep their pools in the definition's order, whatever order the stored state came back in", () => {
+    const state = newGame();
+    const [first] = addNpcs(state);
+    const npc = state.npcs[first as string];
+    const [one, two] = definition.pools.map((pool) => pool.id);
+    if (!npc || !one || !two) throw new Error("fixture");
+    npc.pools = { [two]: { value: 0, max: 3 }, extra: { value: 0, max: 1 }, [one]: { value: 0, max: 3 } };
+    expect(Object.keys(view(state, gm).npcs[0]?.pools ?? {})).toEqual([one, two, "extra"]);
+  });
+
   test("players see the names of listed ones and nothing else", () => {
     const state = newGame();
     const [first] = addNpcs(state);
@@ -108,6 +118,22 @@ describe("facts, notes and shared pools", () => {
     run(state, gm, { type: "fact.reveal", fact: (added as { id: string }).id, to: [wren.seat] });
     expect(view(state, wren).facts).toEqual([{ id: expect.any(String), text: "THE-CLUE" }]);
     expect(json(view(state, osk))).not.toContain("THE-CLUE");
+  });
+
+  test("who a fact is meant for is told to the GM alone, even once it is revealed", () => {
+    const state = newGame();
+    const [added] = run(state, gm, { type: "fact.add", text: "THE-CLUE", to: [] });
+    const fact = (added as { id: string }).id;
+    run(state, gm, { type: "fact.meant", fact, character: "wren" });
+    expect(view(state, gm).facts[0]?.meant).toBe("wren");
+    for (const player of [wren, osk]) expect(view(state, player).facts).toEqual([]);
+    run(state, gm, { type: "fact.reveal", fact, to: [wren.seat, osk.seat] });
+    for (const player of [wren, osk]) {
+      expect(view(state, player).facts).toEqual([{ id: fact, text: "THE-CLUE" }]);
+      expect(json(view(state, player))).not.toContain("meant");
+    }
+    run(state, gm, { type: "fact.meant", fact, character: null });
+    expect(view(state, gm).facts[0]).not.toHaveProperty("meant");
   });
 
   test("a private note stays with its author, even from the GM", () => {
@@ -199,4 +225,90 @@ test("an emptied GM seat shows players the running scene and their own, not the 
   run(state, wren, { type: "scene.open", scene: String(Object.keys(state.scenes)[1]) }, false);
   const seen = view(state, wren, { hasGm: false, gmSecrets: true });
   expect(seen.scenes.map((scene) => scene.name)).toEqual(["The ferry", "Our camp"]);
+});
+
+describe("blocks with options", () => {
+  const seeded = () => {
+    const state = newGame();
+    run(state, wren, {
+      type: "character.background",
+      character: "wren",
+      sections: [
+        { heading: "Secrets", text: "PLAIN-SECRET" },
+        {
+          heading: "Aims",
+          text: "",
+          choose: 1,
+          note: "NOTE-TEXT",
+          choices: [
+            { text: "PICKED-AIM", kept: true },
+            { text: "UNPICKED-AIM", kept: false },
+          ],
+        },
+        { heading: "Vault", text: "VAULT-SECRET", gmHidden: true },
+        {
+          heading: "Oaths",
+          text: "",
+          gmHidden: true,
+          choices: [
+            { text: "HIDDEN-PICK", kept: true },
+            { text: "HIDDEN-REST", kept: false },
+          ],
+        },
+      ],
+    });
+    return state;
+  };
+  const never = ["UNPICKED-AIM", "NOTE-TEXT", "Vault", "VAULT-SECRET", "Oaths", "HIDDEN-PICK", "HIDDEN-REST"];
+
+  test("the owner reads every block and option", () => {
+    const seen = json(view(seeded(), wren));
+    for (const part of [...never, "PICKED-AIM", "PLAIN-SECRET"]) expect(seen).toContain(part);
+  });
+
+  test("the GM reads the picked options only, and nothing of a block kept from the GM", () => {
+    const state = seeded();
+    const seen = view(state, gm);
+    expect(seen.characters[0]?.background).toEqual([
+      { heading: "Secrets", text: "PLAIN-SECRET" },
+      { heading: "Aims", text: "PICKED-AIM", choices: [{ text: "PICKED-AIM", kept: true }] },
+    ]);
+    for (const part of never) expect(json(seen)).not.toContain(part);
+  });
+
+  test("another player with the background shared gets no more than the GM", () => {
+    const state = seeded();
+    expect(json(view(state, osk))).not.toContain("PICKED-AIM");
+    run(state, wren, { type: "share.set", section: "background", audience: "party" });
+    const seen = json(view(state, osk));
+    expect(seen).toContain("PICKED-AIM");
+    for (const part of never) expect(seen).not.toContain(part);
+  });
+
+  test("a GM who edits the text does not wipe what the GM cannot see", () => {
+    const state = seeded();
+    const sent = view(state, gm).characters[0]?.background ?? [];
+    run(state, gm, {
+      type: "character.background",
+      character: "wren",
+      sections: [
+        ...sent.map((part) => (part.choices ? part : { ...part, text: "GM-EDIT" })),
+        { heading: "Added", text: "NEW", gmHidden: true },
+      ],
+    });
+    const stored = view(state, wren).characters[0]?.background;
+    expect(stored?.map((part) => part.heading)).toEqual(["Secrets", "Aims", "Vault", "Oaths", "Added"]);
+    expect(stored?.[0]?.text).toBe("GM-EDIT");
+    expect(stored?.[1]?.choices).toHaveLength(2);
+    expect(stored?.[1]?.note).toBe("NOTE-TEXT");
+    expect(stored?.[3]?.choices).toHaveLength(2);
+    // What the GM adds must stay readable by the GM.
+    expect(stored?.[4]?.gmHidden).toBeUndefined();
+  });
+
+  test("a GM removing every plain block leaves the others", () => {
+    const state = seeded();
+    run(state, gm, { type: "character.background", character: "wren", sections: [] });
+    expect(view(state, wren).characters[0]?.background?.map((part) => part.heading)).toEqual(["Aims", "Vault", "Oaths"]);
+  });
 });

@@ -127,7 +127,8 @@ def _scores(page: int, bbox: BBox, grid: list[list[str | None]], above: list[str
                 abilities.append((head[1], head[2], group[1:]))
             group = []
     size = len(abilities[0][2]) if abilities else 0
-    if len(abilities) < 2 or any(len(mods) != size for _, _, mods in abilities):
+    # Without a modifier beside the number it is as likely a table of speeds as one of scores.
+    if len(abilities) < 2 or not size or any(len(mods) != size for _, _, mods in abilities):
         return None
     labels = above[:size] if size and above == above[:size] * (len(above) // size) else []
     labels = labels if len(labels) == size else [f"#{n + 1}" for n in range(size)]

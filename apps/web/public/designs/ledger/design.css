@@ -1,0 +1,834 @@
+/*
+ * Ledger: the table's book, printed. Ink on eye-ease paper by day, the same page by night.
+ * Rules instead of boxes, a figure column, one red ink that only ever means loss.
+ */
+
+@font-face {
+  font-family: "Ledger Sans";
+  font-weight: 100 900;
+  font-stretch: 92%;
+  font-display: swap;
+  src: url("fonts/archivo-latin-wdth-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ledger Sans";
+  font-weight: 100 900;
+  font-stretch: 92%;
+  font-display: swap;
+  src: url("fonts/archivo-latin-ext-wdth-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* The same file held at a narrower width: column heads and labels. */
+@font-face {
+  font-family: "Ledger Column";
+  font-weight: 100 900;
+  font-stretch: 72%;
+  font-display: swap;
+  src: url("fonts/archivo-latin-wdth-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ledger Column";
+  font-weight: 100 900;
+  font-stretch: 72%;
+  font-display: swap;
+  src: url("fonts/archivo-latin-ext-wdth-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Ledger Figure";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/besley-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ledger Figure";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/besley-latin-700-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Ledger Figure";
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/besley-latin-ext-400-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Ledger Figure";
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/besley-latin-ext-700-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* ---- Inks and paper ---- */
+
+/* Night: the page under a lamp that is off. Pale ink on green-black stock. */
+:root {
+  --paper: #111613;
+  --paper-raised: #19201c;
+  --paper-sunken: #0b0f0d;
+  --ink: #e7ece2;
+  --soot: #a7b3a7;
+  --rule: #324038;
+  --rule-strong: #6d8175;
+  --lantern: #e7ece2;
+  --on-lantern: #111613;
+  --lantern-ink: #e7ece2;
+  --harm: #ff8474;
+  --resource: #8db6ff;
+  --party: #5ed2b8;
+  --gm: #d3a8ff;
+  --ok: #a9d879;
+  --note: #f2e59b;
+  --on-note: #1c1a0c;
+  --lantern-pool: transparent;
+  --shadow-lift: 0 -6px 20px rgba(0, 0, 0, 0.55);
+}
+/* Day: eye-ease ledger stock, blue-black ink. */
+:root[data-theme="light"] {
+  --paper: #edf2e6;
+  --paper-raised: #f8faf4;
+  --paper-sunken: #e0e8d8;
+  --ink: #101a22;
+  --soot: #45554f;
+  --rule: #b1c2ae;
+  --rule-strong: #63766a;
+  --lantern: #101a22;
+  --on-lantern: #f8faf4;
+  --lantern-ink: #101a22;
+  --harm: #a81f17;
+  --resource: #1c479c;
+  --party: #00655a;
+  --gm: #66288f;
+  --ok: #33641b;
+  --note: #f9eea6;
+  --on-note: #1c1a0c;
+  --lantern-pool: transparent;
+  --shadow-lift: 0 -6px 18px rgba(20, 40, 20, 0.18);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --paper: #edf2e6;
+    --paper-raised: #f8faf4;
+    --paper-sunken: #e0e8d8;
+    --ink: #101a22;
+    --soot: #45554f;
+    --rule: #b1c2ae;
+    --rule-strong: #63766a;
+    --lantern: #101a22;
+    --on-lantern: #f8faf4;
+    --lantern-ink: #101a22;
+    --harm: #a81f17;
+    --resource: #1c479c;
+    --party: #00655a;
+    --gm: #66288f;
+    --ok: #33641b;
+    --note: #f9eea6;
+    --on-note: #1c1a0c;
+    --lantern-pool: transparent;
+    --shadow-lift: 0 -6px 18px rgba(20, 40, 20, 0.18);
+  }
+}
+
+:root {
+  --radius-sheet: 0px;
+  --radius-control: 2px;
+  --font-serif: "Ledger Figure", Georgia, serif;
+  --font-sans: "Ledger Sans", system-ui, sans-serif;
+  --font-column: "Ledger Column", "Ledger Sans", system-ui, sans-serif;
+  --text-display: 700 2.5rem/2.75rem var(--font-serif);
+  --text-title: 700 1.5rem/1.875rem var(--font-serif);
+  --text-heading: 700 1.125rem/1.5rem var(--font-serif);
+  --text-rule-text: 400 1.0625rem/1.75rem var(--font-serif);
+  --text-numeral: 700 2.5rem/2.5rem var(--font-serif);
+}
+
+body {
+  line-height: 1.45;
+}
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+@media (max-width: 16em) {
+  h1 {
+    font-size: 1.25rem;
+  }
+}
+a {
+  text-decoration-thickness: 1px;
+}
+.link {
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* A column head: the printed word above what is written in by hand. */
+.gm-head h2,
+.part > h2,
+.part > h3,
+.gm-fold > summary h2,
+.details :is(h3, h4),
+.choice-block legend,
+.zone-legend,
+.sheet legend,
+.rows legend {
+  font-family: var(--font-column);
+  font-weight: 800;
+  font-size: 1.125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Enlarged text: capitals lose their spacing before a word loses its end. */
+@media (max-width: 16em) {
+  .gm-head h2,
+  .part > h2,
+  .part > h3,
+  .gm-fold > summary h2 {
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+  h2 {
+    font-size: 1rem;
+  }
+  /* The wider sans needs the whole line: the box goes below its words. */
+  .setting {
+    flex-wrap: wrap;
+  }
+}
+
+/* ---- The page: a double rule under the head, a heavy rule over the foot ---- */
+
+.screen-head {
+  border-bottom: 4px double var(--ink);
+}
+.screen {
+  background: none;
+}
+@media (min-width: 60rem) {
+  .screen:not(.wide) {
+    border-inline: 1px solid var(--rule);
+  }
+}
+.screen-subtitle {
+  font-style: normal;
+}
+.over {
+  border-top: 4px double var(--ink);
+  background: var(--paper-raised);
+}
+.dock {
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+}
+.dock:has(.strip.empty) {
+  background: transparent;
+  border-top-color: transparent;
+}
+.dock:has(.strip.empty) .dock-action {
+  background: var(--paper);
+  box-shadow: 0 -2px 0 var(--ink);
+}
+.session-banner {
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink);
+}
+
+/* Navigation is an index strip: cells parted by hairlines, the open one underscored in ink. */
+.bottom-nav {
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+}
+.bottom-nav a {
+  font-family: var(--font-column);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-top-width: 4px;
+}
+.bottom-nav a + a {
+  border-left: 1px solid var(--rule);
+}
+.bottom-nav a[aria-current="page"] {
+  font-weight: 800;
+}
+.tabs {
+  border-bottom: 1px solid var(--ink);
+}
+.tabs [role="tab"] {
+  font-family: var(--font-column);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-top: 0;
+  border-bottom: 4px solid transparent;
+  padding-inline: var(--space-2);
+  letter-spacing: 0.04em;
+}
+.tabs [role="tab"][data-shortcut]::after {
+  margin-left: 6px;
+  letter-spacing: 0;
+}
+.tabs [role="tab"][aria-selected="true"] {
+  background: none;
+  font-weight: 800;
+  border-bottom-color: var(--ink);
+}
+
+/* ---- Controls ---- */
+
+.btn {
+  border-width: 1.5px;
+  font-weight: 700;
+}
+.btn.primary {
+  border-color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.btn.line {
+  border-color: var(--ink);
+}
+.btn:hover:not(:disabled) {
+  filter: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.btn:active:not(:disabled) {
+  filter: none;
+  transform: translateY(1px);
+}
+.btn:disabled {
+  background: none;
+  border-color: var(--rule-strong);
+}
+.head-btn {
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--rule);
+  border-radius: 0;
+}
+.head-btn span {
+  font-family: var(--font-column);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.head-tools {
+  gap: 2px;
+}
+.menu-list,
+.admin-links.folds.open {
+  border: 1.5px solid var(--ink);
+}
+@media (min-width: 64em) {
+  .admin-links.folds.open {
+    border: 0;
+  }
+}
+
+/* Writing lines, not wells: a field is a ruled line to write on. */
+input:where(:not([type="checkbox"], [type="radio"], [type="file"])),
+select {
+  border-width: 0 0 2px;
+  border-radius: 0;
+}
+textarea {
+  border-width: 1px 1px 2px;
+  border-radius: 0;
+}
+.field > input[aria-invalid="true"] {
+  border-bottom-style: dashed;
+}
+input.tick::before {
+  border-radius: 0;
+}
+progress {
+  border-radius: 0;
+  border-color: var(--ink);
+}
+.field {
+  font-weight: 600;
+}
+
+/* A choice is an entry line. The one to take next is framed. */
+.choices {
+  gap: 0;
+}
+.choice,
+.choice-link,
+.leave-choices a {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+  border-radius: 0;
+  padding-inline: var(--space-1);
+}
+.choice:hover:not(:disabled),
+.choice-link:hover,
+.leave-choices a:hover {
+  background: var(--paper-sunken);
+}
+.choice.primary,
+.choice-link.next,
+.leave-choices a.safe {
+  border: 3px solid var(--ink);
+  padding-inline: var(--space-3);
+}
+.choice:disabled {
+  border-bottom-style: dashed;
+}
+.choice.primary:disabled {
+  border-width: 2px;
+  border-color: var(--rule-strong);
+}
+.choice-main,
+.choice-link-main {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+}
+.choice-hint,
+.choice-link-hint {
+  font-family: var(--font-sans);
+}
+.cards .card,
+.card {
+  background: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+}
+.card.checked {
+  border: 3px solid var(--ink);
+}
+.card.held {
+  border-style: dashed;
+}
+.build-steps {
+  gap: 0;
+  border-bottom: 1px solid var(--ink);
+}
+.build-steps button {
+  border: 0;
+  border-bottom: 4px solid transparent;
+  border-radius: 0;
+  font-family: var(--font-column);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.build-steps button[aria-current="step"] {
+  border: 0;
+  border-bottom: 4px solid var(--ink);
+}
+
+/* ---- Marks in the margin ---- */
+
+.tag {
+  font-weight: 600;
+}
+/* GM only is a rubber stamp: boxed, capitals, and its word. */
+.gm-seal {
+  padding: 0 6px;
+  border: 1.5px solid var(--gm);
+  outline: 1px solid var(--gm);
+  outline-offset: 2px;
+  margin: 3px;
+  font-family: var(--font-column);
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* The reminder is a slip torn from the pad and laid on the page. */
+.slip {
+  border-radius: 0;
+  border-width: 1px;
+  border-top: 3px dashed var(--on-note);
+}
+.slip .btn {
+  border-color: var(--on-note);
+}
+.help-slip {
+  border-radius: 0;
+}
+.problem {
+  background: none;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+}
+
+/* ---- The character sheet: entries in an account ---- */
+
+.pools {
+  border-top: 2px solid var(--ink);
+}
+.pool {
+  border-bottom: 1px solid var(--rule-strong);
+}
+.pool.changed {
+  background: var(--paper-sunken);
+  outline-width: 1.5px;
+}
+.pool-name {
+  font-family: var(--font-column);
+  font-weight: 800;
+  font-size: 1.125rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pool-scope {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+}
+/* The figure column: entries are read down the right edge of the page. */
+.pool-value {
+  margin-left: auto;
+  text-align: right;
+}
+.pool-num {
+  font-size: 2.75rem;
+  letter-spacing: -0.02em;
+}
+.pool-max {
+  font-weight: 400;
+  font-size: 1.125rem;
+}
+.pool-step {
+  gap: var(--space-2);
+}
+.step-btn {
+  background: none;
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+}
+.step-btn:hover:not(:disabled) {
+  filter: none;
+  border-color: var(--ink);
+  background: var(--paper-raised);
+}
+.step-btn:active:not(:disabled) {
+  background: var(--paper-sunken);
+}
+.box {
+  border-width: 1.5px;
+}
+/* A short phone has to fit every pool above the dock. */
+@media (max-height: 60em) and (min-width: 20em) {
+  .pool-num {
+    font-size: 1.75rem;
+  }
+  .pool-info {
+    column-gap: var(--space-2);
+  }
+  .pool-name {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .pool-value {
+    margin-block: -2px -1px;
+  }
+}
+@media (min-width: 20em) and (max-width: 24em) {
+  h1 {
+    font-size: 1.1875rem;
+    letter-spacing: -0.02em;
+  }
+  .dock-action .btn {
+    padding-inline: var(--space-2);
+    line-height: 1.2;
+  }
+}
+@media (width < 20em) {
+  .pool-num {
+    font-size: 2rem;
+  }
+}
+
+/* Conditions: stamped beside the entries. */
+.chip {
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  font-weight: 600;
+}
+.chip.add {
+  border-style: dashed;
+  border-color: var(--rule-strong);
+}
+.known {
+  background: none;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+}
+.sheet-strip {
+  border-bottom: 0;
+}
+.title-name {
+  font-family: var(--font-serif);
+}
+@media (20em <= width < 22em) {
+  .title-name {
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+  }
+}
+
+.sheet-row-name,
+.ruled-main,
+.rule-title,
+.hit-title,
+.entry-title,
+.gm-name,
+.npc-name,
+.scene-name > :first-child,
+.saved-name > :first-child {
+  font-family: var(--font-serif);
+}
+.sheet-row-name,
+.gm-name,
+.npc-name {
+  font-size: 1rem;
+}
+.sheet-row-value.numeral {
+  font: 700 1.75rem/1 var(--font-serif);
+}
+.rule-rows a,
+.ruled-main {
+  font-size: 1.0625rem;
+}
+.prose {
+  font: var(--text-rule-text);
+}
+.prose.summary {
+  font-weight: 700;
+}
+.room,
+.gm-code,
+.code,
+.handover-code {
+  font-family: var(--font-serif);
+  font-weight: 700;
+}
+.join-code svg {
+  border-radius: 0;
+}
+.code {
+  background: none;
+  border: 2px dashed var(--ink);
+  border-radius: 0;
+}
+/* A code is read out as one piece: it never breaks. */
+.room,
+.gm-code,
+.code,
+.handover-code {
+  letter-spacing: 0.03em;
+}
+.code {
+  padding-inline: var(--space-1);
+  font-size: min(1.75rem, 8vw);
+}
+.gm-code {
+  font-size: min(1.25rem, 7vw);
+}
+
+/* ---- The journal: a time column, then the entry ---- */
+
+.entries {
+  border-top: 2px solid var(--ink);
+}
+.entry-time {
+  order: -1;
+  flex: 0 0 3.25rem;
+  padding-top: 1px;
+  font-family: var(--font-column);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+/* ---- GM table and every panelled page: ruled off, never boxed ---- */
+
+.gm-name {
+  flex-basis: 10rem;
+}
+.gm-panel,
+.detail-entry {
+  padding-inline: 0;
+  background: none;
+  border: 0;
+  border-top: 2px solid var(--ink);
+}
+.gm-panel.setup {
+  border-top-width: 1px;
+}
+/* The head's double rule already closes the page above the scene. */
+.gm-panel[data-part="scene"] {
+  border-top: 0;
+}
+.gm-character {
+  padding-inline: 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.gm-cards {
+  column-gap: var(--space-6);
+  row-gap: 0;
+  border-top: 2px solid var(--ink);
+}
+.gm-panel .pool.changed,
+.gm-character .pool.changed {
+  background: var(--paper-sunken);
+}
+.gm-panel .pools,
+.gm-character .pools {
+  border-top-width: 1px;
+  border-top-color: var(--rule-strong);
+}
+.npcs > ul {
+  border-top: 1px solid var(--rule-strong);
+}
+.npc .chip {
+  border-color: var(--rule-strong);
+}
+.npc .chip.listed.on:enabled,
+.npc .chip.edit[aria-expanded="true"] {
+  border-color: var(--ink);
+}
+.npc .count {
+  font: 700 1.25rem/1 var(--font-serif);
+}
+.hit-bar {
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+}
+.npc-edit {
+  border-block: 2px solid var(--ink);
+}
+.save-bar {
+  background: var(--paper);
+  border-top: 2px solid var(--ink);
+}
+.saved-confirm,
+.confirm-step,
+.rule-form {
+  background: none;
+}
+.rule-form,
+.saved-confirm,
+.sheet,
+.toolbar .confirm {
+  border-radius: 0;
+}
+
+/* Columns of a laptop page, parted by a printed rule. */
+@media (min-width: 53.75em) {
+  .gm-grid:not(.tools) > .gm-column {
+    align-self: stretch;
+    align-content: start;
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--ink);
+  }
+  .journal-columns {
+    column-gap: var(--space-8);
+  }
+  .journal-log {
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--ink);
+  }
+  .party-columns > :last-child,
+  .scene-columns > :last-child {
+    align-self: stretch;
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--ink);
+  }
+}
+
+/* ---- Admin ---- */
+
+.campaign-sections > .part {
+  border-top: 2px solid var(--ink);
+}
+.campaign-sections > .danger {
+  border-top-color: var(--harm);
+}
+@media (min-width: 60em) {
+  .campaign-sections {
+    column-gap: var(--space-8);
+  }
+  .review > .review-list {
+    padding-right: var(--space-4);
+    border-right: 1px solid var(--ink);
+  }
+}
+.todo .mark {
+  border-width: 1.5px;
+  border-radius: 0;
+  font-family: var(--font-serif);
+}
+.campaigns {
+  border-bottom: 2px solid var(--ink);
+}
+.entry-row,
+.section-row {
+  border-radius: 0;
+}
+.entry-row[aria-current="true"],
+.section-row[aria-current="true"] {
+  background: var(--paper-sunken);
+}
+.adventure-counts dd {
+  font: 700 1.5rem/1.3 var(--font-serif);
+}
+
+@media (forced-colors: active) {
+  .bottom-nav a + a {
+    border-left-color: Canvas;
+  }
+  .tabs [role="tab"],
+  .build-steps button {
+    border-bottom-color: Canvas;
+  }
+  .tabs [role="tab"][aria-selected="true"],
+  .build-steps button[aria-current="step"] {
+    border-bottom-color: Highlight;
+  }
+}
+
+/* An enemy stays on one line on a laptop: tighter columns leave room for the pool's name. */
+@media (min-width: 53.75em) {
+  .npcs .npc {
+    column-gap: 4px;
+  }
+  .npc .npc-pool,
+  .npc .npc-steps,
+  .npc .npc-acts,
+  .npc .npc-more {
+    gap: 4px;
+  }
+  .npc .step-btn,
+  .npc .chip {
+    padding-inline: 6px;
+  }
+}
+
+@media (min-width: 53.75em) {
+  .npcs .npc .step-btn {
+    padding-inline: 4px;
+    column-gap: 2px;
+  }
+}

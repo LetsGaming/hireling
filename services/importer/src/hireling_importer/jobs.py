@@ -73,7 +73,11 @@ def _read(path: Path) -> str:
 # What can be said about a failure without quoting the book.
 _REASONS: tuple[tuple[type[BaseException], str], ...] = (
     (LockedBook, "It is locked with a password: save a copy without one."),
-    (NoText, "It holds no readable text: it is damaged, or its pages are pictures."),
+    (
+        NoText,
+        "It holds no readable text: it is damaged, or its pages are pictures. "
+        "Use the publisher's own PDF, not a scan.",
+    ),
     (FileDataError, "The file is damaged. Save a fresh copy of the PDF and upload it again."),
     (
         WrongBook,

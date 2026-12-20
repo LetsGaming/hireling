@@ -48,7 +48,7 @@ function guard(event: MouseEvent) {
   >
     <div class="panel-head">
       <h2 :id="heading">
-        {{ testName(store.definition, test.test, test.skill) }}
+        {{ testName(store.definition, test.test, test.skill, test.skillName) }}
       </h2>
       <button
         type="button"
@@ -60,16 +60,22 @@ function guard(event: MouseEvent) {
     </div>
     <p>
       Declared for {{ who }}.<template v-if="store.asking.length > 1">
-        {{ store.asking.length - 1 }} more after this.
+        {{ " " }}{{ store.asking.length - 1 }} more after this.
       </template>
     </p>
     <p v-if="attribute || applying.length">
       <template v-if="attribute">
-        {{ attribute }}.
+        Uses {{ attribute }}.
       </template>
       <template v-if="applying.length">
         {{ applying.join(", ") }} {{ applying.length === 1 ? "applies" : "apply" }} to {{ character?.mine ? "you" : who }}.
       </template>
+    </p>
+    <p
+      v-if="!store.online"
+      class="sub"
+    >
+      Recording the result needs a connection.
     </p>
     <OutcomeButtons
       :test="test"

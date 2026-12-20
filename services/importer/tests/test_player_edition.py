@@ -169,3 +169,9 @@ def test_the_setting_chapter_cannot_be_for_the_gm() -> None:
     data["chapters"][3]["setting"] = True
     with pytest.raises(ValidationError, match="player audience"):
         Profile.model_validate(data)
+
+
+def test_the_contents_and_index_pages_of_the_first_system_stay_with_the_gm() -> None:
+    # They list the headings of chapters that are closed to players.
+    shown = player_pages(load_profile("wrath-and-glory"))
+    assert not shown & {*range(1, 7), *range(381, 386)}
