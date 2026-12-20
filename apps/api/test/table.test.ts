@@ -706,3 +706,28 @@ test("a new character's pool maximum is calculated where nothing gives one", asy
   expect(seen.derived).toHaveLength(1);
   expect((await phone(player)).view().characters[0]?.pools["hit-points"]?.max).toBe(8);
 });
+
+test("a player is not told of a derived value that targets the GM's pool", async () => {
+  await createSystemStore(db).save({
+    ...definition,
+    pools: [
+      ...definition.pools,
+      { id: "gloom", label: "Gloom", scope: "gm", role: "gm", valueWord: "held", min: 0, max: 6, reset: "none" },
+    ],
+    derived: [
+      { id: "pace", label: "Pace" },
+      { id: "hits", label: "Hits", pool: "hit-points" },
+      { id: "dread", label: "GM-ONLY-MAXIMUM", pool: "gloom" },
+    ],
+  });
+  const { roomCode, owner } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const seen = async (cookie: string) => (await app.inject({ url: "/api/table/definition", headers: { cookie } })).body;
+  const ids = (body: string) => (JSON.parse(body) as { derived: { id: string }[] }).derived.map((d) => d.id);
+  expect(ids(await seen(player))).toEqual(["pace", "hits"]);
+  expect(await seen(player)).not.toContain("gloom");
+  expect(await seen(player)).not.toContain("GM-ONLY-MAXIMUM");
+  expect(ids(await seen(owner))).toEqual(["pace", "hits", "dread"]);
+});

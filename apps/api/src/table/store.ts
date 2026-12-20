@@ -224,6 +224,9 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       delete rest.ruleEntry;
       return rest;
     };
+    const pools = definition.pools.filter((pool) => gm || pool.scope !== "gm");
+    // A value that is a pool's maximum would name the pool to a viewer who is not told of it.
+    const derived = definition.derived?.filter((d) => d.pool === undefined || pools.some((pool) => pool.id === d.pool));
     return {
       system: {
         id: definition.system.id,
@@ -235,8 +238,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       abilities: open(definition.abilities).map(named).map(linked),
       items: open(definition.items).map(named).map(linked),
       keywords: open(definition.keywords).map(named).map(linked),
-      pools: definition.pools
-        .filter((pool) => gm || pool.scope !== "gm")
+      pools: pools
         .map(({ thresholds, ...pool }) => ({
           ...linked(pool),
           ...(thresholds ? { thresholds: thresholds.map(({ above, label }) => ({ above, label })) } : {}),
@@ -254,7 +256,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         outcomes,
       })),
       cardFields: definition.cardFields,
-      ...(definition.derived ? { derived: definition.derived.map(linked) } : {}),
+      ...(derived ? { derived: derived.map(linked) } : {}),
       presets: presetsOf(definition, closed).map(({ id, label }) => ({ id, label })),
     } satisfies PublicDefinition;
   }
