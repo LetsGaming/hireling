@@ -14,6 +14,8 @@ export const MAX_TEST_NAME = 80;
 
 /** Carries the id of the campaign whose GM-only material the sender was warned about and asked to see. */
 export const GM_WARNING_HEADER = "x-hireling-gm-warning";
+/** Carries the id of the campaign a table draft request is meant for, which the phone may have left. */
+export const DRAFT_CAMPAIGN_HEADER = "x-hireling-draft-campaign";
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
 /** How many zones one scene may have. */

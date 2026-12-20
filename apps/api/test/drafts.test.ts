@@ -238,7 +238,8 @@ test("a draft is seen by nobody else", async () => {
   // The same phone in another campaign has no draft there.
   await owner.call("POST", "/api/join", { roomCode: other.roomCode });
   expect((await draft(owner)).statusCode).toBe(404);
-  expect((await owner.call("GET", portrait)).statusCode).toBe(404);
+  // Its picture is named for the campaign the phone has left.
+  expect((await owner.call("GET", portrait)).statusCode).toBe(409);
 });
 
 test("switching campaigns keeps the draft", async () => {
@@ -517,4 +518,40 @@ test("the definition a manager fills a sheet from keeps a closed setting out", a
   expect((await creator.call("GET", url)).body).toContain("Mirefolk");
   await db.query("UPDATE campaigns SET setting_closed = true WHERE id = $1", [id]);
   expect((await creator.call("GET", url)).body).not.toContain("Mirefolk");
+});
+
+test("a table draft request meant for another campaign is refused, Done of a stale tab too", async () => {
+  const first = await campaign("First");
+  const second = await campaign("Second");
+  const phone = await joined(first.roomCode);
+  const meant = (id: string) => ({ "x-hireling-draft-campaign": id });
+  const call = (method: Method, url: string, id: string, payload?: object) =>
+    phone.call(method, url, payload, meant(id));
+  expect((await call("PUT", "/api/table/draft", first.id, { name: "Pim", intro: "Secret." })).statusCode).toBe(200);
+  await phone.call("POST", "/api/join", { roomCode: second.roomCode });
+  expect((await call("PUT", "/api/table/draft", second.id, { name: "Other" })).statusCode).toBe(200);
+
+  for (const [method, url, payload] of [
+    ["GET", "/api/table/draft"],
+    ["PUT", "/api/table/draft", { name: "Pim", intro: "Secret." }],
+    ["DELETE", "/api/table/draft"],
+    ["POST", "/api/table/draft/done", { playerName: "Ada" }],
+    ["GET", "/api/table/draft/portrait"],
+    ["DELETE", "/api/table/draft/portrait"],
+    ["GET", `/api/table/draft/portrait?campaign=${first.id}`],
+  ] as [Method, string, object?][]) {
+    const answer = url.includes("?")
+      ? await phone.call(method, url)
+      : await call(method, url, first.id, payload);
+    expect([method, url, answer.statusCode]).toEqual([method, url, 409]);
+  }
+  const upload = await phone.call("POST", "/api/table/draft/portrait", Buffer.from("x"), {
+    ...meant(first.id),
+    "content-type": "multipart/form-data; boundary=x",
+  });
+  expect(upload.statusCode).toBe(409);
+  const kept = (await call("GET", "/api/table/draft", second.id)).json() as { name: string; intro?: string };
+  expect(kept).toMatchObject({ name: "Other" });
+  expect(kept.intro).toBeUndefined();
+  expect((await lobby(phone)).mine).toBeNull();
 });

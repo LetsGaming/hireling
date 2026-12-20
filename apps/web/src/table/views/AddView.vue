@@ -22,6 +22,7 @@ import ValuesStep from "../build/ValuesStep.vue";
 import { SHEET_WRITER } from "../build/writer";
 import { device } from "../device";
 import { focusNextScreen } from "../focus";
+import { follow } from "../kept";
 import PinField from "../PinField.vue";
 import PlayerName from "../PlayerName.vue";
 import { resetSession } from "../session";
@@ -115,6 +116,7 @@ watch(
 async function load() {
   loading.value = true;
   problem.value = "";
+  let ids: string[];
   try {
     if (campaign) {
       const [found, known] = await Promise.all([
@@ -123,14 +125,19 @@ async function load() {
       ]);
       campaignId.value = campaign;
       names.value = found.characters.map((c) => c.name);
+      ids = found.characters.map((c) => c.id);
       definition.value = withoutRules(known);
     } else {
       const [lobby, known] = await Promise.all([tableApi.lobby(), tableApi.definition()]);
+      // The lobby says which campaign the phone is on now.
+      follow(lobby.campaign.id);
       campaignId.value = lobby.campaign.id;
       names.value = lobby.characters.map((c) => c.name);
+      ids = lobby.characters.map((c) => c.id);
       definition.value = withoutRules(known);
     }
     const found = draftStore(base, campaignId.value);
+    found.knows(ids);
     // What this page already holds is shown while the server cannot be asked.
     await found.load().catch((error: unknown) => {
       if (!found.state.draft.name) throw error;
@@ -265,6 +272,17 @@ watch(
   },
 );
 
+watch(
+  () => store.value?.state.discarded,
+  async (gone) => {
+    if (!gone || !store.value) return;
+    store.value.state.discarded = "";
+    discarding.value = false;
+    await router.replace({ query: { step: "about" } });
+    problem.value = `${gone} was discarded elsewhere. Nothing was added.`;
+  },
+);
+
 async function done(agreed = false) {
   const open = store.value;
   if (!open) return;
@@ -281,7 +299,9 @@ async function done(agreed = false) {
   let sent = false;
   try {
     if (!campaign && !agreed) {
-      switching.value = switchWarning(await tableApi.lobby(), {});
+      const lobby = await tableApi.lobby();
+      // What would be given up is another campaign's once the phone has left this one.
+      switching.value = lobby.campaign.id === campaignId.value ? switchWarning(lobby, {}) : "";
       if (switching.value) return void (await focusOn("[data-switch]"));
     }
     switching.value = "";
@@ -289,11 +309,11 @@ async function done(agreed = false) {
     const json = campaign ? {} : { playerName: player.value.trim(), ...(pin.value ? { pin: pin.value } : {}) };
     const last = () => {
       sent = true;
-      return request("POST", `${base}/done`, { json });
+      return request("POST", `${base}/done`, { json, headers: open.headers });
     };
     if (!(await open.finish(last))) {
-      // Added by an earlier Done: the watcher above says so.
-      if (open.state.added) return;
+      // Ended by an earlier Done or elsewhere: the watchers above say so.
+      if (open.state.added || open.state.discarded) return;
       // Added or discarded elsewhere: the form is empty again, and there is nothing to report.
       const gone = !open.state.stored && !open.unsaved && !open.state.problem;
       if (gone) return void (await router.replace({ query: { step: "about" } }));
@@ -307,7 +327,7 @@ async function done(agreed = false) {
     }
     await router.push(campaign ? leaveTo.value : "/choices?first=1");
   } catch (error) {
-    if (error instanceof ApiError && error.status === 0) {
+    if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) {
       problem.value = sent
         ? `The server did not answer. Press Done again once you are connected: ${name.value} is not added twice.`
         : NOT_SAVED;

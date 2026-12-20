@@ -1,6 +1,12 @@
 import { createReadStream } from "node:fs";
 import multipart from "@fastify/multipart";
-import type { CharacterData, CharacterDraft, CharacterDraftChange, SystemDefinition } from "@hireling/shared";
+import {
+  type CharacterData,
+  type CharacterDraft,
+  type CharacterDraftChange,
+  DRAFT_CAMPAIGN_HEADER,
+  type SystemDefinition,
+} from "@hireling/shared";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
 import { MAX_ENTRIES, MAX_SECTIONS } from "../session/commands.js";
@@ -332,11 +338,24 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
   const { db, sessions, tables, dataDir, manageGuard, seated, draftOwner } = options;
   const drafts = createDrafts(db, tables);
 
+  /**
+   * A table request acts on whatever campaign the phone is on. One made for another, as after a switch in
+   * another tab, is refused before it reads or writes anything. A picture's address names it in the query.
+   */
+  async function onCampaign(request: FastifyRequest, reply: FastifyReply): Promise<Device | null> {
+    const device = await seated(request, reply);
+    if (!device) return null;
+    const meant = request.headers[DRAFT_CAMPAIGN_HEADER] ?? (request.query as { campaign?: string }).campaign;
+    if (meant === undefined || meant === device.campaignId) return device;
+    await reply.code(409).send({ error: "This phone is on another campaign now. Switch back to go on." });
+    return null;
+  }
+
   const atTable: Way = {
     base: "/api/table/draft",
     guard: undefined,
     whose: async (request, reply) => {
-      const device = await seated(request, reply);
+      const device = await onCampaign(request, reply);
       if (!device) return null;
       const { campaignId } = device;
       return { campaignId, base: "/api/table/draft", ...(await draftOwner(request, reply, campaignId)) };
@@ -357,10 +376,13 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
   const params = { type: "object", properties: { id: { type: "string", format: "uuid" } } };
   const guarded = ({ guard }: Way) => ({ schema: { params }, ...(guard ? { onRequest: guard } : {}) });
 
-  const view = (base: string, { body, portrait_id }: Row): CharacterDraft => ({
+  /** Named per picture, so that a new one is not taken for the one already shown. */
+  const pictureUrl = ({ base, campaignId }: Whose, id: string): string =>
+    `${base}/portrait?v=${id}${base === atTable.base ? `&campaign=${campaignId}` : ""}`;
+
+  const view = (who: Whose, { body, portrait_id }: Row): CharacterDraft => ({
     ...body,
-    // Named per picture, so that a new one is not taken for the one already shown.
-    ...(portrait_id ? { portrait: `${base}/portrait?v=${portrait_id}` } : {}),
+    ...(portrait_id ? { portrait: pictureUrl(who, portrait_id) } : {}),
   });
 
   // The table's own definition answers for the campaign a phone is on, which this one need not be.
@@ -371,7 +393,7 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
   for (const way of ways) {
     app.get(way.base, guarded(way), async (request, reply) => {
       const who = await way.whose(request, reply);
-      return who ? view(who.base, await drafts.find(who.campaignId, who.owner)) : reply;
+      return who ? view(who, await drafts.find(who.campaignId, who.owner)) : reply;
     });
 
     app.put<{ Body: CharacterDraftChange }>(
@@ -382,7 +404,7 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
         if (!who) return reply;
         const saved = await drafts.save(who.campaignId, who.owner, request.body);
         await who.remember();
-        return view(who.base, saved);
+        return view(who, saved);
       },
     );
 
@@ -406,7 +428,7 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
       },
     },
     async (request, reply) => {
-      const device = await seated(request, reply);
+      const device = await onCampaign(request, reply);
       if (!device) return reply;
       const { owner } = await draftOwner(request, reply, device.campaignId);
       const { playerName, pin } = request.body;
@@ -452,7 +474,7 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
           await dropPicture(db, picture, who.campaignId, "draft-portrait");
           throw new TableError("not-found");
         }
-        return { portrait: `${who.base}/portrait?v=${picture}` };
+        return { portrait: pictureUrl(who, picture) };
       });
 
       scope.delete(`${way.base}/portrait`, guarded(way), async (request, reply) => {

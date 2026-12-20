@@ -4177,6 +4177,9 @@ describe("adding a sheet", () => {
     replies["GET /api/table/draft"] = () => (kept ? read() : { status: 404, body: { error: "not-found" } });
     replies["POST /api/table/draft/done"] = () => {
       kept = false;
+      const held = lobby({ mine: null });
+      held.characters.push({ id: "pim", name: "Pim", fields: {}, heldBy: "Ana", pin: false, mine: true });
+      replies["GET /api/table"] = { body: held };
       throw new TypeError("offline");
     };
     const { app, router } = await open("/add?step=check");
@@ -4207,5 +4210,32 @@ describe("adding a sheet", () => {
     const leaving = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(leaving);
     expect(leaving.defaultPrevented).toBe(true);
+  });
+
+  test("says that the draft was discarded when Done finds it gone and nothing added", async () => {
+    drafts("/api/table/draft", whole);
+    const read = replies["GET /api/table/draft"] as () => Answer;
+    let kept = true;
+    replies["GET /api/table/draft"] = () => (kept ? read() : { status: 404, body: { error: "not-found" } });
+    replies["POST /api/table/draft/done"] = () => {
+      kept = false;
+      return { status: 404, body: { error: "not-found" } };
+    };
+    const { app, router } = await open("/add?step=check");
+    await app.get("input[name=player]").setValue("Ana");
+    await press(app, "Done");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/add?step=about");
+    expect(app.text()).toContain("Pim was discarded elsewhere. Nothing was added.");
+  });
+
+  test("does not press Done for a campaign the phone has left in another tab", async () => {
+    drafts("/api/table/draft", whole);
+    const { app } = await open("/add?step=check");
+    await app.get("input[name=player]").setValue("Ana");
+    localStorage.setItem("hireling.campaign", "c2");
+    await press(app, "Done");
+    expect(app.text()).toContain("This phone is on another campaign now.");
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 });
