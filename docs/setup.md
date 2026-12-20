@@ -122,7 +122,7 @@ To go back to an older release, restore the backup that you made with it. An old
 
 **Help.** **Help** in the header of `/admin` (on a phone under **Menu**) sums up these tasks.
 
-**Change the admin password.** Open `/admin`, then **Change password** in the header (on a phone under **Menu**). Enter the current password and the new one, at least 10 characters. Every other browser is signed out, and invite codes and GM handover codes that were not used yet stop working: make new ones where needed. Campaigns and players are not affected.
+**Change the admin password.** Open `/admin`, then **Change password** in the header (on a phone under **Menu**). Enter the current password and the new one, at least 10 characters. Every other browser is signed out, and invite codes that were not used yet stop working: make new ones where needed. Campaigns, their GM passwords and players are not affected.
 
 **Invite codes.** **Make an invite code** on the checklist also lists the codes that are not used yet, each with the time it was made and until when it works. A code cannot be shown again, only revoked.
 
