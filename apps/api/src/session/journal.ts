@@ -271,7 +271,9 @@ function read(
       const { target, pool: id, amount } = event.paid;
       const held = own((target.kind === "shared" ? state.sharedPools : sheet(event.character)?.pools) ?? {}, id);
       const gained = held ? Math.min(amount, held.max - held.value) : 0;
-      return aimed(event.character, "achieved", { ref: id, amount: gained }, event.goal.text);
+      // As with a change to a shared pool: one the players do not have is the GM's.
+      const secret = target.kind === "shared" && !gm && !may.partyPools.has(id);
+      return aimed(event.character, "achieved", secret ? {} : { ref: id, amount: gained }, event.goal.text);
     }
     case "goal-allowed":
       return aimed(event.character, "allowed");

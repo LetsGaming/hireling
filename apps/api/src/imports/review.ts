@@ -326,6 +326,13 @@ function seedProblems(issues: Issue[], lists: Record<ListName, Item[]>, hidden: 
     if (issue.code === "unknown-reference" && issue.targetLists.some((l) => hidden.has(`${l}/${issue.targetId}`))) {
       return { code: issue.code, list, id: issue.id };
     }
+    // What is wrong inside a goal table is put as a field of the wrong shape.
+    if ("roll" in issue) {
+      return { code: "shape", list, id: issue.id, field: "rows" };
+    }
+    if (issue.code === "duplicate-value") return { code: "shape", list, id: issue.id, field: "value" };
+    // Only the goal kind can name a pool of the GM's, and it was answered above.
+    if (issue.code === "gm-pool") return { code: "system" };
     return { ...issue, list };
   });
   const distinct = [...new Map(problems.map((problem) => [JSON.stringify(problem), problem])).values()];

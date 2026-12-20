@@ -165,6 +165,7 @@ export type SessionEvent =
       goal: CharacterGoal;
       /** The reward as the definition names it; the pool's maximum bounds it when applied. */
       paid: { target: Target; pool: string; amount: number };
+      reminders?: Reminder[];
     }
   | { type: "goal-allowed"; character: string };
 
@@ -647,6 +648,7 @@ export function apply(state: SessionState, event: SessionEvent): void {
       const { target, pool: id, amount } = event.paid;
       const pool = own(poolsOf(state, target) ?? {}, id);
       if (pool) pool.value = clamp(pool.value + amount, pool.max);
+      raise(state, event.reminders ?? []);
       break;
     }
     case "goal-allowed": {

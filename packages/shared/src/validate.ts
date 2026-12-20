@@ -13,6 +13,9 @@ export type Issue =
       | { code: "duplicate-id" }
       | { code: "no-maximum" }
       | { code: "cost-without-action" }
+      | { code: "gm-pool"; targetId: string }
+      | { code: "duplicate-roll" | "roll-above-die"; roll: number }
+      | { code: "duplicate-value"; targetId: string }
       | { code: "missing-outcome"; targetId: string; outcome: string }
       | { code: "unknown-reference"; targetLists: ListName[]; targetId: string }
     ));
@@ -33,7 +36,7 @@ export function validateDefinition(input: unknown): ValidationResult {
     );
   }
   const definition = input as SystemDefinition;
-  const issues = [...duplicateIds(definition), ...danglingReferences(definition)];
+  const issues = [...duplicateIds(definition), ...danglingReferences(definition), ...goalFaults(definition)];
   return issues.length > 0 ? failed(issues) : { ok: true, definition };
 }
 
@@ -66,6 +69,14 @@ function sentence(issue: Issue): string {
       return `${where}: no maximum`;
     case "cost-without-action":
       return `${where}: only a cta trigger can have a cost`;
+    case "gm-pool":
+      return `${where}: pool "${issue.targetId}" is the GM's`;
+    case "duplicate-roll":
+      return `${where}: number ${issue.roll} twice`;
+    case "roll-above-die":
+      return `${where}: number ${issue.roll} is above the die`;
+    case "duplicate-value":
+      return `${where}: same card value as "${issue.targetId}"`;
     case "missing-outcome":
       return `${where}: test "${issue.targetId}" has no outcome "${issue.outcome}"`;
     case "unknown-reference": {
@@ -210,6 +221,29 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
     }
   }
 
+  return issues;
+}
+
+function goalFaults({ goal, goalTables, pools }: SystemDefinition): Issue[] {
+  const issues: Issue[] = [];
+  // Players see what a goal pays, so it cannot pay into what only the GM knows.
+  if (goal && pools.some((pool) => pool.id === goal.pool && pool.scope === "gm")) {
+    issues.push({ code: "gm-pool", list: "goal", id: "goal", targetId: goal.pool });
+  }
+  const values = new Map<string, string>();
+  for (const { id, value, rows } of goalTables ?? []) {
+    const at = { list: "goalTables" as const, id };
+    const word = value.trim().toLowerCase();
+    const first = values.get(word);
+    if (first !== undefined) issues.push({ ...at, code: "duplicate-value", targetId: first });
+    else values.set(word, id);
+    const rolls = new Set<number>();
+    for (const { roll } of rows) {
+      if (rolls.has(roll)) issues.push({ ...at, code: "duplicate-roll", roll });
+      else if (goal && roll > goal.die) issues.push({ ...at, code: "roll-above-die", roll });
+      rolls.add(roll);
+    }
+  }
   return issues;
 }
 

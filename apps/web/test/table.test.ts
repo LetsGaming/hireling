@@ -2944,6 +2944,14 @@ describe("goals", () => {
     expect(app.get(".play-goal").text()).toContain("needs a connection");
   });
 
+  test("cannot be achieved while the sheet lacks the pool they pay", async () => {
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
+    const { app } = await open("/gm");
+    await arrive(sheetOf({ origin: "imported", goal: { text: "Light the beacon.", source: "sheet" }, pools: {} }, gmView()));
+    expect(button(app, "Achieved").attributes("disabled")).toBeDefined();
+    expect(app.get(".goal-actions").text()).toContain("has no maximum here yet");
+  });
+
   test("of a pre-made are picked with a second tap, and achieved ones not again", async () => {
     const { app } = await open("/choices");
     await arrive(sheetOf({ origin: "imported", background: [vows], goalsAchieved: ["Find the keeper."] }));

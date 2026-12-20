@@ -519,9 +519,16 @@ export function resolve(
     }
 
     case "goal.achieve": {
-      const { goal, current } = refereed(command.character);
+      const { goal, character, current } = refereed(command.character);
       if (!current || current.achieved) return fail("invalid");
       const shared = poolScope(goal.pool) !== "entity";
+      // Without the pool nothing would be paid, and the goal would be used up all the same.
+      const pool = own(shared ? state.sharedPools : character.data.pools, goal.pool) ?? fail("invalid");
+      const next = Math.min(pool.max, pool.value + goal.amount);
+      const reminders =
+        !shared && crossed(definition, goal.pool, pool.value, next)
+          ? remindersFor({ threshold: goal.pool, actor: command.character }, state, definition, newId)
+          : [];
       const target: Target = shared ? { kind: "shared" } : { kind: "character", id: command.character };
       const { text, source } = current;
       return [
@@ -530,6 +537,7 @@ export function resolve(
           character: command.character,
           goal: { text, source },
           paid: { target, pool: goal.pool, amount: goal.amount },
+          ...(reminders.length > 0 ? { reminders } : {}),
         },
       ];
     }

@@ -333,3 +333,59 @@ test("no player takes back a pick or an allowance, and only without a GM an achi
   // A later save of the sheet holds the tick, so taking a pick back would not free it: "allow" does.
   expect(may(gm, true)).toEqual([false, true, true]);
 });
+
+test("an achievement waits until the sheet holds the pool it pays", () => {
+  const { state, play } = game(premade({ pools: {}, background: [vows("GOAL-ALPHA")] }));
+  expect(reasonOf(() => play(gm, achieve("wren")))).toBe("invalid");
+  expect(state.characters["wren"]?.achieved).toBeUndefined();
+  play(wren, { type: "pool.max", character: "wren", pool: "spell-slots", max: 2 });
+  play(gm, achieve("wren"));
+  expect(state.characters["wren"]?.achieved).toEqual(["GOAL-ALPHA"]);
+});
+
+/** The fragment, with a goal paying into `pool` and an ability of Osk that reacts to it rising above nothing. */
+function paying(pool: string) {
+  const goal = { ...(definition.goal ?? { label: "", block: "", die: 6, field: "" }), pool, amount: 1 };
+  const trigger = {
+    event: { threshold: pool },
+    scope: { kind: "party" as const },
+    condition: null,
+    type: "informational" as const,
+    text: "Look up.",
+  };
+  return {
+    ...definition,
+    goal,
+    pools: definition.pools.map((p) => (p.id === pool ? { ...p, thresholds: [{ above: 0, label: "Lit" }] } : p)),
+    abilities: [{ id: "watcher", label: "Watcher", triggers: [trigger] }],
+  };
+}
+
+test("a reward that crosses a threshold raises reminders, which go with it when undone", () => {
+  const history: SessionEvent[] = [
+    { type: "character-added", id: "wren", seat: wren.seat, data: premade({ background: [vows("GOAL-ALPHA")] }) },
+    { type: "character-added", id: "osk", seat: osk.seat, data: entered({ abilities: [{ id: "watcher", label: "Watcher" }] }) },
+  ];
+  const state = replay(history);
+  const made = resolve({ type: "goal.achieve", character: "wren" }, gm, state, {
+    definition: paying("spell-slots"),
+    hasGm: true,
+  });
+  expect(made).toHaveLength(1);
+  const after = replay([...history, ...made]);
+  expect(Object.values(after.reminders)).toMatchObject([{ owner: "osk", actor: "wren", text: "Look up." }]);
+  expect(replay(history).reminders).toEqual({});
+});
+
+test("a reward from a pool players may not see leaves its name and number out of their journal", () => {
+  const made = game(premade({ background: [vows("GOAL-ALPHA")] }));
+  const hidden = paying("resolve-dice");
+  made.history.push({ type: "shared-pool-added", pool: "resolve-dice", value: 0, max: 5 });
+  apply(made.state, made.history.at(-1) as SessionEvent);
+  made.history.push(...resolve({ type: "goal.achieve", character: "wren" }, gm, made.state, { definition: hidden, hasGm: true }));
+  const achieved = (viewer: Viewer) => lines(made, viewer).find((e) => e.what === "achieved");
+  expect(achieved(gm)).toMatchObject({ ref: "resolve-dice", amount: 1 });
+  expect(achieved(wren)?.text).toBe("GOAL-ALPHA");
+  expect(achieved(wren)).not.toHaveProperty("ref");
+  expect(achieved(wren)).not.toHaveProperty("amount");
+});

@@ -108,6 +108,26 @@ def _references(definition: dict) -> Iterator[tuple[str, str, str]]:
                 yield where, name, value
 
 
+def _goal_faults(definition: dict) -> Iterator[str]:
+    goal = definition.get("goal")
+    if goal and any(p["id"] == goal["pool"] and p["scope"] == "gm" for p in definition["pools"]):
+        yield f"goal: pool {goal['pool']} is the GM's"
+    values: dict[str, str] = {}
+    for table in definition.get("goalTables", []):
+        where = f"goal table {table['id']}"
+        first = values.setdefault(table["value"].strip().lower(), table["id"])
+        if first is not table["id"]:
+            yield f"{where}: same card value as {first}"
+        rolls: set[int] = set()
+        for row in table["rows"]:
+            roll = row["roll"]
+            if roll in rolls:
+                yield f"{where}: number {roll} twice"
+            elif goal and roll > goal["die"]:
+                yield f"{where}: number {roll} is above the die"
+            rolls.add(roll)
+
+
 def validate_definition(definition: dict) -> list[str]:
     errors = [
         f"/{'/'.join(map(str, error.absolute_path))} fails {error.validator}"
@@ -126,6 +146,7 @@ def validate_definition(definition: dict) -> list[str]:
         for where, name, value in _references(definition)
         if value not in ids[name]
     ]
+    errors += _goal_faults(definition)
     errors += [
         f"pool {pool['id']}: no maximum"
         for pool in definition["pools"]

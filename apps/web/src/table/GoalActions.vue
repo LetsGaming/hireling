@@ -13,6 +13,13 @@ const held = computed(() => Boolean(character.goal) || (character.goalHidden ?? 
 const open = computed(() =>
   character.goal ? !character.goal.achieved : character.goalHidden === "set",
 );
+/** The pool a goal pays, where this character does not hold it yet. */
+const lacking = computed(() => {
+  const id = store.definition?.goal?.pool;
+  const pool = store.definition?.pools.find((p) => p.id === id);
+  const held = pool?.scope === "entity" ? character.pools : store.view?.sharedPools;
+  return pool && !held?.[pool.id] ? pool.label : undefined;
+});
 
 const send = (type: "goal.achieve" | "goal.allow", done: string) =>
   store.send({ type, character: character.id }, { done, short: label.value });
@@ -27,7 +34,7 @@ const send = (type: "goal.achieve" | "goal.allow", done: string) =>
     <button
       type="button"
       class="btn line"
-      :disabled="!store.online || !open"
+      :disabled="!store.online || !open || Boolean(lacking)"
       @click="send('goal.achieve', `${label} achieved`)"
     >
       Achieved
@@ -41,6 +48,12 @@ const send = (type: "goal.achieve" | "goal.allow", done: string) =>
     >
       Allow a new one
     </button>
+    <p
+      v-if="open && lacking"
+      class="sub"
+    >
+      {{ lacking }} has no maximum here yet, so nothing could be paid. Set it first.
+    </p>
   </div>
 </template>
 
@@ -52,5 +65,9 @@ const send = (type: "goal.achieve" | "goal.allow", done: string) =>
 }
 .goal-actions > * {
   flex: 1 1 8rem;
+}
+.goal-actions > p {
+  flex-basis: 100%;
+  margin: 0;
 }
 </style>

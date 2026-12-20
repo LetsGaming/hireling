@@ -24,7 +24,11 @@ test.each([
   ["an edge to nothing", (d: Loose) => (d.ruleEntries[0].edges[0].to = "nope"), /unknown edge target/],
   ["a goal paying into no pool", (d: Loose) => (d.goal.pool = "nope"), /goal: unknown pools id "nope"/],
   ["a goal choosing by no card field", (d: Loose) => (d.goal.field = "nope"), /goal: unknown cardFields id "nope"/],
-  ["two goal tables of one id", (d: Loose) => d.goalTables.push(d.goalTables[0]), /duplicate id "warden-vows"/],
+  ["a goal paying into a pool of the GM's", (d: Loose) => (d.pools[1].scope = "gm"), /goal: pool "[a-z-]+" is the GM's/],
+  ["a number twice in a goal table", (d: Loose) => (d.goalTables[0].rows[1].roll = 1), /goal table warden-vows: number 1 twice/],
+  ["a number above the die", (d: Loose) => (d.goalTables[0].rows[1].roll = 7), /goal table warden-vows: number 7 is above the die/],
+  ["two goal tables for one card value", (d: Loose) => d.goalTables.push({ ...d.goalTables[0], id: "more-vows", value: " warden" }), /goal table more-vows: same card value as "warden-vows"/],
+  ["two goal tables of one id", (d: Loose) => d.goalTables.push({ ...d.goalTables[0], value: "Ferrier" }), /duplicate id "warden-vows"/],
 ])("rejects %s", (_name, mutate, message) => {
   const definition = fragment();
   mutate(definition);
