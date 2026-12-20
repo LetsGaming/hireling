@@ -644,10 +644,15 @@ onUnmounted(() => {
     padding: 0 var(--space-2);
   }
 }
-/* Enlarged text: the name takes the line beside the tick, so that no word of it is split. */
+/* Enlarged text: the name takes the line beside the tick, and a pool's words one below the boxes,
+   so that no word is split. */
 @media (max-width: 19em) {
   .npc-expand {
     flex-basis: calc(100% - 4rem);
+  }
+  .npc-boxes {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 .npc-pool .track {
