@@ -1,6 +1,7 @@
 import type { Lobby, PublicDefinition, RememberedCampaign } from "@hireling/shared";
 import { ApiError, request } from "../admin/api";
 import type { Adventure } from "./adventure";
+import { gmPeekHeaders } from "./gmPeek";
 
 export interface Claim {
   playerName: string;
@@ -52,7 +53,7 @@ export interface Asset {
 export const MAX_ASSETS = 20;
 
 export const tableApi = {
-  adventure: () => request<Adventure>("GET", "/api/table/adventure"),
+  adventure: () => request<Adventure>("GET", "/api/table/adventure", { headers: gmPeekHeaders() }),
   openScene: (index: number) => request("POST", `/api/table/adventure/scenes/${index}/open`, { json: {} }),
   systems: () => request<{ id: string; name: string; attribution?: string }[]>("GET", "/api/systems"),
   createCampaign: (json: { name: string; systemId: string; password: string; invite?: string }) =>

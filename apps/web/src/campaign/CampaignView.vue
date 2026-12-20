@@ -14,6 +14,7 @@ import LicenceNotice from "../components/LicenceNotice.vue";
 import PasswordField from "../components/PasswordField.vue";
 import JoinCode from "../table/JoinCode.vue";
 import { words } from "../table/api";
+import { openGmPeek } from "../table/gmPeek";
 import { loopback } from "../table/reach";
 import { onCampaign } from "../table/campaigns";
 import AdventurePart from "./AdventurePart.vue";
@@ -120,6 +121,7 @@ const checklist = computed(() => [
 ]);
 const after = computed(() => [
   ["play", "GM seat"],
+  ["gm-material", "GM material"],
   ["name", "Settings"],
   ...(admin ? [["delete", "Delete"]] : []),
 ] as const);
@@ -175,13 +177,14 @@ const link = computed(() => `${location.origin}/join?code=${campaign.value?.room
 const unreachable = loopback();
 
 /** The screens of the table answer for the campaign this phone is on, which may be another one. */
-async function toTable(to: RouteLocationRaw) {
+async function toTable(to: RouteLocationRaw, first?: () => Promise<void>) {
   // Asked before the phone changes campaigns, which staying on the page could not take back.
   if (!mayGiveUp()) return;
   busy.value = true;
   problem.value = "";
   try {
     await onCampaign(id, campaign.value?.roomCode);
+    await first?.();
     await router.push(to);
   } catch (error) {
     stayed();
@@ -191,6 +194,14 @@ async function toTable(to: RouteLocationRaw) {
     busy.value = false;
   }
 }
+
+/** The warning before the GM material, asked for every time. */
+const warning = ref(false);
+async function warn(value: boolean) {
+  warning.value = value;
+  await focusOn(value ? "[data-keep-hidden]" : "[data-gm-material]");
+}
+const openGmMaterial = (to: string) => toTable(to, () => openGmPeek(id, route.path));
 
 const update = () =>
   act(async () => {
@@ -432,6 +443,60 @@ async function remove() {
             Play a character
           </button>
         </div>
+      </section>
+
+      <section
+        id="gm-material"
+        data-part="gm-material"
+        class="part"
+      >
+        <h2>GM material</h2>
+        <p>The adventure, its scenes and the rules for the GM, to read and to edit without taking the GM seat.</p>
+        <div
+          v-if="warning"
+          class="part ask"
+        >
+          <p id="gm-warning">
+            This shows what only the GM should know. If you play in this campaign, it spoils the game for you.
+          </p>
+          <div class="actions">
+            <button
+              v-if="campaign.adventure"
+              type="button"
+              class="btn destructive"
+              :disabled="busy"
+              @click="openGmMaterial('/adventure')"
+            >
+              Show the adventure
+            </button>
+            <button
+              type="button"
+              class="btn destructive"
+              :disabled="busy"
+              @click="openGmMaterial('/rules')"
+            >
+              Show the rules
+            </button>
+            <button
+              type="button"
+              class="btn line"
+              data-keep-hidden
+              aria-describedby="gm-warning"
+              @click="warn(false)"
+            >
+              Keep it hidden
+            </button>
+          </div>
+        </div>
+        <button
+          v-else
+          type="button"
+          class="btn line"
+          data-gm-material
+          @click="warn(true)"
+        >
+          Open GM material
+        </button>
       </section>
 
       <section

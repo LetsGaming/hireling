@@ -206,6 +206,31 @@ test("a replaced adventure's scene is not taken for the old one", async ({ brows
   await expect(gm.page.getByRole("button", { name: "Use this scene" })).toBeVisible({ timeout: 3000 });
 });
 
+test("a phone without the GM seat reads GM material only after the warning", async ({ browser }) => {
+  const { gm, roomCode } = await table(browser);
+  const passage = { title: "Toll House", page: 1, text: "Text.", npcs: [], tests: [], facts: [] };
+  await gm.context.request.post(`/api/e2e/adventure?room=${roomCode}`, { data: { scenes: [passage] } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  expect((await context.request.post("/api/join", { data: { roomCode } })).ok()).toBe(true);
+  expect((await context.request.post("/api/table/unlock", { data: { password: GM_PASSWORD } })).ok()).toBe(true);
+  const { campaign } = (await (await context.request.get("/api/table")).json()) as { campaign: { id: string } };
+  expect((await context.request.get("/api/table/adventure")).status()).toBe(404);
+
+  const page = await context.newPage();
+  await page.goto(`/campaigns/${campaign.id}`);
+  await page.getByRole("button", { name: "Open GM material" }).click();
+  await expect(page.getByText("This shows what only the GM should know.")).toBeVisible();
+  await page.getByRole("button", { name: "Show the adventure" }).click();
+  await page.getByRole("link", { name: /Toll House/ }).click();
+  await expect(page.getByText("Text.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use this scene" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Open GM material" })).toBeVisible();
+  await page.goto("/adventure/0");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Not at the table");
+  await context.close();
+});
+
 // Last: it frees the character the other tests use.
 test("the GM sees that a player left the phone", async ({ browser }) => {
   const { gm, wren } = await table(browser);

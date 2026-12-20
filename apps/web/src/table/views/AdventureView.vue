@@ -6,11 +6,13 @@ import RuledList from "../../components/RuledList.vue";
 import { sceneName, setUp } from "../adventure";
 import AdventureStatus from "../AdventureStatus.vue";
 import TableScreen from "../TableScreen.vue";
+import { useGmPeek } from "../gmPeek";
 import { useSession } from "../session";
 import { useAdventure } from "../useAdventure";
 
 const store = useSession();
 const router = useRouter();
+const peek = useGmPeek();
 const { adventure, problem, load } = useAdventure();
 
 const items = computed(() =>
@@ -19,8 +21,8 @@ const items = computed(() =>
     return {
       id: String(index),
       label: sceneName(scene),
-      // An untitled scene is already named by its page.
-      hint: [found ? (found.current ? "Running" : "Used") : "Not used yet", scene.title.trim() ? `page ${scene.page}` : ""]
+      // An untitled scene is already named by its page. Without the GM seat, what was used is not known.
+      hint: [peek.value ? "" : found ? (found.current ? "Running" : "Used") : "Not used yet", scene.title.trim() ? `page ${scene.page}` : ""]
         .filter(Boolean)
         .join(", "),
       ...(found ? { icon: "ok" as const } : {}),
@@ -39,14 +41,14 @@ function go(id: string, event: MouseEvent) {
 <template>
   <TableScreen
     title="Adventure"
-    subtitle="Only the GM sees this"
+    :subtitle="peek ? undefined : 'Only the GM sees this'"
     :anchor-bottom="false"
     wide
   >
     <template #back>
       <RouterLink
         class="iconlink"
-        to="/gm"
+        :to="peek?.back ?? '/gm'"
       >
         <AppIcon
           name="back"

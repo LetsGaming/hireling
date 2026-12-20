@@ -4,12 +4,14 @@ import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from "vue-router"
 import AppIcon from "../../components/AppIcon.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
+import { useGmPeek } from "../gmPeek";
 import { focusNextScreen } from "../focus";
 import { type Audience, forgetLookedUp, lead, newRuleId, rulePath, rulesApi, search, type RuleView } from "../rules";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
 const store = useSession();
+const peek = useGmPeek();
 const route = useRoute();
 const router = useRouter();
 
@@ -24,7 +26,7 @@ const problem = ref("");
 const invalid = ref<"name" | "text" | "readers">();
 const busy = ref(false);
 const confirming = ref<"restore" | "remove">();
-const offline = computed(() => store.status === "offline");
+const offline = computed(() => !peek.value && store.status === "offline");
 const may = useRuleRights();
 const readOnly = computed(() => !may.value);
 
@@ -250,7 +252,7 @@ const remove = () =>
             >
             <span>Everyone</span>
           </label>
-          <label v-if="store.view?.hasGm !== false">
+          <label v-if="peek || store.view?.hasGm !== false">
             <input
               v-model="audience"
               type="radio"

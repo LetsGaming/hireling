@@ -30,6 +30,8 @@ class FakeSocket {
 }
 
 let calls: Call[] = [];
+/** The requests that stated an accepted GM warning, with the campaign named. */
+let warnedCalls: [path: string, campaign: string][] = [];
 let mounted: VueWrapper | undefined;
 type Answer = { status?: number; body?: unknown };
 /** A function where the answer changes with what was sent before. */
@@ -40,6 +42,7 @@ beforeEach(() => {
   localStorage.clear();
   FakeSocket.all = [];
   calls = [];
+  warnedCalls = [];
   replies = {
     "GET /api/table": { body: lobby() },
     "GET /api/table/definition": { body: definition },
@@ -50,6 +53,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     calls.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
+    const stated = (init.headers as Record<string, string> | undefined)?.["x-hireling-gm-warning"];
+    if (stated) warnedCalls.push([path, stated]);
     const found = replies[`${method} ${path}`];
     if (!found) throw new Error(`no reply for ${method} ${path}`);
     const reply = typeof found === "function" ? found() : found;
@@ -2092,6 +2097,90 @@ describe("running the game from the character list", () => {
     await button(app, "Take the GM seat over").trigger("click");
     await flushPromises();
     expect(sentTo("/api/table/claim")[1]).toEqual({ playerName: "Robin", gm: true, takeOver: true });
+  });
+});
+
+describe("GM material without the GM seat", () => {
+  const scene = { audience: "gm", title: "The toll house", page: 3, text: "Kept from players.", npcs: [], tests: [], facts: [] };
+  const warned = (path: string) => warnedCalls.filter(([asked]) => asked === path).map(([, campaign]) => campaign);
+  const managing = async () => {
+    replies["GET /api/table"] = { body: lobby({ mine: null, manages: true }) };
+    replies["GET /api/admin/campaigns/c1"] = {
+      body: {
+        name: "Demo campaign",
+        roomCode: "ABC234",
+        systemId: "demo",
+        system: "Demo system",
+        version: 1,
+        latest: 1,
+        hasPassword: true,
+        setting: { open: true, known: false, book: false },
+        adventure: true,
+        seats: [],
+        characters: [],
+      },
+    };
+    replies["GET /api/table/adventure"] = { body: { audience: "gm", title: "The toll", scenes: [scene] } };
+    replies["GET /api/table/rules/hidden-door"] = {
+      body: { id: "hidden-door", title: "Hidden door", summary: "Behind the hearth.", audience: "gm", sections: [], connected: [] },
+    };
+    const opened = await open("/campaigns/c1");
+    const show = async () => {
+      await button(opened.app, "Open GM material").trigger("click");
+      expect(opened.app.text()).toContain("This shows what only the GM should know.");
+      await button(opened.app, "Show the adventure").trigger("click");
+      await flushPromises();
+      // The server closes the connection of a phone without a seat.
+      FakeSocket.all.at(-1)?.onclose?.({ code: 4401 });
+      await flushPromises();
+    };
+    return { ...opened, show };
+  };
+
+  test("asks every time, and says so with every request it makes while open", async () => {
+    const { app, router, show } = await managing();
+    await button(app, "Open GM material").trigger("click");
+    await button(app, "Keep it hidden").trigger("click");
+    await flushPromises();
+    expect(warned("/api/table/adventure")).toEqual([]);
+
+    await show();
+    expect(router.currentRoute.value.path).toBe("/adventure");
+    expect(app.text()).toContain("The toll house");
+    expect(warned("/api/table/adventure")).toContain("c1");
+
+    await router.push("/adventure/0");
+    await flushPromises();
+    expect(app.text()).toContain("Kept from players.");
+    expect(app.text()).toContain("needs the GM seat");
+    expect(app.findAll("button").map((b) => b.text())).not.toContain("Use this scene");
+
+    await router.push("/rules/hidden-door");
+    await flushPromises();
+    expect(app.text()).toContain("Behind the hearth.");
+    expect(warned("/api/table/rules/hidden-door")).toEqual(["c1"]);
+    expect(app.text()).toContain("Edit this rule");
+    expect(JSON.stringify({ ...localStorage })).not.toContain("hearth");
+
+    await link(app, /^Close$/).trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/campaigns/c1");
+    expect(app.findAll("button").map((b) => b.text())).not.toContain("Show the adventure");
+
+    warnedCalls = [];
+    await router.push("/rules/hidden-door");
+    await flushPromises();
+    expect(warnedCalls).toEqual([]);
+  });
+
+  test("is over once a play screen is shown", async () => {
+    const { router, show } = await managing();
+    await show();
+    await router.push("/party");
+    warnedCalls = [];
+    await router.push("/adventure");
+    await flushPromises();
+    expect(warnedCalls).toEqual([]);
   });
 });
 

@@ -149,6 +149,7 @@ interface Options {
   json?: unknown;
   form?: FormData;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
 }
 
 const NO_ANSWER = "The server does not answer.";
@@ -222,10 +223,11 @@ function failure(status: number, text: string, retryAfter: string | null): ApiEr
   return new ApiError(status, message, body.problems ?? [], wait > 0 ? wait : null);
 }
 
-export async function request<T = void>(method: string, path: string, { json, form, signal }: Options = {}): Promise<T> {
+export async function request<T = void>(method: string, path: string, { json, form, signal, headers }: Options = {}): Promise<T> {
   const init: RequestInit = { method };
+  if (headers) init.headers = { ...headers };
   if (json !== undefined) {
-    init.headers = { "content-type": "application/json" };
+    init.headers = { ...headers, "content-type": "application/json" };
     init.body = JSON.stringify(json);
   }
   if (form) init.body = form;

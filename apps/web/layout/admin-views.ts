@@ -39,6 +39,11 @@ export const VIEWS: Record<string, View> = {
     scenario: { adventure: true },
     act: (page) => click(page, "Delete the adventure"),
   },
+  "the warning before GM material": {
+    url: "/admin/campaigns/c1",
+    scenario: { adventure: true },
+    act: (page) => click(page, "Open GM material"),
+  },
   "adding a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Add a document") },
   "replacing a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Replace House rules") },
   "deleting a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete House rules") },

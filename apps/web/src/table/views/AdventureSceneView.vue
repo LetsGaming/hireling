@@ -12,6 +12,7 @@ import DeclareAs from "../DeclareAs.vue";
 import { tableApi, words } from "../api";
 import ScenePassages from "../ScenePassages.vue";
 import TableScreen from "../TableScreen.vue";
+import { useGmPeek } from "../gmPeek";
 import { rulePath } from "../rules";
 import { useSession } from "../session";
 import { testName } from "../tests";
@@ -19,18 +20,20 @@ import { useAdventure } from "../useAdventure";
 
 const { index } = defineProps<{ index: string }>();
 const store = useSession();
+const peek = useGmPeek();
+const definition = computed(() => (peek.value ? peek.value.definition : store.definition));
 const { adventure, problem, load } = useAdventure();
 
 const scene = computed(() => adventure.value?.scenes[Number(index)]);
 const name = computed(() => (scene.value ? sceneName(scene.value) : "Scene"));
 const passages = computed(() => (scene.value ? scenePassages(scene.value) : []));
-const found = computed(() => setUp(Number(index), scene.value, store.view?.scenes ?? []));
+const found = computed(() => (peek.value ? undefined : setUp(Number(index), scene.value, store.view?.scenes ?? [])));
 
 const threats = computed(() =>
   (scene.value?.npcs ?? []).map((npc) => ({
     name: npc.count && npc.count > 1 ? `${npc.name}, ${npc.count} of them` : npc.name,
     pools: Object.entries(npc.pools ?? {})
-      .map(([id, max]) => `${store.definition?.pools.find((p) => p.id === id)?.label ?? id} ${max}`)
+      .map(([id, max]) => `${definition.value?.pools.find((p) => p.id === id)?.label ?? id} ${max}`)
       .join(", "),
     entry: npc.entry,
     bare: !Object.keys(npc.pools ?? {}).length,
@@ -39,27 +42,27 @@ const threats = computed(() =>
 
 const tests = computed(() =>
   (scene.value?.tests ?? []).map((test, at) => {
-    const ids = testIds(store.definition, test);
+    const ids = testIds(definition.value, test);
     return {
       id: String(at),
       category: test.category,
       skill: test.skill,
       ids,
       label: ids
-        ? testName(store.definition, ids.test, ids.skill)
+        ? testName(definition.value, ids.test, ids.skill)
         : [test.category, test.skill].filter(Boolean).join(", "),
       hint: test.difficulty === undefined ? "" : `Difficulty ${test.difficulty}`,
     };
   }),
 );
-const nobody = computed(() => !store.view?.characters.length);
+const nobody = computed(() => !peek.value && !store.view?.characters.length);
 const choices = computed(() =>
   tests.value
     .filter((t) => t.ids)
     .map(({ id, label, hint }) => ({
       id,
       label,
-      disabled: !store.online || nobody.value,
+      disabled: peek.value !== null || !store.online || nobody.value,
       ...(hint ? { hint } : {}),
     })),
 );
@@ -126,7 +129,13 @@ async function openScene() {
         <GmSeal />
       </p>
       <p
-        v-if="!store.online"
+        v-if="peek"
+        class="table-notice sub"
+      >
+        Using a scene or declaring a test needs the GM seat.
+      </p>
+      <p
+        v-else-if="!store.online"
         class="table-notice sub"
       >
         Using a scene or declaring a test needs a connection.
@@ -158,7 +167,7 @@ async function openScene() {
           >
             <h2>Tests</h2>
             <p
-              v-if="nobody || choices.length"
+              v-if="!peek && (nobody || choices.length)"
               class="sub"
             >
               {{ nobody ? "Nobody has a character yet." : choices.length ? "One tap declares it for the whole table." : "" }}
@@ -172,10 +181,10 @@ async function openScene() {
               :key="`${index}-${test.id}`"
             >
               <p>
-                {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook{{ store.definition?.testCategories.length ? ": pick the test type to declare it." : ", so it cannot be declared here." }}
+                {{ test.label }}{{ test.hint ? `, ${test.hint}` : "" }}. Not in the rulebook{{ peek ? "." : definition?.testCategories.length ? ": pick the test type to declare it." : ", so it cannot be declared here." }}
               </p>
               <DeclareAs
-                v-if="store.definition?.testCategories.length"
+                v-if="!peek && definition?.testCategories.length"
                 :category="test.category"
                 :skill="test.skill"
                 :disabled="!store.online || nobody"
@@ -213,7 +222,7 @@ async function openScene() {
                 <span
                   v-if="threat.bare"
                   class="sub"
-                >No statblock of this name. To track damage, use the scene, then tap Edit on one of them on the table screen.</span>
+                >{{ peek ? "No statblock of this name." : "No statblock of this name. To track damage, use the scene, then tap Edit on one of them on the table screen." }}</span>
               </li>
             </ul>
           </section>
@@ -246,7 +255,7 @@ async function openScene() {
           >
             <h2>Passages</h2>
             <p class="sub">
-              For you to read. A player can only be told one after you make it a fact and reveal it.
+              {{ peek ? "For reading only. Making a fact of one needs the GM seat." : "For you to read. A player can only be told one after you make it a fact and reveal it." }}
             </p>
             <ScenePassages :passages="passages" />
           </section>
@@ -261,7 +270,7 @@ async function openScene() {
     />
 
     <template
-      v-if="scene"
+      v-if="scene && !peek"
       #action
     >
       <RouterLink

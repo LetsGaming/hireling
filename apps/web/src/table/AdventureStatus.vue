@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useGmPeek } from "./gmPeek";
 import { useSession } from "./session";
 
 /** What stands in place of the adventure while there is nothing to show. */
@@ -9,6 +10,7 @@ const { missing = "This campaign has no such adventure scene." } = defineProps<{
 }>();
 defineEmits<{ retry: [] }>();
 const store = useSession();
+const peek = useGmPeek();
 </script>
 
 <template>
@@ -19,7 +21,7 @@ const store = useSession();
     {{ missing }}
   </p>
   <p
-    v-else-if="!store.online"
+    v-else-if="!peek && !store.online"
     class="table-notice sub"
   >
     The adventure needs a connection.

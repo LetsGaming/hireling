@@ -7,6 +7,7 @@ import RuleMarks from "../RuleMarks.vue";
 import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
+import { useGmPeek } from "../gmPeek";
 import { bookLink, cachedRule, connections, noteLookedUp, paragraphs, rulePath, rulesApi, type RuleView } from "../rules";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
@@ -15,6 +16,8 @@ import { useSession } from "../session";
 const LONG_NAME = 24;
 
 const store = useSession();
+const peek = useGmPeek();
+const definition = computed(() => (peek.value ? peek.value.definition : store.definition));
 const route = useRoute();
 const router = useRouter();
 
@@ -22,12 +25,14 @@ const id = computed(() => (route.path.startsWith("/rules/") ? String(route.param
 const entry = ref<RuleView | null>(null);
 const problem = ref("");
 const busy = ref(false);
-const offline = computed(() => store.status === "offline");
+const offline = computed(() => !peek.value && store.status === "offline");
 const may = useRuleRights();
 
 const seatKey = computed(() => (store.view ? `${store.view.me.seat}:${store.view.session.number}` : ""));
 
 let latest = 0;
+/** Read after the warning: such an entry is never kept on the phone, also not while the screen closes. */
+let warned = false;
 async function load() {
   const wanted = id.value;
   const turn = ++latest;
@@ -40,8 +45,11 @@ async function load() {
     return;
   }
   try {
+    const asked = peek.value !== null;
     const found = await rulesApi.entry(wanted);
-    if (turn === latest) entry.value = found;
+    if (turn !== latest) return;
+    warned = asked;
+    entry.value = found;
   } catch (error) {
     if (turn === latest) problem.value = words(error);
   }
@@ -53,7 +61,7 @@ watch(offline, (now) => {
 });
 
 watch([entry, seatKey], ([now, key]) => {
-  if (now && key) noteLookedUp(key, now.id, now.title, now);
+  if (now && key && !warned) noteLookedUp(key, now.id, now.title, now);
 });
 
 // Without words of its own, a section's summary only names the sections listed below it.
@@ -99,7 +107,7 @@ async function toggle() {
 <template>
   <TableScreen
     :title="entry?.title ?? 'Rule'"
-    :subtitle="store.definition?.system.name"
+    :subtitle="definition?.system.name"
     quiet-subtitle
     current="rules"
     :anchor-bottom="false"
@@ -236,7 +244,7 @@ async function toggle() {
       >
         <AppIcon name="book" />Open book page {{ entry.page }}
       </a>
-      <LicenceNotice :text="store.definition?.system.attribution" />
+      <LicenceNotice :text="definition?.system.attribution" />
     </article>
 
     <template

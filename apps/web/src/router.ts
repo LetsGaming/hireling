@@ -3,6 +3,7 @@ import { nextTick } from "vue";
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
+import { closeGmPeek } from "./table/gmPeek";
 import AdventureSceneView from "./table/views/AdventureSceneView.vue";
 import AdventureView from "./table/views/AdventureView.vue";
 import CharacterSheetView from "./table/views/CharacterSheetView.vue";
@@ -50,10 +51,10 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/character", component: CharacterSheetView, meta: { screen: "character", seat: "player", title: "Skills and gear" } },
       { path: "/choices", component: ChoicesView, meta: { screen: "choices", seat: "player", title: "Choices" } },
       { path: "/party", component: PartyView, meta: { screen: "party", title: "Party" } },
-      { path: "/rules", component: RulesView, meta: { screen: "rules", title: "Rules" } },
-      { path: "/rules-add", component: RuleEditView, meta: { screen: "rule-add", title: "Add a rule" } },
-      { path: "/rules/:id", component: RuleView, meta: { screen: "rule", title: "Rule" } },
-      { path: "/rules/:id/edit", component: RuleEditView, meta: { screen: "rule-edit", title: "Edit a rule" } },
+      { path: "/rules", component: RulesView, meta: { screen: "rules", gmPeek: true, title: "Rules" } },
+      { path: "/rules-add", component: RuleEditView, meta: { screen: "rule-add", gmPeek: true, title: "Add a rule" } },
+      { path: "/rules/:id", component: RuleView, meta: { screen: "rule", gmPeek: true, title: "Rule" } },
+      { path: "/rules/:id/edit", component: RuleEditView, meta: { screen: "rule-edit", gmPeek: true, title: "Edit a rule" } },
       { path: "/edit", component: EditView, meta: { screen: "sheet-edit", title: "Change the sheet" } },
       { path: "/share", component: ShareView, meta: { screen: "share", seat: "player", title: "What I share" } },
       { path: "/journal", component: JournalView, meta: { screen: "journal", title: "Journal" } },
@@ -65,8 +66,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/session/start", component: SessionStartView, meta: { screen: "session-start", title: "Start session" } },
       { path: "/scenes", component: ScenesView, meta: { screen: "scenes", title: "Scenes" } },
       { path: "/scenes/new", component: SceneNewView, meta: { screen: "scene-new", title: "New scene" } },
-      { path: "/adventure", component: AdventureView, meta: { screen: "adventure", seat: "gm", title: "Adventure" } },
-      { path: "/adventure/:index(\\d+)", component: AdventureSceneView, props: true, meta: { screen: "adventure-scene", seat: "gm", title: "Adventure scene" } },
+      { path: "/adventure", component: AdventureView, meta: { screen: "adventure", seat: "gm", gmPeek: true, title: "Adventure" } },
+      { path: "/adventure/:index(\\d+)", component: AdventureSceneView, props: true, meta: { screen: "adventure-scene", seat: "gm", gmPeek: true, title: "Adventure scene" } },
       { path: "/enemies/add", component: EnemyAddView, meta: { screen: "enemy-add", seat: "gm", title: "Add enemies" } },
       { path: "/help", component: HelpView, meta: { screen: "help", title: "Help" } },
       { path: "/settings", component: SettingsView, meta: { screen: "settings", title: "Settings" } },
@@ -118,6 +119,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   });
   router.afterEach((to, _from, failure) => {
     if (!failure && typeof sessionStorage !== "undefined" && sessionStorage.getItem(RELOADED) === to.fullPath) sessionStorage.removeItem(RELOADED);
+  });
+
+  // The warning is asked for again the next time.
+  router.afterEach((to) => {
+    if (!to.meta["gmPeek"]) closeGmPeek();
   });
 
   // What a design hangs its rules for one screen on.

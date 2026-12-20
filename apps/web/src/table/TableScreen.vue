@@ -9,6 +9,7 @@ import ScreenDock from "../components/ScreenDock.vue";
 import type { NavItem } from "../components/types";
 import ChangeStrip from "./ChangeStrip.vue";
 import HeaderTools from "./HeaderTools.vue";
+import { useGmPeek } from "./gmPeek";
 import ReminderList from "./ReminderList.vue";
 import ResultPanel from "./ResultPanel.vue";
 import SessionChoices from "./SessionChoices.vue";
@@ -51,17 +52,21 @@ const {
 const store = useSession();
 const router = useRouter();
 const route = useRoute();
+/** GM material read from campaign management: none of the running table's parts belong to it. */
+const peek = useGmPeek();
+const unseated = computed(() => !peek.value && store.status === "unseated");
+const atTable = computed(() => !peek.value && store.status !== "unseated");
 
 /** A paused or ended session, to be said on every screen. */
 const stopped = computed(() => {
-  const session = store.status === "unseated" ? undefined : store.view?.session;
+  const session = atTable.value ? store.view?.session : undefined;
   return session && session.status !== "open" ? session : undefined;
 });
 const covered = computed(() => home && coversTable(stopped.value));
 const startsNext = computed(() => covered.value && stopped.value?.status === "ended" && Boolean(store.view && mayRun(store.view)));
 const heading = computed(() => {
   // A phone without a seat is on no screen of the table, whatever its address says.
-  if (store.status === "unseated") return "Not at the table";
+  if (unseated.value) return "Not at the table";
   if (!covered.value || !stopped.value) return title;
   return stopped.value.status === "paused" ? "Paused" : `Session ${stopped.value.number} ended`;
 });
@@ -113,7 +118,7 @@ function undoKey(event: KeyboardEvent) {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && target.type !== "checkbox";
   if (typing || event.key.toLowerCase() !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey) return;
   event.preventDefault();
-  store.undo();
+  if (!peek.value) store.undo();
 }
 onMounted(() => window.addEventListener("keydown", undoKey));
 
@@ -170,7 +175,7 @@ watch(
   () => store.view?.me.kind,
   (kind) => {
     const route = router.currentRoute.value;
-    if (!kind || !route.meta["seat"] || route.meta["seat"] === kind) return;
+    if (peek.value || !kind || !route.meta["seat"] || route.meta["seat"] === kind) return;
     void router.replace(kind === "gm" ? "/gm" : "/play");
   },
   { immediate: true },
@@ -182,11 +187,11 @@ watch(
     class="table-screen"
     :class="{ quiet: quietSubtitle && !covered }"
     :title="heading"
-    :subtitle="store.status === 'unseated' ? undefined : covered ? coveredSubtitle : subtitle"
+    :subtitle="unseated ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
     :anchor-bottom="anchorBottom"
-    :announcement="said"
-    :modal="store.reading || (!covered && Boolean($slots['overlay']))"
+    :announcement="peek ? announcement : said"
+    :modal="!peek && (store.reading || (!covered && Boolean($slots['overlay'])))"
     :sticky-head="inHead"
     :long-title="longTitle"
     skip-label="Go to the open panel"
@@ -194,7 +199,7 @@ watch(
     @focusout="focusMoved($event.relatedTarget)"
   >
     <template
-      v-if="$slots['title'] && !covered && store.status !== 'unseated'"
+      v-if="$slots['title'] && !covered && !unseated"
       #title
     >
       <slot name="title" />
@@ -206,7 +211,7 @@ watch(
       <slot name="back" />
     </template>
     <template
-      v-if="!inHead && store.status !== 'unseated'"
+      v-if="!inHead && atTable"
       #meta
     >
       <span
@@ -222,23 +227,41 @@ watch(
         <slot name="actions" />
         <!-- Where the strip is beside it, the strip already says "Offline". -->
         <span
-          v-if="inHead && store.status !== 'unseated' && !(store.status === 'offline' && !store.failed.length)"
+          v-if="inHead && atTable && !(store.status === 'offline' && !store.failed.length)"
           class="tag"
           :class="`tone-${status.tone}`"
         ><AppIcon
           :name="status.icon"
           :size="16"
         />{{ status.word }}</span>
-        <ChangeStrip v-if="inHead && store.status !== 'unseated'" />
-        <HeaderTools v-if="store.view && store.status !== 'unseated'" />
+        <ChangeStrip v-if="inHead && atTable" />
+        <HeaderTools v-if="store.view && atTable" />
       </span>
     </template>
 
     <template
-      v-if="stopped && !covered && !route.path.startsWith('/session')"
+      v-if="peek || (stopped && !covered && !route.path.startsWith('/session'))"
       #notice
     >
       <aside
+        v-if="peek"
+        class="session-banner"
+        aria-label="GM material"
+      >
+        <AppIcon
+          name="warn"
+          :size="20"
+        />
+        <span>GM material, not for players</span>
+        <RouterLink
+          class="link"
+          :to="peek.back"
+        >
+          Close
+        </RouterLink>
+      </aside>
+      <aside
+        v-else-if="stopped"
         class="session-banner"
         aria-label="Session"
       >
@@ -257,7 +280,7 @@ watch(
     </template>
 
     <div
-      v-if="store.status === 'unseated'"
+      v-if="unseated"
       class="table-notice"
     >
       <h2>{{ store.lostGmSeat ? "This phone no longer holds the GM seat" : "This phone holds no character" }}</h2>
@@ -284,7 +307,7 @@ watch(
       </RouterLink>
     </div>
     <p
-      v-else-if="!store.view || !store.definition"
+      v-else-if="!peek && (!store.view || !store.definition)"
       class="table-notice sub"
       role="status"
     >
@@ -302,7 +325,7 @@ watch(
     <slot v-else />
 
     <template
-      v-if="store.reading || (!covered && $slots['overlay']) || store.reminding || slip || asking"
+      v-if="!peek && (store.reading || (!covered && $slots['overlay']) || store.reminding || slip || asking)"
       #overlay
     >
       <SidePanel
@@ -346,11 +369,14 @@ watch(
       />
     </template>
     <template
-      v-if="!inHead && store.status !== 'unseated'"
+      v-if="!inHead && !unseated && (!peek || $slots['action'])"
       #dock
     >
       <ScreenDock>
-        <template #status>
+        <template
+          v-if="!peek"
+          #status
+        >
           <ChangeStrip />
         </template>
         <template
@@ -366,7 +392,7 @@ watch(
       </ScreenDock>
     </template>
     <template
-      v-if="current && store.view && store.status !== 'unseated'"
+      v-if="current && store.view && atTable"
       #nav
     >
       <BottomNav

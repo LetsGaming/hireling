@@ -1770,7 +1770,7 @@ describe("the campaign screen", () => {
     const { app } = await open("/admin/campaigns/c1", routes({ latest: 2 }));
     const links = app.get("nav[aria-label='Checklist']").findAll("a");
     expect(links.map((a) => a.attributes("href"))).toEqual(
-      ["#adventure", "#characters", "#invite", "#play", "#name", "#delete"],
+      ["#adventure", "#characters", "#invite", "#play", "#gm-material", "#name", "#delete"],
     );
     for (const link of links) expect(app.find(link.attributes("href") as string).exists()).toBe(true);
     expect(app.findAll(".btn.primary").map((b) => b.text())).toEqual(["Update to the new version"]);
