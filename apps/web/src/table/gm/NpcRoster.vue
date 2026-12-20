@@ -347,7 +347,7 @@ onUnmounted(() => {
         </div>
         <!-- A third line only where something is set. -->
         <div
-          v-if="whole(npc) && (npc.down || npc.suggestDown || npc.conditions?.length)"
+          v-if="whole(npc) ? npc.down || npc.suggestDown || npc.conditions?.length : npc.suggestDown && !npc.down"
           class="npc-more"
         >
           <button
@@ -372,7 +372,7 @@ onUnmounted(() => {
             />Mark down<span class="sr">{{ `: ${npc.label}` }}</span>
           </button>
           <ConditionChips
-            v-if="npc.conditions?.length"
+            v-if="whole(npc) && npc.conditions?.length"
             no-add
             :conditions="npc.conditions"
             :target="{ kind: 'npc', id: npc.id }"

@@ -316,6 +316,14 @@ describe("the GM view", () => {
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "keeper", down: true });
   });
 
+  test("suggests down on a phone without opening the row", async () => {
+    narrow();
+    const { app } = await asGm();
+    await app.findAll("button[aria-expanded]").find((b) => b.text().startsWith("Enemies"))?.trigger("click");
+    await button(app, /^Mark down/).trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "keeper", down: true });
+  });
+
   test("takes the damage keys from the roster while something is selected", async () => {
     const { app } = await asGm();
     const box = app.findAll(".npc input[type=checkbox]")[1];
@@ -408,6 +416,18 @@ describe("what a player can tell from the sheet", () => {
     expect(app.get(".known b").text()).toBe("1 new");
     await arrive({ ...playerView(), facts: [{ id: "f", text: "The bell is cracked." }] });
     expect(app.get(".known b").text()).toBe("1 new");
+  });
+
+  test("drops the notice of something new once it is taken back", async () => {
+    const { app } = await open("/play");
+    const facts = [{ id: "f", text: "The bell is hollow." }];
+    await arrive({ ...playerView(), facts });
+    await app.get(".known").trigger("click");
+    await button(app, "Close").trigger("click");
+    await arrive({ ...playerView(), facts: [...facts, { id: "g", text: "The toll is a lie." }] });
+    expect(app.text()).toContain("Revealed to you.");
+    await arrive({ ...playerView(), facts });
+    expect(app.text()).not.toContain("Revealed to you.");
   });
 
   test("puts the conditions above the pools", async () => {

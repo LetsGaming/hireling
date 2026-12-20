@@ -570,7 +570,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       return state.heard;
     },
     get unread() {
-      return state.unread;
+      // A fact taken back before it was opened leaves nothing to announce.
+      const seen = new Set(state.readFacts);
+      return state.unread && (view.value?.facts ?? []).some((fact) => !seen.has(readMark(fact)));
     },
     /** The revealed facts this device has not shown yet, or not in these words. */
     get unreadFacts(): ReadonlySet<string> {
