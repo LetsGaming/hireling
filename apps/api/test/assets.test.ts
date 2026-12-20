@@ -24,7 +24,7 @@ beforeEach(async () => {
   await createSystemStore(db).save(definition);
   const auth = createAdminAuth(db);
   const admin = `hireling_admin=${(await auth.claim((await auth.issueSetupCode()) ?? "", "correct horse battery"))?.session}`;
-  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" }, admin);
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" }, admin);
   gm = cookieOf(created);
   await call("POST", "/api/table/claim", { playerName: "g", gm: true });
   player = cookieOf(await call("POST", "/api/join", { roomCode: created.json().roomCode }, ""));

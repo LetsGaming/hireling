@@ -302,7 +302,7 @@ test("removing a book removes the rulebook saved from it, once no campaign plays
   });
   for (const step of ["accept-high", "accept-gm-unseen", "accept-rest"]) await call("POST", `${base}/${step}`);
   const { systemId } = (await call("POST", `${base}/seed`)).json() as { systemId: string };
-  const campaign = (await call("POST", "/api/campaigns", { name: "Reading", systemId })).json() as { id: string };
+  const campaign = (await call("POST", "/api/campaigns", { name: "Reading", systemId, password: "the lantern road" })).json() as { id: string };
 
   const refused = await call("DELETE", base);
   expect(refused.statusCode).toBe(409);
@@ -331,7 +331,7 @@ test("a seated phone reads the player edition of its campaign's book, never the 
   const { systemId } = (await call("POST", `${base}/seed`)).json() as { systemId: string };
 
   expect((await app.inject("/api/table/book")).statusCode).toBe(401);
-  const created = await call("POST", "/api/campaigns", { name: "Reading", systemId });
+  const created = await call("POST", "/api/campaigns", { name: "Reading", systemId, password: "the lantern road" });
   const cookie = `hireling_table=${created.cookies.find((c) => c.name === "hireling_table")?.value}`;
   const book = await app.inject({ url: "/api/table/book", headers: { cookie } });
   expect(book.statusCode).toBe(200);

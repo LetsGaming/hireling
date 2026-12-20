@@ -24,7 +24,7 @@ const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: object, 
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 const invite = async () => (await call("POST", "/api/admin/invites", {})).json().invite as string;
 const listed = async () => (await call("GET", "/api/admin/invites")).json() as { id: string; expiresAt: string }[];
-const start = (code: string) => call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", invite: code }, "");
+const start = (code: string) => call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road", invite: code }, "");
 
 test("only the admin lists or revokes invite codes", async () => {
   await invite();

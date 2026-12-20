@@ -55,7 +55,7 @@ const post = (url: string, payload: object, cookie = admin) =>
   app.inject({ method: "POST", url, payload, headers: { cookie } });
 
 async function campaign() {
-  const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
   return {
     id: created.json().id as string,
     roomCode: created.json().roomCode as string,

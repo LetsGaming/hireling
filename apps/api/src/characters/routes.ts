@@ -22,7 +22,12 @@ export interface CharacterImportOptions {
   importer: Importer;
   sessions: Sessions;
   dataDir: string;
+  /** For whoever may manage the campaign in the URL. */
   guard: preHandlerHookHandler;
+  /** For whoever may manage any campaign. */
+  anyGuard: preHandlerHookHandler;
+  /** For whoever may manage the campaign the reading in the URL belongs to. */
+  readingGuard: preHandlerHookHandler;
 }
 
 interface Choice {
@@ -39,7 +44,7 @@ class NotFound extends Error {}
  * sheets therefore stay here; only names and matching results are ever sent back.
  */
 export async function registerCharacterRoutes(app: FastifyInstance, options: CharacterImportOptions): Promise<void> {
-  const { db, importer, sessions, dataDir, guard } = options;
+  const { db, importer, sessions, dataDir, guard, anyGuard, readingGuard } = options;
   const systems = createSystemStore(db);
   await app.register(multipart, { limits: { fileSize: MAX_SHEET_BYTES, files: 1, fields: 4 } });
 
@@ -81,14 +86,14 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
   /** Start over or leaving: a reading nobody confirmed holds private parts of sheets. */
   app.delete<{ Params: { id: string } }>(
     "/api/admin/character-imports/:id",
-    { preHandler: guard },
+    { preHandler: readingGuard },
     async (request, reply) => {
       await db.query("DELETE FROM sheet_imports WHERE id::text = $1", [request.params.id]);
       return reply.code(204).send();
     },
   );
 
-  app.get("/api/admin/sheet-profiles", { preHandler: guard }, () => importer.sheetProfiles());
+  app.get("/api/admin/sheet-profiles", { preHandler: anyGuard }, () => importer.sheetProfiles());
 
   app.post<{ Params: { id: string } }>(
     "/api/admin/campaigns/:id/characters/import",
@@ -129,7 +134,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
   app.post<{ Params: { id: string }; Body: { choices?: Choice[]; skip?: number[] } }>(
     "/api/admin/character-imports/:id/commit",
     {
-      preHandler: guard,
+      preHandler: readingGuard,
       schema: {
         body: {
           type: "object",

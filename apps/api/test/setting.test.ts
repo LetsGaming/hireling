@@ -127,7 +127,7 @@ async function save(base: string): Promise<string> {
 /** A campaign with one player and one GM phone. */
 async function table() {
   const systemId = await save(await upload());
-  const made = await call("POST", "/api/campaigns", { name: "Reading", systemId });
+  const made = await call("POST", "/api/campaigns", { name: "Reading", systemId, password: "the lantern road" });
   const device = (response: typeof made) =>
     `hireling_table=${response.cookies.find((c) => c.name === "hireling_table")?.value}`;
   const gm = device(made);

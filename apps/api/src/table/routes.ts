@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
-import { ADMIN_COOKIE, requireAdmin, secureFor } from "../auth/routes.js";
+import { ADMIN_COOKIE, PASSWORD, requireAdmin, type requireManage, secureFor } from "../auth/routes.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
@@ -16,6 +16,7 @@ const STATUS: Record<TableError["reason"], number> = {
   "not-found": 404,
   taken: 409,
   "wrong-pin": 403,
+  "wrong-password": 403,
   locked: 429,
   "not-allowed": 403,
   invalid: 400,
@@ -25,9 +26,12 @@ export interface TableRouteOptions {
   tables: Tables;
   auth: AdminAuth;
   secureCookies?: boolean | undefined;
+  /** For whoever may manage the campaign in the URL. */
+  manageGuard: ReturnType<typeof requireManage>;
 }
 
-export function registerTableRoutes(app: FastifyInstance, { tables, auth, secureCookies }: TableRouteOptions): void {
+export function registerTableRoutes(app: FastifyInstance, options: TableRouteOptions): void {
+  const { tables, auth, secureCookies, manageGuard } = options;
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof TableError) return reply.code(STATUS[error.reason]).send({ error: error.reason });
     throw error;
@@ -138,12 +142,13 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     },
   );
 
-  app.post<{ Body: { name: string; systemId: string; invite?: string } }>(
+  app.post<{ Body: { name: string; systemId: string; password: string; invite?: string } }>(
     "/api/campaigns",
     {
       ...STRICT,
-      ...body(["name", "systemId"], {
+      ...body(["name", "systemId", "password"], {
         name: NAME,
+        password: PASSWORD,
         systemId: { type: "string", maxLength: 80 },
         invite: { type: "string", maxLength: 40 },
       }),
@@ -177,10 +182,35 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
     return tables.journal(who);
   });
 
-  app.post("/api/table/gm/handover", STRICT, async (request, reply) => {
-    const device = await seated(request, reply);
-    return device ? { code: await tables.createHandover(device) } : reply;
-  });
+  app.post<{ Body: { password: string } }>(
+    "/api/table/unlock",
+    { ...STRICT, ...body(["password"], { password: { type: "string", maxLength: 200 } }) },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      if (!device) return reply;
+      await tables.unlock(device, request.body.password);
+      return reply.code(204).send();
+    },
+  );
+
+  /** The admin sets a campaign's first GM password; later the admin or a manager changes it. */
+  app.put<{ Params: { id: string }; Body: { password: string } }>(
+    "/api/admin/campaigns/:id/password",
+    {
+      ...STRICT,
+      onRequest: manageGuard,
+      schema: {
+        params: { type: "object", properties: { id: { type: "string", format: "uuid" } } },
+        ...body(["password"], { password: PASSWORD }).schema,
+      },
+    },
+    async (request, reply) => {
+      const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
+      const device = await tables.device(request.cookies[TABLE_COOKIE]);
+      await tables.setPassword(request.params.id, request.body.password, admin, device);
+      return reply.code(204).send();
+    },
+  );
 
   app.post<{ Body: Claim & { playerName: string } }>(
     "/api/table/claim",
@@ -200,7 +230,6 @@ export function registerTableRoutes(app: FastifyInstance, { tables, auth, secure
           },
         },
         gm: { type: "boolean" },
-        code: { type: "string", maxLength: 20 },
         pin: { type: "string", minLength: 6, maxLength: 20, pattern: "\\S" },
         takeOver: { type: "boolean" },
       }),

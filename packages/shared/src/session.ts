@@ -442,12 +442,12 @@ export interface PublicDefinition {
 
 /** What a joined device sees before it has a seat, and what names the people at the table. */
 export interface Lobby {
-  campaign: { name: string; roomCode: string };
-  /** This device started the campaign, so it may take the GM seat. */
-  owner: boolean;
+  campaign: { id: string; name: string; roomCode: string };
+  /** This device entered the GM password, so it may manage the campaign and take the GM seat. */
+  manages: boolean;
+  /** False only for a campaign from before GM passwords, until the admin sets one. */
+  hasPassword: boolean;
   hasGm: boolean;
-  /** A PIN locks the GM seat. */
-  gmPin: boolean;
   /** The seat this device holds. */
   mine: string | null;
   characters: {

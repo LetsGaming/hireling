@@ -53,7 +53,7 @@ assert.equal(Buffer.from(edition).subarray(0, 5).toString(), "%PDF-");
 console.log(`smoke: imported ${job.counts.pending + job.counts.accepted} entries and seeded ${seeded.systemId}`);
 
 // One player alone: a campaign, a character of their own, and the live connection a browser opens.
-await call("POST", "/api/campaigns", { name: "Smoke", systemId: seeded.systemId });
+await call("POST", "/api/campaigns", { name: "Smoke", systemId: seeded.systemId, password: "smoke test password" });
 const definition = await (await call("GET", "/api/table/definition")).json();
 const pools = Object.fromEntries(definition.pools.filter((p) => p.scope === "entity").map((p) => [p.id, p.max ?? 5]));
 await call("POST", "/api/table/claim", { playerName: "Smoke", newCharacter: { name: "Solo", pools } });

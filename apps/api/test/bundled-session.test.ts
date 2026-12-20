@@ -79,7 +79,7 @@ test("the bundled definition is valid and carries its attribution", () => {
 
 test("a session runs on the bundled definition with no book and no engine change", async () => {
   expect((await post("/api/admin/systems/bundled/srd-5-2-1", {}, admin)).statusCode).toBe(201);
-  const created = await post("/api/campaigns", { name: "Demo", systemId: "srd-5-2-1" }, admin);
+  const created = await post("/api/campaigns", { name: "Demo", systemId: "srd-5-2-1", password: "the lantern road" }, admin);
   expect(created.statusCode).toBe(201);
   const joined = tableCookie(await post("/api/join", { roomCode: created.json().roomCode }));
   const claimed = await post(

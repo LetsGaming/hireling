@@ -333,6 +333,22 @@ ALTER TABLE import_jobs ADD COLUMN profile_name text;
 UPDATE import_jobs j SET profile_name = p.name FROM book_profiles p WHERE p.id = j.profile;
 `,
   },
+  {
+    // A campaign is run with its own password. A phone that entered it once counts its failures itself.
+    id: 25,
+    sql: `
+ALTER TABLE campaigns ADD COLUMN gm_password_hash text;
+ALTER TABLE campaigns ADD COLUMN gm_failed_count integer NOT NULL DEFAULT 0;
+ALTER TABLE campaigns ADD COLUMN gm_locked_until timestamptz;
+ALTER TABLE campaigns DROP COLUMN owner_device;
+ALTER TABLE devices ADD COLUMN manages boolean NOT NULL DEFAULT false;
+ALTER TABLE devices ADD COLUMN gm_known boolean NOT NULL DEFAULT false;
+ALTER TABLE devices ADD COLUMN gm_failed_count integer NOT NULL DEFAULT 0;
+ALTER TABLE devices ADD COLUMN gm_locked_until timestamptz;
+DROP TABLE gm_handovers;
+UPDATE seats SET pin_hash = NULL WHERE kind = 'gm';
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

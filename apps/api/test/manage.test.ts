@@ -28,7 +28,7 @@ const call = (method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: 
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
 async function campaign() {
-  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
   const table = `hireling_table=${created.cookies.find((c) => c.name === "hireling_table")?.value}`;
   await call("POST", "/api/table/claim", { playerName: "p", newCharacter: { name: "Ash", pools: { "hit-points": 8 } } }, table);
   return { id: created.json().id as string, table };
@@ -50,7 +50,7 @@ test("the admin sees who is at a table, takes it to a newer version and clears a
 
   const character = before.seats[0].character as string;
   expect((await call("POST", `/api/admin/campaigns/${id}/pin-reset`, { character })).statusCode).toBe(204);
-  expect((await call("GET", `/api/admin/campaigns/${id}`, undefined, table)).statusCode).toBe(401);
+  expect((await call("GET", `/api/admin/campaigns/${id}`, undefined, "")).statusCode).toBe(401);
 });
 
 test("deleting a campaign takes its record of play with it", async () => {
@@ -113,10 +113,12 @@ test("campaigns are listed with their system and characters, with or without an 
 });
 
 test("deleting a character removes it, its seat and what the record says about it", async () => {
-  const { id, table } = await campaign();
+  const { id, table, roomCode } = await campaignWithCode();
   const character = (await call("GET", "/api/table", undefined, table)).json().characters[0].id as string;
   const url = `/api/admin/campaigns/${id}/characters/${character}`;
-  expect((await call("DELETE", url, undefined, table)).statusCode).toBe(401);
+  const joined = await call("POST", "/api/join", { roomCode });
+  const player = `hireling_table=${joined.cookies.find((c) => c.name === "hireling_table")?.value}`;
+  expect((await call("DELETE", url, undefined, player)).statusCode).toBe(401);
   expect((await call("DELETE", url)).statusCode).toBe(204);
   expect((await call("GET", "/api/table", undefined, table)).json()).toMatchObject({ mine: null, characters: [] });
   expect((await db.query("SELECT 1 FROM seats")).rows).toEqual([]);
@@ -140,13 +142,6 @@ test("deleting one character leaves the others' sessions, refills and tests as t
   const rows = (await db.query<{ type: string }>("SELECT type FROM events WHERE type = 'session-started'")).rows;
   expect(rows).toHaveLength(1);
   expect(JSON.stringify((await db.query("SELECT payload FROM events")).rows)).not.toContain(ash?.id as string);
-});
-
-test("the admin makes a code with which another phone takes the GM seat", async () => {
-  const { id, roomCode } = await campaignWithCode();
-  const { code } = (await call("POST", `/api/admin/campaigns/${id}/gm-code`)).json() as { code: string };
-  const phone = `hireling_table=${(await call("POST", "/api/join", { roomCode })).cookies.find((c) => c.name === "hireling_table")?.value}`;
-  expect((await call("POST", "/api/table/claim", { playerName: "n", gm: true, code }, phone)).statusCode).toBe(204);
 });
 
 test("the admin renames a campaign", async () => {

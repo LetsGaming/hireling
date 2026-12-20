@@ -16,7 +16,10 @@ export interface AdventureOptions {
   db: Db;
   importer: Importer;
   dataDir: string;
+  /** For whoever may manage the campaign in the URL. */
   guard: preHandlerHookHandler;
+  /** For whoever may manage any campaign. */
+  anyGuard: preHandlerHookHandler;
   member: (request: FastifyRequest) => Promise<{ sessionId: string; campaignId: string; viewer: Viewer } | null>;
   sessions: Sessions;
   definitionOf: (campaignId: string) => Promise<SystemDefinition>;
@@ -25,7 +28,7 @@ export interface AdventureOptions {
 
 const byId = { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } };
 
-/** What is told to whoever uploads: numbers only. The admin may well be one of the players. */
+/** What is told to whoever uploads: numbers only. That person may well be one of the players. */
 const counts = ({ scenes }: Adventure) => ({
   scenes: scenes.length,
   threats: scenes.reduce((sum, scene) => sum + scene.npcs.length, 0),
@@ -72,7 +75,7 @@ function setUp(
 }
 
 export async function registerAdventureRoutes(app: FastifyInstance, options: AdventureOptions): Promise<void> {
-  const { db, importer, dataDir, guard, member, definitionOf, sessions, settingEntries } = options;
+  const { db, importer, dataDir, guard, anyGuard, member, definitionOf, sessions, settingEntries } = options;
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 4 } });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ImporterError) {
@@ -86,7 +89,7 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
     return rows[0]?.body ?? null;
   };
 
-  app.get("/api/admin/adventure-profiles", { preHandler: guard }, () => importer.adventureProfiles());
+  app.get("/api/admin/adventure-profiles", { preHandler: anyGuard }, () => importer.adventureProfiles());
 
   app.get<{ Params: { id: string } }>(
     "/api/admin/campaigns/:id/adventure",
