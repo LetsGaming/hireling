@@ -77,8 +77,8 @@ def test_no_goal_when_the_pool_was_not_found(profile) -> None:
     assert goal_tables([], profile, {"vigour"}, set()).goal is None
 
 
-def entry(title: str, *grids: Table) -> Entry:
-    return Entry("e", title, 1, "player", 3, 3, 2, tables=list(grids))
+def entry(title: str, *grids: Table, audience="player", setting=False) -> Entry:
+    return Entry("e", title, 1, audience, 3, 3, 2, tables=list(grids), setting=setting)
 
 
 def grid(title: str | None, rows: list[tuple[str, str]], columns=("Roll", "Vow")) -> Table:
@@ -144,3 +144,15 @@ def test_rejects_a_broken_goal_section(change: dict) -> None:
     data["goal"] |= change
     with pytest.raises(ValidationError):
         Profile.model_validate(data)
+
+
+def test_tables_of_a_gm_chapter_or_the_setting_chapter_are_left_out() -> None:
+    profile = title_profile()
+    rows = [(str(n), f"goal {n}") for n in range(1, 7)]
+    entries = [
+        entry("x", grid("GM VOWS", rows), audience="gm"),
+        entry("y", grid("LAND VOWS", rows), setting=True),
+        entry("z", grid("OPEN VOWS", rows)),
+    ]
+    result = goal_tables(entries, profile, {"vigour"}, {"calling"})
+    assert [f.record["value"] for f in result.tables] == ["Open"]

@@ -65,6 +65,9 @@ def goal_tables(entries: list[Entry], profile: Profile, pools: set[str], fields:
     found: list[Found] = []
     seen: dict[str, Found] = {}
     for entry in entries:
+        # A table of the GM's chapters or the setting chapter would reach players through the definition.
+        if entry.audience != "player" or entry.setting:
+            continue
         for table in entry.tables:
             roll, text = _column(table, goal.tables.roll), _column(table, goal.tables.text)
             value = _value(goal, entry, table) if roll and text else None
