@@ -1,4 +1,13 @@
-import { type BackgroundSection, type Command, MAX_ZONES, type ShareAudience, type SystemDefinition, type Target } from "@hireling/shared";
+import {
+  type BackgroundSection,
+  type Command,
+  MAX_ZONES,
+  originOf,
+  type ShareAudience,
+  type SystemDefinition,
+  type Target,
+} from "@hireling/shared";
+import { currentGoal, goalBlocks, lockedPart, rolled } from "./goals.js";
 import type { Viewer } from "./project.js";
 import { crossed, readsOthers, remindersFor } from "./reminders.js";
 import { own, type SessionEvent, type SessionState } from "./state.js";
@@ -90,6 +99,22 @@ export function resolve(
     if (!character) return fail("not-found");
     if (!gm && character.seat !== viewer.seat) return fail("not-allowed");
     return character;
+  }
+
+  /** Only the owner says what their goal is. */
+  function ownedForGoal(id: string) {
+    const goal = definition.goal ?? fail("not-found");
+    const character = own(state.characters, id) ?? fail("not-found");
+    if (gm || character.seat !== viewer.seat) return fail("not-allowed");
+    return { goal, character };
+  }
+
+  /** What the GM decides about a goal falls to the owner while nobody is in the GM's seat. */
+  function refereed(id: string) {
+    const goal = definition.goal ?? fail("not-found");
+    const character = own(state.characters, id) ?? fail("not-found");
+    if (!gm && (hasGm || character.seat !== viewer.seat)) return fail("not-allowed");
+    return { goal, character, current: currentGoal(character, goal) };
   }
 
   function note(id: string) {
@@ -450,6 +475,10 @@ export function resolve(
       const { data } = editable(command.character);
       const sections = gm ? withUnreadKept(data.background, command.sections) : command.sections;
       if (sections.length > MAX_SECTIONS) fail("invalid");
+      const { goal } = definition;
+      if (goal && originOf(data) === "imported" && lockedPart(sections, goal) !== lockedPart(data.background, goal)) {
+        fail("not-allowed");
+      }
       return [
         {
           type: "background-set",
@@ -462,6 +491,54 @@ export function resolve(
           ),
         },
       ];
+    }
+
+    case "goal.pick": {
+      const { goal, character } = ownedForGoal(command.character);
+      if (originOf(character.data) !== "imported") fail("not-allowed");
+      if (currentGoal(character, goal) && !character.allowed) fail("not-allowed");
+      const block =
+        goalBlocks(character.data.background, goal).find((s) => s.choices?.some((c) => c.text === command.text)) ??
+        fail("not-found");
+      if (character.achieved?.includes(command.text)) fail("not-allowed");
+      return [{ type: "goal-picked", character: command.character, heading: block.heading, text: command.text }];
+    }
+
+    case "goal.set": {
+      const { goal, character } = ownedForGoal(command.character);
+      if (originOf(character.data) !== "entered" || character.goal?.achieved) fail("not-allowed");
+      if ((command.roll === undefined) === (command.text === undefined)) fail("invalid");
+      if (command.roll !== undefined && command.roll > goal.die) fail("out-of-bounds");
+      const text =
+        command.roll === undefined
+          ? command.text?.trim()
+          : rolled(character, definition, goal, command.roll);
+      if (text === undefined) return fail("not-found");
+      const source = command.roll === undefined ? "typed" : "roll";
+      return [{ type: "goal-set", character: command.character, text, source }];
+    }
+
+    case "goal.achieve": {
+      const { goal, current } = refereed(command.character);
+      if (!current || current.achieved) return fail("invalid");
+      const shared = poolScope(goal.pool) !== "entity";
+      const target: Target = shared ? { kind: "shared" } : { kind: "character", id: command.character };
+      const { text, source } = current;
+      return [
+        {
+          type: "goal-achieved",
+          character: command.character,
+          goal: { text, source },
+          paid: { target, pool: goal.pool, amount: goal.amount },
+        },
+      ];
+    }
+
+    case "goal.allow": {
+      const { character, current } = refereed(command.character);
+      if (originOf(character.data) !== "imported") fail("not-allowed");
+      if (!current || character.allowed) fail("invalid");
+      return [{ type: "goal-allowed", character: command.character }];
     }
 
     case "skill.set":

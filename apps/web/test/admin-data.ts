@@ -10,7 +10,8 @@ const ORDER: Record<Confidence, number> = { low: 0, check: 1, high: 2 };
 /** The entries as the API returns them without `revealGm`, in its order. */
 export function reviewEntries(): ReviewEntry[] {
   const lists = Object.entries(fragment as Record<string, unknown>).flatMap(([list, items]) =>
-    Array.isArray(items) ? [[list, items as { id: string }[]] as const] : [],
+    // The review screens have no goal tables yet.
+    Array.isArray(items) && list !== "goalTables" ? [[list, items as { id: string }[]] as const] : [],
   );
   return lists
     .flatMap(([list, items]) =>

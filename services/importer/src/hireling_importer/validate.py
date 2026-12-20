@@ -25,6 +25,7 @@ LISTS = (
     "cardFields",
     "ruleEntries",
     "derived",
+    "goalTables",
 )
 _TERM_LISTS = {"attribute": "attributes", "skill": "skills", "field": "cardFields"}
 
@@ -49,6 +50,9 @@ def _predicate_references(predicate: dict) -> Iterator[tuple[str, str]]:
 
 def _references(definition: dict) -> Iterator[tuple[str, str, str]]:
     """Every (place, list, id) that has to exist."""
+    if goal := definition.get("goal"):
+        yield "goal", "pools", goal["pool"]
+        yield "goal", "cardFields", goal["field"]
     for value in definition.get("derived", []):
         where = f"derived {value['id']}"
         if "pool" in value:

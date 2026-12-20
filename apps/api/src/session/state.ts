@@ -1,4 +1,4 @@
-import type { BackgroundSection, CharacterData, ConditionInstance, PoolValue, ShareAudience, Target, Trigger } from "@hireling/shared";
+import { type BackgroundSection, type CharacterData, type CharacterGoal, type ConditionInstance, originOf, type PoolValue, type ShareAudience, type Target, type Trigger } from "@hireling/shared";
 
 /** What the server knows about a session. It never leaves the server; see `project.ts`. */
 export interface Reminder {
@@ -77,6 +77,11 @@ export interface CharacterState {
   data: CharacterData;
   conditions: ConditionInstance[];
   sharing: Record<string, ShareAudience>;
+  goal?: CharacterGoal;
+  /** The words of every goal achieved, which a pre-made may not pick again. */
+  achieved?: string[];
+  /** A pre-made may pick again although it holds a goal. */
+  allowed?: true;
 }
 
 export interface NpcState {
@@ -151,7 +156,17 @@ export type SessionEvent =
   | { type: "derived-set"; character: string; id: string; value: number | null }
   | { type: "own-added"; character: string; id: string; kind: "attribute" | "skill"; label: string; value: number }
   | { type: "own-set"; character: string; id: string; value: number | null }
-  | { type: "pool-added"; character: string; pool: string; label: string; max: number };
+  | { type: "pool-added"; character: string; pool: string; label: string; max: number }
+  | { type: "goal-set"; character: string; text: string; source: "roll" | "typed" }
+  | { type: "goal-picked"; character: string; heading: string; text: string }
+  | {
+      type: "goal-achieved";
+      character: string;
+      goal: CharacterGoal;
+      /** The reward as the definition names it; the pool's maximum bounds it when applied. */
+      paid: { target: Target; pool: string; amount: number };
+    }
+  | { type: "goal-allowed"; character: string };
 
 export const emptyState = (): SessionState => ({
   session: { number: 1, status: "open" },
@@ -477,7 +492,10 @@ export function apply(state: SessionState, event: SessionEvent): void {
     }
     case "background-set": {
       const data = own(state.characters, event.character)?.data;
-      if (data) data.background = structuredClone(event.sections);
+      if (!data) break;
+      // Guessed from the blocks, so it is settled before they are first written over.
+      data.origin = originOf(data);
+      data.background = structuredClone(event.sections);
       break;
     }
     case "session-paused":
@@ -505,6 +523,10 @@ export function apply(state: SessionState, event: SessionEvent): void {
         ...(since ? { lastPlayed: since } : {}),
       };
       state.damage = [];
+      // A goal drawn or written for a session ends with it.
+      for (const character of Object.values(state.characters)) {
+        if (character.goal && character.goal.source !== "sheet") delete character.goal;
+      }
       for (const { character, pool, value } of event.values) {
         const pools = character === undefined ? state.sharedPools : own(state.characters, character)?.data.pools;
         const held = pools ? own(pools, pool) : undefined;
@@ -597,6 +619,39 @@ export function apply(state: SessionState, event: SessionEvent): void {
       const key = settingKey(event.character, event.ability);
       if (event.setting === "always") Reflect.deleteProperty(state.reminderSettings, key);
       else state.reminderSettings[key] = event.setting;
+      break;
+    }
+    case "goal-set": {
+      const character = own(state.characters, event.character);
+      if (character) character.goal = { text: event.text, source: event.source };
+      break;
+    }
+    case "goal-picked": {
+      const character = own(state.characters, event.character);
+      if (!character) break;
+      character.goal = { text: event.text, source: "sheet" };
+      delete character.allowed;
+      for (const section of character.data.background) {
+        if (section.heading !== event.heading || !section.choices) continue;
+        for (const choice of section.choices) choice.kept = choice.text === event.text;
+        section.text = section.choices.filter((choice) => choice.kept).map((choice) => choice.text).join("\n");
+      }
+      break;
+    }
+    case "goal-achieved": {
+      const character = own(state.characters, event.character);
+      if (!character) break;
+      character.goal = { ...event.goal, achieved: true };
+      (character.achieved ??= []).push(event.goal.text);
+      delete character.allowed;
+      const { target, pool: id, amount } = event.paid;
+      const pool = own(poolsOf(state, target) ?? {}, id);
+      if (pool) pool.value = clamp(pool.value + amount, pool.max);
+      break;
+    }
+    case "goal-allowed": {
+      const character = own(state.characters, event.character);
+      if (character) character.allowed = true;
       break;
     }
     case "sharing-set": {

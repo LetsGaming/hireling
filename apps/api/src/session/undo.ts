@@ -30,6 +30,7 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "triggers-set",
   "reminder-setting-set",
   "character-placed",
+  "goal-set",
 ]);
 
 export interface Undoable {
@@ -49,10 +50,15 @@ export function undoRule(viewer: Viewer, events: readonly Undoable[], hasGm: boo
   return (event) => {
     if (event.position < since) return false;
     const type = typeOf(event);
+    // A later save of the sheet holds the tick, so taking a pick back would not free it: "allow" does.
+    if (type === "goal-picked") return false;
     // A note is its writer's alone, for the GM too: taking it back erases its words.
     if (viewer.kind === "gm") return !type.startsWith("note-") || event.actor === viewer.seat;
     if (event.actor !== viewer.seat) return false;
     // At a table without a GM, whoever may mark sessions, scenes and zones may also take that back.
-    return PLAYER_UNDOABLE.has(type) || (!hasGm && ["session-", "scene-", "zone-"].some((kind) => type.startsWith(kind)));
+    return (
+      PLAYER_UNDOABLE.has(type) ||
+      (!hasGm && ["session-", "scene-", "zone-", "goal-achieved"].some((kind) => type.startsWith(kind)))
+    );
   };
 }

@@ -18,6 +18,7 @@ const LISTS = [
   "cardFields",
   "ruleEntries",
   "derived",
+  "goalTables",
 ] as const;
 
 export type ListName = (typeof LISTS)[number];
@@ -257,11 +258,12 @@ export function createReviewStore(db: Db) {
       const lists = Object.fromEntries(LISTS.map((list) => [list, [] as Item[]])) as Record<ListName, Item[]>;
       for (const row of rows) lists[row.list].push(row.body);
       // A system without derived values has no such list, so that its versions stay as they were.
-      const { derived, ...others } = lists;
+      const { derived, goalTables, ...others } = lists;
       const definition = withoutLinksToLeftOut({
         system,
         ...others,
         ...(derived.length ? { derived } : {}),
+        ...(goalTables.length ? { goalTables } : {}),
       } as unknown as SystemDefinition);
       const result = validateDefinition(definition);
       if (!result.ok) {
@@ -318,11 +320,13 @@ function seedProblems(issues: Issue[], lists: Record<ListName, Item[]>, hidden: 
       const missing = /required property '(\w+)'/.exec(issue.message)?.[1] ?? null;
       return { code: "shape", list, id, field: field ?? missing };
     }
-    if (hidden.has(`${issue.list}/${issue.id}`)) return { code: "gm" };
+    const { list } = issue;
+    if (list === "goal") return { code: "system" };
+    if (hidden.has(`${list}/${issue.id}`)) return { code: "gm" };
     if (issue.code === "unknown-reference" && issue.targetLists.some((l) => hidden.has(`${l}/${issue.targetId}`))) {
-      return { code: issue.code, list: issue.list, id: issue.id };
+      return { code: issue.code, list, id: issue.id };
     }
-    return issue;
+    return { ...issue, list };
   });
   const distinct = [...new Map(problems.map((problem) => [JSON.stringify(problem), problem])).values()];
   // Last, so that its place among the others tells nothing.

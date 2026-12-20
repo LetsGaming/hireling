@@ -8,7 +8,8 @@ export type ListName = (typeof LISTS)[number];
 /** One thing wrong with a definition, in parts, so that an interface can say it in its own words. */
 export type Issue =
   | { code: "shape"; path: string; message: string }
-  | ({ list: ListName; id: string } & (
+  /** `list` is "goal" for the one goal kind, which is no list. */
+  | ({ list: ListName | "goal"; id: string } & (
       | { code: "duplicate-id" }
       | { code: "no-maximum" }
       | { code: "cost-without-action" }
@@ -38,7 +39,7 @@ export function validateDefinition(input: unknown): ValidationResult {
 
 const failed = (issues: Issue[]): ValidationResult => ({ ok: false, errors: issues.map(sentence), issues });
 
-const NOUNS: Record<ListName, string> = {
+const NOUNS: Record<ListName | "goal", string> = {
   attributes: "attribute",
   skills: "skill",
   pools: "pool",
@@ -52,12 +53,14 @@ const NOUNS: Record<ListName, string> = {
   cardFields: "card field",
   ruleEntries: "rule",
   derived: "derived value",
+  goalTables: "goal table",
+  goal: "goal",
 };
 
 function sentence(issue: Issue): string {
   if (issue.code === "shape") return `${issue.path || "/"} ${issue.message}`;
   if (issue.code === "duplicate-id") return `${issue.list}: duplicate id "${issue.id}"`;
-  const where = `${NOUNS[issue.list]} ${issue.id}`;
+  const where = issue.list === "goal" ? NOUNS.goal : `${NOUNS[issue.list]} ${issue.id}`;
   switch (issue.code) {
     case "no-maximum":
       return `${where}: no maximum`;
@@ -87,6 +90,7 @@ const LISTS = [
   "cardFields",
   "ruleEntries",
   "derived",
+  "goalTables",
 ] as const;
 
 function duplicateIds(definition: SystemDefinition): Issue[] {
@@ -110,7 +114,7 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
   ) as Record<ListName, Set<string>>;
   const issues: Issue[] = [];
   const from =
-    (list: ListName, id: string): Need =>
+    (list: ListName | "goal", id: string): Need =>
     (lists, targetId) => {
       const targetLists = typeof lists === "string" ? [lists] : lists;
       if (targetId !== undefined && !targetLists.some((target) => ids[target].has(targetId))) {
@@ -187,6 +191,12 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
   for (const entry of definition.ruleEntries) {
     const need = from("ruleEntries", entry.id);
     for (const edge of entry.edges) need(["ruleEntries", "testCategories", "conditions"], edge.to);
+  }
+
+  if (definition.goal) {
+    const need = from("goal", "goal");
+    need("pools", definition.goal.pool);
+    need("cardFields", definition.goal.field);
   }
 
   for (const value of definition.derived ?? []) {

@@ -349,8 +349,9 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
         "system": system,
         **{name: [f.record for f in found if f.list_name == name] for name in LISTS},
     }
-    if not definition["derived"]:
-        del definition["derived"]
+    for name in ("derived", "goalTables"):
+        if not definition[name]:
+            del definition[name]
     if errors := validate_definition(definition):
         raise ValueError(f"the draft is not a valid definition ({len(errors)} errors)")
     reports = [

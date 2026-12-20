@@ -50,7 +50,7 @@ function book(marked: boolean): SystemDefinition {
   };
 }
 
-const LISTS = Object.keys(fragment).filter((key) => key !== "system") as (keyof Omit<SystemDefinition, "system">)[];
+const LISTS = Object.keys(fragment).filter((key) => key !== "system" && key !== "goal") as (keyof Omit<SystemDefinition, "system" | "goal">)[];
 const draftOf = (definition: SystemDefinition): ImportDraft => ({
   definition: definition as unknown as ImportDraft["definition"],
   entries: LISTS.flatMap((list) =>

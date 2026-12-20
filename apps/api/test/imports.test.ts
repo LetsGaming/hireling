@@ -12,6 +12,9 @@ import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
 
 const fragment = JSON.parse(readFileSync(new URL("../../../fixtures/systems/d20-fragment.json", import.meta.url), "utf8"));
+// No importer reads goals from a book yet.
+delete fragment.goal;
+delete fragment.goalTables;
 
 const job = (status: ImportJob["status"]): ImportJob => ({
   id: "j1",

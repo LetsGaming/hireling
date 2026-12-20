@@ -22,6 +22,9 @@ test.each([
   ["a pool without a maximum", (d: Loose) => delete d.pools[0].maxFrom, /no maximum/],
   ["an entity without an audience", (d: Loose) => delete d.entities[0].audience, /audience/],
   ["an edge to nothing", (d: Loose) => (d.ruleEntries[0].edges[0].to = "nope"), /unknown edge target/],
+  ["a goal paying into no pool", (d: Loose) => (d.goal.pool = "nope"), /goal: unknown pools id "nope"/],
+  ["a goal choosing by no card field", (d: Loose) => (d.goal.field = "nope"), /goal: unknown cardFields id "nope"/],
+  ["two goal tables of one id", (d: Loose) => d.goalTables.push(d.goalTables[0]), /duplicate id "warden-vows"/],
 ])("rejects %s", (_name, mutate, message) => {
   const definition = fragment();
   mutate(definition);
@@ -33,6 +36,13 @@ test.each([
 const local = "docs/private/fixtures/systems/wg-fragment.json";
 test.skipIf(!existsSync(new URL(`../../../${local}`, import.meta.url)))("accepts the local fragment", () => {
   expect(validateDefinition(read(local))).toMatchObject({ ok: true });
+});
+
+test("accepts a definition without a goal kind", () => {
+  const definition = fragment();
+  delete definition.goal;
+  delete definition.goalTables;
+  expect(validateDefinition(definition)).toMatchObject({ ok: true });
 });
 
 test("describes each problem in parts, beside its sentence", () => {

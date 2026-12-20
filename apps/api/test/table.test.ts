@@ -254,7 +254,7 @@ test("the definition a table screen gets holds no rules or entities, and GM pool
   const player = await join(roomCode);
   const read = async (cookie: string) => (await app.inject({ url: "/api/table/definition", headers: { cookie } })).json();
   const seen = await read(player);
-  expect(Object.keys(seen).sort()).toEqual(["abilities", "attributes", "cardFields", "conditions", "items", "keywords", "pools", "presets", "skills", "system", "testCategories"]);
+  expect(Object.keys(seen).sort()).toEqual(["abilities", "attributes", "cardFields", "conditions", "goal", "goalTables", "items", "keywords", "pools", "presets", "skills", "system", "testCategories"]);
   expect(JSON.stringify(seen)).not.toContain("Marsh Wight");
   // Links to rule sections are ids; the sections themselves are only served to those who may read them.
   for (const entry of definition.ruleEntries) expect(JSON.stringify(seen)).not.toContain(entry.summary);
@@ -690,4 +690,11 @@ test("a player is not told of a derived value that targets the GM's pool", async
   expect(await seen(player)).not.toContain("gloom");
   expect(await seen(player)).not.toContain("GM-ONLY-MAXIMUM");
   expect(ids(await seen(owner))).toEqual(["pace", "hits", "dread"]);
+});
+
+test("players read the goal kind and its tables", async () => {
+  const { roomCode } = await campaign();
+  const shown = (await app.inject({ url: "/api/table/definition", headers: { cookie: await join(roomCode) } })).json();
+  expect(shown.goal).toEqual(definition.goal);
+  expect(shown.goalTables).toEqual(definition.goalTables);
 });

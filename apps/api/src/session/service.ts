@@ -264,6 +264,7 @@ export function createSessions(db: Db) {
         return journal(events, viewer, {
           notes,
           partyPools,
+          ...(definition.goal ? { goal: definition.goal } : {}),
           ...(gm !== undefined ? { gm } : {}),
           undo: undoRule(viewer, events, table.hasGm),
         });

@@ -341,6 +341,10 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       })),
       cardFields: definition.cardFields,
       ...(derived ? { derived: derived.map(linked) } : {}),
+      // As with a derived value, a goal paying a pool the viewer is not told of would name it.
+      ...(definition.goal && pools.some((pool) => pool.id === definition.goal?.pool)
+        ? { goal: definition.goal, ...(definition.goalTables ? { goalTables: definition.goalTables } : {}) }
+        : {}),
       presets: presetsOf(definition, closed).map(({ id, label }) => ({ id, label })),
     } satisfies PublicDefinition;
   }

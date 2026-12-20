@@ -97,6 +97,17 @@
     { "id": "keywords", "label": "Keywords", "kind": "list" },
     { "id": "introduction", "label": "Introduction", "kind": "intro" }
   ],
+  "goal": { "label": "Vow", "block": "Vows", "pool": "spell-slots", "amount": 1, "die": 6, "field": "calling" },
+  "goalTables": [
+    {
+      "id": "warden-vows",
+      "value": "Warden",
+      "rows": [
+        { "roll": 1, "text": "Keep a lamp burning until dawn." },
+        { "roll": 2, "text": "Bring a stranger safely across the marsh." }
+      ]
+    }
+  ],
   "ruleEntries": [
     {
       "id": "frightened",

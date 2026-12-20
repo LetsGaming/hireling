@@ -234,6 +234,22 @@ export const Command = Type.Union([
   /** Starts the next one. `reset` names the pools a person confirmed, out of the view's `resets`. */
   Type.Object({ type: Type.Literal("session.start"), reset: Type.Array(Id, { maxItems: 40, uniqueItems: true }) }, closed),
   Type.Object({ type: Type.Literal("pool.remove"), character: Id, pool: Id }, closed),
+  /** A pre-made sheet's owner picks one of the options of its goal block, once. */
+  Type.Object({ type: Type.Literal("goal.pick"), character: Id, text: Type.String({ minLength: 1, maxLength: 1000 }) }, closed),
+  /** The owner of a sheet of their own says this session's goal: exactly one of the number rolled or the words. */
+  Type.Object(
+    {
+      type: Type.Literal("goal.set"),
+      character: Id,
+      roll: Type.Optional(Type.Integer({ minimum: 1, maximum: 100 })),
+      text: Type.Optional(Type.String({ minLength: 1, maxLength: 1000, pattern: "\\S" })),
+    },
+    closed,
+  ),
+  /** The GM's to say, or the owner's while nobody is in the GM's seat; `goal.allow` likewise. */
+  Type.Object({ type: Type.Literal("goal.achieve"), character: Id }, closed),
+  /** Lets a pre-made pick again, after an achieved goal or a wrong tap. */
+  Type.Object({ type: Type.Literal("goal.allow"), character: Id }, closed),
   Type.Object({ type: Type.Literal("undo"), event: Id }, closed),
 ]);
 
@@ -325,6 +341,13 @@ export interface BackgroundSection {
   gmHidden?: boolean;
 }
 
+export interface CharacterGoal {
+  text: string;
+  /** Picked from the sheet, or drawn or written for one session. */
+  source: "sheet" | "roll" | "typed";
+  achieved?: true;
+}
+
 /** What one viewer knows about a character. Sections that are not shared are absent, not empty. */
 export interface CharacterView {
   id: string;
@@ -341,6 +364,11 @@ export interface CharacterView {
   own?: CharacterData["own"];
   items?: CharacterData["items"];
   background?: CharacterData["background"];
+  /** Only for who may read the goal block: the owner, the GM unless it is hidden from them, others once shared. */
+  goal?: CharacterGoal;
+  goalsAchieved?: string[];
+  /** The owner may pick again. The owner and the GM only. */
+  goalAllowed?: true;
   pools: Record<string, PoolValue>;
   conditions?: ConditionInstance[];
   /** Only on the owner's own view. */
@@ -474,6 +502,8 @@ export interface PublicDefinition {
   keywords: { id: string; label: string; ruleEntry?: string }[];
   cardFields: SystemDefinition["cardFields"];
   derived?: SystemDefinition["derived"];
+  goal?: SystemDefinition["goal"];
+  goalTables?: SystemDefinition["goalTables"];
   /** Ready-made starts for a new character, by name. */
   presets?: { id: string; label: string }[];
 }
