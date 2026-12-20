@@ -54,7 +54,7 @@ const LISTS = Object.keys(fragment).filter((key) => key !== "system") as (keyof 
 const draftOf = (definition: SystemDefinition): ImportDraft => ({
   definition: definition as unknown as ImportDraft["definition"],
   entries: LISTS.flatMap((list) =>
-    definition[list].map(({ id }) => ({ list_name: list, id, confidence: "high" as const })),
+    (definition[list] ?? []).map(({ id }) => ({ list_name: list, id, confidence: "high" as const })),
   ),
 });
 

@@ -7,7 +7,7 @@ from conftest import BOOK
 
 from hireling_importer.draft import Found, WrongBook, _mark_setting, build_draft
 from hireling_importer.graph import summaries
-from hireling_importer.profile import Anchor, load_profile
+from hireling_importer.profile import Anchor, Profile, load_profile
 from hireling_importer.segment import Entry, segment
 from hireling_importer.validate import validate_definition
 from hireling_importer.vocabulary import vocabulary
@@ -249,3 +249,28 @@ def test_powers_and_described_gear_are_read_from_their_entries() -> None:
     assert item.record["label"] == "Blanket"
     assert item.record["stats"] == {"Effect": "Keeps you warm.", "Value": "1", "Rarity": "Common"}
     assert item.record["traits"] == ["imperium"]
+
+
+def test_derived_values_of_the_profile_reach_the_definition_and_unknown_references_drop_them(
+    profile, definition
+) -> None:
+    attribute = definition["attributes"][0]["id"]
+    rules = [
+        {
+            "id": "guard",
+            "label": "Guard",
+            "formula": {"terms": [{"attribute": attribute}], "plus": -1, "min": 1},
+        },
+        {"id": "pace", "label": "Pace"},
+        {"id": "lost", "label": "Lost", "formula": {"terms": [{"skill": "no-such-skill"}]}},
+    ]
+    with_rules = Profile.model_validate(profile.model_dump() | {"derived": rules})
+    built = build_draft(BOOK, with_rules).definition
+    assert built["derived"] == rules[:2]
+    assert "derived" not in definition
+
+
+def test_a_term_of_a_formula_names_exactly_one_source(profile) -> None:
+    rule = {"id": "guard", "label": "Guard", "formula": {"terms": [{"attribute": "a", "skill": "b"}]}}
+    with pytest.raises(ValueError, match="one of attribute, skill or field"):
+        Profile.model_validate(profile.model_dump() | {"derived": [rule]})

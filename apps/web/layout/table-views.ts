@@ -19,6 +19,16 @@ const reveal = async (page: Page) => {
   await tab(page, "Tools");
   await fold(page, "Reveal facts");
 };
+/** A phone keeps what acts on an enemy behind its name. */
+const enemy = async (page: Page, label: string) => {
+  await synced(page);
+  const name = page.locator("button.npc-expand").filter({ hasText: label });
+  if (await name.count()) await name.click();
+};
+const editEnemy = async (page: Page, label: string) => {
+  await enemy(page, label);
+  await click(page, `Edit ${label}`);
+};
 const card = async (page: Page, name: RegExp) => {
   await tab(page, "Characters");
   const header = page.locator(".gm-open").filter({ hasText: name });
@@ -190,7 +200,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/gm",
     scenario: { seat: "gm", running: true },
     act: async (page) => {
-      await click(page, "Edit Reed stalker 1");
+      await editEnemy(page, "Reed stalker 1");
       await page.getByRole("textbox", { name: /Statblock or saved enemy/ }).fill("toll");
       await expect(page.getByRole("button", { name: /^Toll hound/ })).toBeVisible();
     },
@@ -347,7 +357,23 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   },
   "new scene": { url: "/scenes/new", scenario: gm, act: synced },
   "add enemies": { url: "/enemies/add", scenario: gm, act: synced },
-  "GM editing an enemy": { url: "/gm", scenario: gm, act: (page) => click(page, "Edit Wight 2") },
+  "GM taking a fact back": {
+    url: "/gm",
+    scenario: gm,
+    act: async (page) => {
+      await reveal(page);
+      await click(page, "Take back this fact");
+    },
+  },
+  "removing a section": {
+    url: "/edit?step=card",
+    act: async (page) => {
+      await synced(page);
+      await click(page, /^Remove section/);
+    },
+  },
+  "GM with an enemy open": { url: "/gm", scenario: gm, act: (page) => enemy(page, "Wight 2") },
+  "GM editing an enemy": { url: "/gm", scenario: gm, act: (page) => editEnemy(page, "Wight 2") },
   "add enemies, offered a saved one": {
     url: "/enemies/add",
     scenario: gm,
@@ -369,7 +395,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/gm",
     scenario: gm,
     act: async (page) => {
-      await click(page, "Edit Wight 2");
+      await editEnemy(page, "Wight 2");
       await click(page, "Save to use again");
       await expect(page.getByText(/saved to use again/)).toBeVisible();
     },

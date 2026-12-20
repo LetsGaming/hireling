@@ -120,5 +120,28 @@ card_fields:
   - { id: portrait, label: Portrait, kind: image }
   - { id: archetype, label: Archetype, kind: text }
   - { id: homeworld, label: Homeworld, kind: text }
+  - { id: tier, label: Tier, kind: text }
   - { id: keywords, label: Keywords, kind: list }
   - { id: introduction, label: Introduction, kind: intro }
+
+derived:
+  - { id: defence, label: Defence, formula: { terms: [{ attribute: initiative }], plus: -1 } }
+  # Armour is not held as a number, so this is the value without it.
+  - { id: resilience, label: Resilience, formula: { terms: [{ attribute: toughness }], plus: 1 } }
+  - { id: determination, label: Determination, formula: { terms: [{ attribute: toughness }] } }
+  - { id: resolve, label: Resolve, formula: { terms: [{ attribute: willpower }], plus: -1, min: 1 } }
+  - { id: conviction, label: Conviction, formula: { terms: [{ attribute: willpower }] } }
+  - id: passive-awareness
+    label: Passive Awareness
+    formula: { terms: [{ skill: awareness }], halve: true }
+  - { id: influence, label: Influence, formula: { terms: [{ attribute: fellowship }], plus: -1 } }
+  # Comes from the species, so it is only ever written.
+  - { id: speed, label: Speed }
+  - id: max-wounds
+    label: Maximum Wounds
+    pool: wounds
+    formula: { terms: [{ field: tier, factor: 2 }, { attribute: toughness }] }
+  - id: max-shock
+    label: Maximum Shock
+    pool: shock
+    formula: { terms: [{ attribute: willpower }, { field: tier }] }

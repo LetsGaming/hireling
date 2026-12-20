@@ -129,3 +129,8 @@ def test_the_values_are_the_recorded_ones(sheets) -> None:
         if now[key] != then.get(key)
     ]
     assert differing == []
+
+
+def test_every_character_prints_the_values_beside_the_pools(sheets) -> None:
+    wanted = {"defence", "resilience", "conviction", "resolve", "speed", "determination", "influence"}
+    assert [set(sheet.derived) == wanted for sheet in sheets] == [True] * 6

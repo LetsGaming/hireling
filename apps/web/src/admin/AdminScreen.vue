@@ -136,6 +136,13 @@ async function leave() {
           >
             Change password
           </RouterLink>
+          <RouterLink
+            v-if="signOut"
+            class="link"
+            :to="{ name: 'admin-help' }"
+          >
+            Help
+          </RouterLink>
           <button
             v-if="signOut"
             type="button"

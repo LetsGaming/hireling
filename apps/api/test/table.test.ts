@@ -478,6 +478,22 @@ test("taking back a reveal keeps the fact the GM typed", async () => {
   await untold();
 });
 
+test("a fact taken back leaves the player's phone, and stays gone after a reload", async () => {
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const [wren, gm] = [await phone(player), await phone(owner)];
+  await gm.send({ type: "fact.add", text: "THE-CLUE", to: [wren.view().me.seat] });
+  await wren.until(() => (wren.view().facts.length === 1 ? true : undefined));
+  const fact = await gm.until(() => gm.view().facts[0]?.id);
+  expect((await wren.send({ type: "fact.withdraw", fact })).type).toBe("refused");
+  expect((await gm.send({ type: "fact.withdraw", fact })).type).toBe("ack");
+  await wren.until(() => (wren.view().facts.length === 0 ? true : undefined));
+  expect((await phone(player)).view().facts).toEqual([]);
+  expect(JSON.stringify(await journalOf(player))).not.toContain("THE-CLUE");
+});
+
 test("a fact holds as much text as a passage of an adventure", async () => {
   const { owner } = await campaign();
   await claim(owner, { gm: true });
@@ -670,4 +686,48 @@ test("refuses to take back what happened in a past session, whoever sends the co
   // What the new session holds can still be taken back.
   const again = await wren.send({ type: "pool.change", target: { kind: "character", id }, pool: "hit-points", delta: 1 });
   expect((await gm.send({ type: "undo", event: again.events?.[0] as string })).type).toBe("ack");
+});
+
+test("a new character's pool maximum is calculated where nothing gives one", async () => {
+  const might = definition.attributes[0]?.id as string;
+  await createSystemStore(db).save({
+    ...definition,
+    entityTypes: [...definition.entityTypes, { id: "calling", label: "Calling", attributes: [], pools: [] }],
+    entities: [
+      ...definition.entities,
+      { type: "calling", id: "reed", label: "Reed", preset: true, audience: "player", attributes: { [might]: 4 }, keywords: [] },
+    ],
+    derived: [{ id: "hits", label: "Hits", pool: "hit-points", formula: { terms: [{ attribute: might, factor: 2 }] } }],
+  });
+  const { roomCode } = await campaign();
+  const player = await join(roomCode);
+  expect((await claim(player, { newCharacter: { name: "Ash", pools: {}, preset: "reed" } })).statusCode).toBe(204);
+  const seen = (await app.inject({ url: "/api/table/definition", headers: { cookie: player } })).json();
+  expect(seen.derived).toHaveLength(1);
+  expect((await phone(player)).view().characters[0]?.pools["hit-points"]?.max).toBe(8);
+});
+
+test("a player is not told of a derived value that targets the GM's pool", async () => {
+  await createSystemStore(db).save({
+    ...definition,
+    pools: [
+      ...definition.pools,
+      { id: "gloom", label: "Gloom", scope: "gm", role: "gm", valueWord: "held", min: 0, max: 6, reset: "none" },
+    ],
+    derived: [
+      { id: "pace", label: "Pace" },
+      { id: "hits", label: "Hits", pool: "hit-points" },
+      { id: "dread", label: "GM-ONLY-MAXIMUM", pool: "gloom" },
+    ],
+  });
+  const { roomCode, owner } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const seen = async (cookie: string) => (await app.inject({ url: "/api/table/definition", headers: { cookie } })).body;
+  const ids = (body: string) => (JSON.parse(body) as { derived: { id: string }[] }).derived.map((d) => d.id);
+  expect(ids(await seen(player))).toEqual(["pace", "hits"]);
+  expect(await seen(player)).not.toContain("gloom");
+  expect(await seen(player)).not.toContain("GM-ONLY-MAXIMUM");
+  expect(ids(await seen(owner))).toEqual(["pace", "hits", "dread"]);
 });

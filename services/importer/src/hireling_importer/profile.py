@@ -131,6 +131,39 @@ class TestRule(Section):
     outcomes: list[Literal["passed", "failed"]] = ["passed", "failed"]
 
 
+class DerivedTerm(Section):
+    """One number a formula reads, times its factor. A card field counts where it holds a number."""
+
+    attribute: str | None = None
+    skill: str | None = None
+    field: str | None = None
+    factor: int = 1
+
+    @model_validator(mode="after")
+    def _names_one_source(self) -> "DerivedTerm":
+        if sum(source is not None for source in (self.attribute, self.skill, self.field)) != 1:
+            raise ValueError("a term names one of attribute, skill or field")
+        return self
+
+
+class DerivedFormula(Section):
+    """The terms summed and added to `plus`, then halved rounding up, then raised to `min`."""
+
+    terms: list[DerivedTerm] = Field(min_length=1)
+    plus: int = 0
+    halve: bool = False
+    min: int | None = None
+
+
+class DerivedRule(Section):
+    """A number of a character sheet that follows from others, or with no formula is only written."""
+
+    id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)
+    label: str = Field(min_length=1, max_length=500)
+    pool: str | None = Field(None, description="The value is the maximum of this pool.")
+    formula: DerivedFormula | None = None
+
+
 class EntityKind(Section):
     id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
     label: str
@@ -238,6 +271,11 @@ class Profile(Section):
     item_trait_columns: list[str] = []
     card_fields: list[dict[str, str]] = Field(
         [], description="The publicly visible fields of a character of this system: id, label, kind."
+    )
+    derived: list[DerivedRule] = Field(
+        [],
+        description="Numbers of a character sheet calculated from others. One that names something "
+        "the book does not yield is left out of the system.",
     )
     quick_reference: str | None = Field(
         None, description="Column header of the tables whose rows read: name, then a short explanation."

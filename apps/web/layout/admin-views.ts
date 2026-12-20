@@ -15,6 +15,7 @@ const REVIEW = "/admin/imports/j1/review";
 export const VIEWS: Record<string, View> = {
   "admin checklist on a new server": { url: "/admin", scenario: { fresh: true } },
   "admin checklist": { url: "/admin" },
+  "admin help": { url: "/admin/help" },
   "adding without a book": { url: "/admin/systems" },
   "a definition file not chosen": { url: "/admin/systems", act: (page) => click(page, "Install the file") },
   "invite code": {

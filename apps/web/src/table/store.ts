@@ -66,6 +66,14 @@ const UNSEATED = 4401;
 const CACHE = "hireling.cache";
 const UNSENT = "hireling.unsent";
 export const LOOKED_UP = "hireling.looked-up";
+const READ = "hireling.read-facts";
+
+/** Names a fact and its words, so that a reworded one counts as unread again. */
+function readMark({ id, text }: { id: string; text: string }): string {
+  let sum = 0;
+  for (let at = 0; at < text.length; at++) sum = (Math.imul(sum, 31) + text.charCodeAt(at)) | 0;
+  return `${id}:${sum}`;
+}
 
 /** A phone that stays away longer than this no longer shows what only the GM may read. */
 const GM_KEPT_MS = 12 * 60 * 60 * 1000;
@@ -112,6 +120,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     told: "",
     /** Said once everything on its way has arrived. */
     closing: "",
+    /** Facts already read on this device, each with the words it had then. */
+    readFacts: read<string[]>(READ) ?? [],
     /** Something was revealed that has not been opened yet. */
     unread: false,
     reading: false,
@@ -560,13 +570,25 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       return state.heard;
     },
     get unread() {
-      return state.unread;
+      // A fact taken back before it was opened leaves nothing to announce.
+      const seen = new Set(state.readFacts);
+      return state.unread && (view.value?.facts ?? []).some((fact) => !seen.has(readMark(fact)));
+    },
+    /** The revealed facts this device has not shown yet, or not in these words. */
+    get unreadFacts(): ReadonlySet<string> {
+      const seen = new Set(state.readFacts);
+      return new Set((view.value?.facts ?? []).filter((fact) => !seen.has(readMark(fact))).map((fact) => fact.id));
     },
     get reading() {
       return state.reading;
     },
     /** Opens or closes the list of what was revealed. */
     read(open: boolean): void {
+      // Marked on closing, so that the list can show what is new while it is open.
+      if (!open && state.reading) {
+        state.readFacts = (view.value?.facts ?? []).map(readMark);
+        storage.setItem(READ, JSON.stringify(state.readFacts));
+      }
       state.reading = open;
       if (open) state.unread = false;
     },

@@ -51,6 +51,7 @@ const NOUNS: Record<ListName, string> = {
   entities: "entity",
   cardFields: "card field",
   ruleEntries: "rule",
+  derived: "derived value",
 };
 
 function sentence(issue: Issue): string {
@@ -85,12 +86,13 @@ const LISTS = [
   "entities",
   "cardFields",
   "ruleEntries",
+  "derived",
 ] as const;
 
 function duplicateIds(definition: SystemDefinition): Issue[] {
   return LISTS.flatMap((list) => {
     const seen = new Set<string>();
-    return definition[list].flatMap(({ id }): Issue[] => {
+    return (definition[list] ?? []).flatMap(({ id }): Issue[] => {
       if (!seen.has(id)) {
         seen.add(id);
         return [];
@@ -104,7 +106,7 @@ type Need = (lists: ListName | ListName[], id: string | undefined) => void;
 
 function danglingReferences(definition: SystemDefinition): Issue[] {
   const ids = Object.fromEntries(
-    LISTS.map((list) => [list, new Set(definition[list].map(({ id }) => id))]),
+    LISTS.map((list) => [list, new Set((definition[list] ?? []).map(({ id }) => id))]),
   ) as Record<ListName, Set<string>>;
   const issues: Issue[] = [];
   const from =
@@ -185,6 +187,17 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
   for (const entry of definition.ruleEntries) {
     const need = from("ruleEntries", entry.id);
     for (const edge of entry.edges) need(["ruleEntries", "testCategories", "conditions"], edge.to);
+  }
+
+  for (const value of definition.derived ?? []) {
+    const need = from("derived", value.id);
+    need("pools", value.pool);
+    need("ruleEntries", value.ruleEntry);
+    for (const term of value.formula?.terms ?? []) {
+      if ("attribute" in term) need("attributes", term.attribute);
+      else if ("skill" in term) need("skills", term.skill);
+      else need("cardFields", term.field);
+    }
   }
 
   return issues;

@@ -66,6 +66,17 @@ afterEach(() => {
 });
 
 const signedIn: Record<string, Handler> = { "GET /api/admin/state": { body: { hasAdmin: true, signedIn: true } } };
+test("the admin menu opens a help page that points to the setup guide", async () => {
+  mockApi({ ...signedIn });
+  const router = createAppRouter(createMemoryHistory());
+  await router.push("/admin/help");
+  mounted = mount(App, { global: { plugins: [router] }, attachTo: document.body });
+  await flushPromises();
+  expect(mounted.get("h1").text()).toBe("Help");
+  expect(mounted.get('a[href$="/docs/setup.md"]').text()).toContain("Setup guide");
+  expect(mounted.find('.admin-links a[href="/admin/help"]').exists()).toBe(true);
+});
+
 const done = { id: "j1", profile: "synthetic", status: "done", error: null, steps: steps("done", "done", "done", "done", "done"), counts: { pending: 16, accepted: 0, skipped: 0 }, fileName: "rules.pdf", playerEdition: true };
 
 function mockApi(routes: Record<string, Handler>) {

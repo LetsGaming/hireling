@@ -109,6 +109,7 @@ Only `player` chapters are used. Keywords come from the glossary, not from an an
 - `pool_rules`: required for every pool, by its name. `scope`, `role`, `value_word`, `reset`, and optional `mark`, `min`, `max`, `start`. Without `max`, each character sheet carries the maximum. Name pools with `names`, so that each has a rule.
 - `test_rules`: by test name: `attribute` (an attribute id), `picks_skill`, `outcomes`.
 - `card_fields`: the public fields of a character: `id`, `label`, `kind`.
+- `derived`: numbers of a character sheet that follow from others: `id`, `label`, optional `formula` and `pool`. A `formula` has `terms`, each one of `attribute`, `skill` or `field` (a card field, counted where it holds a number) with an optional `factor`, then optional `plus`, `halve` (halves round up) and `min`. Without a formula the value is only printed or typed. With `pool`, it is the maximum of that pool. A rule that names something the book does not yield is left out.
 
 ### Items, keywords, abilities and threats
 
@@ -137,3 +138,4 @@ Each kind has its own folder. Install them like a book profile, in that folder. 
 - A sheet profile has `format: premade-pdf` and reads two pages per character: a cover, then a sheet. Every block is a box `[left, top, right, bottom]`. It reads only this format. Another sheet format needs code.
 - Everything on the sheet page that is not an ability is owner only. The GM may read it too, except blocks whose heading is listed in `sheet.gm_hidden`. Of a block with options (`sheet.choose`) the GM reads the picked ones only.
 - `sheet.name_prefixes`: words the sheet prints before an ability or item name that the book does not print. They are passed over when names are matched.
+- `sheet.values`: derived values the sheet prints, by their id in the system. Each is read like a pool: a `box`, and optionally `label` with `label_box`. A printed value wins over the calculated one.

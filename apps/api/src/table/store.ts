@@ -1,4 +1,4 @@
-import type { CharacterData, Lobby, PublicDefinition, SystemDefinition } from "@hireling/shared";
+import { calculate, type CharacterData, type Lobby, type PublicDefinition, type SystemDefinition } from "@hireling/shared";
 import { digest, hashPassword, lockoutSeconds, newCode, newToken, verifyPassword } from "../auth/secrets.js";
 import type { Db } from "../db/db.js";
 import type { Member } from "../session/channel.js";
@@ -141,13 +141,23 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     if (wanted !== undefined && !preset) throw new TableError("not-found");
     const given = preset?.pools ?? {};
     const card = definition.cardFields.find((f) => f.id === preset?.type);
+    const fields: CharacterData["fields"] =
+      preset && (card?.kind === "text" || card?.kind === "list")
+        ? { [card.id]: card.kind === "list" ? [preset.label] : preset.label }
+        : {};
+    const calculated = (pool: string): number | undefined => {
+      const formula = definition.derived?.find((d) => d.pool === pool)?.formula;
+      const max = formula && calculate(formula, { attributes: preset?.attributes, fields });
+      return max !== undefined && max >= 1 ? max : undefined;
+    };
     const entries = definition.pools
       .filter((pool) => pool.scope === "entity")
       .flatMap((pool) => {
         const max =
           (Object.hasOwn(given, pool.id) ? given[pool.id]?.max : undefined) ??
           pool.max ??
-          (Object.hasOwn(pools, pool.id) ? pools[pool.id] : undefined);
+          (Object.hasOwn(pools, pool.id) ? pools[pool.id] : undefined) ??
+          calculated(pool.id);
         if (max === undefined) return [];
         const start = pool.start ?? (pool.role === "harm" ? "empty" : "full");
         return [[pool.id, { value: start === "empty" ? 0 : max, max }] as const];
@@ -155,10 +165,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return {
       name,
       // The kind of preset names the card field its own name belongs in, where the system has one.
-      fields:
-        preset && (card?.kind === "text" || card?.kind === "list")
-          ? { [card.id]: card.kind === "list" ? [preset.label] : preset.label }
-          : {},
+      fields,
       attributes: { ...preset?.attributes },
       abilities: definition.abilities
         .filter((a) => preset?.abilities?.includes(a.id) && !(closed && a.setting))
@@ -217,6 +224,9 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       delete rest.ruleEntry;
       return rest;
     };
+    const pools = definition.pools.filter((pool) => gm || pool.scope !== "gm");
+    // A value that is a pool's maximum would name the pool to a viewer who is not told of it.
+    const derived = definition.derived?.filter((d) => d.pool === undefined || pools.some((pool) => pool.id === d.pool));
     return {
       system: {
         id: definition.system.id,
@@ -228,8 +238,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       abilities: open(definition.abilities).map(named).map(linked),
       items: open(definition.items).map(named).map(linked),
       keywords: open(definition.keywords).map(named).map(linked),
-      pools: definition.pools
-        .filter((pool) => gm || pool.scope !== "gm")
+      pools: pools
         .map(({ thresholds, ...pool }) => ({
           ...linked(pool),
           ...(thresholds ? { thresholds: thresholds.map(({ above, label }) => ({ above, label })) } : {}),
@@ -247,6 +256,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         outcomes,
       })),
       cardFields: definition.cardFields,
+      ...(derived ? { derived: derived.map(linked) } : {}),
       presets: presetsOf(definition, closed).map(({ id, label }) => ({ id, label })),
     } satisfies PublicDefinition;
   }

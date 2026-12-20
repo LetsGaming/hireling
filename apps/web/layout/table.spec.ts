@@ -121,7 +121,7 @@ test("the first enemy is in the first screen of a short phone", async ({ page })
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   const dock = (await page.locator(".dock").boundingBox())?.y ?? 0;
   const row = page.locator(".npc").first();
-  for (const part of [row.locator(".pick"), row.getByRole("button", { name: /^Edit/ }), row.locator(".track")]) {
+  for (const part of [row.locator(".pick"), row.locator(".npc-expand"), ...(await row.locator(".step-btn").all())]) {
     const box = await part.boundingBox();
     expect(box && box.y >= 0 && box.y + box.height <= dock + 0.5, JSON.stringify({ box, dock })).toBeTruthy();
   }

@@ -278,16 +278,23 @@ export function resolve(
       return [{ type: "fact-revealed", fact: command.fact, to: factAudience(command.to) }];
 
     case "fact.edit":
+      gmOnly();
+      if (!own(state.facts, command.fact)) fail("not-found");
+      return [{ type: "fact-edited", fact: command.fact, text: command.text }];
+
     case "fact.remove": {
       gmOnly();
       const fact = own(state.facts, command.fact) ?? fail("not-found");
-      // A player may have read it: it is not reworded or removed while they are told it.
+      // A player may have read it: it is taken back before it is removed.
       if (fact.to.length) fail("not-allowed");
-      return [
-        command.type === "fact.edit"
-          ? { type: "fact-edited", fact: command.fact, text: command.text }
-          : { type: "fact-removed", fact: command.fact },
-      ];
+      return [{ type: "fact-removed", fact: command.fact }];
+    }
+
+    case "fact.withdraw": {
+      gmOnly();
+      const fact = own(state.facts, command.fact) ?? fail("not-found");
+      if (!fact.to.length) fail("invalid");
+      return [{ type: "fact-withdrawn", fact: command.fact }];
     }
 
     case "fact.meant": {
@@ -462,7 +469,14 @@ export function resolve(
       if (!definition.skills.some((s) => s.id === command.skill)) fail("not-found");
       return [{ type: "skill-set", character: command.character, skill: command.skill, value: command.value }];
 
+    case "derived.set":
+      editable(command.character);
+      // A pool's maximum is the pool's own to hold.
+      if (!definition.derived?.some((d) => d.id === command.id && d.pool === undefined)) fail("not-found");
+      return [{ type: "derived-set", character: command.character, id: command.id, value: command.value }];
+
     case "test.declare": {
+      if (command.name !== undefined) gmOnly();
       const category = definition.testCategories.find((c) => c.id === command.test) ?? fail("not-found");
       if (command.skill !== undefined && !definition.skills.some((s) => s.id === command.skill)) {
         // A skill the book does not name is on one sheet, and only who may change that sheet names it.
@@ -488,6 +502,7 @@ export function resolve(
         by: viewer.seat,
         test: category.id,
         ...(command.skill !== undefined ? { skill: command.skill } : {}),
+        ...(command.name !== undefined ? { name: command.name.trim() } : {}),
       }));
       const reminders = actors.flatMap((actor) =>
         remindersFor({ test: category.id, on: "declared", actor }, state, definition, newId),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CharacterView, Command, PublicDefinition } from "@hireling/shared";
+import { calculate, type CharacterView, type Command, type PublicDefinition } from "@hireling/shared";
 import { computed, ref, watch } from "vue";
 import { useSession } from "../session";
 import { useDraft, useStepCommit } from "./drafts";
@@ -20,6 +20,12 @@ const own = computed(() =>
 );
 
 const MAX = 999;
+/** What the system's formula gives as the maximum, where it has one and the sheet holds what it reads. */
+function calculated(pool: string): number | undefined {
+  const formula = store.definition?.derived?.find((d) => d.pool === pool)?.formula;
+  const max = formula && calculate(formula, character);
+  return max !== undefined && max >= 1 && max <= MAX ? max : undefined;
+}
 const name = useDraft(`${character.id} pool`);
 const most = useDraft(`${character.id} pool max`);
 const refused = ref("");
@@ -84,6 +90,15 @@ function remove(pool: { id: string; label: string }) {
         :entry="pool.ruleEntry"
         :label="pool.label"
       />
+      <button
+        v-if="calculated(pool.id) !== undefined && calculated(pool.id) !== held[pool.id]?.max"
+        type="button"
+        class="link"
+        :disabled="!store.online"
+        @click="setMax(pool, calculated(pool.id) ?? 0)"
+      >
+        Use calculated ({{ calculated(pool.id) }})<span class="sr">{{ ` for ${pool.label}` }}</span>
+      </button>
       <button
         v-if="held[pool.id]"
         type="button"

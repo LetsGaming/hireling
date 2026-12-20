@@ -432,6 +432,13 @@ export interface components {
              * @description Owner only.
              */
             background: components["schemas"]["BackgroundBlock"][];
+            /**
+             * Derived
+             * @description Derived values the sheet prints.
+             */
+            derived?: {
+                [key: string]: number;
+            };
             /** Fields */
             fields: {
                 [key: string]: string | string[];

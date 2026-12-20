@@ -20,6 +20,7 @@ const PLAYER_UNDOABLE = new Set<SessionEvent["type"]>([
   "intro-set",
   "background-set",
   "skill-set",
+  "derived-set",
   "own-added",
   "own-set",
   "pool-added",

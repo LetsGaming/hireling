@@ -3,6 +3,7 @@ import { computed, nextTick, provide } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import CardStep from "../build/CardStep.vue";
+import DerivedRows from "../build/DerivedRows.vue";
 import { STEP_COMMITS } from "../build/drafts";
 import EntriesStep from "../build/EntriesStep.vue";
 import PoolsStep from "../build/PoolsStep.vue";
@@ -129,11 +130,13 @@ const subtitle = computed(() =>
           v-if="step.id === 'card'"
           :character="character"
         />
-        <ValuesStep
-          v-else-if="step.id === 'attributes'"
-          :character="character"
-          kind="attribute"
-        />
+        <template v-else-if="step.id === 'attributes'">
+          <ValuesStep
+            :character="character"
+            kind="attribute"
+          />
+          <DerivedRows :character="character" />
+        </template>
         <ValuesStep
           v-else-if="step.id === 'skills'"
           :character="character"

@@ -218,6 +218,20 @@ def _drop_unknown_pools(entities: list[Found], pools: set[str]) -> None:
             )
 
 
+def _derived(profile: Profile, found: list[Found]) -> list[Found]:
+    """The formulas of the profile whose every reference the book yielded."""
+    known = {(f.list_name, f.id) for f in found}
+    wanted = []
+    for rule in profile.derived:
+        record = rule.model_dump(exclude_defaults=True)
+        needs = [("pools", rule.pool)] if rule.pool is not None else []
+        for term in rule.formula.terms if rule.formula else []:
+            needs += [("attributes", term.attribute), ("skills", term.skill), ("cardFields", term.field)]
+        if all(value is None or (name, value) in known for name, value in needs):
+            wanted.append(Found("derived", record))
+    return wanted
+
+
 def _mark_setting(records: list[Found], profile: Profile, setting_only: set[str]) -> None:
     """Carries the setting chapter's mark to what was read from it, so that it closes with it."""
     spans = [chapter.pages for chapter in profile.chapters if chapter.setting]
@@ -325,6 +339,7 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
     _mark_setting(found, profile, setting_only)
 
     found += [Found("cardFields", dict(field)) for field in profile.card_fields]
+    found += _derived(profile, found)
 
     progress("check")
     system = {"id": profile.id, "name": profile.name, "schemaVersion": "0"}
@@ -334,6 +349,8 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
         "system": system,
         **{name: [f.record for f in found if f.list_name == name] for name in LISTS},
     }
+    if not definition["derived"]:
+        del definition["derived"]
     if errors := validate_definition(definition):
         raise ValueError(f"the draft is not a valid definition ({len(errors)} errors)")
     reports = [

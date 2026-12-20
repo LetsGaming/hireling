@@ -316,6 +316,14 @@ describe("the GM view", () => {
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "keeper", down: true });
   });
 
+  test("suggests down on a phone without opening the row", async () => {
+    narrow();
+    const { app } = await asGm();
+    await app.findAll("button[aria-expanded]").find((b) => b.text().startsWith("Enemies"))?.trigger("click");
+    await button(app, /^Mark down/).trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "keeper", down: true });
+  });
+
   test("takes the damage keys from the roster while something is selected", async () => {
     const { app } = await asGm();
     const box = app.findAll(".npc input[type=checkbox]")[1];
@@ -391,6 +399,35 @@ describe("what a player can tell from the sheet", () => {
     expect(app.find(".known").exists()).toBe(false);
     await arrive({ ...playerView(), facts: [{ id: "f", text: "The bell is hollow." }] });
     expect(app.get(".known").text()).toContain("What you know");
+  });
+
+  test("counts only what this device has not read, and remembers it", async () => {
+    const { app } = await open("/play");
+    const facts = [{ id: "f", text: "The bell is hollow." }];
+    await arrive({ ...playerView(), facts });
+    expect(app.get(".known b").text()).toBe("1 new");
+    await app.get(".known").trigger("click");
+    expect(app.get(".known-facts .new-fact").text()).toBe("New");
+    await button(app, "Close").trigger("click");
+    expect(app.find(".known b").exists()).toBe(false);
+    expect(localStorage.getItem("hireling.read-facts")).toContain("f:");
+    // A second fact, and new words of the first, are unread again.
+    await arrive({ ...playerView(), facts: [...facts, { id: "g", text: "The toll is a lie." }] });
+    expect(app.get(".known b").text()).toBe("1 new");
+    await arrive({ ...playerView(), facts: [{ id: "f", text: "The bell is cracked." }] });
+    expect(app.get(".known b").text()).toBe("1 new");
+  });
+
+  test("drops the notice of something new once it is taken back", async () => {
+    const { app } = await open("/play");
+    const facts = [{ id: "f", text: "The bell is hollow." }];
+    await arrive({ ...playerView(), facts });
+    await app.get(".known").trigger("click");
+    await button(app, "Close").trigger("click");
+    await arrive({ ...playerView(), facts: [...facts, { id: "g", text: "The toll is a lie." }] });
+    expect(app.text()).toContain("Revealed to you.");
+    await arrive({ ...playerView(), facts });
+    expect(app.text()).not.toContain("Revealed to you.");
   });
 
   test("puts the conditions above the pools", async () => {
@@ -1057,6 +1094,19 @@ describe("changing the sheet", () => {
     for (let at = 0; at < count; at++) await ack(at);
     return commands().map((m) => m.command);
   };
+
+  test("asks before a written section is removed", async () => {
+    const { app } = await open("/edit");
+    const view = sheet();
+    (view.characters[0] as SessionView["characters"][number]).background = [{ heading: "Secrets", text: "Kept." }];
+    await arrive(view);
+    await button(app, "Remove section Secrets").trigger("click");
+    expect(commands()).toEqual([]);
+    await button(app, "Keep it").trigger("click");
+    await button(app, "Remove section Secrets").trigger("click");
+    await button(app, "Remove").trigger("click");
+    expect(commands()[0]?.command).toMatchObject({ type: "character.background", sections: [] });
+  });
 
   test("saves each part of the card as it is left", async () => {
     const { app } = await open("/edit");
@@ -2213,6 +2263,12 @@ describe("an adventure", () => {
     });
   });
 
+  test("shows the GM what a test was called", async () => {
+    const { app } = await open("/gm");
+    await arrive({ ...atTable(), tests: [{ id: "t1", character: "wren", test: "saving-throw", name: "Juggling", mine: true }] });
+    expect(app.get(".test-group h3").text()).toContain("Juggling, ");
+  });
+
   test("keeps the passages of a scene folded by title and makes a fact of one only when asked", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());
@@ -2224,8 +2280,28 @@ describe("an adventure", () => {
     await button(app, "Make a fact: The bell").trigger("click");
     expect(commands().map((m) => m.command)).toEqual([{ type: "fact.add", text: "The bell: It is hollow.", to: [] }]);
     await arrive({ ...atTable(), facts: [{ id: "f", text: "The bell: It is hollow.", to: [] }] });
+    // The new fact is open under its passage, to be trimmed and told.
+    expect((passage.get("textarea[name=fact-change]").element as HTMLTextAreaElement).value).toBe("The bell: It is hollow.");
+    expect(passage.find("select[name=fact-meant]").exists()).toBe(true);
+    await button(app, "Close the fact of The bell").trigger("click");
     expect(passage.text()).toContain("Already a fact");
     expect(passage.find("button").exists()).toBe(false);
+  });
+
+  test("saves what was trimmed before telling the new fact", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    await button(app, "Make a fact: The bell").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await arrive({ ...atTable(), facts: [{ id: "f", text: "The bell: It is hollow.", to: [] }] });
+    await app.get("textarea[name=fact-change]").setValue("The bell is hollow and cracked.");
+    await button(app, "Reveal to Osk Ferrow").trigger("click");
+    const sent = () => commands().map((m) => m.command);
+    expect(sent()[1]).toEqual({ type: "fact.edit", fact: "f", text: "The bell is hollow and cracked." });
+    socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
+    await flushPromises();
+    expect(sent()[2]).toEqual({ type: "fact.reveal", fact: "f", to: ["seat-osk"] });
+    expect(app.find("textarea[name=fact-change]").exists()).toBe(false);
   });
 
   test("offers the passages of the running scene where the GM reveals", async () => {
@@ -2286,7 +2362,7 @@ describe("an adventure", () => {
     expect(commands().map((m) => m.command)).toEqual([{ type: "npc.pool", npc: "Marsh wight 1", pool: "vigour", max: 7 }]);
   });
 
-  test("declares a test the rulebook does not name as the type the GM picks", async () => {
+  test("declares a test the rulebook does not name as the type the GM picks, under the book's name", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());
     const declare = () => button(app, "Declare Juggling");
@@ -2297,7 +2373,7 @@ describe("an adventure", () => {
     await declare().trigger("click");
     await declare().trigger("click");
     expect(commands().map((m) => m.command)).toEqual([
-      { type: "test.declare", who: { table: true }, test: "skill-test", skill: "rowing" },
+      { type: "test.declare", who: { table: true }, test: "skill-test", skill: "rowing", name: "Juggling" },
     ]);
   });
 
@@ -2457,6 +2533,28 @@ describe("closing the gaps", () => {
     await app.get("select[name=fact-meant]").setValue("wren");
     await app.get(".fact-change").trigger("submit");
     expect(commands().map((m) => m.command)).toEqual([{ type: "fact.meant", fact: "f9", character: "wren" }]);
+  });
+
+  test("takes a revealed fact back only after asking", async () => {
+    const { app } = await asGm("/gm");
+    await arrive({ ...gmView(), facts: [{ id: "f9", text: "Told too soon.", to: ["seat-osk"] }] });
+    expect(app.get(".facts-known li").text()).not.toContain("Remove");
+    await button(app, "Take back this fact").trigger("click");
+    expect(app.get(".fact-confirm").text()).toContain("from Osk Ferrow? They may already have read it");
+    await button(app, "Keep it").trigger("click");
+    expect(commands()).toEqual([]);
+    await button(app, "Take back this fact").trigger("click");
+    await button(app, "Take it back").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "fact.withdraw", fact: "f9" });
+  });
+
+  test("rewords a fact that players already know", async () => {
+    const { app } = await asGm("/gm");
+    await arrive({ ...gmView(), facts: [{ id: "f9", text: "The tol is a lie.", to: ["seat-osk"] }] });
+    await button(app, "Change this fact").trigger("click");
+    await app.get("textarea[name=fact-change]").setValue("The toll is a lie.");
+    await app.get(".fact-change").trigger("submit");
+    expect(commands().map((m) => m.command)).toEqual([{ type: "fact.edit", fact: "f9", text: "The toll is a lie." }]);
   });
 
   test("gives the admin's phone the rule controls at a table without a GM, and nobody else", async () => {
@@ -2679,6 +2777,26 @@ describe("the enemy rows", () => {
     await arrive(gmView());
     return opened;
   };
+
+  test("are one line each on a phone, with marks, and open at a tap on the name", async () => {
+    narrow();
+    const { app } = await asGm();
+    const row = app.get(".npc");
+    expect(row.find(".npc-acts").exists()).toBe(false);
+    expect(row.find(".track").exists()).toBe(false);
+    const name = row.get("button.npc-expand");
+    // Said to a screen reader as well as drawn.
+    expect(name.text()).toContain("Wight 1, hidden from players, down");
+    expect(app.get(".npc:nth-child(2) .npc-expand").text()).toContain("1 condition");
+    expect(row.findAll(".npc-steps button")).toHaveLength(2);
+    expect(name.attributes("aria-expanded")).toBe("false");
+    await name.trigger("click");
+    expect(name.attributes("aria-expanded")).toBe("true");
+    expect(row.find(".npc-acts").exists()).toBe(true);
+    expect(row.text()).toContain("Stand up");
+    await name.trigger("click");
+    expect(row.find(".npc-acts").exists()).toBe(false);
+  });
 
   test("say in words whether players see an enemy, and what a press does", async () => {
     const { app } = await asGm();
@@ -3259,5 +3377,60 @@ describe("what one tap and one key do", () => {
     const { app } = await open("/play");
     await arrive(playerView());
     expect(document.title).toBe(`${app.get("h1").text()} | Hireling`);
+  });
+});
+
+describe("derived values", () => {
+  const derived = [
+    { id: "guard", label: "Guard", formula: { terms: [{ attribute: "nerve" }], plus: -1 } },
+    { id: "pace", label: "Pace" },
+    { id: "most-vigour", label: "Vigour", pool: "vigour", formula: { terms: [{ attribute: "nerve", factor: 2 }] } },
+  ];
+  const withValues = (stored?: Record<string, number>): SessionView => {
+    const view = sheet();
+    const wren = view.characters[0] as SessionView["characters"][number];
+    wren.attributes = { nerve: 3 };
+    if (stored) wren.derived = stored;
+    return view;
+  };
+  beforeEach(() => {
+    replies["GET /api/table/definition"] = { body: { ...definition, derived } };
+  });
+
+  test("shows what is written and calculates the rest", async () => {
+    const { app } = await open("/character");
+    await arrive(withValues({ pace: 6 }));
+    const text = app.get(".details").text();
+    expect(text).toContain("GuardCalculated2");
+    expect(text).toContain("Pace6");
+    expect(text).not.toContain("Vigour");
+  });
+
+  test("types over a calculated value and goes back to it", async () => {
+    const { app } = await open("/edit?step=attributes");
+    await arrive(withValues());
+    const field = () => app.get<HTMLInputElement>("[data-derived=guard] input");
+    expect(field().element.value).toBe("2");
+    await field().setValue(5);
+    expect(commands()[0]?.command).toEqual({ type: "derived.set", character: "wren", id: "guard", value: 5 });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await arrive(withValues({ guard: 5 }));
+    expect(field().element.value).toBe("5");
+    await button(app, "Use calculated (2) for Guard").trigger("click");
+    expect(commands()[1]?.command).toEqual({ type: "derived.set", character: "wren", id: "guard", value: null });
+  });
+
+  test("takes off a written value that has no formula", async () => {
+    const { app } = await open("/edit?step=attributes");
+    await arrive(withValues({ pace: 6 }));
+    await button(app, "Remove Pace").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "derived.set", character: "wren", id: "pace", value: null });
+  });
+
+  test("offers the calculated maximum of a pool", async () => {
+    const { app } = await open("/edit?step=pools");
+    await arrive(withValues());
+    await button(app, "Use calculated (6) for Vigour").trigger("click");
+    expect(commands()[0]?.command).toMatchObject({ type: "pool.max", pool: "vigour", max: 6 });
   });
 });

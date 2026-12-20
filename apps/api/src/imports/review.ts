@@ -17,6 +17,7 @@ const LISTS = [
   "entities",
   "cardFields",
   "ruleEntries",
+  "derived",
 ] as const;
 
 export type ListName = (typeof LISTS)[number];
@@ -255,7 +256,13 @@ export function createReviewStore(db: Db) {
       );
       const lists = Object.fromEntries(LISTS.map((list) => [list, [] as Item[]])) as Record<ListName, Item[]>;
       for (const row of rows) lists[row.list].push(row.body);
-      const definition = withoutLinksToLeftOut({ system, ...lists } as unknown as SystemDefinition);
+      // A system without derived values has no such list, so that its versions stay as they were.
+      const { derived, ...others } = lists;
+      const definition = withoutLinksToLeftOut({
+        system,
+        ...others,
+        ...(derived.length ? { derived } : {}),
+      } as unknown as SystemDefinition);
       const result = validateDefinition(definition);
       if (!result.ok) {
         const gm = await db.query<{ list: ListName; id: string }>(
@@ -356,6 +363,7 @@ function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
     pools: definition.pools.map((pool) =>
       optionalRule(pool.thresholds ? { ...pool, thresholds: pool.thresholds.map(optionalRule) } : pool),
     ),
+    ...(definition.derived ? { derived: definition.derived.map(optionalRule) } : {}),
     ruleEntries: definition.ruleEntries.map(optionalParent).map((entry) => ({
       ...entry,
       edges: entry.edges.filter((edge) => targets.has(edge.to)),

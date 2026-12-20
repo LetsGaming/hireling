@@ -18,6 +18,8 @@ export interface DeclaredTest {
   by: string;
   test: string;
   skill?: string;
+  /** What the GM called it; for the GM alone. */
+  name?: string;
   outcome?: "passed" | "failed" | "skipped";
 }
 
@@ -115,6 +117,7 @@ export type SessionEvent =
   | { type: "fact-revealed"; fact: string; to: string[] }
   | { type: "fact-edited"; fact: string; text: string }
   | { type: "fact-removed"; fact: string }
+  | { type: "fact-withdrawn"; fact: string }
   | { type: "fact-meant"; fact: string; character: string | null }
   | { type: "note-added"; id: string; author: string; text: string; audience: ShareAudience }
   | { type: "note-shared"; note: string; audience: ShareAudience }
@@ -145,6 +148,7 @@ export type SessionEvent =
   | { type: "session-ended"; at?: string; note?: string }
   | { type: "session-started"; values: { character?: string; pool: string; value: number }[] }
   | { type: "skill-set"; character: string; skill: string; value: number | null }
+  | { type: "derived-set"; character: string; id: string; value: number | null }
   | { type: "own-added"; character: string; id: string; kind: "attribute" | "skill"; label: string; value: number }
   | { type: "own-set"; character: string; id: string; value: number | null }
   | { type: "pool-added"; character: string; pool: string; label: string; max: number };
@@ -405,6 +409,11 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "fact-removed":
       Reflect.deleteProperty(state.facts, event.fact);
       break;
+    case "fact-withdrawn": {
+      const fact = own(state.facts, event.fact);
+      if (fact) fact.to = [];
+      break;
+    }
     case "fact-meant": {
       const fact = own(state.facts, event.fact);
       if (!fact) break;
@@ -528,6 +537,13 @@ export function apply(state: SessionState, event: SessionEvent): void {
       if (!data) break;
       if (event.value === null) Reflect.deleteProperty(data.skills ?? {}, event.skill);
       else define((data.skills ??= {}), event.skill, event.value);
+      break;
+    }
+    case "derived-set": {
+      const data = own(state.characters, event.character)?.data;
+      if (!data) break;
+      if (event.value === null) Reflect.deleteProperty(data.derived ?? {}, event.id);
+      else define((data.derived ??= {}), event.id, event.value);
       break;
     }
     case "attribute-set": {

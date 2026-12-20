@@ -10,6 +10,7 @@ const Text = Type.String({ minLength: 1, maxLength: 2000 });
 /** A fact may be a whole passage of an adventure. */
 const FactText = Type.String({ minLength: 1, maxLength: 4000 });
 const Short = Type.String({ minLength: 1, maxLength: 120, pattern: "\\S" });
+export const MAX_TEST_NAME = 80;
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
 /** How many zones one scene may have. */
@@ -87,9 +88,11 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("fact.add"), text: FactText, to: Type.Array(Id, { maxItems: 20 }) }, closed),
   Type.Object({ type: Type.Literal("fact.reveal"), fact: Id, to: Type.Array(Id, { minItems: 1, maxItems: 20 }) }, closed),
-  /** Only a fact nobody knows yet can be changed or removed. */
   Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: FactText }, closed),
+  /** Only a fact nobody knows can be removed. */
   Type.Object({ type: Type.Literal("fact.remove"), fact: Id }, closed),
+  /** Takes a revealed fact from everyone who was told it. */
+  Type.Object({ type: Type.Literal("fact.withdraw"), fact: Id }, closed),
   /** Whom the GM has in mind for a fact, or `null` for nobody. A note to themself: it tells nobody anything. */
   Type.Object({ type: Type.Literal("fact.meant"), fact: Id, character: Type.Union([Id, Type.Null()]) }, closed),
   Type.Object({ type: Type.Literal("note.add"), text: Text, audience: Audience_ }, closed),
@@ -119,6 +122,8 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("pool.max"), character: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
   Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]) }, closed),
+  /** Types a derived value over, or with `null` goes back to what the formula gives. */
+  Type.Object({ type: Type.Literal("derived.set"), character: Id, id: Id, value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]) }, closed),
   /** Nothing is rolled: this only says that a test is being made, so reminders can appear. */
   Type.Object(
     {
@@ -131,6 +136,8 @@ export const Command = Type.Union([
       ]),
       test: Id,
       skill: Type.Optional(Id),
+      /** What the GM calls it, such as the name an adventure gives. Only the GM sets and reads it. */
+      name: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_TEST_NAME, pattern: "\\S" })),
     },
     closed,
   ),
@@ -255,6 +262,8 @@ export interface CharacterData {
   attributes: Record<string, number>;
   /** Skill id to its total. */
   skills?: Record<string, number>;
+  /** Derived values printed on the sheet or typed over; any other follows from its formula. */
+  derived?: Record<string, number>;
   abilities: { id: string; label: string; text?: string }[];
   items: { id?: string; label: string; note?: string }[];
   /** Scores the book does not name. */
@@ -289,6 +298,7 @@ export interface CharacterView {
   intro?: string;
   attributes?: Record<string, number>;
   skills?: Record<string, number>;
+  derived?: Record<string, number>;
   abilities?: CharacterData["abilities"];
   own?: CharacterData["own"];
   items?: CharacterData["items"];
@@ -345,6 +355,8 @@ export interface TestView {
   skill?: string;
   /** The name of a skill only that character's sheet has. */
   skillName?: string;
+  /** What the GM called it. The GM's view only. */
+  name?: string;
   outcome?: "passed" | "failed" | "skipped";
   /** This viewer declared it or owns the character. */
   mine: boolean;
@@ -423,6 +435,7 @@ export interface PublicDefinition {
   items: { id: string; label: string; ruleEntry?: string }[];
   keywords: { id: string; label: string; ruleEntry?: string }[];
   cardFields: SystemDefinition["cardFields"];
+  derived?: SystemDefinition["derived"];
   /** Ready-made starts for a new character, by name. */
   presets?: { id: string; label: string }[];
 }

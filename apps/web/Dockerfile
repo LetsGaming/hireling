@@ -6,7 +6,7 @@ COPY packages ./packages
 COPY apps/web ./apps/web
 COPY docs/design-system/tokens.css ./docs/design-system/
 RUN pnpm install --frozen-lockfile --filter "@hireling/web..." \
- && pnpm --filter @hireling/web run build
+ && pnpm --filter "@hireling/web..." run build
 
 FROM nginx:1.29-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf

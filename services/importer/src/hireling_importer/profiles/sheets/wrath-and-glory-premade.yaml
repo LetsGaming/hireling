@@ -24,6 +24,17 @@ sheet:
       label: FAITH
       label_box: [800, 665, 885, 685]
       optional: true
+  values:
+    defence: { box: [725, 150, 755, 183], label: DEFENCE, label_box: [720, 130, 765, 146] }
+    resilience: { box: [855, 160, 892, 196], label: RESILIENCE, label_box: [800, 130, 855, 146] }
+    conviction: { box: [382, 168, 402, 193], label: CONVICTION, label_box: [330, 173, 385, 188] }
+    resolve: { box: [505, 168, 526, 193], label: RESOLVE, label_box: [462, 173, 505, 188] }
+    speed: { box: [560, 168, 584, 193], label: SPEED, label_box: [526, 173, 560, 188] }
+    determination:
+      box: [848, 246, 878, 274]
+      label: Determination
+      label_box: [830, 240, 892, 258]
+    influence: { box: [430, 712, 455, 735], label: Influence, label_box: [418, 696, 460, 712] }
   ability_names: [625, 394, 940, 496]
   items:
     - [328, 512, 445, 588]

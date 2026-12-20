@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_TEST_NAME } from "@hireling/shared";
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
@@ -67,13 +68,18 @@ const unknown = computed(() => tests.value.filter((t) => !t.ids));
 /** The last declaration, so that a second tap on it does not declare the test again. */
 let last = { id: "", at: 0 };
 
-function declare(id: string, ids = tests.value.find((t) => t.id === id)?.ids) {
+/** `name` is what the book calls a test the rulebook does not know. */
+function declare(id: string, ids = tests.value.find((t) => t.id === id)?.ids, name?: string) {
   if (!ids) return;
   const key = `${id} ${ids.test} ${ids.skill ?? ""}`;
   if (last.id === key && Date.now() - last.at < 2000) return;
   last = { id: key, at: Date.now() };
-  const label = testName(store.definition, ids.test, ids.skill);
-  store.send({ type: "test.declare", who: { table: true }, ...ids }, { done: `${label} declared`, short: label });
+  const named = name?.slice(0, MAX_TEST_NAME).trim();
+  const label = testName(store.definition, ids.test, ids.skill, undefined, named);
+  store.send(
+    { type: "test.declare", who: { table: true }, ...ids, ...(named ? { name: named } : {}) },
+    { done: `${label} declared`, short: label },
+  );
 }
 
 /** Sent and not yet in the view, so that the button is not offered twice. */
@@ -173,7 +179,7 @@ async function openScene() {
                 :category="test.category"
                 :skill="test.skill"
                 :disabled="!store.online || nobody"
-                @declare="(ids) => declare(test.id, ids)"
+                @declare="(ids) => declare(test.id, ids, test.label)"
               />
             </template>
           </section>

@@ -44,6 +44,10 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return `${named(definition?.attributes) ?? "A score"} ${to ?? "cleared"}`;
       case "skill":
         return `${named(definition?.skills) ?? "A skill"} ${to ?? "cleared"}`;
+      case "derived": {
+        const known = definition?.derived?.find((item) => item.id === ref);
+        return `${known?.label ?? "A value"} ${to ?? (known?.formula ? "back to calculated" : "cleared")}`;
+      }
       case "score":
         return `${entry.text} ${to ?? "removed"}`;
       case "maximum":
@@ -80,8 +84,9 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
       }
       case "test": {
         const used = definition?.skills.find((skill) => skill.id === entry.skill)?.label ?? entry.text;
-        const name = named(definition?.testCategories) ?? "A test";
-        return `${used ? `${name} (${used})` : name} ${entry.what}`;
+        const kind = named(definition?.testCategories) ?? "A test";
+        const said = used ? `${kind} (${used})` : kind;
+        return `${entry.name ? `${entry.name}, ${said}` : said} ${entry.what}`;
       }
       case "damage":
         return `${entry.amount} damage on ${entry.text}`;
@@ -93,8 +98,10 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return edit();
       case "scene":
         return `Scene ${entry.what}: ${entry.text}`;
-      case "reveal":
-        return `Revealed: ${entry.text}`;
+      case "reveal": {
+        if (entry.what === "removed") return `Taken back${entry.to ? ` from ${entry.to}` : ""}: ${entry.text}`;
+        return `Revealed${entry.to ? ` to ${entry.to}` : ""}: ${entry.text}`;
+      }
     }
   };
   /** These name whom they happened to in their own words. */

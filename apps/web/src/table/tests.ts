@@ -17,14 +17,22 @@ export function outcomesFor(definition: PublicDefinition | null, test: string): 
   return OUTCOMES.filter((o) => o.id === "skipped" || (declared?.includes(o.id) ?? true));
 }
 
-export function testName(definition: PublicDefinition | null, test: string, skill?: string, skillName?: string): string {
-  const name = definition?.testCategories.find((c) => c.id === test)?.label ?? test;
+export function testName(
+  definition: PublicDefinition | null,
+  test: string,
+  skill?: string,
+  skillName?: string,
+  /** What the GM called it, said before the kind of test it is. */
+  name?: string,
+): string {
+  const kind = definition?.testCategories.find((c) => c.id === test)?.label ?? test;
   const used = skill === undefined ? undefined : (skillsOf(definition).find((s) => s.id === skill)?.label ?? skillName);
-  return used ? `${name} (${used})` : name;
+  const said = used ? `${kind} (${used})` : kind;
+  return name ? `${name}, ${said}` : said;
 }
 
 export function record(store: SessionStore, test: TestView, outcome: Outcome): void {
-  const name = testName(store.definition, test.test, test.skill, test.skillName);
+  const name = testName(store.definition, test.test, test.skill, test.skillName, test.name);
   const word = OUTCOMES.find((o) => o.id === outcome)?.word.toLowerCase() ?? outcome;
   store.send({ type: "test.outcome", declared: test.id, outcome }, { done: `${name}: ${word}`, short: name });
 }

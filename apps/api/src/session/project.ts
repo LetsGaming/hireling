@@ -77,12 +77,13 @@ export function project(
       .filter((test) => gm || test.mine)
       // The table looks at what just happened, not at the evening's history.
       .slice(-RECENT_TESTS)
-      .map(({ id, character, test, skill, skillName, outcome, mine }) => ({
+      .map(({ id, character, test, skill, skillName, name, outcome, mine }) => ({
         id,
         character,
         test,
         ...(skill !== undefined ? { skill } : {}),
         ...(skillName !== undefined ? { skillName } : {}),
+        ...(gm && name !== undefined ? { name } : {}),
         ...(outcome !== undefined ? { outcome } : {}),
         mine,
       })),
@@ -175,6 +176,7 @@ function characterView(id: string, character: CharacterState, viewer: Viewer, de
     ...(data.intro && intro ? { intro: data.intro } : {}),
     ...(may("attributes") ? { attributes: { ...data.attributes } } : {}),
     ...(may("attributes") && data.skills ? { skills: { ...data.skills } } : {}),
+    ...(may("attributes") && data.derived ? { derived: { ...data.derived } } : {}),
     ...(may("attributes") && data.own ? { own: structuredClone(data.own) } : {}),
     ...(may("abilities") ? { abilities: structuredClone(data.abilities) } : {}),
     ...(may("items") ? { items: structuredClone(data.items) } : {}),
