@@ -41,6 +41,8 @@ export interface Device {
   seatId: string | null;
   /** Entered the GM password, so may prepare and run the campaign. */
   manages: boolean;
+  /** Null for a device from before phones were remembered. */
+  phoneHash: string | null;
 }
 
 export interface Claim {
@@ -128,26 +130,45 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return made.rows.length ? token : null;
   }
 
+  async function knowsPhone(phone: string): Promise<boolean> {
+    const found = await db.query("SELECT 1 FROM devices WHERE phone_hash = $1 LIMIT 1", [digest(phone)]);
+    return found.rows.length > 0;
+  }
+
   /**
-   * Links the device of the table cookie to the phone that sends it, also one from before phones were
-   * remembered, or one linked under a phone cookie that another answer has since replaced.
+   * The phone a request comes from. A value the server never issued is replaced, so nobody can choose
+   * one for another phone. A device from before phones were remembered derives it from its table
+   * token, so that requests sent together agree on one.
    */
+  async function phoneFor(sent: string | undefined, tableToken: string | undefined, active: Device | null): Promise<string> {
+    if (sent && (await knowsPhone(sent))) return sent;
+    if (active) {
+      const derived = digest(`phone:${tableToken}`);
+      if (active.phoneHash === null || active.phoneHash === digest(derived)) return derived;
+    }
+    return newToken();
+  }
+
+  /** Links a device that belongs to no phone yet. A linked one never moves. */
   async function adopt(phone: string, device: Device): Promise<void> {
     await db.query(
-      `UPDATE devices SET phone_hash = $2 WHERE token_hash = $1 AND phone_hash IS DISTINCT FROM $2
+      `UPDATE devices SET phone_hash = $2 WHERE token_hash = $1 AND phone_hash IS NULL
          AND NOT EXISTS (SELECT 1 FROM devices o WHERE o.phone_hash = $2 AND o.campaign_id = devices.campaign_id)`,
       [device.tokenHash, digest(phone)],
     );
   }
 
-  /** Gives a device a new token. Whatever still carries the old one is signed out. */
-  async function rotate(tokenHash: string): Promise<string | null> {
+  /**
+   * Gives a device a new token, and applies `change` with it. Whatever still carries the old one is
+   * signed out. Null when the old token is already gone.
+   */
+  async function rotate(tokenHash: string, change = ""): Promise<string | null> {
     const token = newToken();
     const found = await db.transaction(async (tx) => {
-      const moved = await tx.query("UPDATE devices SET token_hash = $2 WHERE token_hash = $1 RETURNING 1", [
-        tokenHash,
-        digest(token),
-      ]);
+      const moved = await tx.query(
+        `UPDATE devices SET token_hash = $2${change && `, ${change}`} WHERE token_hash = $1 RETURNING 1`,
+        [tokenHash, digest(token)],
+      );
       if (moved.rows.length === 0) return false;
       await tx.query("UPDATE seats SET first_device = $2 WHERE first_device = $1", [tokenHash, digest(token)]);
       return true;
@@ -464,15 +485,18 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       let token = await newDevice(campaignId, phone);
       if (!token) {
         const known = await held(phone, campaignId);
-        token = known ? await rotate(known.tokenHash) : null;
+        // A removed one comes back with nothing but its identity.
+        const revive = "seat_id = CASE WHEN removed THEN NULL ELSE seat_id END, manages = manages AND NOT removed, removed = false";
+        token = known ? await rotate(known.tokenHash, revive) : null;
         if (!token) throw new TableError("taken");
-        await db.query("UPDATE devices SET removed = false WHERE token_hash = $1", [digest(token)]);
       }
       await retire(active, campaignId);
       return token;
     },
 
     adopt,
+    knowsPhone,
+    phoneFor,
 
     /** The campaigns this phone remembers, in the order it first joined them. */
     async campaigns(phone: string, active: Device | null): Promise<RememberedCampaign[]> {
@@ -521,22 +545,30 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       if (active) await adopt(phone, active);
       const known = await held(phone, campaignId);
       if (!known || known.removed) throw new TableError("not-found");
-      await db.query("UPDATE devices SET seat_id = NULL, manages = false, removed = true WHERE token_hash = $1", [
-        known.tokenHash,
-      ]);
-      await rotate(known.tokenHash);
+      await rotate(known.tokenHash, "seat_id = NULL, manages = false, removed = true");
       await sessions.refresh(await currentSession(campaignId));
     },
 
     async device(token: string | undefined): Promise<Device | null> {
       if (!token) return null;
-      const { rows } = await db.query<{ campaign_id: string; seat_id: string | null; manages: boolean }>(
-        "SELECT campaign_id, seat_id, manages FROM devices WHERE token_hash = $1",
+      const { rows } = await db.query<{
+        campaign_id: string;
+        seat_id: string | null;
+        manages: boolean;
+        phone_hash: string | null;
+      }>(
+        "SELECT campaign_id, seat_id, manages, phone_hash FROM devices WHERE token_hash = $1",
         [digest(token)],
       );
       const found = rows[0];
       if (!found) return null;
-      return { tokenHash: digest(token), campaignId: found.campaign_id, seatId: found.seat_id, manages: found.manages };
+      return {
+        tokenHash: digest(token),
+        campaignId: found.campaign_id,
+        seatId: found.seat_id,
+        manages: found.manages,
+        phoneHash: found.phone_hash,
+      };
     },
 
     /**

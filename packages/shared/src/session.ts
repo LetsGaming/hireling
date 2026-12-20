@@ -440,7 +440,6 @@ export interface PublicDefinition {
   presets?: { id: string; label: string }[];
 }
 
-/** What a joined device sees before it has a seat, and what names the people at the table. */
 /** A campaign a phone has joined and not removed. */
 export interface RememberedCampaign {
   id: string;
@@ -452,6 +451,7 @@ export interface RememberedCampaign {
   character?: string;
 }
 
+/** What a joined device sees before it has a seat, and what names the people at the table. */
 export interface Lobby {
   campaign: { id: string; name: string; roomCode: string };
   /** This device entered the GM password, so it may manage the campaign and take the GM seat. */

@@ -1,12 +1,24 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
 import { ADMIN_COOKIE, PASSWORD, requireAdmin, type requireManage, secureFor } from "../auth/routes.js";
-import { newToken } from "../auth/secrets.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
 /** Names the phone, so that it keeps every campaign it joined. */
 const PHONE_COOKIE = "hireling_phone";
+/** The name over HTTPS: no other host, not even a sibling, can set a cookie of this prefix here. */
+const HOST_PHONE_COOKIE = `__Host-${PHONE_COOKIE}`;
+
+/**
+ * A proxy may hide HTTPS from a request without an Origin. The prefixed cookie then shows it, as a
+ * browser only takes that one over HTTPS.
+ */
+const phoneOverHttps = (request: FastifyRequest, forced: boolean | undefined): boolean =>
+  secureFor(request, forced) || (forced === undefined && request.cookies[HOST_PHONE_COOKIE] !== undefined);
+
+/** The phone cookie as sent, not yet checked. Over HTTPS the plain name counts for nothing. */
+export const sentPhone = (request: FastifyRequest, forced: boolean | undefined): string | undefined =>
+  request.cookies[phoneOverHttps(request, forced) ? HOST_PHONE_COOKIE : PHONE_COOKIE];
 
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 /** At least one character that is not a space. */
@@ -40,27 +52,23 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     throw error;
   });
 
-  const setCookie = (reply: FastifyReply, name: string, token: string, days: number) =>
-    reply.setCookie(name, token, {
-      path: "/api",
-      httpOnly: true,
-      sameSite: "strict",
-      secure: secureFor(reply.request, secureCookies),
-      maxAge: days * 24 * 3600,
-    });
-  const setDevice = (reply: FastifyReply, token: string) => setCookie(reply, TABLE_COOKIE, token, 180);
-  const setPhone = (reply: FastifyReply, phone: string) => setCookie(reply, PHONE_COOKIE, phone, 365);
-  const phoneOf = (request: FastifyRequest): string => request.cookies[PHONE_COOKIE] || newToken();
+  const setCookie = (reply: FastifyReply, name: string, token: string, days: number, path: string, secure: boolean) =>
+    reply.setCookie(name, token, { path, httpOnly: true, sameSite: "strict", secure, maxAge: days * 24 * 3600 });
+  const setDevice = (reply: FastifyReply, token: string) =>
+    setCookie(reply, TABLE_COOKIE, token, 180, "/api", secureFor(reply.request, secureCookies));
+  const setPhone = (reply: FastifyReply, phone: string) =>
+    phoneOverHttps(reply.request, secureCookies)
+      ? setCookie(reply, HOST_PHONE_COOKIE, phone, 365, "/", true)
+      : setCookie(reply, PHONE_COOKIE, phone, 365, "/api", false);
   const activeOf = (request: FastifyRequest) => tables.device(request.cookies[TABLE_COOKIE]);
+  const phoneOf = (request: FastifyRequest, active: Device | null) =>
+    tables.phoneFor(sentPhone(request, secureCookies), request.cookies[TABLE_COOKIE], active);
 
-  /** Starts both cookies' age again, so a phone in use stays signed in. */
-  async function keepSignedIn(request: FastifyRequest, reply: FastifyReply, active: Device | null): Promise<string> {
-    const phone = phoneOf(request);
-    if (active) {
-      await tables.adopt(phone, active);
-      setDevice(reply, request.cookies[TABLE_COOKIE] as string);
-    }
-    if (active || request.cookies[PHONE_COOKIE]) setPhone(reply, phone);
+  /** Takes in the device in use and starts the phone cookie's age again. */
+  async function keepPhone(request: FastifyRequest, reply: FastifyReply, active: Device | null): Promise<string> {
+    const phone = await phoneOf(request, active);
+    if (active) await tables.adopt(phone, active);
+    if (await tables.knowsPhone(phone)) setPhone(reply, phone);
     return phone;
   }
 
@@ -173,8 +181,8 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     },
     async (request, reply) => {
       const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
-      const phone = phoneOf(request);
       const active = await activeOf(request);
+      const phone = await phoneOf(request, active);
       const campaign = await tables.createCampaign({ ...request.body, admin, phone, active });
       setPhone(reply, phone);
       setDevice(reply, campaign.token);
@@ -186,8 +194,9 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     "/api/join",
     { ...STRICT, ...body(["roomCode"], { roomCode: { type: "string", maxLength: 20 } }) },
     async (request, reply) => {
-      const phone = phoneOf(request);
-      const token = await tables.join(request.body.roomCode, phone, await activeOf(request));
+      const active = await activeOf(request);
+      const phone = await phoneOf(request, active);
+      const token = await tables.join(request.body.roomCode, phone, active);
       setPhone(reply, phone);
       setDevice(reply, token ?? (request.cookies[TABLE_COOKIE] as string));
       return reply.code(204).send();
@@ -197,13 +206,15 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
   app.get("/api/table", async (request, reply) => {
     const device = await seated(request, reply);
     if (!device) return reply;
-    await keepSignedIn(request, reply, device);
+    // Not the table cookie: this answer may arrive after a switch and would restore the old token.
+    await keepPhone(request, reply, device);
     return tables.lobby(device);
   });
 
   app.get("/api/table/campaigns", async (request, reply) => {
     const active = await activeOf(request);
-    return tables.campaigns(await keepSignedIn(request, reply, active), active);
+    if (active) setDevice(reply, request.cookies[TABLE_COOKIE] as string);
+    return tables.campaigns(await keepPhone(request, reply, active), active);
   });
 
   const byCampaign = {
@@ -211,16 +222,17 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
   };
 
   app.post<{ Params: { id: string } }>("/api/table/campaigns/:id/switch", byCampaign, async (request, reply) => {
-    const phone = phoneOf(request);
-    const token = await tables.switchTo(phone, request.params.id, await activeOf(request));
+    const active = await activeOf(request);
+    const phone = await phoneOf(request, active);
+    const token = await tables.switchTo(phone, request.params.id, active);
     setPhone(reply, phone);
     setDevice(reply, token ?? (request.cookies[TABLE_COOKIE] as string));
     return reply.code(204).send();
   });
 
   app.delete<{ Params: { id: string } }>("/api/table/campaigns/:id", byCampaign, async (request, reply) => {
-    const phone = phoneOf(request);
     const active = await activeOf(request);
+    const phone = await phoneOf(request, active);
     await tables.remove(phone, request.params.id, active);
     setPhone(reply, phone);
     if (active?.campaignId === request.params.id) reply.clearCookie(TABLE_COOKIE, { path: "/api" });
@@ -258,7 +270,8 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     async (request, reply) => {
       const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
       const device = await activeOf(request);
-      await tables.setPassword(request.params.id, request.body.password, admin, device, request.cookies[PHONE_COOKIE]);
+      const phone = sentPhone(request, secureCookies);
+      await tables.setPassword(request.params.id, request.body.password, admin, device, phone);
       return reply.code(204).send();
     },
   );

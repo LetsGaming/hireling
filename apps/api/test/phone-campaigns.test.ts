@@ -212,21 +212,19 @@ test("another phone cannot see, switch to or remove your campaign", async () => 
   expect(await lobby(p)).toMatchObject({ campaign: { id: second.id }, manages: true });
 });
 
-test("using the app renews both cookies", async () => {
+const aged = (name: string, days: number) =>
+  expect.objectContaining({ name, maxAge: days * 24 * 3600, httpOnly: true, sameSite: "Strict", path: "/api" });
+
+test("the list renews both cookies, and a lobby answer only the phone's", async () => {
   const { first, p } = await twoSeats();
-  for (const url of ["/api/table", "/api/table/campaigns"]) {
-    const cookies = (await p.call("GET", url)).cookies;
-    expect(cookies).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: "hireling_table", maxAge: 180 * 24 * 3600, httpOnly: true, sameSite: "Strict", path: "/api" }),
-        expect.objectContaining({ name: "hireling_phone", maxAge: 365 * 24 * 3600, httpOnly: true, sameSite: "Strict", path: "/api" }),
-      ]),
-    );
-  }
+  // A lobby answer that arrives after a switch must not write the old table cookie back.
+  expect((await p.call("GET", "/api/table")).cookies).toEqual([aged("hireling_phone", 365)]);
+  expect((await p.call("GET", "/api/table/campaigns")).cookies).toEqual(
+    expect.arrayContaining([aged("hireling_table", 180), aged("hireling_phone", 365)]),
+  );
   // With no campaign in use there is still the phone to keep.
   await remove(p, (await lobby(p)).campaign.id);
-  const cookies = (await p.call("GET", "/api/table/campaigns")).cookies;
-  expect(cookies.map((c) => c.name)).toEqual(["hireling_phone"]);
+  expect((await p.call("GET", "/api/table/campaigns")).cookies.map((c) => c.name)).toEqual(["hireling_phone"]);
   expect(await list(p)).toMatchObject([{ id: first.id }]);
 });
 
@@ -249,4 +247,113 @@ test("the admin changing a password keeps it on the admin's own phone, in use or
   await switchTo(p, second.id);
   expect(await lobby(p)).toMatchObject({ manages: true, hasGm: true });
   expect((await lobby(second.creator)).manages).toBe(false);
+});
+
+const phonesOfDevices = async () =>
+  (await db.query<{ phone_hash: string | null }>("SELECT phone_hash FROM devices ORDER BY token_hash")).rows;
+
+test("a linked device's table cookie does not move it to the phone cookie sent with it", async () => {
+  const { first, second, p } = await twoSeats();
+  const stranger = phone();
+  await join(stranger, first.roomCode);
+  const thief = phone({
+    hireling_table: p.jar.get("hireling_table") as string,
+    hireling_phone: stranger.jar.get("hireling_phone") as string,
+  });
+  const before = await phonesOfDevices();
+  await thief.call("GET", "/api/table");
+  expect(await list(thief)).toMatchObject([{ id: first.id, active: false }]);
+  expect(await switchTo(thief, second.id)).toBe(404);
+  expect(await phonesOfDevices()).toEqual(before);
+
+  // Even a join with the copy, which retires its token, leaves the campaign on its own phone.
+  await join(thief, first.roomCode);
+  expect(await switchTo(p, second.id)).toBe(204);
+  expect(await lobby(p)).toMatchObject({ campaign: { id: second.id }, manages: true, hasGm: true });
+});
+
+test("first requests sent together by an old phone give it one phone cookie", async () => {
+  const { id, roomCode } = await campaign("Old");
+  const old = phone();
+  await join(old, roomCode);
+  await db.query("UPDATE devices SET phone_hash = NULL");
+  const table = old.jar.get("hireling_table") as string;
+  const answers = await Promise.all(
+    ["/api/table", "/api/table/campaigns", "/api/table"].map((url) => phone({ hireling_table: table }).call("GET", url)),
+  );
+  const given = answers.map((a) => a.cookies.find((c) => c.name === "hireling_phone")?.value);
+  expect(given[0]).toBeTruthy();
+  expect(new Set(given).size).toBe(1);
+  expect(await list(phone({ hireling_table: table, hireling_phone: given[0] as string }))).toMatchObject([
+    { id, active: true },
+  ]);
+});
+
+test("a phone cookie the server does not know is replaced", async () => {
+  const { roomCode } = await campaign("First");
+  const p = phone({ hireling_phone: "planted" });
+  await join(p, roomCode);
+  expect(p.jar.get("hireling_phone")).not.toBe("planted");
+  expect((await db.query("SELECT 1 FROM devices WHERE phone_hash = $1", [digest("planted")])).rows).toEqual([]);
+});
+
+test("over HTTPS the phone cookie is bound to this host, and the plain name is ignored", async () => {
+  const first = await campaign("First");
+  const second = await campaign("Second");
+  const attacker = phone();
+  await join(attacker, first.roomCode);
+  const known = attacker.jar.get("hireling_phone") as string;
+
+  await app.close();
+  app = await buildApp({ db, secureCookies: true });
+  const victim = phone({ hireling_phone: known });
+  const joined = await join(victim, second.roomCode);
+  expect(joined.cookies).toContainEqual(
+    expect.objectContaining({ name: "__Host-hireling_phone", path: "/", secure: true, httpOnly: true }),
+  );
+  expect(victim.jar.get("__Host-hireling_phone")).not.toBe(known);
+  expect(await list(victim)).toMatchObject([{ id: second.id }]);
+  expect(await list(phone({ hireling_phone: known }))).toEqual([]);
+});
+
+test("behind a proxy that hides HTTPS, the host-bound cookie is still read", async () => {
+  const { id, roomCode } = await campaign("First");
+  const p = phone();
+  await join(p, roomCode);
+  const bound = phone({ "__Host-hireling_phone": p.jar.get("hireling_phone") as string });
+  expect(await list(bound)).toMatchObject([{ id }]);
+});
+
+test("a removed campaign closes its socket and a copy of its cookie is signed out", async () => {
+  const { second, p } = await twoSeats();
+  const copy = p.jar.get("hireling_table") as string;
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  const port = (app.server.address() as AddressInfo).port;
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/api/table/socket`, { headers: { cookie: p.header() } });
+  const closed = new Promise<number>((resolve) => socket.on("close", resolve));
+  await new Promise((resolve) => socket.once("message", resolve));
+  expect(await remove(p, second.id)).toBe(204);
+  expect(await closed).toBe(4401);
+  expect((await phone({ hireling_table: copy }).call("GET", "/api/table")).statusCode).toBe(401);
+});
+
+test("a revived device starts without a seat or the right to manage", async () => {
+  const { second, p } = await twoSeats();
+  await remove(p, second.id);
+  await db.query(
+    `UPDATE devices SET manages = true, seat_id = (SELECT id FROM seats WHERE kind = 'gm') WHERE removed`,
+  );
+  await join(p, second.roomCode);
+  expect(await lobby(p)).toMatchObject({ manages: false, mine: null });
+});
+
+test("freeing a seat keeps the manager's own phone's device, also one not in use", async () => {
+  const { first, second, p } = await twoSeats();
+  await switchTo(p, first.id);
+  const freed = await p.call("POST", `/api/admin/campaigns/${second.id}/free`, { gm: true }, admin);
+  expect(freed.statusCode).toBe(204);
+  expect(await list(p)).toMatchObject([
+    { id: first.id, seat: "player" },
+    { id: second.id, seat: null },
+  ]);
 });
