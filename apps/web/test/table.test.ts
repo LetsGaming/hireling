@@ -393,6 +393,23 @@ describe("what a player can tell from the sheet", () => {
     expect(app.get(".known").text()).toContain("What you know");
   });
 
+  test("counts only what this device has not read, and remembers it", async () => {
+    const { app } = await open("/play");
+    const facts = [{ id: "f", text: "The bell is hollow." }];
+    await arrive({ ...playerView(), facts });
+    expect(app.get(".known b").text()).toBe("1 new");
+    await app.get(".known").trigger("click");
+    expect(app.get(".known-facts .new-fact").text()).toBe("New");
+    await button(app, "Close").trigger("click");
+    expect(app.find(".known b").exists()).toBe(false);
+    expect(localStorage.getItem("hireling.read-facts")).toContain("f:");
+    // A second fact, and new words of the first, are unread again.
+    await arrive({ ...playerView(), facts: [...facts, { id: "g", text: "The toll is a lie." }] });
+    expect(app.get(".known b").text()).toBe("1 new");
+    await arrive({ ...playerView(), facts: [{ id: "f", text: "The bell is cracked." }] });
+    expect(app.get(".known b").text()).toBe("1 new");
+  });
+
   test("puts the conditions above the pools", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
@@ -1057,6 +1074,19 @@ describe("changing the sheet", () => {
     for (let at = 0; at < count; at++) await ack(at);
     return commands().map((m) => m.command);
   };
+
+  test("asks before a written section is removed", async () => {
+    const { app } = await open("/edit");
+    const view = sheet();
+    (view.characters[0] as SessionView["characters"][number]).background = [{ heading: "Secrets", text: "Kept." }];
+    await arrive(view);
+    await button(app, "Remove section Secrets").trigger("click");
+    expect(commands()).toEqual([]);
+    await button(app, "Keep it").trigger("click");
+    await button(app, "Remove section Secrets").trigger("click");
+    await button(app, "Remove").trigger("click");
+    expect(commands()[0]?.command).toMatchObject({ type: "character.background", sections: [] });
+  });
 
   test("saves each part of the card as it is left", async () => {
     const { app } = await open("/edit");
@@ -2213,6 +2243,12 @@ describe("an adventure", () => {
     });
   });
 
+  test("shows the GM what a test was called", async () => {
+    const { app } = await open("/gm");
+    await arrive({ ...atTable(), tests: [{ id: "t1", character: "wren", test: "saving-throw", name: "Juggling", mine: true }] });
+    expect(app.get(".test-group h3").text()).toContain("Juggling, ");
+  });
+
   test("keeps the passages of a scene folded by title and makes a fact of one only when asked", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());
@@ -2306,7 +2342,7 @@ describe("an adventure", () => {
     expect(commands().map((m) => m.command)).toEqual([{ type: "npc.pool", npc: "Marsh wight 1", pool: "vigour", max: 7 }]);
   });
 
-  test("declares a test the rulebook does not name as the type the GM picks", async () => {
+  test("declares a test the rulebook does not name as the type the GM picks, under the book's name", async () => {
     const { app } = await open("/adventure/0");
     await arrive(atTable());
     const declare = () => button(app, "Declare Juggling");
@@ -2317,7 +2353,7 @@ describe("an adventure", () => {
     await declare().trigger("click");
     await declare().trigger("click");
     expect(commands().map((m) => m.command)).toEqual([
-      { type: "test.declare", who: { table: true }, test: "skill-test", skill: "rowing" },
+      { type: "test.declare", who: { table: true }, test: "skill-test", skill: "rowing", name: "Juggling" },
     ]);
   });
 

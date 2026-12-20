@@ -151,7 +151,7 @@ const declared = computed(() => {
   const test = asking.value ? store.asking[0] : undefined;
   if (!test) return "";
   const who = store.view?.characters.find((c) => c.id === test.character)?.name;
-  return `${testName(store.definition, test.test, test.skill, test.skillName)} declared${who ? ` for ${who}` : ""}`;
+  return `${testName(store.definition, test.test, test.skill, test.skillName, test.name)} declared${who ? ` for ${who}` : ""}`;
 });
 const said = computed(() => (slip.value ? `Reminder: ${slip.value.title}` : declared.value || announcement));
 const slipLeft = ref(-Infinity);
@@ -317,6 +317,10 @@ watch(
             v-for="fact in store.view?.facts"
             :key="fact.id"
           >
+            <span
+              v-if="store.unreadFacts.has(fact.id)"
+              class="tag tone-ink new-fact"
+            >New</span>
             {{ fact.text }}
           </li>
         </ul>
@@ -437,6 +441,9 @@ watch(
 .known-facts li {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--rule);
+}
+.new-fact {
+  margin-right: var(--space-2);
 }
 .table-notice {
   display: flex;

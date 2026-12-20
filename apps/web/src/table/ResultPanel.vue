@@ -48,7 +48,7 @@ function guard(event: MouseEvent) {
   >
     <div class="panel-head">
       <h2 :id="heading">
-        {{ testName(store.definition, test.test, test.skill, test.skillName) }}
+        {{ testName(store.definition, test.test, test.skill, test.skillName, test.name) }}
       </h2>
       <button
         type="button"

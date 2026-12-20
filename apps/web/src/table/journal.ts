@@ -80,8 +80,9 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
       }
       case "test": {
         const used = definition?.skills.find((skill) => skill.id === entry.skill)?.label ?? entry.text;
-        const name = named(definition?.testCategories) ?? "A test";
-        return `${used ? `${name} (${used})` : name} ${entry.what}`;
+        const kind = named(definition?.testCategories) ?? "A test";
+        const said = used ? `${kind} (${used})` : kind;
+        return `${entry.name ? `${entry.name}, ${said}` : said} ${entry.what}`;
       }
       case "damage":
         return `${entry.amount} damage on ${entry.text}`;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BackgroundSection, CharacterView, Command } from "@hireling/shared";
-import { computed } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { useSession } from "../session";
 import ListField from "./ListField.vue";
 import PortraitField from "./PortraitField.vue";
@@ -46,6 +46,20 @@ function write(next: BackgroundSection[]): boolean {
 const change = (index: number, part: "heading" | "text", value: string) =>
   write(sections.value.map((section, i) => (i === index ? { ...section, [part]: value } : section)));
 
+/** The section about to be removed, waiting for a yes. */
+const removing = ref<number>();
+const root = useTemplateRef<HTMLElement>("root");
+
+async function ask(index: number) {
+  removing.value = index;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
+}
+
+function remove(index: number) {
+  if (write(sections.value.filter((_, i) => i !== index))) removing.value = undefined;
+}
+
 function add() {
   const title = heading.value.trim();
   const body = text.value.trim();
@@ -56,7 +70,10 @@ useStepCommit(add);
 </script>
 
 <template>
-  <div class="form card-step">
+  <div
+    ref="root"
+    class="form card-step"
+  >
     <SavedField
       label="Name"
       :value="character.name"
@@ -143,11 +160,34 @@ useStepCommit(add);
         >
           The options of this block are picked under Choices.
         </p>
+        <div
+          v-if="removing === index && !fixed(section)"
+          class="section-confirm"
+          role="group"
+          :aria-label="`Remove ${section.heading}?`"
+        >
+          <p>Remove the section {{ section.heading }} and its text?</p>
+          <button
+            type="button"
+            class="btn destructive"
+            @click="remove(index)"
+          >
+            Remove
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            data-keep
+            @click="removing = undefined"
+          >
+            Keep it
+          </button>
+        </div>
         <button
-          v-if="!fixed(section)"
+          v-else-if="!fixed(section)"
           type="button"
           class="link"
-          @click="write(sections.filter((_, i) => i !== index))"
+          @click="ask(index)"
         >
           Remove<span class="sr">{{ ` section ${section.heading}` }}</span>
         </button>
@@ -186,6 +226,14 @@ useStepCommit(add);
 </template>
 
 <style>
+.section-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.section-confirm p {
+  flex: 1 1 100%;
+}
 .background-section {
   display: flex;
   flex-direction: column;

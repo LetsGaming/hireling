@@ -29,7 +29,7 @@ const openLabel = computed(() => {
   if (!first) return "";
   if (more.length) return `Open tests: ${open.value.length}`;
   const other = store.view?.characters.find((c) => c.id === first.character && !c.mine)?.name;
-  return `Open test: ${testName(store.definition, first.test, first.skill, first.skillName)}${other ? `, ${other}` : ""}`;
+  return `Open test: ${testName(store.definition, first.test, first.skill, first.skillName, first.name)}${other ? `, ${other}` : ""}`;
 });
 
 const choosing = computed(() => choiceBlocks(character.value).length > 0);
@@ -123,7 +123,7 @@ const party = computed(() =>
             /><span class="known-words">What you know</span> <span
               class="known-short"
               aria-hidden="true"
-            >Known</span> <b>{{ store.view.facts.length }}</b>
+            >Known</span> <b v-if="store.unreadFacts.size">{{ store.unreadFacts.size }}<span class="sr"> new</span></b>
           </button>
         </div>
       </section>
