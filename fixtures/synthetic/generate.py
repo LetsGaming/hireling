@@ -282,11 +282,33 @@ def rules_book():
     y = heading(page, LEFT, y, "Tollgate", 19)
     lines(page, LEFT, y, prose("The toll town stands on black piles above the tide."))
 
+    # Page 10: a table of goals under the heading of each calling, one of them with a flawed grid.
+    page = new_page(doc, number=10)
+    widths = [60, 300]
+    y = heading(page, LEFT, 60, "Lamp Warden", 19)
+    table(page, LEFT, y + 6, ["d6 Roll", "Vow"], [
+        [str(n), text] for n, text in enumerate(
+            ["Light every lamp.", "Guard the ferry.", "Mend a rope.", "Warn a stranger.", "Hold the line.", "Walk alone."], 1
+        )
+    ], widths, ruled=True)
+    y = heading(page, LEFT, 260, "Guild Runner", 19)
+    table(page, LEFT, y + 6, ["d6 Roll", "Vow"], [
+        [str(n), text] for n, text in enumerate(
+            ["Deliver a letter.", "Beat the tide.", "Learn a name.", "Pay a debt.", "Carry a secret.", "Rest once."], 1
+        )
+    ], widths, ruled=True)
+    y = heading(page, LEFT, 460, "Bell Ringer", 19)
+    table(page, LEFT, y + 6, ["d6 Roll", "Vow"], [
+        ["1", "Ring at dawn."], ["2", "Ring at dusk."], ["2", "Ring twice."],
+    ], widths, ruled=True)
+    y = heading(page, LEFT, 580, "Reed Cutter", 19)
+    lines(page, LEFT, y, prose("Cutters work the shallows and keep their own counsel."))
+
     doc.set_toc([
         [1, "Rules", 1], [2, "DAZE", 1], [2, "STEADY BREATH", 1], [2, "BREATHER", 1],
         [2, "Dread Tests", 2], [2, "SPENT", 2], [1, "Wargear", 3], [1, "Talents", 4],
         [1, "Bestiary", 5], [1, "List of Keywords", 6], [1, "Index", 7], [1, "Characters", 8],
-        [1, "Lands", 9], [2, "The Saltmarsh", 9], [2, "Tollgate", 9],
+        [1, "Lands", 9], [2, "The Saltmarsh", 9], [2, "Tollgate", 9], [1, "Callings", 10],
     ])
     return doc
 

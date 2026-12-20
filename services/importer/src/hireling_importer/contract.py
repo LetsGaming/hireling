@@ -53,6 +53,9 @@ class EntryReport(Contract):
 class Draft(Contract):
     definition: dict[str, Any] = Field(description="A system definition, see definition.schema.json.")
     entries: list[EntryReport]
+    missing_goal_values: list[str] = Field(
+        [], description="Values of the goal's card field that the book has a table for and none was found."
+    )
 
 
 class Profile(Contract):

@@ -119,6 +119,7 @@ glossary:
 card_fields:
   - { id: portrait, label: Portrait, kind: image }
   - { id: archetype, label: Archetype, kind: text }
+  - { id: faction, label: Faction, kind: text }
   - { id: homeworld, label: Homeworld, kind: text }
   - { id: tier, label: Tier, kind: text }
   - { id: keywords, label: Keywords, kind: list }
@@ -145,3 +146,25 @@ derived:
     label: Maximum Shock
     pool: shock
     formula: { terms: [{ attribute: willpower }, { field: tier }] }
+
+goal:
+  label: Objective
+  block: Objectives
+  pool: wrath
+  amount: 1
+  die: 6
+  field: faction
+  tables: { roll: d6 Roll, text: Objective }
+  values:
+    - Adepta Sororitas
+    - Adeptus Astra Telepathica
+    - Adeptus Mechanicus
+    - Adeptus Ministorum
+    - Astra Militarum
+    - The Inquisition
+    - Rogue Trader Dynasties
+    - Scum
+    - Adeptus Astartes
+    - Aeldari
+    - Orks
+    - Chaos

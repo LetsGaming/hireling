@@ -126,7 +126,10 @@ def test_every_rule_entry_has_a_summary_and_its_printed_page(definition) -> None
 def test_every_record_has_one_report(draft, definition) -> None:
     reported = sorted((entry.list_name, entry.id) for entry in draft.entries)
     records = sorted(
-        (name, record["id"]) for name, value in definition.items() if name != "system" for record in value
+        (name, record["id"])
+        for name, value in definition.items()
+        if name not in ("system", "goal")
+        for record in value
     )
     assert reported == records
     assert all(entry.reason for entry in draft.entries if entry.confidence != "high")

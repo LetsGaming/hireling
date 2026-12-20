@@ -538,6 +538,15 @@
             },
             "title": "Entries",
             "type": "array"
+          },
+          "missing_goal_values": {
+            "default": [],
+            "description": "Values of the goal's card field that the book has a table for and none was found.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Goal Values",
+            "type": "array"
           }
         },
         "required": [
