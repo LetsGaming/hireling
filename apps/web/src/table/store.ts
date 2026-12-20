@@ -218,7 +218,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
       ([lobby, definition]) => {
         if (stopped || at !== run) return;
         if (bound && lobby.campaign.id !== bound) return moved(lobby.campaign.id);
-        campaign?.learn(lobby.campaign.id);
+        if (learned(lobby.campaign.id)) return;
         state.lobby = lobby;
         state.definition = definition;
         cache();
@@ -231,6 +231,15 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
   function restart(): void {
     detach();
     start();
+  }
+
+  /** True where the campaign was not known until now: what is kept for it has to be read before anything is written. */
+  function learned(id: string): boolean {
+    const unknown = bound === null;
+    campaign?.learn(id);
+    if (!unknown || !campaign || campaign.current() === null) return false;
+    restart();
+    return true;
   }
 
   function moved(id: string): void {
@@ -255,6 +264,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
     };
     clearInterval(heartbeat);
     heartbeat = setInterval(() => {
+      // The first view is held until the lobby answers, and nothing is pinged meanwhile.
+      if (unverified && !verified) return;
       if (awaiting) return lost();
       awaiting = true;
       if (ready) socket?.send('{"type":"ping"}');
@@ -343,7 +354,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
       pending = asked.catch(() => undefined);
       const held = await asked.catch(() => null);
       if (at !== run) return;
-      if (!held || held.some((item) => item.id === bound && item.seat !== null)) {
+      if (!held || held.some((item) => (bound === null || item.id === bound) && item.seat !== null)) {
         detach();
         state.away = true;
         return;
@@ -364,7 +375,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
       (lobby) => {
         if (socket !== from) return;
         if (bound && lobby.campaign.id !== bound) return moved(lobby.campaign.id);
-        campaign?.learn(lobby.campaign.id);
+        if (learned(lobby.campaign.id)) return;
         verified = true;
         arrived(unverified as SessionView);
       },
@@ -404,6 +415,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
   function arrived(next: SessionView): void {
     const before = state.base;
     if (before && before.me.seat !== next.me.seat) {
+      // What the seat before left unsent can never be sent from this one.
+      if (read<{ seat: string }>(UNSENT)?.seat === before.me.seat) storage.removeItem(key(UNSENT));
       state.queue = [];
       state.failed = [];
       state.last = null;

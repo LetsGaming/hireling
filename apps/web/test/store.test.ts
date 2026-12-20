@@ -469,7 +469,7 @@ describe("a campaign that the phone and the server may disagree on", () => {
   let cookie: string | null;
   let held: { id: string; seat: "player" | null }[] | null;
 
-  function startIn() {
+  function startIn(answered: Promise<void> = Promise.resolve()) {
     const store = createSessionStore({
       connect: () => {
         const socket = new FakeSocket();
@@ -479,6 +479,7 @@ describe("a campaign that the phone and the server may disagree on", () => {
       storage,
       load: {
         lobby: async () => {
+          await answered;
           if (!cookie) throw new ApiError(401, "Join with a room code first.");
           return { ...lobby(), campaign: { ...lobby().campaign, id: cookie } };
         },
@@ -555,6 +556,46 @@ describe("a campaign that the phone and the server may disagree on", () => {
     socket().view();
     await settle();
     expect(storage.data.get(`hireling.unsent:${here}`)).toContain("another-seat");
+  });
+
+  test("reads what is kept for the campaign it only learns of from the server", async () => {
+    keep(here);
+    pointer = null;
+    const store = startIn();
+    socket().view();
+    await settle();
+    socket().view();
+    await settle();
+    expect(pointer).toBe(here);
+    expect(storage.data.get(`hireling.unsent:${here}`)).toContain('"q"');
+    expect(store.waiting).toBe(1);
+  });
+
+  test("keeps what is stored when the token is dead and the pointer gone", async () => {
+    keep(here);
+    pointer = null;
+    cookie = null;
+    const store = startIn();
+    socket().drop(4401);
+    await settle();
+    expect(store.away).toBe(true);
+    expect(storage.data.has(`hireling.unsent:${here}`)).toBe(true);
+  });
+
+  test("drops the entry of the seat before when the campaign gives this phone another", async () => {
+    keep(here);
+    startIn();
+    socket().view({ ...playerView(), me: { seat: "another-seat", kind: "player" } });
+    await settle();
+    expect(storage.data.has(`hireling.unsent:${here}`)).toBe(false);
+  });
+
+  test("keeps a live connection while the server has not yet named the campaign", async () => {
+    startIn(new Promise<void>(() => undefined));
+    socket().view();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sockets).toHaveLength(1);
+    expect(socket().closed).toBe(false);
   });
 
   test("keeps the campaign left while another tab is joining one and the pointer is gone", async () => {

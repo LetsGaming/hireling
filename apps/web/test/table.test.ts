@@ -2552,6 +2552,8 @@ describe("closing the gaps", () => {
     const source = () => app.find('a[href="https://github.com/LetsGaming/hireling"]').exists();
     expect(source()).toBe(true);
     await router.push("/settings");
+    // The campaign is named to the store only now, which then connects afresh.
+    await flushPromises();
     await arrive(playerView());
     expect(source()).toBe(true);
   });
@@ -3703,6 +3705,25 @@ describe("an unreliable connection while changing campaigns", () => {
     await flushPromises();
     expect(localStorage.getItem(`hireling.unsent:${here}`)).toBe(kept);
     expect(router.currentRoute.value.path).toBe("/");
+  });
+
+  test("notes a switch and a removal in the list kept for later", async () => {
+    const stored = () =>
+      (JSON.parse(localStorage.getItem("hireling.campaigns") ?? "[]") as { id: string; active: boolean }[]).map(
+        ({ id, active }) => [id, active],
+      );
+    await open("/");
+    const [{ switchCampaign, removeCampaign }] = await Promise.all([import("../src/table/campaigns.ts")]);
+    replies["POST /api/table/campaigns/other/switch"] = {};
+    replies["GET /api/table"] = { body: { ...lobby(), campaign: { id: "other", name: "Ferry", roomCode: "F" } } };
+    await switchCampaign("other");
+    expect(stored()).toEqual([
+      [here, false],
+      ["other", true],
+    ]);
+    replies[`DELETE /api/table/campaigns/${here}`] = {};
+    await removeCampaign(here);
+    expect(stored()).toEqual([["other", true]]);
   });
 
   test("shows the campaigns last listed without a connection, and changes none", async () => {

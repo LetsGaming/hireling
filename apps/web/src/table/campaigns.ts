@@ -23,6 +23,14 @@ export function lastListed(): RememberedCampaign[] {
   }
 }
 
+function keepListed(found: RememberedCampaign[]): void {
+  try {
+    localStorage.setItem(LISTED, JSON.stringify(found));
+  } catch {
+    // A full store only costs the offline copy.
+  }
+}
+
 let last: Promise<unknown> = Promise.resolve();
 
 function turn<T>(work: () => Promise<T>): Promise<T> {
@@ -35,11 +43,7 @@ async function list(): Promise<RememberedCampaign[]> {
   const found = await tableApi.campaigns();
   const active = found.find((item) => item.active);
   if (active) follow(active.id);
-  try {
-    localStorage.setItem(LISTED, JSON.stringify(found));
-  } catch {
-    // A full store only costs the offline copy.
-  }
+  keepListed(found);
   return found;
 }
 
@@ -65,6 +69,9 @@ function move<T>(request: () => Promise<T>, target: string | null = null): Promi
         follow(lobby.campaign.id);
         dropped = dropOtherSeat(lobby.campaign.id, lobby.mine);
       } else await list().catch(() => undefined);
+      // The list on the start page may be read without a connection next.
+      const now = current();
+      if (now) keepListed(lastListed().map((item) => ({ ...item, active: item.id === now })));
       droppedUnsent.value = dropped;
       // Typed text belongs to the sheet it was typed into.
       if (dropped || current() !== from) clearDrafts();
@@ -87,6 +94,7 @@ export const removeCampaign = (id: string): Promise<void> =>
       await tableApi.removeCampaign(id);
       if (current() === id) clearDrafts();
       forgetCampaign(id);
+      keepListed(lastListed().filter((item) => item.id !== id));
     } finally {
       attach();
     }
