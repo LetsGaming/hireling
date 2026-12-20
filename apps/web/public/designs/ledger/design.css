@@ -808,3 +808,27 @@ progress {
     border-bottom-color: Highlight;
   }
 }
+
+/* An enemy stays on one line on a laptop: tighter columns leave room for the pool's name. */
+@media (min-width: 53.75em) {
+  .npcs .npc {
+    column-gap: 4px;
+  }
+  .npc .npc-pool,
+  .npc .npc-steps,
+  .npc .npc-acts,
+  .npc .npc-more {
+    gap: 4px;
+  }
+  .npc .step-btn,
+  .npc .chip {
+    padding-inline: 6px;
+  }
+}
+
+@media (min-width: 53.75em) {
+  .npcs .npc .step-btn {
+    padding-inline: 4px;
+    column-gap: 2px;
+  }
+}

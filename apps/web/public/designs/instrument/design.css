@@ -775,3 +775,36 @@ a.pool-title {
     align-content: center;
   }
 }
+
+/* A short phone: the first enemy and its buttons stay above the dock. */
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .screen-head {
+    padding-block: 4px;
+  }
+  .gm-top {
+    gap: 4px;
+    padding-block: 4px 0;
+  }
+  .gm-top .scene-card {
+    padding-block: 2px;
+  }
+  .gm-top > .tabs {
+    margin-block: 0;
+    padding-block: 0;
+  }
+  .gm-grid {
+    gap: 4px;
+    padding-block: 2px;
+  }
+  .gm-grid .gm-panel {
+    padding-block: 2px;
+  }
+  .gm-grid .gm-head {
+    margin-block: 0;
+    row-gap: 0;
+  }
+  .npcs .npc {
+    row-gap: 0;
+    padding-block: 0;
+  }
+}

@@ -870,3 +870,81 @@ input.tick:not(:checked)::before {
 :root[data-screen="party"] .pool {
   margin-bottom: 4px;
 }
+
+/* A short phone: the first enemy and its buttons stay above the dock. */
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .screen-head {
+    padding-block: 4px;
+  }
+  .gm-top {
+    gap: 4px;
+    padding-block: 4px 0;
+  }
+  .gm-top .scene-card {
+    padding-block: 2px;
+  }
+  .gm-top > .tabs {
+    margin-block: 0;
+    padding-block: 0;
+  }
+  .gm-grid {
+    gap: 4px;
+    padding-block: 2px;
+  }
+  .gm-grid .gm-panel {
+    padding-block: 2px;
+  }
+  .gm-grid .gm-head {
+    margin-block: 0;
+    row-gap: 0;
+  }
+  .npcs .npc {
+    row-gap: 0;
+    padding-block: 0;
+  }
+}
+
+/* An enemy stays on one line of its own height on a laptop. */
+@media (min-width: 53.75em) {
+  .npcs .npc .pick {
+    min-height: 3rem;
+    padding-block: 0;
+  }
+}
+
+/* A downed enemy's name and mark fit the row's height. */
+@media (min-width: 53.75em) {
+  .npcs .npc .npc-title,
+  .npcs .npc .npc-title * {
+    line-height: 1.1;
+  }
+  .npcs .npc .npc-state {
+    padding-block: 0;
+    margin-block: 0;
+  }
+}
+
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .screen-head {
+    padding-block: 2px;
+  }
+  .gm-top > .tabs {
+    padding: 0;
+  }
+  .gm-top > .tabs [role="tab"] {
+    min-height: 2.75rem;
+  }
+  .npcs .npc {
+    margin-block: 0;
+  }
+}
+
+@media (max-height: 45em) and (min-width: 20em) and (max-width: 40em) {
+  .gm-grid {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .gm-grid .gm-panel {
+    padding-top: 0;
+  }
+}
