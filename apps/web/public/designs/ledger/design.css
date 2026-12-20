@@ -617,9 +617,7 @@ progress {
   font-weight: 700;
 }
 .room,
-.gm-code,
-.code,
-.handover-code {
+.code {
   font-family: var(--font-serif);
   font-weight: 700;
 }
@@ -633,17 +631,12 @@ progress {
 }
 /* A code is read out as one piece: it never breaks. */
 .room,
-.gm-code,
-.code,
-.handover-code {
+.code {
   letter-spacing: 0.03em;
 }
 .code {
   padding-inline: var(--space-1);
   font-size: min(1.75rem, 8vw);
-}
-.gm-code {
-  font-size: min(1.25rem, 7vw);
 }
 
 /* ---- The journal: a time column, then the entry ---- */

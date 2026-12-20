@@ -13,7 +13,6 @@ import GmView from "./table/views/GmView.vue";
 import HelpView from "./table/views/HelpView.vue";
 import GiveUpView from "./table/views/GiveUpView.vue";
 import EnemyAddView from "./table/views/EnemyAddView.vue";
-import HandoverView from "./table/views/HandoverView.vue";
 import PastSessionView from "./table/views/PastSessionView.vue";
 import SceneNewView from "./table/views/SceneNewView.vue";
 import ScenesView from "./table/views/ScenesView.vue";
@@ -44,6 +43,9 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/join", component: JoinView, meta: { screen: "join", title: "Join a table" } },
       { path: "/claim", component: ClaimView, meta: { screen: "claim", title: "Choose your character" } },
       { path: "/campaigns/new", component: NewCampaignView, meta: { screen: "campaign-new", title: "Start a campaign" } },
+      // For whoever holds the campaign's GM password: no admin sign-in in front.
+      { path: "/campaigns/:id", name: "manage", component: () => import("./campaign/CampaignView.vue"), props: (to) => ({ id: to.params["id"], admin: false }), meta: { screen: "campaign-manage", title: "Prepare your campaign" } },
+      { path: "/campaigns/:id/characters", name: "campaign-characters", component: () => import("./campaign/CharactersView.vue"), props: (to) => ({ fixed: to.params["id"] }), meta: { screen: "campaign-characters", title: "Add pre-made characters" } },
       { path: "/play", component: PlayView, meta: { screen: "play", seat: "player", title: "Sheet" } },
       { path: "/character", component: CharacterSheetView, meta: { screen: "character", seat: "player", title: "Skills and gear" } },
       { path: "/choices", component: ChoicesView, meta: { screen: "choices", seat: "player", title: "Choices" } },
@@ -66,7 +68,6 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/adventure", component: AdventureView, meta: { screen: "adventure", seat: "gm", title: "Adventure" } },
       { path: "/adventure/:index(\\d+)", component: AdventureSceneView, props: true, meta: { screen: "adventure-scene", seat: "gm", title: "Adventure scene" } },
       { path: "/enemies/add", component: EnemyAddView, meta: { screen: "enemy-add", seat: "gm", title: "Add enemies" } },
-      { path: "/leave/handover", component: HandoverView, meta: { screen: "handover", seat: "gm", title: "Hand over" } },
       { path: "/help", component: HelpView, meta: { screen: "help", title: "Help" } },
       { path: "/settings", component: SettingsView, meta: { screen: "settings", title: "Settings" } },
       { path: "/leave", component: LeaveView, meta: { screen: "leave", title: "Leave" } },
@@ -75,13 +76,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/admin/password", name: "password", component: () => import("./admin/views/PasswordView.vue"), meta: { screen: "admin-password", gate: "admin", title: "Change the password" } },
       { path: "/admin/help", name: "admin-help", component: () => import("./admin/views/AdminHelpView.vue"), meta: { screen: "admin-help", gate: "admin", title: "Admin help" } },
       { path: "/admin/invite", name: "invite", component: () => import("./admin/views/InviteView.vue"), meta: { screen: "admin-invite", gate: "admin", title: "Invite code" } },
-      { path: "/admin/campaigns/:id", name: "campaign", component: () => import("./admin/views/CampaignView.vue"), props: true, meta: { screen: "admin-campaign", gate: "admin", title: "Manage a campaign" } },
+      { path: "/admin/campaigns/:id", name: "campaign", component: () => import("./campaign/CampaignView.vue"), props: (to) => ({ id: to.params["id"], admin: true }), meta: { screen: "admin-campaign", gate: "admin", title: "Manage a campaign" } },
       { path: "/admin/setup", name: "setup", component: () => import("./admin/views/SetupView.vue"), meta: { screen: "admin-setup", gate: "setup", title: "Set up this server" } },
       { path: "/admin/sign-in", name: "sign-in", component: () => import("./admin/views/SignInView.vue"), meta: { screen: "admin-sign-in", gate: "sign-in", title: "Admin sign-in" } },
       { path: "/admin/unreachable", name: "unreachable", component: () => import("./admin/views/UnreachableView.vue"), meta: { screen: "admin-unreachable", title: "Server not reachable" } },
       { path: "/admin/import", name: "import", component: () => import("./admin/views/ImportView.vue"), meta: { screen: "admin-import", gate: "admin", title: "Add a rulebook" } },
       { path: "/admin/systems", name: "systems", component: () => import("./admin/views/SystemsView.vue"), meta: { screen: "admin-systems", gate: "admin", title: "Try without a book" } },
-      { path: "/admin/characters", name: "characters", component: () => import("./admin/views/CharactersView.vue"), meta: { screen: "admin-characters", gate: "admin", title: "Import character sheets" } },
+      { path: "/admin/characters", name: "characters", component: () => import("./campaign/CharactersView.vue"), meta: { screen: "admin-characters", gate: "admin", title: "Import character sheets" } },
       { path: "/admin/imports/:id", name: "progress", component: () => import("./admin/views/ProgressView.vue"), props: true, meta: { screen: "admin-progress", gate: "admin", title: "Reading the book" } },
       { path: "/admin/imports/:id/review", name: "review", component: () => import("./admin/views/ReviewView.vue"), props: true, meta: { screen: "admin-review", gate: "admin", title: "Review the book" } },
       { path: "/:rest(.*)*", redirect: { path: "/", query: { missing: "1" } } },

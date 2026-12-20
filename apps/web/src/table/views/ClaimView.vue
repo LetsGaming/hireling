@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { Lobby, PublicDefinition } from "@hireling/shared";
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch, useId } from "vue";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { adminApi } from "../../admin/api";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
+import PasswordField from "../../components/PasswordField.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
 import CharacterCard from "../CharacterCard.vue";
 import NameField from "../NameField.vue";
@@ -14,26 +16,25 @@ import { type Claim, reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
 import { resetSession } from "../session";
 
-const hintId = useId();
-
 const NEW = "new";
+/** The GM seat: its step, and its take over. */
 const GM = "gm";
-/** Taking the GM seat with the code its holder gave. */
-const CODE = "code";
 
-type Field = "player" | "name" | "pin" | "code";
+type Field = "player" | "name" | "pin" | "password";
 
 const route = useRoute();
 const router = useRouter();
 const lobby = ref<Lobby | null>(null);
 const definition = ref<PublicDefinition | null>(null);
-const picked = ref(route.query["as"] === GM ? GM : "");
+const picked = ref("");
 const player = ref(device.playerName);
 const problem = ref("");
 const busy = ref(false);
 const pin = ref("");
 const name = ref("");
-const code = ref("");
+const password = ref("");
+/** The admin of the server takes the GM seat without the campaign's password. */
+const admin = ref(false);
 /** The ready-made start of a new character, or none. */
 const preset = ref("");
 /** What is wrong with one field. It is said beside that field, which may be far above the button. */
@@ -48,9 +49,9 @@ async function refuse(field: Field, text: string) {
   input?.focus({ preventScroll: true });
   input?.scrollIntoView({ block: "center" });
 }
-watch([player, name, pin, code], () => (wrong.value = null));
+watch([player, name, pin, password], () => (wrong.value = null));
 
-/** "list", "new", "pin" or "takeover", from the address so that Back works. */
+/** "list", "new", "pin", "takeover" or "gm", from the address so that Back works. */
 const step = computed(() => (typeof route.query["step"] === "string" ? route.query["step"] : "list"));
 const subject = computed(() => String(route.query["c"] ?? ""));
 const character = computed(() => lobby.value?.characters.find((c) => c.id === subject.value));
@@ -58,39 +59,43 @@ const character = computed(() => lobby.value?.characters.find((c) => c.id === su
 async function load() {
   problem.value = "";
   try {
-    [lobby.value, definition.value] = await Promise.all([tableApi.lobby(), tableApi.definition()]);
-    // An address that picks the GM's seat shows it, though it stands after the characters.
-    if (picked.value === GM) await nextTick(() => toGm(false));
+    const [table, system, server] = await Promise.all([
+      tableApi.lobby(),
+      tableApi.definition(),
+      adminApi.state().catch(() => null),
+    ]);
+    admin.value = server?.signedIn ?? false;
+    definition.value = system;
+    lobby.value = table;
   } catch (error) {
     if (reasonOf(error) === "Join with a room code first.") await router.replace("/join");
     else problem.value = words(error);
   }
 }
-async function toGm(focus = true) {
-  // For whoever did not make the campaign, a code is the one way to the seat.
-  if (lobby.value && !lobby.value.owner) {
-    picked.value = CODE;
-    await nextTick();
-    const input = content.value?.querySelector<HTMLElement>('[data-field="code"]');
-    if (focus) input?.focus({ preventScroll: true });
-    input?.scrollIntoView({ block: "center" });
-    return;
-  }
-  const first = content.value?.querySelector<HTMLElement>(".gm-option input");
-  if (focus) first?.focus({ preventScroll: true });
-  first?.closest("li")?.scrollIntoView({ block: "center" });
-}
+/** May take the GM seat: this phone gave the campaign's GM password, or is the server admin's. */
+const runs = computed(() => Boolean(lobby.value?.manages) || admin.value);
+/** A phone with a seat and no character of its own holds the GM seat. */
+const holdsGm = computed(() => Boolean(lobby.value?.mine) && !lobby.value?.characters.some((c) => c.mine));
+const campaignPage = computed(() => ({
+  name: admin.value ? "campaign" : "manage",
+  params: { id: lobby.value?.campaign.id ?? "" },
+}));
 onMounted(load);
 /** An address naming a step or a character that does not exist leads back to the list. */
 watch([lobby, step, subject], () => {
-  if (!lobby.value || step.value === "list" || step.value === "new") return;
-  const known = subject.value === GM || lobby.value.characters.some((c) => c.id === subject.value);
+  if (!lobby.value || ["list", "new", GM].includes(step.value)) return;
+  if (subject.value === GM && step.value === "takeover") {
+    if (!runs.value) void router.replace({ query: { step: GM } });
+    return;
+  }
+  const known = lobby.value.characters.some((c) => c.id === subject.value);
   if (!known || (step.value !== "pin" && step.value !== "takeover")) void router.replace("/claim");
 });
 watch(step, () => {
   problem.value = "";
   wrong.value = null;
   pin.value = "";
+  password.value = "";
 });
 watch([picked, step], () => (switching.value = null));
 watch(picked, async () => {
@@ -98,7 +103,7 @@ watch(picked, async () => {
   wrong.value = null;
   await nextTick();
   // A PIN field that opens under the dock is not seen.
-  content.value?.querySelector(".claim-pin, .claim-code")?.scrollIntoView({ block: "nearest" });
+  content.value?.querySelector(".claim-pin")?.scrollIntoView({ block: "nearest" });
 });
 
 const SHORT_PIN = "A PIN has 6 characters or more.";
@@ -113,8 +118,6 @@ const stateOf = (item: Lobby["characters"][number]) => {
 
 const chosen = computed(() => {
   if (picked.value === NEW) return "Create a character";
-  if (picked.value === GM) return "Run the game";
-  if (picked.value === CODE) return "Take the GM seat";
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
   if (!found) return "Pick a character first";
   if (found.mine) return `Open ${found.name}`;
@@ -136,8 +139,7 @@ function unsent(): number {
 /** What would be lost or opened by leaving the character held now; nothing when there is none. */
 function cost(what: Omit<Claim, "playerName">): string {
   const held = lobby.value?.mine ? lobby.value.characters.find((c) => c.mine) : undefined;
-  // A phone with a seat and no character of its own holds the GM seat.
-  const gmSeat = Boolean(lobby.value?.mine) && !held;
+  const gmSeat = holdsGm.value;
   if ((!held && !gmSeat) || (held && what.character === held.id) || (gmSeat && what.gm)) return "";
   const lost = unsent();
   return [
@@ -170,8 +172,6 @@ async function claim(what: Omit<Claim, "playerName">, agreed = false) {
     if (reasonOf(error) === "taken" && !what.takeOver) {
       await router.push({ query: { step: "takeover", c: what.gm ? GM : (what.character ?? "") } });
       await load();
-    } else if (reasonOf(error) === "not-allowed" && what.code) {
-      void refuse("code", "That code does not work. It works once and for a short time: ask the GM for a new one.");
     } else if (reasonOf(error) === "invalid" && what.pin && what.character) {
       void refuse("pin", "A PIN cannot be set here for this character. Empty the PIN field, then set one in Settings.");
     } else {
@@ -187,11 +187,6 @@ async function claim(what: Omit<Claim, "playerName">, agreed = false) {
 
 async function choose() {
   if (picked.value === NEW) return router.push({ query: { step: NEW } });
-  if (picked.value === GM) return claimGm();
-  if (picked.value === CODE) {
-    const typed = code.value.trim();
-    return typed ? claim({ gm: true, code: typed }) : refuse("code", "Enter the code.");
-  }
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
   if (!found) return (problem.value = "Pick a character first.");
   if (found.mine) return router.push("/play");
@@ -200,9 +195,22 @@ async function choose() {
   return claim({ character: found.id, ...(pin.value ? { pin: pin.value } : {}) });
 }
 
-function claimGm(takeOver = false) {
-  if (lobby.value?.gmPin && !pin.value) return refuse("pin", "Enter the PIN.");
-  return claim({ gm: true, ...(pin.value ? { pin: pin.value } : {}), ...(takeOver ? { takeOver } : {}) });
+async function unlock() {
+  if (!password.value) return refuse("password", "Enter the GM password.");
+  busy.value = true;
+  problem.value = "";
+  try {
+    await tableApi.unlock(password.value);
+    password.value = "";
+    await load();
+    await focusOn("[data-runs]");
+  } catch (error) {
+    const reason = reasonOf(error);
+    if (reason === "wrong-password" || reason === "locked") void refuse("password", words(error));
+    else problem.value = words(error);
+  } finally {
+    busy.value = false;
+  }
 }
 
 function create() {
@@ -217,7 +225,7 @@ function create() {
 }
 
 const takeOver = () =>
-  subject.value === GM ? claimGm(true) : claim({ character: subject.value, takeOver: true });
+  subject.value === GM ? claim({ gm: true, takeOver: true }) : claim({ character: subject.value, takeOver: true });
 
 function withPin() {
   if (!pin.value) return refuse("pin", "Enter the PIN.");
@@ -226,6 +234,7 @@ function withPin() {
 
 const title = computed(() => {
   if (step.value === "new") return "New character";
+  if (step.value === GM) return "I run this game";
   if (step.value === "pin") return character.value?.name ?? "Enter the PIN";
   if (step.value === "takeover") return `Take over ${subject.value === GM ? "the GM seat" : (character.value?.name ?? "")}?`;
   return "Who are you playing?";
@@ -288,17 +297,17 @@ const subtitle = computed(() => {
           autocomplete="nickname"
           :problem="problemOf('player')"
         />
-        <button
-          type="button"
+        <RouterLink
           class="link to-gm"
-          @click="toGm()"
+          aria-current-value="false"
+          :to="{ query: { step: 'gm' } }"
         >
           <AppIcon
             name="gm"
             :size="18"
             class="tone-gm"
-          />I am the GM
-        </button>
+          />I run this game
+        </RouterLink>
         <fieldset class="choices">
           <legend class="sr">
             Who are you playing?
@@ -354,85 +363,52 @@ const subtitle = computed(() => {
                 <AppIcon name="plus" />New blank character
               </label>
             </li>
-            <li
-              v-if="lobby.owner"
-              class="gm-option"
-            >
-              <label
-                class="card choice-card"
-                :class="{ checked: picked === GM }"
-              >
-                <input
-                  type="radio"
-                  name="character"
-                  :checked="picked === GM"
-                  @change="picked = GM"
-                >
-                <AppIcon
-                  name="gm"
-                  class="tone-gm"
-                />Run the game as GM
-              </label>
-              <PinField
-                v-if="picked === GM && lobby.gmPin"
-                v-model="pin"
-                class="claim-pin"
-                label="PIN"
-                autocomplete="current-password"
-                :problem="problemOf('pin')"
-              />
-            </li>
-            <li class="gm-option">
-              <label
-                class="card choice-card"
-                :class="{ checked: picked === CODE }"
-              >
-                <input
-                  type="radio"
-                  name="character"
-                  :checked="picked === CODE"
-                  @change="picked = CODE"
-                >
-                <AppIcon
-                  name="gm"
-                  class="tone-gm"
-                />Take the GM seat with a code
-              </label>
-              <div
-                v-if="picked === CODE"
-                class="claim-code"
-              >
-                <label class="field">
-                  GM code
-                  <span
-                    :id="hintId"
-                    class="hint"
-                    aria-hidden="true"
-                  >From the admin of this server or from the GM who has the seat now.</span>
-                  <input
-                    v-model="code"
-                    name="gm-code"
-                    data-field="code"
-                    maxlength="20"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    spellcheck="false"
-                    :aria-invalid="problemOf('code') ? true : undefined"
-                    :aria-describedby="problemOf('code') ? `${hintId}-problem ${hintId}` : hintId"
-                  >
-                </label>
-                <p
-                  v-if="problemOf('code')"
-                  :id="`${hintId}-problem`"
-                  class="field-problem"
-                  role="alert"
-                >
-                  {{ problemOf("code") }}
-                </p>
-              </div>
-            </li>
           </ul>
         </fieldset>
+      </template>
+
+      <template v-else-if="lobby && step === 'gm'">
+        <form
+          v-if="!runs && lobby.hasPassword"
+          id="gm-form"
+          class="form"
+          novalidate
+          @submit.prevent="unlock"
+        >
+          <p>Enter the GM password of this campaign to prepare it, or to take the GM seat.</p>
+          <PasswordField
+            v-model="password"
+            name="gm-password"
+            label="GM password"
+            autocomplete="current-password"
+            :problem="problemOf('password')"
+          />
+        </form>
+        <p v-else-if="!runs">
+          This campaign has no GM password yet. The admin of this server sets one on the campaign page.
+        </p>
+        <template v-else>
+          <p
+            data-runs
+            tabindex="-1"
+          >
+            {{ holdsGm ? "This phone holds the GM seat." : "This phone may take the GM seat, or leave it empty." }}
+          </p>
+          <NameField
+            v-if="!holdsGm"
+            v-model="player"
+            label="Your name"
+            field="player"
+            autocomplete="nickname"
+            :problem="problemOf('player')"
+          />
+          <RouterLink
+            class="btn line"
+            :to="campaignPage"
+          >
+            Open the campaign page
+          </RouterLink>
+        </template>
       </template>
 
       <form
@@ -515,13 +491,6 @@ const subtitle = computed(() => {
           autocomplete="nickname"
           :problem="problemOf('player')"
         />
-        <PinField
-          v-if="subject === GM && lobby.gmPin"
-          v-model="pin"
-          label="PIN"
-          autocomplete="current-password"
-          :problem="problemOf('pin')"
-        />
         <p>The phone that holds it now is signed out of it.</p>
       </template>
     </div>
@@ -579,7 +548,32 @@ const subtitle = computed(() => {
           Take this character
         </button>
         <button
-          v-else
+          v-else-if="step === 'gm' && !runs && lobby.hasPassword"
+          type="submit"
+          form="gm-form"
+          class="btn primary"
+          :disabled="busy"
+        >
+          Continue
+        </button>
+        <RouterLink
+          v-else-if="step === 'gm' && runs && holdsGm"
+          class="btn primary"
+          to="/gm"
+        >
+          Open the table
+        </RouterLink>
+        <button
+          v-else-if="step === 'gm' && runs"
+          type="button"
+          class="btn primary"
+          :disabled="busy"
+          @click="claim({ gm: true })"
+        >
+          Take the GM seat
+        </button>
+        <button
+          v-else-if="step === 'takeover'"
           type="button"
           class="btn primary"
           :disabled="busy"
@@ -620,8 +614,7 @@ const subtitle = computed(() => {
 .cards li:has(> .link) {
   padding-bottom: var(--space-3);
 }
-.claim-pin,
-.claim-code {
+.claim-pin {
   padding: var(--space-2) 0;
 }
 .choice-card {

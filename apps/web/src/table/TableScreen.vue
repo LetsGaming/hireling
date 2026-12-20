@@ -262,7 +262,7 @@ watch(
     >
       <h2>{{ store.lostGmSeat ? "This phone no longer holds the GM seat" : "This phone holds no character" }}</h2>
       <p v-if="store.lostGmSeat">
-        It was handed over, or left. The person who started the campaign can take it again.
+        It moved to another phone, was left, or the GM password changed. Whoever has the GM password can take it again.
       </p>
       <p v-else>
         It moved to another phone, was left, or this phone never joined.

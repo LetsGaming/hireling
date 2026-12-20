@@ -1,22 +1,31 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
-import AppIcon from "../../components/AppIcon.vue";
-import LicenceNotice from "../../components/LicenceNotice.vue";
-import JoinCode from "../../table/JoinCode.vue";
-import JoinSteps from "../../table/JoinSteps.vue";
-import AdminScreen from "../AdminScreen.vue";
-import CopyButton from "../../components/CopyButton.vue";
-import AdventurePart from "../AdventurePart.vue";
-import DocumentsPart from "../DocumentsPart.vue";
-import ProblemNote from "../ProblemNote.vue";
-import { useAskWhileFilled } from "../sending";
-import UpdateRulebook from "../UpdateRulebook.vue";
-import { adminApi, ApiError, type CampaignDetail } from "../api";
-import { useExplain } from "../explain";
-import { focusOn } from "../focus";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from "vue-router";
+import AdminScreen from "../admin/AdminScreen.vue";
+import ProblemNote from "../admin/ProblemNote.vue";
+import { useAskWhileFilled } from "../admin/sending";
+import UpdateRulebook from "../admin/UpdateRulebook.vue";
+import { adminApi, ApiError, type CampaignDetail } from "../admin/api";
+import { NOT_MANAGING, useExplain } from "../admin/explain";
+import { focusOn } from "../admin/focus";
+import AppIcon from "../components/AppIcon.vue";
+import CopyButton from "../components/CopyButton.vue";
+import LicenceNotice from "../components/LicenceNotice.vue";
+import PasswordField from "../components/PasswordField.vue";
+import JoinCode from "../table/JoinCode.vue";
+import { tableApi, words } from "../table/api";
+import { loopback } from "../table/reach";
+import { resetSession } from "../table/session";
+import AdventurePart from "./AdventurePart.vue";
+import DocumentsPart from "./DocumentsPart.vue";
 
-const { id } = defineProps<{ id: string }>();
+const MIN_PASSWORD = 10;
+
+const { id, admin } = defineProps<{
+  id: string;
+  /** False for whoever holds the campaign's GM password, who is shown no admin parts. */
+  admin: boolean;
+}>();
 const explain = useExplain();
 const router = useRouter();
 const route = useRoute();
@@ -25,8 +34,6 @@ const missing = ref(false);
 const problem = ref("");
 const notice = ref("");
 const busy = ref(false);
-/** A code for another phone to take the GM seat, once asked for. */
-const gmCode = ref("");
 /** The seat about to be freed: a character's, or "gm". */
 const freeing = ref<string | null>(null);
 /** The character whose PIN is about to be reset. */
@@ -70,11 +77,6 @@ async function load() {
     campaign.value = await adminApi.campaign(id);
     await nextTick();
     if (route.hash) document.querySelector(route.hash)?.scrollIntoView();
-    // The checklist's button asks for the code itself. Asked once: a reload must not replace it.
-    if (route.query["gm"] === "code") {
-      await router.replace({ query: {}, hash: route.hash });
-      await makeGmCode();
-    }
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) missing.value = true;
     else problem.value = explain(error);
@@ -109,17 +111,17 @@ async function renaming(value: boolean) {
 
 useAskWhileFilled(() => asking.value && newName.value.trim() !== campaign.value?.name);
 
-/** The parts of the page, in their order, for the index at its head. */
-const PARTS = [
-  ["room-code", "Room code"],
-  ["rulebook", "Rulebook"],
-  ["players", "Players"],
-  ["adventure", "Adventure"],
-  ["documents", "Books and variants"],
-  ["more", "Rename and invite"],
-  ["delete", "Delete"],
-] as const;
-
+/** What a campaign is prepared with, in the order it is best done. Each step can be left for later. */
+const checklist = computed(() => [
+  { part: "adventure", label: "Adventure", optional: true, done: campaign.value?.adventure ?? false },
+  { part: "characters", label: "Pre-made characters", optional: true, done: Boolean(campaign.value?.characters.length) },
+  { part: "invite", label: "Invite players", optional: false, done: Boolean(players.value.length) },
+]);
+const after = computed(() => [
+  ["play", "GM seat"],
+  ["name", "Settings"],
+  ...(admin ? [["delete", "Delete"]] : []),
+] as const);
 async function jump(part: string) {
   const heading = document.querySelector<HTMLElement>(`#${part} h2`);
   heading?.setAttribute("tabindex", "-1");
@@ -137,10 +139,60 @@ const rename = () =>
     notice.value = "The campaign is renamed.";
   });
 
-const makeGmCode = () =>
-  act(async () => {
-    gmCode.value = (await adminApi.gmCode(id)).code;
-  }).then(() => (gmCode.value ? focusOn("[data-gm-code]") : undefined));
+const password = ref("");
+const passwordProblem = ref("");
+const changing = ref(false);
+/** A first password has its field at once; a later one is asked for. */
+const passwordShown = computed(() => changing.value || campaign.value?.hasPassword === false);
+watch(password, () => (passwordProblem.value = ""));
+useAskWhileFilled(() => password.value !== "");
+
+async function changingPassword(value: boolean) {
+  changing.value = value;
+  password.value = "";
+  await focusOn(value ? "input[name=gm-password]" : "[data-password]");
+}
+
+async function savePassword() {
+  if (password.value.length < MIN_PASSWORD) {
+    passwordProblem.value = `Use at least ${MIN_PASSWORD} characters.`;
+    return focusOn("input[name=gm-password]");
+  }
+  const first = !campaign.value?.hasPassword;
+  await act(async () => {
+    await adminApi.setGmPassword(id, password.value);
+    password.value = "";
+    changing.value = false;
+    campaign.value = await adminApi.campaign(id);
+    notice.value = first
+      ? "The GM password is set."
+      : "The GM password is changed. Every other phone has to enter the new one.";
+  });
+}
+
+const link = computed(() => `${location.origin}/join?code=${campaign.value?.roomCode ?? ""}`);
+const unreachable = loopback();
+
+/** The screens of the table answer for the campaign this phone has joined, so it joins first where it must. */
+async function toTable(to: RouteLocationRaw) {
+  busy.value = true;
+  problem.value = "";
+  try {
+    // A password holder is on this campaign already: the server let the page be read for it.
+    if (admin && campaign.value) {
+      const seat = () => tableApi.lobby().then((lobby) => lobby.mine, () => null);
+      const before = await seat();
+      await tableApi.join(campaign.value.roomCode);
+      if (!before || (await seat()) !== before) resetSession();
+    }
+    await router.push(to);
+  } catch (error) {
+    problem.value = words(error);
+    await focusOn(".problem");
+  } finally {
+    busy.value = false;
+  }
+}
 
 const update = () =>
   act(async () => {
@@ -180,7 +232,6 @@ const free = (seat: { character: string } | { gm: true }, said: string) =>
   act(async () => {
     await adminApi.freeSeat(id, seat);
     freeing.value = null;
-    gmCode.value = "";
     campaign.value = await adminApi.campaign(id);
     notice.value = said;
   });
@@ -227,7 +278,8 @@ async function remove() {
     :title="campaign?.name ?? 'Campaign'"
     :subtitle="campaign ? `Rulebook: ${campaign.system}` : undefined"
     wide
-    sign-out
+    :back="admin ? { to: '/admin', label: 'Back to the checklist' } : { to: '/claim', label: 'Back to the characters' }"
+    :sign-out="admin"
   >
     <p
       class="notice"
@@ -243,8 +295,15 @@ async function remove() {
     </ProblemNote>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <RouterLink
+        v-if="problem === NOT_MANAGING"
+        class="btn line"
+        :to="{ path: '/claim', query: { step: 'gm' } }"
+      >
+        Enter the GM password
+      </RouterLink>
       <button
-        v-if="!campaign"
+        v-else-if="!campaign"
         type="button"
         class="btn line"
         @click="load"
@@ -257,33 +316,238 @@ async function remove() {
     </p>
     <nav
       v-if="campaign"
-      class="part-index"
-      aria-label="On this page"
+      class="checklist"
+      aria-label="Checklist"
     >
-      <a
-        v-for="[part, label] in PARTS"
-        :key="part"
-        class="link"
-        :href="`#${part}`"
-        @click.prevent="jump(part)"
-      >{{ label }}</a>
+      <ul>
+        <li
+          v-for="step in checklist"
+          :key="step.part"
+          :class="{ 'is-done': step.done }"
+        >
+          <span
+            class="mark"
+            aria-hidden="true"
+          ><AppIcon
+            v-if="step.done"
+            name="ok"
+            :size="16"
+          /></span>
+          <a
+            class="link"
+            :href="`#${step.part}`"
+            @click.prevent="jump(step.part)"
+          >{{ step.label }}</a>
+          <span class="sr">{{ step.done ? "Done." : "Not done yet." }}</span>
+          <span
+            v-if="step.optional"
+            class="sub"
+          >optional</span>
+        </li>
+      </ul>
+      <p class="part-index">
+        <a
+          v-for="[part, label] in after"
+          :key="part"
+          class="link"
+          :href="`#${part}`"
+          @click.prevent="jump(part)"
+        >{{ label }}</a>
+      </p>
     </nav>
     <div
       v-if="campaign"
       class="campaign-sections"
     >
+      <AdventurePart
+        :campaign="id"
+        @stored="campaign && (campaign.adventure = $event)"
+      />
+
       <section
-        id="room-code"
+        id="characters"
+        data-part="characters"
+        class="part"
+      >
+        <h2>Pre-made characters</h2>
+        <p>
+          Import filled-in character sheets (PDF) and players pick one when they join. They can also create their own.
+        </p>
+        <p v-if="campaign.characters.length">
+          {{ campaign.characters.length }} {{ campaign.characters.length === 1 ? "character" : "characters" }} in the
+          campaign.
+        </p>
+        <RouterLink
+          class="btn line"
+          :to="admin ? { name: 'characters', query: { campaign: id } } : { name: 'campaign-characters', params: { id } }"
+        >
+          Import character sheets
+        </RouterLink>
+      </section>
+
+      <section
+        id="invite"
         data-part="room-code"
         class="part"
       >
-        <h2>Room code</h2>
+        <h2>Invite players</h2>
+        <template v-if="!unreachable">
+          <p>Send players this link, or let them scan the QR code.</p>
+          <p class="invite-link">
+            {{ link }}
+          </p>
+          <CopyButton
+            :text="link"
+            label="Copy the link"
+          />
+        </template>
         <JoinCode
           :code="campaign.roomCode"
           folded
         />
-        <JoinSteps />
       </section>
+
+      <section
+        id="play"
+        data-part="play"
+        class="part"
+      >
+        <h2>GM seat or character</h2>
+        <p v-if="gm">
+          GM: {{ gm.player }}{{ gm.held ? "" : ", on no device now" }}
+        </p>
+        <p v-else>
+          No GM. A GM is optional.
+        </p>
+        <div class="actions">
+          <button
+            type="button"
+            class="btn line"
+            :disabled="busy"
+            @click="toTable({ path: '/claim', query: { step: 'gm' } })"
+          >
+            Take the GM seat
+          </button>
+          <button
+            type="button"
+            class="btn line"
+            :disabled="busy"
+            @click="toTable('/claim')"
+          >
+            Play a character
+          </button>
+        </div>
+      </section>
+
+      <section
+        id="name"
+        data-part="name"
+        class="part"
+      >
+        <h2>Name</h2>
+        <form
+          v-if="asking"
+          class="form"
+          novalidate
+          @submit.prevent="rename"
+        >
+          <label class="field">
+            New name
+            <input
+              v-model="newName"
+              name="campaign-name"
+              maxlength="60"
+              autocomplete="off"
+            >
+          </label>
+          <div class="actions">
+            <button
+              type="submit"
+              class="btn primary"
+              :disabled="busy"
+            >
+              Save the name
+            </button>
+            <button
+              type="button"
+              class="btn line"
+              @click="renaming(false)"
+            >
+              Keep the old name
+            </button>
+          </div>
+        </form>
+        <button
+          v-else
+          type="button"
+          class="btn line"
+          data-rename
+          @click="renaming(true)"
+        >
+          Rename this campaign
+        </button>
+      </section>
+
+      <section
+        id="password"
+        data-part="password"
+        class="part"
+      >
+        <h2>GM password</h2>
+        <p v-if="!campaign.hasPassword">
+          No GM password is set. Until there is one, only the admin manages this campaign and nobody else can take an
+          empty GM seat.
+        </p>
+        <p v-else>
+          Whoever has it can prepare and run this campaign on any phone.
+        </p>
+        <form
+          v-if="passwordShown"
+          class="form password-form"
+          novalidate
+          @submit.prevent="savePassword"
+        >
+          <p v-if="campaign.hasPassword">
+            Every other phone loses the right to manage this campaign, and the GM seat.
+          </p>
+          <PasswordField
+            v-model="password"
+            name="gm-password"
+            label="New GM password"
+            autocomplete="new-password"
+            hint="10 characters or more."
+            :problem="passwordProblem"
+          />
+          <div class="actions">
+            <button
+              type="submit"
+              class="btn line"
+              :disabled="busy"
+            >
+              {{ campaign.hasPassword ? "Change the password" : "Set the password" }}
+            </button>
+            <button
+              v-if="campaign.hasPassword"
+              type="button"
+              class="btn line"
+              @click="changingPassword(false)"
+            >
+              Keep the old one
+            </button>
+          </div>
+        </form>
+        <button
+          v-else
+          type="button"
+          class="btn line"
+          data-password
+          @click="changingPassword(true)"
+        >
+          {{ admin ? "Change or reset the password" : "Change the password" }}
+        </button>
+      </section>
+
+      <DocumentsPart :campaign="id" />
 
       <section
         id="rulebook"
@@ -333,7 +597,8 @@ async function remove() {
           </button>
         </template>
         <p v-else>
-          This rulebook marks no setting chapter. If your book has one, import the rulebook again.
+          This rulebook marks no setting chapter. If your book has one, {{ admin ? "import" : "ask the admin to import" }}
+          the rulebook again.
         </p>
       </section>
 
@@ -343,43 +608,13 @@ async function remove() {
         class="part"
       >
         <h2>Characters and players</h2>
-        <p v-if="gm">
-          GM: {{ gm.player }}{{ gm.held ? "" : ", on no device now" }}
-        </p>
-        <p v-else>
-          No GM. A GM is optional.
-        </p>
-        <div
-          v-if="gmCode"
-          data-gm-code
-          class="part"
-          role="status"
-          tabindex="-1"
-        >
-          <p>
-            Works once, for 30 minutes. Make it when the GM is with you. On the GM's phone: join with the room code, pick
-            "Take the GM seat with a code" and type <b class="gm-code">{{ gmCode }}</b>.
-          </p>
-          <p v-if="gm?.held">
-            Using the code moves the GM seat to the phone that uses it, and the GM's phone now loses the seat. No PIN is
-            asked. Until then nothing changes. "Free the GM seat" instead takes it from the GM's phone at once and leaves
-            it empty.
-          </p>
-          <p v-else>
-            Using the code gives the GM seat to the phone that uses it. No PIN is asked.
-          </p>
-          <CopyButton
-            :text="gmCode"
-            label="Copy the code"
-          />
-        </div>
         <div
           v-if="freeing === 'gm'"
           class="part ask"
         >
           <p id="free-warning">
-            Free the GM seat? The GM's device is signed out of this campaign. What only the GM may see stays hidden.
-            Make a GM code to take the seat again.
+            Free the GM seat? Another phone holding it is signed out of this campaign. What only the GM may see stays
+            hidden. Whoever has the GM password can take the seat again.
           </p>
           <div class="actions">
             <button
@@ -401,25 +636,15 @@ async function remove() {
             </button>
           </div>
         </div>
-        <div class="actions">
-          <button
-            type="button"
-            class="btn line"
-            :disabled="busy"
-            @click="makeGmCode"
-          >
-            {{ gm ? "Move the GM seat to another phone" : "Make a GM code" }}
-          </button>
-          <button
-            v-if="gm?.held && freeing !== 'gm'"
-            type="button"
-            class="btn line"
-            data-free="gm"
-            @click="askFree('gm')"
-          >
-            Free the GM seat
-          </button>
-        </div>
+        <button
+          v-if="gm?.held && freeing !== 'gm'"
+          type="button"
+          class="btn line"
+          data-free="gm"
+          @click="askFree('gm')"
+        >
+          Free the GM seat
+        </button>
         <p v-if="!roster.length">
           No characters yet.
         </p>
@@ -575,63 +800,13 @@ async function remove() {
         </ul>
       </section>
 
-      <AdventurePart :campaign="id" />
-
-      <DocumentsPart :campaign="id" />
-
       <section
+        v-if="admin"
         id="more"
         data-part="more"
         class="part"
       >
         <h2>More</h2>
-        <form
-          v-if="asking"
-          class="form"
-          novalidate
-          @submit.prevent="rename"
-        >
-          <label class="field">
-            New name
-            <input
-              v-model="newName"
-              name="campaign-name"
-              maxlength="60"
-              autocomplete="off"
-            >
-          </label>
-          <div class="actions">
-            <button
-              type="submit"
-              class="btn primary"
-              :disabled="busy"
-            >
-              Save the name
-            </button>
-            <button
-              type="button"
-              class="btn line"
-              @click="renaming(false)"
-            >
-              Keep the old name
-            </button>
-          </div>
-        </form>
-        <button
-          v-else
-          type="button"
-          class="btn line"
-          data-rename
-          @click="renaming(true)"
-        >
-          Rename this campaign
-        </button>
-        <RouterLink
-          class="btn line"
-          :to="{ name: 'characters', query: { campaign: id } }"
-        >
-          Import character sheets
-        </RouterLink>
         <RouterLink
           class="btn line"
           :to="{ name: 'invite' }"
@@ -641,6 +816,7 @@ async function remove() {
       </section>
 
       <section
+        v-if="admin"
         id="delete"
         data-part="delete"
         class="part danger"
@@ -699,10 +875,37 @@ async function remove() {
 </template>
 
 <style>
-.gm-code {
-  font-size: 1.25rem;
-  letter-spacing: 0.08em;
+.checklist ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.checklist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+.checklist .mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--rule-strong);
+  border-radius: 50%;
+}
+.checklist .is-done .mark {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.invite-link {
   user-select: all;
+  overflow-wrap: anywhere;
+}
+.password-form {
+  width: 100%;
 }
 .part {
   display: flex;

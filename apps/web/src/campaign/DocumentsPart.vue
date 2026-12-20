@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import FileField from "../components/FileField.vue";
-import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "./sending";
+import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "../admin/sending";
 import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
-import ProblemNote from "./ProblemNote.vue";
-import { adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "./api";
-import { plural } from "./entries";
-import { useExplain } from "./explain";
-import { focusOn } from "./focus";
-import { size } from "./format";
+import ProblemNote from "../admin/ProblemNote.vue";
+import { adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "../admin/api";
+import { plural } from "../admin/entries";
+import { useExplain } from "../admin/explain";
+import { focusOn } from "../admin/focus";
+import { size } from "../admin/format";
 
 const hintId1 = useId();
 const hintId2 = useId();

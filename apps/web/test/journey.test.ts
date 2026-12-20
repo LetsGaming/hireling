@@ -130,11 +130,11 @@ test("an invite code comes with what its receiver has to do, ready to copy", asy
   const { app } = await open("/admin/invite");
   await click(app, "Create invite code");
   const steps = app.get(".howto").text();
-  expect(steps).toContain(`Open ${location.origin} on your phone.`);
-  expect(steps).toContain("Tap Start a campaign.");
-  expect(steps).toContain("Enter the code K7M2Q9XDAB");
-  await click(app, "Copy code and steps");
-  expect(copied).toHaveBeenCalledWith(expect.stringContaining("2. Tap Start a campaign."));
+  expect(steps).toContain("Open the link on your phone.");
+  expect(steps).toContain("Give the campaign a name and a GM password.");
+  expect(app.get(".invite-link").text()).toBe(`${location.origin}/campaigns/new?invite=K7M2Q9XDAB`);
+  await click(app, "Copy link and steps");
+  expect(copied).toHaveBeenCalledWith(expect.stringContaining("/campaigns/new?invite=K7M2Q9XDAB"));
 });
 
 describe("managing a campaign", () => {
@@ -179,23 +179,10 @@ describe("the start page", () => {
   test("offers to continue to a phone that joined and took no seat", async () => {
     routes["GET /api/systems"] = { body: [{ id: "emberdeep", name: "Emberdeep" }] };
     routes["GET /api/table"] = {
-      body: { campaign: { name: "The causeway", roomCode: "ABC234" }, owner: false, hasGm: false, gmPin: false, mine: null, characters: [] },
+      body: { campaign: { id: "c1", name: "The causeway", roomCode: "ABC234" }, manages: false, hasPassword: true, hasGm: false, mine: null, characters: [] },
     };
     const { app } = await open("/");
     expect(app.get('a[href="/claim"]').text()).toContain("Continue: choose your character");
     expect(app.find('a[href="/campaigns/new"]').exists()).toBe(true);
   });
-});
-
-test("a campaign offers the GM seat first only to who plays as GM", async () => {
-  routes["GET /api/systems"] = { body: [{ id: "emberdeep", name: "Emberdeep" }] };
-  routes["POST /api/campaigns"] = { status: 201, body: { id: "c1", roomCode: "ABC234" } };
-  const { app } = await open("/campaigns/new?from=admin");
-  expect(app.text()).toContain("A GM is optional.");
-  await app.get("input[name=campaign]").setValue("The causeway");
-  await app.get("input[value=gm]").setValue();
-  await app.get("form").trigger("submit");
-  await flushPromises();
-  expect(app.get(".created .btn.primary").text()).toBe("I am the GM, open the table");
-  expect(app.find('a[href="/admin"]').exists()).toBe(true);
 });

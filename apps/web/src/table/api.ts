@@ -9,8 +9,6 @@ export interface Claim {
   gm?: boolean;
   pin?: string;
   takeOver?: boolean;
-  /** Given by the GM who hands the seat over. */
-  code?: string;
 }
 
 /** The shape `GET /api/table/journal` answers with. */
@@ -57,12 +55,14 @@ export const tableApi = {
   adventure: () => request<Adventure>("GET", "/api/table/adventure"),
   openScene: (index: number) => request("POST", `/api/table/adventure/scenes/${index}/open`, { json: {} }),
   systems: () => request<{ id: string; name: string; attribution?: string }[]>("GET", "/api/systems"),
-  createCampaign: (json: { name: string; systemId: string; invite?: string }) =>
+  createCampaign: (json: { name: string; systemId: string; password: string; invite?: string }) =>
     request<{ id: string; roomCode: string }>("POST", "/api/campaigns", { json }),
   join: (roomCode: string) => request("POST", "/api/join", { json: { roomCode } }),
   lobby: () => request<Lobby>("GET", "/api/table"),
   definition: () => request<PublicDefinition>("GET", "/api/table/definition"),
   claim: (json: Claim) => request("POST", "/api/table/claim", { json }),
+  /** Gives this phone the right to manage the campaign. */
+  unlock: (password: string) => request("POST", "/api/table/unlock", { json: { password } }),
   removePortrait: (character: string) =>
     request("DELETE", `/api/table/characters/${encodeURIComponent(character)}/portrait`),
   portrait: (character: string, file: File) => {
@@ -74,7 +74,6 @@ export const tableApi = {
     request("POST", "/api/table/pin", { json: { pin, ...(current ? { current } : {}) } }),
   leave: () => request("POST", "/api/table/leave", { json: {} }),
   journal: () => request<JournalEntry[]>("GET", "/api/table/journal"),
-  handover: () => request<{ code: string }>("POST", "/api/table/gm/handover", { json: {} }),
   /** `saved` leaves out the statblocks of the rulebook. */
   assets: (q = "", saved = false) => {
     const query = new URLSearchParams({ ...(q ? { q } : {}), ...(saved ? { saved: "true" } : {}) }).toString();
@@ -89,7 +88,8 @@ const REASONS: Record<string, string> = {
   "not-found": "That is not here, or not for this phone.",
   taken: "Another phone holds this seat.",
   "wrong-pin": "Wrong PIN. Each failure makes the next wait longer.",
-  locked: "Too many wrong PINs. Wait a while, then try again.",
+  "wrong-password": "Wrong password. Each failure makes the next wait longer.",
+  locked: "Too many wrong tries. Wait a while, then try again.",
   "not-allowed": "This phone is not allowed to do that. Ask the GM.",
   invalid: "Check what you entered and try again.",
 };

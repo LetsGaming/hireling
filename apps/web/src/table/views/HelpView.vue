@@ -79,8 +79,8 @@ const TASKS: Record<"player" | "gm", { title: string; lines: string[] }[]> = {
       ],
     },
     {
-      title: "Hand over",
-      lines: ["Menu, Leave, then Hand over the GM seat gives a code for another phone."],
+      title: "Another GM or another phone",
+      lines: ["Tell them the GM password. They join the campaign, tap I run this game and enter it."],
     },
   ],
 };

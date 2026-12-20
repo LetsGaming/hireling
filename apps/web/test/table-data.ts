@@ -116,10 +116,10 @@ export function gmView(): SessionView {
 
 export function lobby(over: Partial<Lobby> = {}): Lobby {
   return {
-    campaign: { name: "Demo campaign", roomCode: "ABC234" },
-    owner: false,
+    campaign: { id: "c1", name: "Demo campaign", roomCode: "ABC234" },
+    manages: false,
+    hasPassword: true,
     hasGm: true,
-    gmPin: false,
     mine: "seat-wren",
     characters: [
       { id: "wren", name: "Wren Aldous", fields: { calling: "Lamp Warden" }, intro: "Keeps the vigil.", heldBy: "Ana", pin: false, mine: true },

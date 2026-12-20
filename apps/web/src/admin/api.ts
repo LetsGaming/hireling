@@ -73,6 +73,8 @@ export interface CampaignDetail {
   attribution?: string | null;
   version: number;
   latest: number;
+  /** False only for a campaign from before GM passwords, until the admin sets one. */
+  hasPassword: boolean;
   /** The book's setting chapter: whether players may read it, can be kept from it, and keep a book without it. */
   setting: { open: boolean; known: boolean; book: boolean };
   /** Whether one is stored. */
@@ -154,6 +156,7 @@ const SAID: Record<number, string> = {
   400: "The server could not use what was sent. Check it and try again.",
   404: "That no longer exists. It may have been deleted. Go back and reload the page.",
   413: "That is too large for the server.",
+  429: "Too many attempts. Wait a minute, then try again.",
   500: "The server failed. Try again. If it keeps failing, read the server log.",
 };
 
@@ -301,7 +304,7 @@ export const adminApi = {
   openSetting: (id: string, open: boolean) => request("PUT", `${campaign(id)}/setting`, { json: { open } }),
   renameCampaign: (id: string, name: string) => request("PUT", `${campaign(id)}/name`, { json: { name } }),
   updateCampaign: (id: string) => request("POST", `${campaign(id)}/update`),
-  gmCode: (id: string) => request<{ code: string }>("POST", `${campaign(id)}/gm-code`, { json: {} }),
+  setGmPassword: (id: string, password: string) => request("PUT", `${campaign(id)}/password`, { json: { password } }),
   resetPin: (id: string, character: string) => request("POST", `${campaign(id)}/pin-reset`, { json: { character } }),
   removeCampaign: (id: string) => request("DELETE", campaign(id)),
   removeCharacter: (id: string, character: string) =>

@@ -31,7 +31,9 @@ class FakeSocket {
 
 let calls: Call[] = [];
 let mounted: VueWrapper | undefined;
-let replies: Record<string, { status?: number; body?: unknown }>;
+type Answer = { status?: number; body?: unknown };
+/** A function where the answer changes with what was sent before. */
+let replies: Record<string, Answer | (() => Answer)>;
 
 beforeEach(() => {
   vi.resetModules();
@@ -47,8 +49,9 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     calls.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
-    const reply = replies[`${method} ${path}`];
-    if (!reply) throw new Error(`no reply for ${method} ${path}`);
+    const found = replies[`${method} ${path}`];
+    if (!found) throw new Error(`no reply for ${method} ${path}`);
+    const reply = typeof found === "function" ? found() : found;
     const status = reply.status ?? (reply.body === undefined ? 204 : 200);
     return new Response(status === 204 ? null : JSON.stringify(reply.body), { status });
   });
@@ -235,7 +238,7 @@ describe("party, sharing and journal", () => {
 
 describe("the GM view", () => {
   const asGm = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open("/gm");
     await arrive(gmView());
     return opened;
@@ -282,17 +285,6 @@ describe("the GM view", () => {
     expect(commands()).toHaveLength(2);
     await button(app, "Remove").trigger("click");
     expect(commands()[2]?.command).toEqual({ type: "npc.remove", npc: "w2" });
-  });
-
-  test("hands the seat over with a code and says what the other person does", async () => {
-    replies["POST /api/table/gm/handover"] = { body: { code: "ABCDE23456" } };
-    const { app, router } = await asGm();
-    await router.push("/leave");
-    await flushPromises();
-    await link(app, /^Hand over the GM seat/).trigger("click");
-    await flushPromises();
-    expect(app.get(".handover-code").text()).toBe("ABCDE23456");
-    expect(app.get(".handover-steps").text()).toContain("Take the GM seat with a code");
   });
 
   test("logs damage on several, one command each, as one undo", async () => {
@@ -344,13 +336,13 @@ describe("the GM view", () => {
   });
 
   test("opens the QR code at first and then leaves it to the GM", async () => {
-    const empty = lobby({ owner: true, mine: "seat-gm", characters: [] });
+    const empty = lobby({ manages: true, mine: "seat-gm", characters: [] });
     replies["GET /api/table"] = { body: empty };
     const { app } = await open("/gm");
     await arrive(gmView());
     const qr = () => app.get<HTMLDetailsElement>(".qr").element.open;
     expect(qr()).toBe(true);
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const claimed = gmView();
     (claimed.characters[0] as SessionView["characters"][number]).seat = "seat-new";
     await arrive(claimed);
@@ -619,7 +611,7 @@ describe("skills, portraits and scenes", () => {
   });
 
   test("lets the GM add and switch scenes, and warns what the first one leaves behind", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     await arrive(gmView());
     expect(app.get(".scene-card").text()).toContain("3 entries here now belong to no scene");
@@ -782,19 +774,18 @@ describe("joining", () => {
 });
 
 describe("starting a campaign", () => {
-  test("shows the code to join by before the seats", async () => {
+  test("opens the campaign page of the admin after making it", async () => {
     replies["GET /api/systems"] = { body: [{ id: "demo", name: "Demo system" }] };
     replies["GET /api/admin/state"] = { body: { hasAdmin: true, signedIn: true } };
     replies["POST /api/campaigns"] = { status: 201, body: { id: "c", roomCode: "ABC234" } };
-    const { app, router } = await open("/campaigns/new");
-    await app.get("input").setValue("The causeway");
+    const { app, router } = await open("/campaigns/new?from=admin");
+    await app.get("input[name=campaign]").setValue("The causeway");
+    await app.get("input[name=gm-password]").setValue("lantern causeway");
     await app.get("form").trigger("submit");
     await flushPromises();
-    expect(app.get(".join-code").text()).toContain("ABC234");
-    expect(app.find(".join-code svg").exists()).toBe(true);
-    await button(app, "Create a character").trigger("click");
+    await vi.dynamicImportSettled();
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/claim");
+    expect(router.currentRoute.value.path).toBe("/admin/campaigns/c");
   });
 });
 
@@ -1065,7 +1056,7 @@ describe("declaring a test", () => {
   });
 
   test("shows the GM who declared, passed and failed, and sends to chosen players", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({
       ...gmView(),
@@ -1293,7 +1284,7 @@ describe("changing the sheet", () => {
   });
 
   test("lets the GM change any character, and needs a connection", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/edit?character=osk&step=abilities");
     await arrive(gmView());
     expect(app.text()).toContain("Osk Ferrow");
@@ -1847,7 +1838,7 @@ describe("a session", () => {
   const ended = (view: SessionView): SessionView => ({ ...view, session: { number: 4, status: "ended" } });
 
   test("is paused from the menu by the GM", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     await arrive(gmView());
     await button(app, "Menu").trigger("click");
@@ -1896,7 +1887,7 @@ describe("a session", () => {
   });
 
   test("starts the next one with the resets a person left ticked", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     await arrive({ ...ended(gmView()), resets: ["vigour", "spark"] });
     expect(app.get("h1").text()).toBe("Session 4 ended");
@@ -1928,7 +1919,7 @@ describe("a session", () => {
   });
 
   test("marks the next step, and dates the last session where the next one starts", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     const since = "2026-03-02T19:30:00.000Z";
     await arrive({ ...gmView(), session: { number: 4, status: "paused", since } });
@@ -1949,7 +1940,7 @@ describe("a session", () => {
   });
 
   test("does not call the text of an adventure's scene the GM's own notes", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({
       ...gmView(),
@@ -1961,7 +1952,7 @@ describe("a session", () => {
   });
 
   test("keeps the GM's notes on a scene", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/scenes/new");
     await arrive(gmView());
     await app.get("input[name=scene-name]").setValue("Toll house");
@@ -2038,44 +2029,74 @@ describe("the journal", () => {
   });
 });
 
-describe("taking the GM seat with a code", () => {
-  test("lists the characters first, with a way down to the GM's options", async () => {
-    replies["GET /api/table"] = { body: lobby({ mine: null, owner: true }) };
-    const { app } = await open("/claim");
-    const cards = app.findAll(".cards > li").map((item) => item.text());
-    expect(cards[0]).toContain("Wren Aldous");
-    expect(cards.at(-2)).toContain("Run the game as GM");
-    expect(cards.at(-1)).toContain("Take the GM seat with a code");
-    await button(app, "I am the GM").trigger("click");
-    expect(document.activeElement?.closest("li")?.textContent).toContain("Run the game as GM");
-  });
+describe("running the game from the character list", () => {
+  const signedOut = () => (replies["GET /api/admin/state"] = { body: { hasAdmin: true, signedIn: false } });
+  const sentTo = (path: string) => calls.filter((c) => c.method === "POST" && c.path === path).map((c) => c.body);
 
-  test("picks the code at once where it is the only way to the GM seat", async () => {
-    replies["GET /api/table"] = { body: lobby({ mine: null }) };
-    const { app } = await open("/claim");
-    await button(app, "I am the GM").trigger("click");
+  test("asks for the GM password, then takes the seat", async () => {
+    signedOut();
+    let manages = false;
+    replies["GET /api/table"] = () => ({ body: lobby({ mine: null, hasGm: false, manages }) });
+    replies["POST /api/table/unlock"] = () => {
+      manages = true;
+      return {};
+    };
+    replies["POST /api/table/claim"] = {};
+    const { app, router } = await open("/claim");
+    await link(app, /I run this game/).trigger("click");
     await flushPromises();
-    expect(document.activeElement).toBe(app.get("input[name=gm-code]").element);
-  });
-
-  test("sends the code, and says when it does not work", async () => {
-    replies["GET /api/table"] = { body: lobby({ mine: null }) };
-    replies["POST /api/table/claim"] = { status: 403, body: { error: "not-allowed" } };
-    const { app } = await open("/claim");
+    expect(app.get("input[name=gm-password]").attributes("autocomplete")).toBe("current-password");
+    await app.get("input[name=gm-password]").setValue("lantern causeway");
+    await app.get("#gm-form").trigger("submit");
+    await flushPromises();
+    expect(sentTo("/api/table/unlock")).toEqual([{ password: "lantern causeway" }]);
+    expect(app.find('a[href="/campaigns/c1"]').exists()).toBe(true);
     await app.get("input[name=player]").setValue("Robin");
-    const seat = app.findAll("label.choice-card").find((l) => l.text().includes("GM seat with a code"));
-    await seat?.get("input").trigger("change");
-    await app.get("input[name=gm-code]").setValue("ABCDE23456");
     await button(app, "Take the GM seat").trigger("click");
     await flushPromises();
-    expect(calls.find((c) => c.path === "/api/table/claim")?.body).toEqual({ playerName: "Robin", gm: true, code: "ABCDE23456" });
-    expect(app.text()).toContain("That code does not work.");
+    expect(sentTo("/api/table/claim")).toEqual([{ playerName: "Robin", gm: true }]);
+    expect(router.currentRoute.value.path).toBe("/gm");
+  });
+
+  test("says a wrong password at its field", async () => {
+    signedOut();
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
+    replies["POST /api/table/unlock"] = { status: 403, body: { error: "wrong-password" } };
+    const { app } = await open("/claim?step=gm");
+    await app.get("input[name=gm-password]").setValue("not the password");
+    await app.get("#gm-form").trigger("submit");
+    await flushPromises();
+    expect(app.get(".field-problem").text()).toContain("Wrong password.");
+  });
+
+  test("says that an older campaign has no password yet", async () => {
+    signedOut();
+    replies["GET /api/table"] = { body: lobby({ mine: null, hasPassword: false }) };
+    const { app } = await open("/claim?step=gm");
+    expect(app.text()).toContain("This campaign has no GM password yet.");
+    expect(app.find("input[name=gm-password]").exists()).toBe(false);
+  });
+
+  test("asks before it takes a GM seat that another phone holds", async () => {
+    signedOut();
+    replies["GET /api/table"] = { body: lobby({ mine: null, manages: true }) };
+    replies["POST /api/table/claim"] = { status: 409, body: { error: "taken" } };
+    const { app, router } = await open("/claim?step=gm");
+    await app.get("input[name=player]").setValue("Robin");
+    await button(app, "Take the GM seat").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ step: "takeover", c: "gm" });
+    expect(sentTo("/api/table/claim")).toEqual([{ playerName: "Robin", gm: true }]);
+    replies["POST /api/table/claim"] = {};
+    await button(app, "Take the GM seat over").trigger("click");
+    await flushPromises();
+    expect(sentTo("/api/table/claim")[1]).toEqual({ playerName: "Robin", gm: true, takeOver: true });
   });
 });
 
 describe("saved names", () => {
   const asGm = async (path: string) => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open(path);
     await arrive(gmView());
     return opened;
@@ -2389,7 +2410,7 @@ describe("an adventure", () => {
 describe("closing the gaps", () => {
   const line = (over: object) => ({ id: "e4", at: "2026-01-01T20:00:00Z", session: 1, kind: "pool", ref: "vigour", amount: 1, ...over });
   const asGm = async (path: string) => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open(path);
     await arrive(gmView());
     return opened;
@@ -2680,7 +2701,7 @@ describe("choices", () => {
   });
 
   test("of another character are read, not picked, by the GM", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     const view = gmView();
     Object.assign(view.characters[0] as SessionView["characters"][number], {
@@ -2694,7 +2715,7 @@ describe("choices", () => {
 });
 
 describe("the GM table's tabs", () => {
-  const table = async (path = "/gm", view = gmView(), at = lobby({ owner: true, mine: "seat-gm" })) => {
+  const table = async (path = "/gm", view = gmView(), at = lobby({ manages: true, mine: "seat-gm" })) => {
     replies["GET /api/table"] = { body: at };
     const opened = await open(path);
     await arrive(view);
@@ -2748,7 +2769,7 @@ describe("the GM table's tabs", () => {
 
   test("hide unclaimed characters behind a count", async () => {
     const characters = lobby().characters.map((c) => (c.id === "osk" ? { ...c, heldBy: null } : c));
-    const { app } = await table("/gm", gmView(), lobby({ owner: true, mine: "seat-gm", characters }));
+    const { app } = await table("/gm", gmView(), lobby({ manages: true, mine: "seat-gm", characters }));
     expect(app.findAll(".gm-character")).toHaveLength(1);
     const more = button(app, "1 unclaimed character");
     expect(more.attributes("aria-expanded")).toBe("false");
@@ -2772,7 +2793,7 @@ describe("the GM table's tabs", () => {
 
 describe("the enemy rows", () => {
   const asGm = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open("/gm");
     await arrive(gmView());
     return opened;
@@ -2845,7 +2866,7 @@ describe("open tests on the GM table", () => {
   });
 
   test("are grouped by test, and one group is skipped as one change", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({
       ...gmView(),
@@ -2870,7 +2891,7 @@ describe("open tests on the GM table", () => {
   });
 
   test("are counted on the Tools tab while they are open", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({ ...gmView(), tests: [declared("t1", "wren", "saving-throw"), declared("t2", "osk", "skill-test", "passed")] });
     expect(app.get("#tab-tools").text()).toContain("1 open test");
@@ -2881,7 +2902,7 @@ describe("open tests on the GM table", () => {
 
 describe("wording", () => {
   const asGm = async (path: string) => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     replies["GET /api/table/adventure"] = {
       body: {
         scenes: [
@@ -2924,7 +2945,7 @@ describe("wording", () => {
 
 describe("the enemy editor", () => {
   const editing = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive(gmView());
     await button(app, "Edit Wight 2").trigger("click");
@@ -2989,7 +3010,7 @@ describe("field errors", () => {
   });
 
   test("on the enemy form are at their fields", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/enemies/add");
     await arrive(gmView());
     await app.get("input[name=npc-count]").setValue(99);
@@ -3012,7 +3033,7 @@ describe("field errors", () => {
 
 describe("why a button cannot be pressed", () => {
   const gm = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive(gmView());
     return app;
@@ -3068,7 +3089,7 @@ describe("the saved names screen", () => {
   });
 
   test("leads back to the journal when it was opened from there", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     replies["GET /api/table/assets?saved=true"] = { body: [] };
     const { app, router } = await open("/journal");
     await arrive(gmView());
@@ -3126,7 +3147,7 @@ describe("the session screen", () => {
   });
 
   test("has the start of the next session in the dock once this one ended", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/session");
     await arrive({ ...gmView(), session: { number: 2, status: "ended" } });
     expect(app.find(".session-state").exists()).toBe(false);
@@ -3150,7 +3171,7 @@ describe("field hints", () => {
 
 describe("what one tap and one key do", () => {
   const asGm = async (path = "/gm") => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open(path);
     await arrive(gmView());
     return opened;
@@ -3202,7 +3223,7 @@ describe("what one tap and one key do", () => {
   });
 
   test("the scene's ways out wait behind one button", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({ ...gmView(), scenes: [{ id: "s1", name: "The gate", current: true }] } as SessionView);
     expect(app.find('a[href="/scenes/new"]').exists()).toBe(false);
@@ -3235,7 +3256,7 @@ describe("what one tap and one key do", () => {
     expect(selected(app)).toBe("Enemies");
   });
 
-  const joined = () => lobby({ owner: true, mine: "seat-gm" });
+  const joined = () => lobby({ manages: true, mine: "seat-gm" });
   const bigCode = async () => {
     const opened = await asGm();
     await button(opened.app, "Show to the table").trigger("click");
@@ -3364,9 +3385,9 @@ describe("what one tap and one key do", () => {
     const { app } = await open("/help");
     await arrive(playerView());
     expect(app.text()).toContain("PIN and another phone");
-    expect(app.text()).not.toContain("Hand over the GM seat");
+    expect(app.text()).not.toContain("Another GM or another phone");
     await arrive(gmView());
-    expect(app.text()).toContain("Hand over the GM seat");
+    expect(app.text()).toContain("Another GM or another phone");
     expect(app.text()).not.toContain("PIN and another phone");
   });
 

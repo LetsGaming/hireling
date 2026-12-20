@@ -122,8 +122,12 @@ const characterCounts = computed(() =>
     }),
 );
 const gmCounts = computed(() =>
-  campaigns.value.map(({ name, seats }) => `${name}: ${seats.some((seat) => seat.kind === "gm") ? "has a GM" : "no GM"}`),
+  campaigns.value.map(
+    ({ name, seats, hasPassword }) =>
+      `${name}: ${seats.some((seat) => seat.kind === "gm") ? "has a GM" : "no GM"}${hasPassword ? "" : ", no GM password yet"}`,
+  ),
 );
+const unguarded = computed(() => campaigns.value.some((campaign) => !campaign.hasPassword));
 
 const adventured = computed(() => campaigns.value.filter((campaign) => campaign.adventure));
 
@@ -172,15 +176,10 @@ const steps = computed<Step[]>(() => {
       optional: true,
       text: gms.value
         ? ""
-        : "A GM is optional. Make a GM code when the GM is with you: it works once, for 30 minutes.",
-      lines: gms.value ? gmCounts.value : [],
+        : "A GM is optional. Whoever has a campaign's GM password can take its GM seat.",
+      lines: gms.value || unguarded.value ? gmCounts.value : [],
       actions: newest
-        ? [
-            {
-              label: `Make a GM code for ${newest.name}`,
-              to: { name: "campaign", params: { id: newest.id }, query: { gm: "code" }, hash: "#players" },
-            },
-          ]
+        ? [{ label: `GM seat of ${newest.name}`, to: { name: "campaign", params: { id: newest.id }, hash: "#play" } }]
         : [],
     },
     {

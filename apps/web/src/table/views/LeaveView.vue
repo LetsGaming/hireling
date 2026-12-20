@@ -17,15 +17,12 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
     label: "Back to the start page",
     hint: mine.value ? `You stay ${mine.value.name}. Others still see the character as taken.` : "You stay GM. Your seat waits there.",
   },
-  ...(gm.value
-    ? [{ to: "/leave/handover", icon: "gm" as const, label: "Hand over the GM seat", hint: "Another phone takes it with a code." }]
-    : []),
   gm.value
     ? {
         to: "/leave/free",
         icon: "people",
         label: "Leave the GM seat",
-        hint: "Whoever started the campaign can take it again, or anyone with a new GM code.",
+        hint: "Anyone with the GM password can take it again.",
       }
     : {
         to: "/leave/free",
