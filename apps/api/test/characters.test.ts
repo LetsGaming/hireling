@@ -55,7 +55,7 @@ const post = (url: string, payload: object, cookie = admin) =>
   app.inject({ method: "POST", url, payload, headers: { cookie } });
 
 async function campaign() {
-  const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
   return {
     id: created.json().id as string,
     roomCode: created.json().roomCode as string,
@@ -104,6 +104,8 @@ test("adds the chosen characters once, with resolved names and their portrait as
 
   const lobby = (await app.inject({ url: "/api/table", headers: { cookie } })).json();
   expect(lobby.characters).toHaveLength(1);
+  const detail = await app.inject({ url: `/api/admin/campaigns/${id}`, headers: { cookie: admin } });
+  expect(detail.json().characters).toMatchObject([{ name: "Wren", premade: true }]);
   const portrait = lobby.characters[0].portrait as string;
   expect(portrait).toMatch(/^\/api\/table\/portraits\//);
   expect((await app.inject({ url: portrait, headers: { cookie } })).rawPayload.toString("base64")).toBe(PIXEL);

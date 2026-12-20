@@ -62,8 +62,7 @@ async function submit() {
       tabindex="-1"
     >
       <template v-if="changed">
-        <AppIcon name="ok" /> The password is changed. Every other browser is signed out. Invite codes and GM handover codes not used yet
-        no longer work.
+        <AppIcon name="ok" /> The password is changed. Every other browser is signed out. Invite codes not used yet no longer work.
       </template>
     </p>
     <form

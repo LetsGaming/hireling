@@ -73,12 +73,15 @@ export interface CampaignDetail {
   attribution?: string | null;
   version: number;
   latest: number;
+  /** False only for a campaign from before GM passwords, until the admin sets one. */
+  hasPassword: boolean;
   /** The book's setting chapter: whether players may read it, can be kept from it, and keep a book without it. */
   setting: { open: boolean; known: boolean; book: boolean };
   /** Whether one is stored. */
   adventure: boolean;
   seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean; held?: boolean }[];
-  characters: { id: string; name: string; claimed: boolean }[];
+  /** `premade`: imported from a sheet. */
+  characters: { id: string; name: string; claimed: boolean; premade: boolean }[];
 }
 
 /** What may be shown of read sheets: the server keeps everything else. */
@@ -146,6 +149,7 @@ interface Options {
   json?: unknown;
   form?: FormData;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
 }
 
 const NO_ANSWER = "The server does not answer.";
@@ -154,6 +158,7 @@ const SAID: Record<number, string> = {
   400: "The server could not use what was sent. Check it and try again.",
   404: "That no longer exists. It may have been deleted. Go back and reload the page.",
   413: "That is too large for the server.",
+  429: "Too many attempts. Wait a minute, then try again.",
   500: "The server failed. Try again. If it keeps failing, read the server log.",
 };
 
@@ -218,10 +223,11 @@ function failure(status: number, text: string, retryAfter: string | null): ApiEr
   return new ApiError(status, message, body.problems ?? [], wait > 0 ? wait : null);
 }
 
-export async function request<T = void>(method: string, path: string, { json, form, signal }: Options = {}): Promise<T> {
+export async function request<T = void>(method: string, path: string, { json, form, signal, headers }: Options = {}): Promise<T> {
   const init: RequestInit = { method };
+  if (headers) init.headers = { ...headers };
   if (json !== undefined) {
-    init.headers = { "content-type": "application/json" };
+    init.headers = { ...headers, "content-type": "application/json" };
     init.body = JSON.stringify(json);
   }
   if (form) init.body = form;
@@ -301,7 +307,7 @@ export const adminApi = {
   openSetting: (id: string, open: boolean) => request("PUT", `${campaign(id)}/setting`, { json: { open } }),
   renameCampaign: (id: string, name: string) => request("PUT", `${campaign(id)}/name`, { json: { name } }),
   updateCampaign: (id: string) => request("POST", `${campaign(id)}/update`),
-  gmCode: (id: string) => request<{ code: string }>("POST", `${campaign(id)}/gm-code`, { json: {} }),
+  setGmPassword: (id: string, password: string) => request("PUT", `${campaign(id)}/password`, { json: { password } }),
   resetPin: (id: string, character: string) => request("POST", `${campaign(id)}/pin-reset`, { json: { character } }),
   removeCampaign: (id: string) => request("DELETE", campaign(id)),
   removeCharacter: (id: string, character: string) =>

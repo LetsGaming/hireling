@@ -65,7 +65,7 @@ A pool has a **scope level** (per entity, per party, or GM) and a **role** (harm
 
 A **derived value** is a number of a sheet that follows from others, held in the definition as a label and a formula in data (attributes, skills and numeric card fields with factors, a constant, halving and a minimum). A printed or typed value wins over the formula, and can be given back to it. A derived value may also name a pool, as its maximum. There is no expression language.
 
-The instance also stores, outside the game primitives: campaigns, seats (player and GM), devices with their tokens, room codes and invite codes, and uploaded files.
+The instance also stores, outside the game primitives: campaigns, seats (player and GM), devices with their tokens (one for each campaign a phone joined), room codes and invite codes, and uploaded files.
 
 Scenes are created as free text during play or come from an imported adventure.
 
@@ -123,6 +123,26 @@ Leak prevention is a correctness property to test, including side channels:
 
 **NPC down state.** When an NPC's pool is full, the GM view suggests "Down" and the GM confirms it. Players see nothing unless the GM reveals it.
 
+## Roles and access
+
+| Who | Proves it with | May do |
+| --- | --- | --- |
+| Admin | Instance password | Server, rulebooks, invite codes, deleting campaigns, resetting a GM password, and everything a campaign GM may do |
+| Campaign GM | The campaign's GM password | Campaign management on any phone, the GM seat, adventure, setting books, rule variants, rulebook update for the campaign, pre-made character import, invite link, rename, free seats, reset PINs, delete characters |
+| Player | The room code, usually inside the invite link | Join, hold one character in each campaign, make and edit it |
+
+**Creating a campaign.** The admin, or a person with a one-time invite code, gives a name, a rulebook and a GM password. The invite code arrives as a link that fills it in. The new campaign's page is a checklist that can be left and reopened.
+
+**Management and the GM seat.** They are separate states. The password gives one phone the right to manage one campaign. From campaign management that phone may take the GM seat or leave it empty, so a table without a GM is managed by whoever has the password while that person plays. Holding the seat includes management. There is no GM PIN. Taking a seat that another phone holds asks first, then moves it. An admin needs no password to manage or to take the seat.
+
+**Handover and recovery.** The old GM tells the new one the password. A manager or the admin can change it from campaign management. A change ends management and the GM seat on every other phone. A forgotten password is reset by the admin.
+
+**Campaigns without a password.** A campaign made before GM passwords has none until the admin sets one. Until then seated phones, a seated GM included, keep what they had, only the admin manages the campaign, and nobody can newly take an empty GM seat. Setting the first password ends nothing.
+
+**Several campaigns on a phone.** A phone remembers every campaign it joined and switches between them. Joining another campaign leaves the earlier seat intact. One campaign is in use at a time, and unsent changes are kept by campaign. Removing a campaign from the phone needs a connection: it frees the seat and ends management, while the character and its PIN stay. Using the app renews the sign-in.
+
+**GM material without the GM seat.** A phone that manages the campaign, or one signed in as the admin, can open the adventure, its scenes and the rules with their GM-only entries from the campaign page, and edit those rules. A warning comes first, every time. The request states the accepted warning and names the campaign; without it, without the right or for another campaign, the server sends nothing GM-only. Changing, turning off or restoring a GM-only rule needs the same statement from anyone who does not hold the GM seat. GM-only here means any rule a player cannot read, so the entries of a closed setting chapter count too. Running a scene, declaring tests, making facts and everything else that changes the running session still needs the GM seat. The phone keeps none of this material, and leaving those screens ends the access. The play screens never show it.
+
 ## Running without a GM
 
 A GM seat is optional: every feature a player uses works when no GM is connected, including for one player alone.
@@ -135,17 +155,17 @@ A GM seat is optional: every feature a player uses works when no GM is connected
 | NPC state | GM holds the true pool; players see only their own hits | No pool; the party keeps a shared tally of damage dealt against a free-text label |
 | Learned facts | GM reveals to chosen players | Players write notes, private or shared |
 | Shared pools | GM and players | Party pools editable by any member; GM pools untracked |
-| GM-only content | Served to the GM | Locked for players; the admin can open it behind a warning |
+| GM-only content | Served to the GM; a manager or the admin can open it behind a warning | Locked for players; a manager or the admin can open it behind a warning |
 
 **Audience.** Every rule entry, entity definition and Asset carries an audience: player or GM only. The importer profile sets it per chapter. For Wrath & Glory the Gamemaster and Bestiary chapters are GM only, and the setting chapter is chosen per campaign. The server enforces audience the same way it enforces scope.
 
-**Admin and GM-only content.** The admin imports and repairs content, so the admin can open GM-only parts, each time behind an explicit warning. An admin who plays can leave them for the GM.
+**Admin and GM-only content.** The admin imports and repairs content, so the admin can open GM-only parts, each time behind an explicit warning. An admin who plays can leave them for the GM. A campaign's managers have the same access to their campaign (see Roles and access).
 
 **Journal.** Each session keeps a timeline of logged events plus notes, each note private or shared with the party.
 
 **Empty GM seat.** A GM seat that nobody holds, because its holder left or handed it over, lets players run sessions and scenes as at a table without a GM. What the GM wrote stays theirs: players see the running scene and any scene they made, not the GM's other scenes, notes or damage totals.
 
-**GM seat.** The campaign creator assigns the GM seat, and it can be filled later. From then on GM-held NPC pools apply to new entities; earlier party tallies stay as player records.
+**GM seat.** Whoever has the GM password fills the GM seat, at any time. From then on GM-held NPC pools apply to new entities; earlier party tallies stay as player records.
 
 ## Session runtime, sync & positioning
 
@@ -173,9 +193,9 @@ A session is an append-only event stream; all state derives from it (undo, resum
 - Promotion is retroactive: reach into a past session and save an instance as an Asset. It does not rewrite history.
 - Instances snapshot their stats at time of use; editing an Asset later does not change past or active instances.
 
-**Who edits what.** A player edits their own character: sheet, notes and reminders. The GM edits game and story content: rules, overrides, scenes and adventures. The admin can edit everything. With no GM seat, game content is edited by the admin.
+**Who edits what.** A player edits their own character: sheet, notes and reminders. The GM edits game and story content: rules, overrides, scenes and adventures. The admin can edit everything. With no GM seat, game content is edited by the admin or a campaign manager.
 
-**Deletion.** The admin can permanently delete campaigns, characters, imported books, adventures and documents. A user can delete their own notes. Deletion of campaigns, characters and notes removes the content from the event log too. The interface says "Delete" and "This cannot be undone" for what is lost, and "Remove" for what Undo brings back or what only leaves a list. Export is a later feature; backups cover moving an instance.
+**Deletion.** The admin can permanently delete campaigns, characters, imported books, adventures and documents; a campaign manager can delete the characters, adventure and documents of that campaign. A user can delete their own notes. Deletion of campaigns, characters and notes removes the content from the event log too. The interface says "Delete" and "This cannot be undone" for what is lost, and "Remove" for what Undo brings back or what only leaves a list. Export is a later feature; backups cover moving an instance.
 
 ## Rulebook importer (Python sidecar)
 
@@ -229,9 +249,11 @@ The project is open source and self-hosted: each group runs its own instance and
 The instance may be reachable from the internet.
 
 - No first-visitor admin: a one-time setup code is required.
-- Campaigns are created by the admin, or by a person holding a one-time invite code from the admin.
-- Room codes have at least 6 unambiguous characters from a secure generator. Failed joins are rate limited. A device receives a long random token after joining.
-- PINs and the admin password are hashed with argon2id. Failed attempts are counted per account with growing delays.
+- Campaigns are created by the admin, or by a person holding a one-time invite code from the admin. A code works for 7 days.
+- Room codes have at least 6 unambiguous characters from a secure generator. Failed joins are rate limited. A phone receives a long random token for each campaign it joins, in an HttpOnly cookie.
+- PINs, the admin password and GM passwords are hashed with argon2id and never logged. Admin and GM passwords have at least 10 characters. Failed attempts are counted per account with growing delays. For a GM password, a phone that entered it before is counted on its own, so that strangers cannot lock it out.
+- A GM password gives nothing on another campaign. Every management route, uploads included, checks the right for the campaign it touches. Non-admins can upload PDFs here, so the size limits and the importer's isolation from the database apply to them too.
+- GM-only content reaches the GM seat, and others only through the accepted warning described under Roles and access.
 - One seat can keep at most 500 notes, and a player can save at most 200 names.
 - WebSocket connections check the Origin header; message size and rate are capped; tokens never appear in URLs.
 - Proxies are trusted by explicit address only.
@@ -258,7 +280,7 @@ The design system and mockups define the interface. Requirements:
 | Importer | Python sidecar | PyMuPDF, layout model off; HTTP inside the deployment; swappable |
 | Database | PostgreSQL (JSONB) | Event log and system definitions |
 | Realtime | WebSocket per session | |
-| Table join | Room code or QR | Claim a character; optional PIN; admin signs in with a password |
+| Table join | Invite link, QR or room code | Claim a character; optional PIN; GM password to manage a campaign; admin signs in with a password |
 | Repo / CI | GitHub and GitHub Actions | Public repository, AGPL-3.0 |
 | Deploy | Docker Compose | web, api, importer, postgres; behind a TLS reverse proxy or VPN |
 
@@ -301,6 +323,12 @@ Dice rolling, automatic mechanics resolution, tactical grid maps, combat math, A
 **After v1.0:** a turn tracker (the group plays without strict turns, with one rule: whoever acted last cannot act again next turn), push notifications, campaign export.
 
 ## Change log
+
+**2026-12-20.** Campaign setup and joining.
+
+- One GM password for each campaign replaces the creator's right, handover codes and the GM PIN.
+- A phone holds several campaigns.
+- Managers can open GM material behind a warning, and GM-only rules now need it.
 
 **2026-12-16.** After an end to end audit and owner decisions.
 

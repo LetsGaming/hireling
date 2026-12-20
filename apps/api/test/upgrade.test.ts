@@ -132,3 +132,44 @@ test("facts a scene set up by itself are no longer facts unless told or reworded
   const { rows } = await db.query<{ count: number }>("SELECT count(*)::int AS count FROM events WHERE payload->>'id' = 'untouched'");
   expect(rows[0]?.count).toBe(1);
 });
+
+test("an upgraded campaign keeps its seated GM, and loses the PIN, the codes and the creator's right", async () => {
+  const db = await emptyDb();
+  await db.exec("CREATE TABLE schema_migrations (id integer PRIMARY KEY)");
+  for (const { id, sql } of MIGRATIONS.filter((m) => m.id <= 24)) {
+    await db.exec(sql);
+    await db.query("INSERT INTO schema_migrations (id) VALUES ($1)", [id]);
+  }
+  const [campaign, session, seat] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const token = newToken();
+  await db.query("INSERT INTO systems (id, name) VALUES ('d20', 'Invented')");
+  await db.query("INSERT INTO definitions (system_id, version, body) VALUES ('d20', 1, $1::jsonb)", [
+    JSON.stringify(definition),
+  ]);
+  await db.query(
+    `INSERT INTO campaigns (id, name, system_id, definition_version, room_code, owner_device)
+     VALUES ($1, 'Old campaign', 'd20', 1, 'OLDCODE', $2)`,
+    [campaign, digest(token)],
+  );
+  await db.query("INSERT INTO game_sessions (id, campaign_id, number) VALUES ($1, $2, 1)", [session, campaign]);
+  await db.query("INSERT INTO seats (id, campaign_id, kind, display_name, pin_hash) VALUES ($1, $2, 'gm', 'Gwen', 'x.y')", [
+    seat,
+    campaign,
+  ]);
+  await db.query("INSERT INTO devices (token_hash, campaign_id, seat_id) VALUES ($1, $2, $3)", [digest(token), campaign, seat]);
+  await db.query("INSERT INTO gm_handovers (campaign_id, code_hash, expires_at) VALUES ($1, 'h', now())", [campaign]);
+
+  await migrate(db);
+
+  expect((await db.query("SELECT pin_hash FROM seats")).rows).toEqual([{ pin_hash: null }]);
+  await expect(db.query("SELECT 1 FROM gm_handovers")).rejects.toThrow();
+  await expect(db.query("SELECT owner_device FROM campaigns")).rejects.toThrow();
+  const app = await buildApp({ db });
+  const headers = { cookie: `${TABLE_COOKIE}=${token}` };
+  const lobby = (await app.inject({ url: "/api/table", headers })).json();
+  expect(lobby).toMatchObject({ mine: seat, manages: false, hasPassword: false });
+  // The seated GM keeps what the seat gave them.
+  const rule = { method: "PUT" as const, url: "/api/table/rules/frightened", headers, payload: { off: true } };
+  expect((await app.inject(rule)).statusCode).toBe(204);
+  expect((await app.inject({ url: `/api/admin/campaigns/${campaign}`, headers })).statusCode).toBe(401);
+});

@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import FileField from "../../components/FileField.vue";
-import { STALLED, useAskWhileSending, useAskWhileUnadded, useStalled } from "../sending";
+import FileField from "../components/FileField.vue";
+import { STALLED, useAskWhileSending, useAskWhileUnadded, useStalled } from "../admin/sending";
 import { computed, onMounted, onUnmounted, ref, useId } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import AdminScreen from "../AdminScreen.vue";
-import ProblemNote from "../ProblemNote.vue";
-import { adminApi, ApiError, fileRefused, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../api";
-import { useExplain } from "../explain";
-import { focusOn } from "../focus";
+import AdminScreen from "../admin/AdminScreen.vue";
+import ProblemNote from "../admin/ProblemNote.vue";
+import { adminApi, ApiError, fileRefused, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../admin/api";
+import { NOT_MANAGING, useExplain } from "../admin/explain";
+import { focusOn } from "../admin/focus";
+import UnlockLink from "./UnlockLink.vue";
 
 const hintId = useId();
+/** The campaign of a password holder, who may not list all of them. */
+const { fixed = undefined } = defineProps<{ fixed?: string }>();
 
 const LIMIT_MB = MAX_SHEET_BYTES / 1024 / 1024;
 const TOO_LARGE = `The file is too large. The limit is ${LIMIT_MB} MB.`;
@@ -42,7 +45,10 @@ const fileProblemId = useId();
 async function load() {
   problem.value = "";
   try {
-    [campaigns.value, profiles.value] = await Promise.all([adminApi.campaigns(), adminApi.sheetProfiles()]);
+    const list = fixed
+      ? adminApi.campaign(fixed).then(({ name, roomCode }) => [{ id: fixed, name, roomCode }])
+      : adminApi.campaigns();
+    [campaigns.value, profiles.value] = await Promise.all([list, adminApi.sheetProfiles()]);
     const from = campaigns.value.find((item) => item.id === route.query["campaign"]);
     campaign.value = (from ?? campaigns.value[0])?.id ?? "";
     profile.value = profiles.value[0]?.id ?? "";
@@ -163,12 +169,21 @@ const warningText = (message: string): string =>
   <AdminScreen
     title="Import character sheets"
     subtitle="From filled-in sheets"
-    sign-out
+    :back="
+      fixed
+        ? { to: { name: 'manage', params: { id: fixed } }, label: 'Back to the campaign' }
+        : { to: '/admin', label: 'Back to the checklist' }
+    "
+    :sign-out="!fixed"
   >
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <UnlockLink
+        v-if="problem === NOT_MANAGING && fixed"
+        :campaign="fixed"
+      />
       <button
-        v-if="!campaigns"
+        v-else-if="!campaigns"
         type="button"
         class="btn line"
         @click="load"
@@ -188,7 +203,7 @@ const warningText = (message: string): string =>
       </p>
       <RouterLink
         class="btn primary"
-        :to="{ name: 'campaign', params: { id: campaign } }"
+        :to="{ name: fixed ? 'manage' : 'campaign', params: { id: campaign } }"
       >
         View the campaign
       </RouterLink>
@@ -228,7 +243,10 @@ const warningText = (message: string): string =>
       novalidate
       @submit.prevent="upload"
     >
-      <label class="field">
+      <label
+        v-if="!fixed"
+        class="field"
+      >
         Campaign
         <select
           v-model="campaign"

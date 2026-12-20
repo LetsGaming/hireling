@@ -30,25 +30,34 @@ class FakeSocket {
 }
 
 let calls: Call[] = [];
+/** The requests that stated an accepted GM warning, with the campaign named. */
+let warnedCalls: [path: string, campaign: string][] = [];
 let mounted: VueWrapper | undefined;
-let replies: Record<string, { status?: number; body?: unknown }>;
+type Answer = { status?: number; body?: unknown };
+/** A function where the answer changes with what was sent before. */
+let replies: Record<string, Answer | (() => Answer)>;
 
 beforeEach(() => {
   vi.resetModules();
   localStorage.clear();
   FakeSocket.all = [];
   calls = [];
+  warnedCalls = [];
   replies = {
     "GET /api/table": { body: lobby() },
     "GET /api/table/definition": { body: definition },
     "GET /api/table/journal": { body: [] },
+    "GET /api/table/campaigns": { body: [] },
   };
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     calls.push({ method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
-    const reply = replies[`${method} ${path}`];
-    if (!reply) throw new Error(`no reply for ${method} ${path}`);
+    const stated = (init.headers as Record<string, string> | undefined)?.["x-hireling-gm-warning"];
+    if (stated) warnedCalls.push([path, stated]);
+    const found = replies[`${method} ${path}`];
+    if (!found) throw new Error(`no reply for ${method} ${path}`);
+    const reply = typeof found === "function" ? found() : found;
     const status = reply.status ?? (reply.body === undefined ? 204 : 200);
     return new Response(status === 204 ? null : JSON.stringify(reply.body), { status });
   });
@@ -235,7 +244,7 @@ describe("party, sharing and journal", () => {
 
 describe("the GM view", () => {
   const asGm = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open("/gm");
     await arrive(gmView());
     return opened;
@@ -282,17 +291,6 @@ describe("the GM view", () => {
     expect(commands()).toHaveLength(2);
     await button(app, "Remove").trigger("click");
     expect(commands()[2]?.command).toEqual({ type: "npc.remove", npc: "w2" });
-  });
-
-  test("hands the seat over with a code and says what the other person does", async () => {
-    replies["POST /api/table/gm/handover"] = { body: { code: "ABCDE23456" } };
-    const { app, router } = await asGm();
-    await router.push("/leave");
-    await flushPromises();
-    await link(app, /^Hand over the GM seat/).trigger("click");
-    await flushPromises();
-    expect(app.get(".handover-code").text()).toBe("ABCDE23456");
-    expect(app.get(".handover-steps").text()).toContain("Take the GM seat with a code");
   });
 
   test("logs damage on several, one command each, as one undo", async () => {
@@ -344,13 +342,13 @@ describe("the GM view", () => {
   });
 
   test("opens the QR code at first and then leaves it to the GM", async () => {
-    const empty = lobby({ owner: true, mine: "seat-gm", characters: [] });
+    const empty = lobby({ manages: true, mine: "seat-gm", characters: [] });
     replies["GET /api/table"] = { body: empty };
     const { app } = await open("/gm");
     await arrive(gmView());
     const qr = () => app.get<HTMLDetailsElement>(".qr").element.open;
     expect(qr()).toBe(true);
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const claimed = gmView();
     (claimed.characters[0] as SessionView["characters"][number]).seat = "seat-new";
     await arrive(claimed);
@@ -410,7 +408,7 @@ describe("what a player can tell from the sheet", () => {
     expect(app.get(".known-facts .new-fact").text()).toBe("New");
     await button(app, "Close").trigger("click");
     expect(app.find(".known b").exists()).toBe(false);
-    expect(localStorage.getItem("hireling.read-facts")).toContain("f:");
+    expect(localStorage.getItem(`hireling.read-facts:${lobby().campaign.id}`)).toContain("f:");
     // A second fact, and new words of the first, are unread again.
     await arrive({ ...playerView(), facts: [...facts, { id: "g", text: "The toll is a lie." }] });
     expect(app.get(".known b").text()).toBe("1 new");
@@ -619,7 +617,7 @@ describe("skills, portraits and scenes", () => {
   });
 
   test("lets the GM add and switch scenes, and warns what the first one leaves behind", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     await arrive(gmView());
     expect(app.get(".scene-card").text()).toContain("3 entries here now belong to no scene");
@@ -782,19 +780,18 @@ describe("joining", () => {
 });
 
 describe("starting a campaign", () => {
-  test("shows the code to join by before the seats", async () => {
+  test("opens the campaign page of the admin after making it", async () => {
     replies["GET /api/systems"] = { body: [{ id: "demo", name: "Demo system" }] };
     replies["GET /api/admin/state"] = { body: { hasAdmin: true, signedIn: true } };
     replies["POST /api/campaigns"] = { status: 201, body: { id: "c", roomCode: "ABC234" } };
-    const { app, router } = await open("/campaigns/new");
-    await app.get("input").setValue("The causeway");
+    const { app, router } = await open("/campaigns/new?from=admin");
+    await app.get("input[name=campaign]").setValue("The causeway");
+    await app.get("input[name=gm-password]").setValue("lantern causeway");
     await app.get("form").trigger("submit");
     await flushPromises();
-    expect(app.get(".join-code").text()).toContain("ABC234");
-    expect(app.find(".join-code svg").exists()).toBe(true);
-    await button(app, "Create a character").trigger("click");
+    await vi.dynamicImportSettled();
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/claim");
+    expect(router.currentRoute.value.path).toBe("/admin/campaigns/c");
   });
 });
 
@@ -1065,7 +1062,7 @@ describe("declaring a test", () => {
   });
 
   test("shows the GM who declared, passed and failed, and sends to chosen players", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({
       ...gmView(),
@@ -1293,7 +1290,7 @@ describe("changing the sheet", () => {
   });
 
   test("lets the GM change any character, and needs a connection", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/edit?character=osk&step=abilities");
     await arrive(gmView());
     expect(app.text()).toContain("Osk Ferrow");
@@ -1359,7 +1356,7 @@ describe("navigation", () => {
     await arrive(playerView());
     expect(app.findAll(".bottom-nav a").map((a) => a.text())).toEqual(["Sheet", "Rules", "Party", "Journal"]);
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Switch character", "Settings", "Help", "Leave", "Start page"]);
     await app.get(".head-menu").trigger("keydown", { key: "Escape" });
     expect(app.find(".menu-list").exists()).toBe(false);
   });
@@ -1847,7 +1844,7 @@ describe("a session", () => {
   const ended = (view: SessionView): SessionView => ({ ...view, session: { number: 4, status: "ended" } });
 
   test("is paused from the menu by the GM", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     await arrive(gmView());
     await button(app, "Menu").trigger("click");
@@ -1873,7 +1870,7 @@ describe("a session", () => {
     await flushPromises();
     expect(app.get(".session-banner").text()).toContain("Session 4 is paused");
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Switch character", "Settings", "Help", "Leave", "Start page"]);
   });
 
   test("lets any player resume at a table without a GM", async () => {
@@ -1896,7 +1893,7 @@ describe("a session", () => {
   });
 
   test("starts the next one with the resets a person left ticked", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     await arrive({ ...ended(gmView()), resets: ["vigour", "spark"] });
     expect(app.get("h1").text()).toBe("Session 4 ended");
@@ -1928,7 +1925,7 @@ describe("a session", () => {
   });
 
   test("marks the next step, and dates the last session where the next one starts", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/gm");
     const since = "2026-03-02T19:30:00.000Z";
     await arrive({ ...gmView(), session: { number: 4, status: "paused", since } });
@@ -1949,7 +1946,7 @@ describe("a session", () => {
   });
 
   test("does not call the text of an adventure's scene the GM's own notes", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({
       ...gmView(),
@@ -1961,7 +1958,7 @@ describe("a session", () => {
   });
 
   test("keeps the GM's notes on a scene", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/scenes/new");
     await arrive(gmView());
     await app.get("input[name=scene-name]").setValue("Toll house");
@@ -2038,44 +2035,198 @@ describe("the journal", () => {
   });
 });
 
-describe("taking the GM seat with a code", () => {
-  test("lists the characters first, with a way down to the GM's options", async () => {
-    replies["GET /api/table"] = { body: lobby({ mine: null, owner: true }) };
-    const { app } = await open("/claim");
-    const cards = app.findAll(".cards > li").map((item) => item.text());
-    expect(cards[0]).toContain("Wren Aldous");
-    expect(cards.at(-2)).toContain("Run the game as GM");
-    expect(cards.at(-1)).toContain("Take the GM seat with a code");
-    await button(app, "I am the GM").trigger("click");
-    expect(document.activeElement?.closest("li")?.textContent).toContain("Run the game as GM");
-  });
+describe("running the game from the character list", () => {
+  const signedOut = () => (replies["GET /api/admin/state"] = { body: { hasAdmin: true, signedIn: false } });
+  const sentTo = (path: string) => calls.filter((c) => c.method === "POST" && c.path === path).map((c) => c.body);
 
-  test("picks the code at once where it is the only way to the GM seat", async () => {
-    replies["GET /api/table"] = { body: lobby({ mine: null }) };
-    const { app } = await open("/claim");
-    await button(app, "I am the GM").trigger("click");
+  test("asks for the GM password, then takes the seat", async () => {
+    signedOut();
+    let manages = false;
+    replies["GET /api/table"] = () => ({ body: lobby({ mine: null, hasGm: false, manages }) });
+    replies["POST /api/table/unlock"] = () => {
+      manages = true;
+      return {};
+    };
+    replies["POST /api/table/claim"] = {};
+    const { app, router } = await open("/claim");
+    await link(app, /I run this game/).trigger("click");
     await flushPromises();
-    expect(document.activeElement).toBe(app.get("input[name=gm-code]").element);
-  });
-
-  test("sends the code, and says when it does not work", async () => {
-    replies["GET /api/table"] = { body: lobby({ mine: null }) };
-    replies["POST /api/table/claim"] = { status: 403, body: { error: "not-allowed" } };
-    const { app } = await open("/claim");
+    expect(app.get("input[name=gm-password]").attributes("autocomplete")).toBe("current-password");
+    await app.get("input[name=gm-password]").setValue("lantern causeway");
+    await app.get("#gm-form").trigger("submit");
+    await flushPromises();
+    expect(sentTo("/api/table/unlock")).toEqual([{ password: "lantern causeway" }]);
+    expect(app.find('a[href="/campaigns/c1"]').exists()).toBe(true);
     await app.get("input[name=player]").setValue("Robin");
-    const seat = app.findAll("label.choice-card").find((l) => l.text().includes("GM seat with a code"));
-    await seat?.get("input").trigger("change");
-    await app.get("input[name=gm-code]").setValue("ABCDE23456");
     await button(app, "Take the GM seat").trigger("click");
     await flushPromises();
-    expect(calls.find((c) => c.path === "/api/table/claim")?.body).toEqual({ playerName: "Robin", gm: true, code: "ABCDE23456" });
-    expect(app.text()).toContain("That code does not work.");
+    expect(sentTo("/api/table/claim")).toEqual([{ playerName: "Robin", gm: true }]);
+    expect(router.currentRoute.value.path).toBe("/gm");
+  });
+
+  test("says a wrong password at its field", async () => {
+    signedOut();
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
+    replies["POST /api/table/unlock"] = { status: 403, body: { error: "wrong-password" } };
+    const { app } = await open("/claim?step=gm");
+    await app.get("input[name=gm-password]").setValue("not the password");
+    await app.get("#gm-form").trigger("submit");
+    await flushPromises();
+    expect(app.get(".field-problem").text()).toContain("Wrong password.");
+  });
+
+  test("says that an older campaign has no password yet", async () => {
+    signedOut();
+    replies["GET /api/table"] = { body: lobby({ mine: null, hasPassword: false }) };
+    const { app } = await open("/claim?step=gm");
+    expect(app.text()).toContain("This campaign has no GM password yet.");
+    expect(app.find("input[name=gm-password]").exists()).toBe(false);
+  });
+
+  test("asks before it takes a GM seat that another phone holds", async () => {
+    signedOut();
+    replies["GET /api/table"] = { body: lobby({ mine: null, manages: true }) };
+    replies["POST /api/table/claim"] = { status: 409, body: { error: "taken" } };
+    const { app, router } = await open("/claim?step=gm");
+    await app.get("input[name=player]").setValue("Robin");
+    await button(app, "Take the GM seat").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.query).toEqual({ step: "takeover", c: "gm" });
+    expect(sentTo("/api/table/claim")).toEqual([{ playerName: "Robin", gm: true }]);
+    replies["POST /api/table/claim"] = {};
+    await button(app, "Take the GM seat over").trigger("click");
+    await flushPromises();
+    expect(sentTo("/api/table/claim")[1]).toEqual({ playerName: "Robin", gm: true, takeOver: true });
+  });
+});
+
+describe("GM material without the GM seat", () => {
+  const scene = { audience: "gm", title: "The toll house", page: 3, text: "Kept from players.", npcs: [], tests: [], facts: [] };
+  const warned = (path: string) => warnedCalls.filter(([asked]) => asked === path).map(([, campaign]) => campaign);
+  const managing = async () => {
+    replies["GET /api/table"] = { body: lobby({ mine: null, manages: true }) };
+    replies["GET /api/admin/campaigns/c1"] = {
+      body: {
+        name: "Demo campaign",
+        roomCode: "ABC234",
+        systemId: "demo",
+        system: "Demo system",
+        version: 1,
+        latest: 1,
+        hasPassword: true,
+        setting: { open: true, known: false, book: false },
+        adventure: true,
+        seats: [],
+        characters: [],
+      },
+    };
+    replies["GET /api/table/adventure"] = { body: { audience: "gm", title: "The toll", scenes: [scene] } };
+    replies["GET /api/table/rules/hidden-door"] = {
+      body: { id: "hidden-door", title: "Hidden door", summary: "Behind the hearth.", audience: "gm", sections: [], connected: [] },
+    };
+    const opened = await open("/campaigns/c1");
+    const show = async () => {
+      await button(opened.app, "Open GM material").trigger("click");
+      expect(opened.app.text()).toContain("This shows what only the GM should know.");
+      await button(opened.app, "Show the adventure").trigger("click");
+      await flushPromises();
+      // The server closes the connection of a phone without a seat.
+      FakeSocket.all.at(-1)?.onclose?.({ code: 4401 });
+      await flushPromises();
+    };
+    return { ...opened, show };
+  };
+
+  test("asks every time, and says so with every request it makes while open", async () => {
+    const { app, router, show } = await managing();
+    await button(app, "Open GM material").trigger("click");
+    await button(app, "Keep it hidden").trigger("click");
+    await flushPromises();
+    expect(warned("/api/table/adventure")).toEqual([]);
+
+    await show();
+    expect(router.currentRoute.value.path).toBe("/adventure");
+    expect(app.text()).toContain("The toll house");
+    expect(warned("/api/table/adventure")).toContain("c1");
+
+    await router.push("/adventure/0");
+    await flushPromises();
+    expect(app.text()).toContain("Kept from players.");
+    expect(app.text()).toContain("needs the GM seat");
+    expect(app.findAll("button").map((b) => b.text())).not.toContain("Use this scene");
+
+    await router.push("/rules/hidden-door");
+    await flushPromises();
+    expect(app.text()).toContain("Behind the hearth.");
+    expect(warned("/api/table/rules/hidden-door")).toEqual(["c1"]);
+    expect(app.text()).toContain("Edit this rule");
+    expect(JSON.stringify({ ...localStorage })).not.toContain("hearth");
+
+    await link(app, /^Close$/).trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/campaigns/c1");
+    expect(app.findAll("button").map((b) => b.text())).not.toContain("Show the adventure");
+
+    warnedCalls = [];
+    await router.push("/rules/hidden-door");
+    await flushPromises();
+    expect(warnedCalls).toEqual([]);
+  });
+
+  test("keeps an edited rule editable when Close asks about it first", async () => {
+    const { app, router, show } = await managing();
+    await show();
+    await router.push("/rules/hidden-door/edit");
+    await flushPromises();
+    await app.get("textarea").setValue("Ours.");
+    await link(app, /^Close$/).trigger("click");
+    await flushPromises();
+    expect(app.text()).toContain("Discard changes?");
+    await button(app, "Keep editing").trigger("click");
+    expect((app.get("textarea").element as HTMLTextAreaElement).value).toBe("Ours.");
+  });
+
+  test("keeps nothing read through it on the phone, also once the GM seat is known", async () => {
+    const { app, router } = await managing();
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
+    await button(app, "Open GM material").trigger("click");
+    await button(app, "Show the rules").trigger("click");
+    await flushPromises();
+    await arrive(gmView());
+    await router.push("/rules/hidden-door");
+    await flushPromises();
+    expect(app.text()).toContain("Behind the hearth.");
+    expect(JSON.stringify({ ...localStorage })).not.toContain("hearth");
+  });
+
+  test("ticks no scene as used, which a seat without the GM's view cannot know", async () => {
+    const { app } = await managing();
+    replies["GET /api/table"] = { body: lobby({ manages: true }) };
+    await button(app, "Open GM material").trigger("click");
+    await button(app, "Show the adventure").trigger("click");
+    await flushPromises();
+    const view = playerView();
+    await arrive({ ...view, scenes: [{ id: "s1", name: "The toll house", source: "adventure:0" }] } as SessionView);
+    const row = app.get(".adventure-list li");
+    expect(row.text()).toContain("The toll house");
+    // Only the arrow that leads on: a used scene has its tick in front.
+    expect(row.findAll("svg")).toHaveLength(1);
+  });
+
+  test("is over once a play screen is shown", async () => {
+    const { router, show } = await managing();
+    await show();
+    await router.push("/party");
+    warnedCalls = [];
+    await router.push("/adventure");
+    await flushPromises();
+    expect(warnedCalls).toEqual([]);
   });
 });
 
 describe("saved names", () => {
   const asGm = async (path: string) => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open(path);
     await arrive(gmView());
     return opened;
@@ -2389,7 +2540,7 @@ describe("an adventure", () => {
 describe("closing the gaps", () => {
   const line = (over: object) => ({ id: "e4", at: "2026-01-01T20:00:00Z", session: 1, kind: "pool", ref: "vigour", amount: 1, ...over });
   const asGm = async (path: string) => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open(path);
     await arrive(gmView());
     return opened;
@@ -2401,6 +2552,8 @@ describe("closing the gaps", () => {
     const source = () => app.find('a[href="https://github.com/LetsGaming/hireling"]').exists();
     expect(source()).toBe(true);
     await router.push("/settings");
+    // The campaign is named to the store only now, which then connects afresh.
+    await flushPromises();
     await arrive(playerView());
     expect(source()).toBe(true);
   });
@@ -2680,7 +2833,7 @@ describe("choices", () => {
   });
 
   test("of another character are read, not picked, by the GM", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     const view = gmView();
     Object.assign(view.characters[0] as SessionView["characters"][number], {
@@ -2694,7 +2847,7 @@ describe("choices", () => {
 });
 
 describe("the GM table's tabs", () => {
-  const table = async (path = "/gm", view = gmView(), at = lobby({ owner: true, mine: "seat-gm" })) => {
+  const table = async (path = "/gm", view = gmView(), at = lobby({ manages: true, mine: "seat-gm" })) => {
     replies["GET /api/table"] = { body: at };
     const opened = await open(path);
     await arrive(view);
@@ -2748,7 +2901,7 @@ describe("the GM table's tabs", () => {
 
   test("hide unclaimed characters behind a count", async () => {
     const characters = lobby().characters.map((c) => (c.id === "osk" ? { ...c, heldBy: null } : c));
-    const { app } = await table("/gm", gmView(), lobby({ owner: true, mine: "seat-gm", characters }));
+    const { app } = await table("/gm", gmView(), lobby({ manages: true, mine: "seat-gm", characters }));
     expect(app.findAll(".gm-character")).toHaveLength(1);
     const more = button(app, "1 unclaimed character");
     expect(more.attributes("aria-expanded")).toBe("false");
@@ -2772,7 +2925,7 @@ describe("the GM table's tabs", () => {
 
 describe("the enemy rows", () => {
   const asGm = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open("/gm");
     await arrive(gmView());
     return opened;
@@ -2845,7 +2998,7 @@ describe("open tests on the GM table", () => {
   });
 
   test("are grouped by test, and one group is skipped as one change", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({
       ...gmView(),
@@ -2870,7 +3023,7 @@ describe("open tests on the GM table", () => {
   });
 
   test("are counted on the Tools tab while they are open", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({ ...gmView(), tests: [declared("t1", "wren", "saving-throw"), declared("t2", "osk", "skill-test", "passed")] });
     expect(app.get("#tab-tools").text()).toContain("1 open test");
@@ -2881,7 +3034,7 @@ describe("open tests on the GM table", () => {
 
 describe("wording", () => {
   const asGm = async (path: string) => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     replies["GET /api/table/adventure"] = {
       body: {
         scenes: [
@@ -2924,7 +3077,7 @@ describe("wording", () => {
 
 describe("the enemy editor", () => {
   const editing = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive(gmView());
     await button(app, "Edit Wight 2").trigger("click");
@@ -2989,7 +3142,7 @@ describe("field errors", () => {
   });
 
   test("on the enemy form are at their fields", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/enemies/add");
     await arrive(gmView());
     await app.get("input[name=npc-count]").setValue(99);
@@ -3012,7 +3165,7 @@ describe("field errors", () => {
 
 describe("why a button cannot be pressed", () => {
   const gm = async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive(gmView());
     return app;
@@ -3058,9 +3211,16 @@ describe("the saved names screen", () => {
     replies["GET /api/table/assets?saved=true"] = { body: [{ id: "a1", kind: "item", name: "Lamp", version: 1 }] };
     const { app } = await open("/saved");
     expect(app.text()).not.toContain("Loading the saved names.");
-    socket().receive({ type: "view", revision: 1, view: playerView() });
-    await app.vm.$nextTick();
+    const answer = fetch;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.includes("/assets")) await held;
+      return answer(path, init);
+    });
+    await arrive(playerView());
     expect(app.text()).toContain("Loading the saved names.");
+    release();
     await flushPromises();
     expect(app.text()).not.toContain("Loading the saved names.");
     await button(app, "Delete Lamp").trigger("click");
@@ -3068,7 +3228,7 @@ describe("the saved names screen", () => {
   });
 
   test("leads back to the journal when it was opened from there", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     replies["GET /api/table/assets?saved=true"] = { body: [] };
     const { app, router } = await open("/journal");
     await arrive(gmView());
@@ -3126,7 +3286,7 @@ describe("the session screen", () => {
   });
 
   test("has the start of the next session in the dock once this one ended", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app, router } = await open("/session");
     await arrive({ ...gmView(), session: { number: 2, status: "ended" } });
     expect(app.find(".session-state").exists()).toBe(false);
@@ -3150,7 +3310,7 @@ describe("field hints", () => {
 
 describe("what one tap and one key do", () => {
   const asGm = async (path = "/gm") => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const opened = await open(path);
     await arrive(gmView());
     return opened;
@@ -3202,7 +3362,7 @@ describe("what one tap and one key do", () => {
   });
 
   test("the scene's ways out wait behind one button", async () => {
-    replies["GET /api/table"] = { body: lobby({ owner: true, mine: "seat-gm" }) };
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive({ ...gmView(), scenes: [{ id: "s1", name: "The gate", current: true }] } as SessionView);
     expect(app.find('a[href="/scenes/new"]').exists()).toBe(false);
@@ -3235,7 +3395,7 @@ describe("what one tap and one key do", () => {
     expect(selected(app)).toBe("Enemies");
   });
 
-  const joined = () => lobby({ owner: true, mine: "seat-gm" });
+  const joined = () => lobby({ manages: true, mine: "seat-gm" });
   const bigCode = async () => {
     const opened = await asGm();
     await button(opened.app, "Show to the table").trigger("click");
@@ -3364,9 +3524,9 @@ describe("what one tap and one key do", () => {
     const { app } = await open("/help");
     await arrive(playerView());
     expect(app.text()).toContain("PIN and another phone");
-    expect(app.text()).not.toContain("Hand over the GM seat");
+    expect(app.text()).not.toContain("Another GM or another phone");
     await arrive(gmView());
-    expect(app.text()).toContain("Hand over the GM seat");
+    expect(app.text()).toContain("Another GM or another phone");
     expect(app.text()).not.toContain("PIN and another phone");
   });
 
@@ -3432,5 +3592,204 @@ describe("derived values", () => {
     await arrive(withValues());
     await button(app, "Use calculated (6) for Vigour").trigger("click");
     expect(commands()[0]?.command).toMatchObject({ type: "pool.max", pool: "vigour", max: 6 });
+  });
+});
+
+describe("several campaigns on one phone", () => {
+  const here = lobby().campaign.id;
+  const remembered = [
+    { id: here, name: "Causeway", active: true, seat: "player", character: "Wren" },
+    { id: "other", name: "Ferry", active: false, seat: null },
+  ];
+  beforeEach(() => {
+    replies["GET /api/systems"] = { body: [] };
+    replies["GET /api/table/campaigns"] = { body: remembered };
+  });
+
+  test("lists them on the start page and switches, keeping what each has unsent", async () => {
+    localStorage.setItem("hireling.unsent", "kept");
+    const { app, router } = await open("/");
+    // Kept from before campaigns were told apart: it is the one in use.
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBe("kept");
+    expect(app.text()).toContain("You play Wren");
+    replies["POST /api/table/campaigns/other/switch"] = {};
+    replies["GET /api/table"] = { body: { ...lobby({ mine: null }), campaign: { id: "other", name: "Ferry", roomCode: "F" } } };
+    await button(app, "Switch to Ferry").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/claim");
+    expect(localStorage.getItem("hireling.campaign")).toBe("other");
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBe("kept");
+  });
+
+  test("removes one only after asking, and not without a connection", async () => {
+    localStorage.setItem(`hireling.unsent:${here}`, JSON.stringify({ queue: [{}], failed: [] }));
+    localStorage.setItem("hireling.campaign", here);
+    const { app } = await open("/");
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await button(app, "Remove Causeway from this phone").trigger("click");
+    expect(app.text()).toContain("Removing a campaign needs a connection.");
+    online.mockRestore();
+    await button(app, "Remove Causeway from this phone").trigger("click");
+    expect(app.text()).toContain("1 unsent change is lost.");
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    replies[`DELETE /api/table/campaigns/${here}`] = {};
+    replies["GET /api/table/campaigns"] = { body: remembered.slice(1) };
+    replies["GET /api/table"] = { status: 401, body: { error: "Join with a room code first." } };
+    await button(app, "Remove from this phone").trigger("click");
+    await flushPromises();
+    expect(app.text()).not.toContain("Causeway");
+    expect(app.text()).toContain("Ferry");
+    expect(app.text()).not.toContain("Continue");
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBeNull();
+  });
+
+  test("does not ask a phone that knows the name again, and offers to change it", async () => {
+    localStorage.setItem("hireling.device", JSON.stringify({ playerName: "Ana" }));
+    const { app } = await open("/join");
+    expect(app.find('input[name="player"]').exists()).toBe(false);
+    expect(app.text()).toContain("Your name: Ana");
+    await button(app, "Change your name").trigger("click");
+    expect(app.get<HTMLInputElement>('input[name="player"]').element.value).toBe("Ana");
+  });
+
+  test("leads a manager from the menu to the campaign and everyone back to the characters", async () => {
+    replies["GET /api/table"] = { body: lobby({ manages: true }) };
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await button(app, "Menu").trigger("click");
+    const links = app.findAll(".menu-list a").map((a) => [a.text(), a.attributes("href")]);
+    expect(links).toContainEqual(["Switch character", "/claim"]);
+    expect(links).toContainEqual(["Manage campaign", `/campaigns/${here}`]);
+  });
+});
+
+describe("a seated GM of a campaign without a GM password", () => {
+  test("can still open the table", async () => {
+    const gm = lobby({ mine: "seat-gm", hasPassword: false });
+    replies["GET /api/table"] = { body: { ...gm, characters: gm.characters.map((c) => ({ ...c, mine: false })) } };
+    const { app } = await open("/claim?step=gm");
+    expect(app.text()).toContain("no GM password yet");
+    expect(app.get('.dock a[href="/gm"]').text()).toBe("Open the table");
+  });
+});
+
+describe("an unreliable connection while changing campaigns", () => {
+  const here = lobby().campaign.id;
+  const remembered = [
+    { id: here, name: "Causeway", active: true, seat: "player", character: "Wren" },
+    { id: "other", name: "Ferry", active: false, seat: "player", character: "Tam" },
+  ];
+  beforeEach(() => {
+    replies["GET /api/systems"] = { body: [] };
+    replies["GET /api/table/campaigns"] = { body: remembered };
+  });
+
+  test("keeps unsent changes when the server switched but its answer was lost", async () => {
+    const seat = playerView().me.seat;
+    const item = { id: "q", action: "q", done: "Vigour", short: "Vigour +1", reason: "server" };
+    const command = { type: "pool.change", target: { kind: "character", id: "wren" }, pool: "vigour", delta: 1 };
+    const kept = JSON.stringify({ seat, queue: [], failed: [{ ...item, command }] });
+    localStorage.setItem("hireling.campaign", here);
+    localStorage.setItem(`hireling.cache:${here}`, JSON.stringify({ view: playerView(), lobby: lobby(), definition }));
+    localStorage.setItem(`hireling.unsent:${here}`, kept);
+    const { app, router } = await open("/");
+    replies["POST /api/table/campaigns/other/switch"] = () => {
+      replies["GET /api/table"] = { status: 401, body: { error: "Join with a room code first." } };
+      throw new TypeError("lost");
+    };
+    await button(app, "Switch to Ferry").trigger("click");
+    await flushPromises();
+    await router.push("/play");
+    await flushPromises();
+    socket().onclose?.({ code: 4401 });
+    await flushPromises();
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBe(kept);
+    expect(router.currentRoute.value.path).toBe("/");
+  });
+
+  test("notes a switch and a removal in the list kept for later", async () => {
+    const stored = () =>
+      (JSON.parse(localStorage.getItem("hireling.campaigns") ?? "[]") as { id: string; active: boolean }[]).map(
+        ({ id, active }) => [id, active],
+      );
+    await open("/");
+    const [{ switchCampaign, removeCampaign }] = await Promise.all([import("../src/table/campaigns.ts")]);
+    replies["POST /api/table/campaigns/other/switch"] = {};
+    replies["GET /api/table"] = { body: { ...lobby(), campaign: { id: "other", name: "Ferry", roomCode: "F" } } };
+    await switchCampaign("other");
+    expect(stored()).toEqual([
+      [here, false],
+      ["other", true],
+    ]);
+    replies[`DELETE /api/table/campaigns/${here}`] = {};
+    await removeCampaign(here);
+    expect(stored()).toEqual([["other", true]]);
+  });
+
+  test("shows the campaigns last listed without a connection, and changes none", async () => {
+    await open("/");
+    mounted?.unmount();
+    replies["GET /api/table/campaigns"] = () => {
+      throw new TypeError("offline");
+    };
+    const { app } = await open("/");
+    expect(app.text()).toContain("Ferry");
+    await button(app, "Switch to Ferry").trigger("click");
+    await flushPromises();
+    expect(app.text()).toContain("Switching campaigns needs a connection.");
+    await button(app, "Remove Ferry from this phone").trigger("click");
+    await flushPromises();
+    expect(app.text()).toContain("Removing a campaign needs a connection.");
+    expect(calls.some((call) => call.method !== "GET")).toBe(false);
+  });
+
+  test("says how many unsent changes a lost seat took with it", async () => {
+    localStorage.setItem("hireling.campaign", here);
+    localStorage.setItem(`hireling.cache:${here}`, JSON.stringify({ view: playerView(), lobby: lobby(), definition }));
+    localStorage.setItem(`hireling.unsent:${here}`, JSON.stringify({ seat: playerView().me.seat, queue: [{}, {}], failed: [] }));
+    replies["POST /api/join"] = {};
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
+    const { app } = await open("/join?code=abc234");
+    await app.get("input[name=player]").setValue("Ana");
+    await app.get("#join-form").trigger("submit");
+    await flushPromises();
+    expect(app.text()).toContain("2 unsent changes were dropped");
+  });
+
+  test("keeps what is typed when the campaign stays the same", async () => {
+    localStorage.setItem("hireling.campaign", here);
+    replies["POST /api/join"] = {};
+    await open("/");
+    const [{ useDraft }, { joinCampaign }] = await Promise.all([
+      import("../src/table/build/drafts.ts"),
+      import("../src/table/campaigns.ts"),
+    ]);
+    const draft = useDraft("x");
+    draft.value = "half a word";
+    await joinCampaign("ABC234");
+    expect(draft.value).toBe("half a word");
+    replies["GET /api/table"] = { body: { ...lobby(), campaign: { id: "other", name: "Ferry", roomCode: "F" } } };
+    await joinCampaign("F");
+    expect(draft.value).toBe("");
+  });
+
+  test("starts even when the phone's storage is full", async () => {
+    localStorage.setItem("hireling.cache", JSON.stringify({ lobby: lobby() }));
+    const { adopt } = await import("../src/table/kept.ts");
+    const full = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    expect(() => adopt()).not.toThrow();
+    full.mockRestore();
+    expect(localStorage.getItem("hireling.cache")).not.toBeNull();
+  });
+
+  test("files a paused state looked past by campaign", async () => {
+    const { peekKey } = await import("../src/table/running.ts");
+    const session = { number: 1, status: "paused" as const };
+    localStorage.setItem("hireling.campaign", here);
+    const first = peekKey(session);
+    localStorage.setItem("hireling.campaign", "other");
+    expect(peekKey(session)).not.toBe(first);
   });
 });

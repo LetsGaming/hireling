@@ -15,10 +15,8 @@ import { audienceName, noteReaders } from "../sheet";
 const store = useSession();
 const others = computed(() => noteReaders(store.view));
 /** No PIN keeps the next holder of this seat away from what is written here. */
-const unguarded = computed(() =>
-  store.view?.me.kind === "gm"
-    ? store.lobby?.gmPin === false
-    : store.lobby?.characters.find((c) => c.mine)?.pin === false,
+const unguarded = computed(
+  () => store.view?.me.kind !== "gm" && store.lobby?.characters.find((c) => c.mine)?.pin === false,
 );
 const route = useRoute();
 /** Kept while the screen is left, so that a half written note is still there on return. */
@@ -227,7 +225,7 @@ function leave(event: FocusEvent) {
           v-if="unguarded && audience !== 'party'"
           class="sub"
         >
-          No PIN is set, so whoever takes {{ store.view?.me.kind === "gm" ? "this seat" : "this character" }} later reads your notes.
+          No PIN is set, so whoever takes this character later reads your notes.
         </p>
         <div class="add-note">
           <label class="field">

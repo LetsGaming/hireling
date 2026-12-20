@@ -24,6 +24,7 @@ const campaign = {
   version: 1,
   latest: 1,
   setting: { open: true, known: false, book: true },
+  hasPassword: true,
   seats: [{ kind: "gm", character: null, player: "Gwen", pin: false }],
   characters: [],
 };
@@ -158,14 +159,6 @@ test("after Start over the empty file picker is what gets read", async ({ page }
   await expect(page.getByRole("alert")).toContainText("Choose a PDF file first.", { timeout: 3000 });
 });
 
-test("a new GM code stays in view", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await stub(page, { ...campaignRoutes, "POST /api/admin/campaigns/older/gm-code": { code: "CODE234567" } });
-  await page.goto("/admin/campaigns/older");
-  await page.getByRole("button", { name: "Move the GM seat to another phone" }).click();
-  await expect(page.locator(".gm-code")).toBeInViewport({ timeout: 3000 });
-});
-
 test("stored documents stay visible while the importer is down", async ({ page }) => {
   const down = (route: Route) => route.fulfill({ status: 500, json: { statusCode: 500 } });
   await stub(page, {
@@ -206,7 +199,7 @@ test("Try again clears the failed load from the campaign page", async ({ page })
   });
   await page.goto("/admin/campaigns/older");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { name: "Room code" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Invite players" })).toBeVisible();
   await expect(page.getByText("The server answered 500.")).toBeHidden({ timeout: 3000 });
 });
 

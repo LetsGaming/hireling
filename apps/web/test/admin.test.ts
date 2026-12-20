@@ -87,7 +87,7 @@ function mockApi(routes: Record<string, Handler>) {
     const method = init.method ?? "GET";
     calls.push({ method, path: url.pathname, search: url.search, init });
     const key = `${method} ${url.pathname}`;
-    const handler = routes[key] ?? (key === "GET /api/admin/imports" ? { body: [] } : undefined);
+    const handler = routes[key] ?? (["GET /api/admin/imports", "GET /api/table/campaigns"].includes(key) ? { body: [] } : undefined);
     if (!handler) throw new Error(`no handler for ${method} ${url.pathname}`);
     const reply = typeof handler === "function" ? await handler(url, init) : handler;
     const status = reply.status ?? (reply.body === undefined ? 204 : 200);
@@ -1299,7 +1299,7 @@ describe("review", () => {
 });
 
 describe("a character of a campaign", () => {
-  const detail = (characters: { id: string; name: string; claimed: boolean }[]) => ({
+  const detail = (characters: { id: string; name: string; claimed: boolean; premade: boolean }[]) => ({
     name: "The causeway",
     roomCode: "ABC234",
     systemId: "emberdeep",
@@ -1312,7 +1312,7 @@ describe("a character of a campaign", () => {
   });
 
   test("is deleted only once its name is typed", async () => {
-    let characters = [{ id: "c9", name: "Wren Aldous", claimed: true }];
+    let characters = [{ id: "c9", name: "Wren Aldous", claimed: true, premade: false }];
     const { app } = await open("/admin/campaigns/c1", {
       ...signedIn,
       "GET /api/admin/campaigns/c1": () => ({ body: detail(characters) }),
@@ -1420,6 +1420,7 @@ describe("the setting chapter of a campaign", () => {
 });
 
 const table = (over: object = {}) => ({
+  hasPassword: true,
   name: "The causeway",
   roomCode: "ABC234",
   systemId: "emberdeep",
@@ -1432,7 +1433,7 @@ const table = (over: object = {}) => ({
     { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
     { kind: "player", character: "c9", player: "Mira", pin: true, held: true },
   ],
-  characters: [{ id: "c9", name: "Wren", claimed: true }],
+  characters: [{ id: "c9", name: "Wren", claimed: true, premade: false }],
   ...over,
 });
 
@@ -1533,17 +1534,6 @@ describe("freeing a seat", () => {
     expect(json(sent("POST", "/api/admin/campaigns/c1/free")[0])).toEqual({ gm: true });
   });
 
-  test("says under the GM code that using it moves the seat, and how freeing differs", async () => {
-    const { app } = await open("/admin/campaigns/c1", {
-      ...routes(),
-      "POST /api/admin/campaigns/c1/gm-code": { body: { code: "CODE234567" } },
-    });
-    await click(app, "Move the GM seat to another phone");
-    const said = app.get("[data-gm-code]").text();
-    expect(said).toContain("moves the GM seat to the phone that uses it");
-    expect(said).toContain("takes it from the GM's phone at once and leaves it empty");
-  });
-
   test("folds the QR code behind the room code", async () => {
   (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
     const { app } = await open("/admin/campaigns/c1", routes());
@@ -1558,7 +1548,6 @@ describe("the checklist", () => {
     "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
     "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
     "GET /api/admin/campaigns/c1": { body: table() },
-    "POST /api/admin/campaigns/c1/gm-code": { body: { code: "CODE234567" } },
   };
 
   test("names the campaign each count belongs to", async () => {
@@ -1567,13 +1556,9 @@ describe("the checklist", () => {
     expect(app.text()).toContain("The causeway: has a GM.");
   });
 
-  test("makes the GM code with the tap that asks for it, once", async () => {
-    const { app, router } = await open("/admin", routes);
-    await app.findAll("a").find((a) => a.text().startsWith("Make a GM code"))?.trigger("click");
-    await flushPromises();
-    expect(app.get(".gm-code").text()).toBe("CODE234567");
-    expect(router.currentRoute.value.query["gm"]).toBeUndefined();
-    expect(sent("POST", "/api/admin/campaigns/c1/gm-code")).toHaveLength(1);
+  test("leads to the GM seat of the newest campaign", async () => {
+    const { app } = await open("/admin", routes);
+    expect(app.find('a[href="/admin/campaigns/c1#play"]').exists()).toBe(true);
   });
 });
 
@@ -1720,20 +1705,34 @@ test("one section is one section", async () => {
   expect(app.get(".document-list").text()).toContain("1 section,");
 });
 
-test("a new campaign asks how you play without choosing for you", async () => {
-  const { app } = await open("/campaigns/new", {
+describe("a new campaign", () => {
+  const routes: Record<string, Handler> = {
     "GET /api/systems": { body: [{ id: "emberdeep", name: "Emberdeep" }] },
-    "GET /api/admin/state": { body: { hasAdmin: true, signedIn: true } },
-    "GET /api/table": { status: 401, body: { error: "Join first." } },
+    "GET /api/admin/state": { body: { hasAdmin: true, signedIn: false } },
     "POST /api/campaigns": { status: 201, body: { id: "c1", roomCode: "ABC234" } },
+    "GET /api/admin/campaigns/c1": { body: table() },
+  };
+
+  test("takes the invite code from the link, needs a GM password and opens the campaign page", async () => {
+    const { app, router } = await open("/campaigns/new?invite=K7M2Q9XDAB", routes);
+    expect((app.get("input[name=invite]").element as HTMLInputElement).value).toBe("K7M2Q9XDAB");
+    expect(app.find("input[name=way]").exists()).toBe(false);
+    await app.get("input[name=campaign]").setValue("The causeway");
+    await app.get("input[name=gm-password]").setValue("too short");
+    await submit(app);
+    expect(app.text()).toContain("Use at least 10 characters.");
+    expect(sent("POST", "/api/campaigns")).toEqual([]);
+    expect(app.get("input[name=gm-password]").attributes("autocomplete")).toBe("new-password");
+    await app.get("input[name=gm-password]").setValue("lantern causeway");
+    await submit(app);
+    expect(json(sent("POST", "/api/campaigns")[0])).toEqual({
+      name: "The causeway",
+      systemId: "emberdeep",
+      password: "lantern causeway",
+      invite: "K7M2Q9XDAB",
+    });
+    expect(router.currentRoute.value.fullPath).toBe("/campaigns/c1");
   });
-  expect(app.findAll("input[name=way]").map((i) => (i.element as HTMLInputElement).checked)).toEqual([false, false, false]);
-  expect(app.text()).not.toContain("phone");
-  await app.get("input[name=campaign]").setValue("The causeway");
-  await app.get("form").trigger("submit");
-  await flushPromises();
-  expect(app.get("h1").text()).toBe("Campaign created");
-  expect(app.get(".created h2").text()).toBe("The causeway is ready");
 });
 
 describe("the adventure step of the checklist", () => {
@@ -1767,11 +1766,11 @@ describe("the campaign screen", () => {
     "GET /api/admin/reference-profiles": { body: [{ id: "v", name: "Variant", kind: "variant" }] },
   });
 
-  test("has an index of its parts and one filled button", async () => {
+  test("has a checklist in the order of preparing, and one filled button", async () => {
     const { app } = await open("/admin/campaigns/c1", routes({ latest: 2 }));
-    const links = app.get("nav[aria-label='On this page']").findAll("a");
+    const links = app.get("nav[aria-label='Checklist']").findAll("a");
     expect(links.map((a) => a.attributes("href"))).toEqual(
-      ["#room-code", "#rulebook", "#players", "#adventure", "#documents", "#more", "#delete"],
+      ["#adventure", "#characters", "#invite", "#play", "#gm-material", "#name", "#delete"],
     );
     for (const link of links) expect(app.find(link.attributes("href") as string).exists()).toBe(true);
     expect(app.findAll(".btn.primary").map((b) => b.text())).toEqual(["Update to the new version"]);
@@ -1896,5 +1895,125 @@ describe("the review, by keyboard and on the saved screen", () => {
     await click(app, "Update the table now");
     expect(sent("POST", "/api/admin/campaigns/c1/update")).toHaveLength(1);
     expect(app.text()).toContain("Now on the new version");
+  });
+});
+
+describe("the campaign screen for a holder of its GM password", () => {
+  const signedOut = { "GET /api/admin/state": { body: { hasAdmin: true, signedIn: false } } };
+  const routes = (over: object = {}): Record<string, Handler> => ({
+    ...signedOut,
+    "GET /api/admin/campaigns/c1": { body: table(over) },
+    "GET /api/admin/campaigns/c1/adventure": { status: 204 },
+    "GET /api/admin/adventure-profiles": { body: [] },
+    "GET /api/admin/campaigns/c1/documents": { body: [] },
+    "GET /api/admin/reference-profiles": { body: [] },
+    "PUT /api/admin/campaigns/c1/password": {},
+  });
+
+  test("opens without the admin sign-in and hides what is the admin's", async () => {
+    const { app, router } = await open("/campaigns/c1", routes());
+    expect(router.currentRoute.value.path).toBe("/campaigns/c1");
+    expect(app.find("#delete").exists()).toBe(false);
+    expect(app.text()).not.toContain("Invite someone to start their own campaign");
+    expect(app.text()).not.toContain("Sign out");
+    expect(app.find('header a[href="/claim"]').exists()).toBe(true);
+    expect(app.find('a[href="/campaigns/c1/characters"]').exists()).toBe(true);
+  });
+
+  test("says that the right has ended and asks for the password, not the admin sign-in", async () => {
+    const { app, router } = await open("/campaigns/c1", {
+      ...signedOut,
+      "GET /api/admin/campaigns/c1": { status: 401, body: { error: "Admin sign-in required." } },
+    });
+    expect(router.currentRoute.value.path).toBe("/campaigns/c1");
+    expect(app.text()).toContain("This phone does not manage this campaign now.");
+    expect(app.find('a[href="/claim?step=gm"]').exists()).toBe(true);
+  });
+
+  test("ticks pre-made characters only for one from a sheet", async () => {
+    const own = { id: "c9", name: "Wren", claimed: true, premade: false };
+    const step = async (characters: object[]) => {
+      const { app } = await open("/campaigns/c1", routes({ characters }));
+      return app.findAll(".checklist li")[1]?.text();
+    };
+    expect(await step([own])).toContain("Not done yet.");
+    mounted?.unmount();
+    expect(await step([own, { id: "c8", name: "Osk", claimed: true, premade: true }])).not.toContain("Not done yet.");
+  });
+
+  test("changes the GM password after saying what that ends", async () => {
+    const { app } = await open("/campaigns/c1", routes());
+    await click(app, "Change the password");
+    expect(app.get(".password-form").text()).toContain("Every other phone loses the right");
+    await app.get("input[name=gm-password]").setValue("short");
+    await app.get(".password-form").trigger("submit");
+    expect(app.text()).toContain("Use at least 10 characters.");
+    expect(sent("PUT", "/api/admin/campaigns/c1/password")).toEqual([]);
+    await app.get("input[name=gm-password]").setValue("a new lantern");
+    await app.get(".password-form").trigger("submit");
+    await flushPromises();
+    expect(json(sent("PUT", "/api/admin/campaigns/c1/password")[0])).toEqual({ password: "a new lantern" });
+    expect(app.get(".notice").text()).toContain("The GM password is changed.");
+  });
+
+  test("imports character sheets without the list of all campaigns", async () => {
+    const { app } = await open("/campaigns/c1/characters", {
+      ...routes(),
+      "GET /api/admin/sheet-profiles": { body: [{ id: "p", name: "Sheet" }] },
+    });
+    expect(app.find("select[name=campaign]").exists()).toBe(false);
+    expect(app.find('header a[href="/campaigns/c1"]').exists()).toBe(true);
+    expect(sent("GET", "/api/admin/campaigns")).toEqual([]);
+  });
+
+  test("lets the admin set the first password of an older campaign", async () => {
+    const { app } = await open("/admin/campaigns/c1", { ...routes({ hasPassword: false }), ...signedIn });
+    expect(app.text()).toContain("No GM password is set.");
+    await app.get("input[name=gm-password]").setValue("first lantern");
+    await app.get(".password-form").trigger("submit");
+    await flushPromises();
+    expect(json(sent("PUT", "/api/admin/campaigns/c1/password")[0])).toEqual({ password: "first lantern" });
+  });
+});
+
+describe("the way from the campaign page to the table", () => {
+  const elsewhere = { campaign: { id: "c2" } };
+  const routes = (): Record<string, Handler> => {
+    let joined = false;
+    return {
+      ...signedIn,
+      "GET /api/admin/campaigns/c1": { body: table() },
+      "GET /api/admin/campaigns/c1/adventure": { status: 204 },
+      "GET /api/admin/adventure-profiles": { body: [] },
+      "GET /api/admin/campaigns/c1/documents": { body: [] },
+      "GET /api/admin/reference-profiles": { body: [] },
+      "GET /api/table": () => ({ body: joined ? { campaign: { id: "c1" }, mine: null } : elsewhere }),
+      "POST /api/join": () => {
+        joined = true;
+        return {};
+      },
+    };
+  };
+
+  test.each([
+    ["Take the GM seat", "/claim?step=gm"],
+    ["Play a character", "/claim"],
+  ])("%s joins the campaign of the page first", async (name, path) => {
+    const { app, router } = await open("/admin/campaigns/c1", routes());
+    await click(app, name);
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(json(sent("POST", "/api/join")[0])).toEqual({ roomCode: "ABC234" });
+    expect(router.currentRoute.value.fullPath).toBe(path);
+  });
+
+  test("changes nothing when the reader stays on the page", async () => {
+    vi.stubGlobal("confirm", () => false);
+    const { app, router } = await open("/admin/campaigns/c1", routes());
+    await click(app, "Rename this campaign");
+    await app.get("input[name=campaign-name]").setValue("Another name");
+    await click(app, "Play a character");
+    expect(sent("POST", "/api/join")).toEqual([]);
+    expect(router.currentRoute.value.path).toBe("/admin/campaigns/c1");
   });
 });

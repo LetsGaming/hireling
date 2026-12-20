@@ -15,6 +15,13 @@ const session = computed(() =>
   store.view && mayRun(store.view) ? sessionAction[store.view.session.status] : undefined,
 );
 const route = useRoute();
+/** A seated GM of a campaign from before GM passwords does not manage it until the password is given. */
+const manage = computed(() => {
+  if (store.lobby?.manages) {
+    return { label: "Manage campaign", to: { name: "manage", params: { id: store.lobby.campaign.id } } };
+  }
+  return store.view?.me.kind === "gm" ? { label: "I run this game", to: { path: "/claim", query: { step: "gm" } } } : undefined;
+});
 const open = ref(false);
 const list = useId();
 const root = useTemplateRef<HTMLElement>("root");
@@ -139,6 +146,28 @@ function left(event: FocusEvent) {
           >
             Pauses or ends the session for everyone.
           </p>
+        </li>
+        <li>
+          <RouterLink
+            to="/claim"
+            @click="choose"
+          >
+            <AppIcon
+              name="people"
+              :size="20"
+            />Switch character
+          </RouterLink>
+        </li>
+        <li v-if="manage">
+          <RouterLink
+            :to="manage.to"
+            @click="choose"
+          >
+            <AppIcon
+              name="gm"
+              :size="20"
+            />{{ manage.label }}
+          </RouterLink>
         </li>
         <li>
           <RouterLink

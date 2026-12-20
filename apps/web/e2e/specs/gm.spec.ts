@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { GM_PASSWORD } from "../seed/table.ts";
 
 type State = Awaited<ReturnType<BrowserContext["storageState"]>>;
 let seats: { gm: State; wren: State; roomCode: string };
@@ -25,7 +26,9 @@ test.beforeAll(async ({ browser }) => {
   if (await stillSeated(browser)) return;
   const gm = await browser.newContext();
   const { invite } = (await (await gm.request.get("/api/e2e/invite")).json()) as { invite: string };
-  const created = await gm.request.post("/api/campaigns", { data: { name: "Spec table", systemId: "emberdeep", invite } });
+  const created = await gm.request.post("/api/campaigns", {
+    data: { name: "Spec table", systemId: "emberdeep", password: GM_PASSWORD, invite },
+  });
   expect(created.ok()).toBe(true);
   const { roomCode } = (await created.json()) as { roomCode: string };
   expect((await gm.request.post("/api/table/claim", { data: { playerName: "Gwen", gm: true } })).ok()).toBe(true);
@@ -201,6 +204,31 @@ test("a replaced adventure's scene is not taken for the old one", async ({ brows
   await gm.page.route("**/api/table/adventure", (route) => route.fulfill({ json: { scenes: [scene("Ferry")] } }));
   await gm.page.reload();
   await expect(gm.page.getByRole("button", { name: "Use this scene" })).toBeVisible({ timeout: 3000 });
+});
+
+test("a phone without the GM seat reads GM material only after the warning", async ({ browser }) => {
+  const { gm, roomCode } = await table(browser);
+  const passage = { title: "Toll House", page: 1, text: "Text.", npcs: [], tests: [], facts: [] };
+  await gm.context.request.post(`/api/e2e/adventure?room=${roomCode}`, { data: { scenes: [passage] } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  expect((await context.request.post("/api/join", { data: { roomCode } })).ok()).toBe(true);
+  expect((await context.request.post("/api/table/unlock", { data: { password: GM_PASSWORD } })).ok()).toBe(true);
+  const { campaign } = (await (await context.request.get("/api/table")).json()) as { campaign: { id: string } };
+  expect((await context.request.get("/api/table/adventure")).status()).toBe(404);
+
+  const page = await context.newPage();
+  await page.goto(`/campaigns/${campaign.id}`);
+  await page.getByRole("button", { name: "Open GM material" }).click();
+  await expect(page.getByText("This shows what only the GM should know.")).toBeVisible();
+  await page.getByRole("button", { name: "Show the adventure" }).click();
+  await page.getByRole("link", { name: /Toll House/ }).click();
+  await expect(page.getByText("Text.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use this scene" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Open GM material" })).toBeVisible();
+  await page.goto("/adventure/0");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Not at the table");
+  await context.close();
 });
 
 // Last: it frees the character the other tests use.

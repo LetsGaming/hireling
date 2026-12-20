@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { GM_PASSWORD } from "./seed/table.ts";
 
 const SECRET = "The bell under the toll house is hollow.";
 const PRIVATE = "Owes the ferrywoman a lantern.";
@@ -62,6 +63,45 @@ async function sceneLink(page: Page, name: string) {
   await page.getByRole("link", { name, exact: true }).click();
 }
 
+/** From the campaign page to the table. The phone that made the campaign is not asked for the password. */
+async function takeGmSeat(page: Page, name: string) {
+  await page.getByRole("button", { name: "Take the GM seat" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "I run this game" })).toBeVisible();
+  await page.getByLabel("Your name").fill(name);
+  await page.getByRole("button", { name: "Take the GM seat" }).click();
+}
+
+test("a second phone runs the game with the GM password, and leaving a seat keeps that", async ({ browser }) => {
+  const [first, second] = [await phone(browser), await phone(browser)];
+  const { invite } = (await (await first.page.request.get("/api/e2e/invite")).json()) as { invite: string };
+  await first.page.goto(`/campaigns/new?invite=${invite}`);
+  await expect(first.page.getByLabel("Invite code")).toHaveValue(invite);
+  await first.page.getByLabel("Campaign name").fill("Two phones");
+  await first.page.getByLabel("GM password").fill(GM_PASSWORD);
+  await first.page.getByRole("button", { name: "Start the campaign" }).click();
+  await expect(first.page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
+  await expect(first.page.getByRole("navigation", { name: "Checklist" })).toBeVisible();
+  await expect(first.page.getByRole("button", { name: "Delete this campaign" })).toHaveCount(0);
+  const room = (await first.page.locator(".join-say .room").textContent())?.trim() as string;
+  await takeGmSeat(first.page, "Gwen");
+  await expect(first.page).toHaveURL(/\/gm$/);
+
+  expect((await second.page.request.post("/api/join", { data: { roomCode: room } })).ok()).toBe(true);
+  await second.page.goto("/claim");
+  await second.page.getByRole("link", { name: "I run this game" }).click();
+  await second.page.getByLabel("GM password", { exact: true }).fill(GM_PASSWORD);
+  await second.page.getByRole("button", { name: "Continue" }).click();
+  await second.page.getByLabel("Your name").fill("Noor");
+  await second.page.getByRole("button", { name: "Take the GM seat" }).click();
+  await expect(second.page.getByRole("heading", { level: 1, name: "Take over the GM seat?" })).toBeVisible();
+  await second.page.getByRole("button", { name: "Take the GM seat over" }).click();
+  await expect(second.page).toHaveURL(/\/gm$/);
+
+  await second.page.goto("/claim?step=gm");
+  await second.page.getByRole("link", { name: "Open the campaign page" }).click();
+  await expect(second.page.getByRole("heading", { level: 1, name: "Two phones" })).toBeVisible();
+});
+
 test("a GM and two players share a table", async ({ browser, browserName }) => {
   const [gm, wren, osk] = [await phone(browser), await phone(browser), await phone(browser)];
 
@@ -69,12 +109,10 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   const { invite } = (await (await gm.page.request.get("/api/e2e/invite")).json()) as { invite: string };
   await gm.page.getByLabel("Campaign name").fill("End to end");
   await gm.page.getByLabel("Invite code").fill(invite);
+  await gm.page.getByLabel("GM password").fill(GM_PASSWORD);
   await gm.page.getByRole("button", { name: "Start the campaign" }).click();
   await expect(gm.page.getByText("Phones cannot reach this address")).toBeVisible();
-  await gm.page.getByRole("button", { name: "I am the GM, open the table" }).click();
-  await gm.page.getByLabel("Your name").fill("Gwen");
-  await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();
-  await gm.page.getByRole("button", { name: "Run the game" }).click();
+  await takeGmSeat(gm.page, "Gwen");
   const code = /Room code ([A-Z0-9]+)/.exec((await gm.page.getByText(/GM\. Room code/).textContent()) ?? "")?.[1];
   expect(code).toBeTruthy();
 
@@ -311,11 +349,9 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   const { invite } = (await (await gm.page.request.get("/api/e2e/invite")).json()) as { invite: string };
   await gm.page.getByLabel("Campaign name").fill("Chapel");
   await gm.page.getByLabel("Invite code").fill(invite);
+  await gm.page.getByLabel("GM password").fill(GM_PASSWORD);
   await gm.page.getByRole("button", { name: "Start the campaign" }).click();
-  await gm.page.getByRole("button", { name: "I am the GM, open the table" }).click();
-  await gm.page.getByLabel("Your name").fill("Gwen");
-  await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();
-  await gm.page.getByRole("button", { name: "Run the game" }).click();
+  await takeGmSeat(gm.page, "Gwen");
   const code = /Room code ([A-Z0-9]+)/.exec((await gm.page.getByText(/GM\. Room code/).textContent()) ?? "")?.[1] as string;
 
   await createAs(wren.page, code, "Ana", "Wren");

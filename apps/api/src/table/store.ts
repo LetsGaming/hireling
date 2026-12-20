@@ -1,4 +1,11 @@
-import { calculate, type CharacterData, type Lobby, type PublicDefinition, type SystemDefinition } from "@hireling/shared";
+import {
+  calculate,
+  type CharacterData,
+  type Lobby,
+  type PublicDefinition,
+  type RememberedCampaign,
+  type SystemDefinition,
+} from "@hireling/shared";
 import { digest, hashPassword, lockoutSeconds, newCode, newToken, verifyPassword } from "../auth/secrets.js";
 import type { Db } from "../db/db.js";
 import type { Member } from "../session/channel.js";
@@ -19,13 +26,12 @@ import { everInSetting, playerBook } from "../lookup/setting.js";
 import type { JournalEntry } from "../session/journal.js";
 
 export class TableError extends Error {
-  constructor(readonly reason: "not-found" | "taken" | "wrong-pin" | "locked" | "not-allowed" | "invalid") {
+  constructor(readonly reason: "not-found" | "taken" | "wrong-pin" | "wrong-password" | "locked" | "not-allowed" | "invalid") {
     super(reason);
   }
 }
 
 const INVITE_DAYS = 7;
-const HANDOVER_MINUTES = 30;
 const UNBOUNDED = 999;
 const ROOM_CODE_LENGTH = 6;
 
@@ -33,6 +39,10 @@ export interface Device {
   tokenHash: string;
   campaignId: string;
   seatId: string | null;
+  /** Entered the GM password, so may prepare and run the campaign. */
+  manages: boolean;
+  /** Null for a device from before phones were remembered. */
+  phoneHash: string | null;
 }
 
 export interface Claim {
@@ -40,8 +50,6 @@ export interface Claim {
   character?: string;
   newCharacter?: { name: string; pools: Record<string, number>; preset?: string };
   gm?: boolean;
-  /** Given by the GM to whoever takes over the seat. */
-  code?: string;
   pin?: string;
   /** Set when the sender agreed to take a seat another device holds. */
   takeOver?: boolean;
@@ -90,8 +98,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   /** The entries the device's holder may know of. The GM's own audience rule is applied on top. */
-  async function readableRules(device: Device): Promise<{ gm: boolean; closed: boolean; entries: LayeredEntry[] }> {
-    const gm = await isGm(device);
+  async function readableRules(
+    device: Device,
+    warned = false,
+  ): Promise<{ gm: boolean; closed: boolean; entries: LayeredEntry[] }> {
+    const gm = warned || (await isGm(device));
     const entries = await rulesOf(device.campaignId);
     if (gm) return { gm, closed: false, entries };
     if (!(await settingClosed(device.campaignId))) return { gm, closed: false, entries };
@@ -99,20 +110,27 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return { gm, closed: true, entries: entries.filter((entry) => !entry.setting && !marked.has(entry.id)) };
   }
 
-  async function mayChangeRule(device: Device, admin: boolean, id: string): Promise<void> {
-    const gm = await isGm(device);
-    if (!admin && !gm) throw new TableError("not-allowed");
-    // Answered alike whether it exists or not: what a setting book holds is the GM's to know.
-    if (!gm && id.startsWith(SETTING_ID)) throw new TableError("not-found");
+  /** Whether the entry exists and a player could not read it. */
+  async function keptFromPlayers(device: Device, id: string): Promise<boolean> {
+    if (!(await rulesOf(device.campaignId)).some((entry) => entry.id === id)) return false;
+    const { entries } = await readableRules(device);
+    return !entries.some((entry) => entry.id === id && entry.audience === "player");
   }
 
-  async function takeHandover(campaignId: string, code: string): Promise<boolean> {
-    const used = await db.query(
-      "DELETE FROM gm_handovers WHERE campaign_id = $1 AND code_hash = $2 AND expires_at > $3 RETURNING 1",
-      [campaignId, digest(code.trim().toUpperCase()), now()],
-    );
-    if (used.rows.length === 0) throw new TableError("not-allowed");
-    return true;
+  /** `written` is who the new words are for. Without the GM seat, GM-only rules need the accepted warning. */
+  async function mayChangeRule(
+    device: Device,
+    admin: boolean,
+    id: string,
+    warned: boolean,
+    written?: RuleText["audience"],
+  ): Promise<void> {
+    const gm = await isGm(device);
+    if (!admin && !gm) throw new TableError("not-allowed");
+    if (gm || warned) return;
+    // Answered alike whether it exists or not: what a setting book holds is the GM's to know.
+    if (id.startsWith(SETTING_ID)) throw new TableError("not-found");
+    if (written === "gm" || (await keptFromPlayers(device, id))) throw new TableError("not-allowed");
   }
 
   async function isGm(device: Device): Promise<boolean> {
@@ -120,10 +138,79 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     return seat.rows.length > 0;
   }
 
-  async function newDevice(campaignId: string): Promise<string> {
+  /** Null when the phone already holds a device of this campaign. */
+  async function newDevice(campaignId: string, phone: string): Promise<string | null> {
     const token = newToken();
-    await db.query("INSERT INTO devices (token_hash, campaign_id) VALUES ($1, $2)", [digest(token), campaignId]);
-    return token;
+    const made = await db.query(
+      `INSERT INTO devices (token_hash, campaign_id, phone_hash) VALUES ($1, $2, $3)
+       ON CONFLICT (phone_hash, campaign_id) DO NOTHING RETURNING 1`,
+      [digest(token), campaignId, digest(phone)],
+    );
+    return made.rows.length ? token : null;
+  }
+
+  async function knowsPhone(phone: string): Promise<boolean> {
+    const found = await db.query("SELECT 1 FROM devices WHERE phone_hash = $1 LIMIT 1", [digest(phone)]);
+    return found.rows.length > 0;
+  }
+
+  /**
+   * The phone a request comes from. A value the server never issued is replaced, so nobody can choose
+   * one for another phone. A device from before phones were remembered derives it from its table
+   * token, so that requests sent together agree on one.
+   */
+  async function phoneFor(sent: string | undefined, tableToken: string | undefined, active: Device | null): Promise<string> {
+    if (sent && (await knowsPhone(sent))) return sent;
+    if (active) {
+      const derived = digest(`phone:${tableToken}`);
+      if (active.phoneHash === null || active.phoneHash === digest(derived)) return derived;
+    }
+    return newToken();
+  }
+
+  /** Links a device that belongs to no phone yet. A linked one never moves. */
+  async function adopt(phone: string, device: Device): Promise<void> {
+    await db.query(
+      `UPDATE devices SET phone_hash = $2 WHERE token_hash = $1 AND phone_hash IS NULL
+         AND NOT EXISTS (SELECT 1 FROM devices o WHERE o.phone_hash = $2 AND o.campaign_id = devices.campaign_id)`,
+      [device.tokenHash, digest(phone)],
+    );
+  }
+
+  /**
+   * Gives a device a new token, and applies `change` with it. Whatever still carries the old one is
+   * signed out. Null when the old token is already gone.
+   */
+  async function rotate(tokenHash: string, change = ""): Promise<string | null> {
+    const token = newToken();
+    const found = await db.transaction(async (tx) => {
+      const moved = await tx.query(
+        `UPDATE devices SET token_hash = $2${change && `, ${change}`} WHERE token_hash = $1 RETURNING 1`,
+        [tokenHash, digest(token)],
+      );
+      if (moved.rows.length === 0) return false;
+      await tx.query("UPDATE seats SET first_device = $2 WHERE first_device = $1", [tokenHash, digest(token)]);
+      return true;
+    });
+    return found ? token : null;
+  }
+
+  async function held(phone: string, campaignId: string): Promise<{ tokenHash: string; removed: boolean } | undefined> {
+    const { rows } = await db.query<{ tokenHash: string; removed: boolean }>(
+      'SELECT token_hash AS "tokenHash", removed FROM devices WHERE phone_hash = $1 AND campaign_id = $2',
+      [digest(phone), campaignId],
+    );
+    return rows[0];
+  }
+
+  /**
+   * Only the campaign in use has a token anyone holds, so the one switched away from gets another,
+   * and its open sockets look again and close.
+   */
+  async function retire(previous: Device | null, next: string): Promise<void> {
+    if (!previous || previous.campaignId === next) return;
+    await rotate(previous.tokenHash);
+    await sessions.refresh(await currentSession(previous.campaignId));
   }
 
   /** The ready-made starts a player may pick from; the Gamemaster's are not named. */
@@ -198,14 +285,6 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       return right ? ("ok" as const) : ("wrong-pin" as const);
     });
     if (outcome !== "ok") throw new TableError(outcome);
-  }
-
-  async function ownedBy(device: Device): Promise<boolean> {
-    const owner = await db.query("SELECT 1 FROM campaigns WHERE id = $1 AND owner_device = $2", [
-      device.campaignId,
-      device.tokenHash,
-    ]);
-    return owner.rows.length > 0;
   }
 
   const named = ({ id, label, ruleEntry }: { id: string; label: string; ruleEntry?: string }) => ({
@@ -290,18 +369,18 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         .map(({ id, title }) => ({ id, title }));
     },
 
-    async searchRules(device: Device, query: string): Promise<RuleHit[]> {
-      const { gm, entries } = await readableRules(device);
+    async searchRules(device: Device, query: string, warned = false): Promise<RuleHit[]> {
+      const { gm, entries } = await readableRules(device, warned);
       return searchRules(entries, query, gm);
     },
 
-    async rule(device: Device, id: string, admin = false): Promise<RuleView & { book: boolean }> {
-      const { gm, entries } = await readableRules(device);
+    async rule(device: Device, id: string, admin = false, warned = false): Promise<RuleView & { book: boolean }> {
+      const { gm, entries } = await readableRules(device, warned);
       const found = ruleView(entries, id, gm);
       // An entry the viewer may not see is answered like one that does not exist.
       if (!found) throw new TableError("not-found");
-      // The admin who edits for a table without a GM needs the audience; it is only ever "player" here.
-      const editor = admin && !gm && !(await db.query("SELECT 1 FROM seats WHERE campaign_id = $1 AND kind = 'gm'", [device.campaignId])).rows.length;
+      // Who edits for a table without a GM needs the audience; it is only ever "player" here.
+      const editor = (admin || device.manages) && !gm && !(await db.query("SELECT 1 FROM seats WHERE campaign_id = $1 AND kind = 'gm'", [device.campaignId])).rows.length;
       const view: RuleView = editor ? { ...found, audience: "player" } : found;
       const book = await playerBook(db, device.campaignId, device.seatId);
       // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
@@ -309,11 +388,17 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     /**
-     * Turns an entry off, rewrites it, or adds one. The GM's to do; the admin may too, which is
-     * how a table without a GM changes its rules.
+     * Turns an entry off, rewrites it, or adds one. The GM's to do; the admin and whoever manages the
+     * campaign may too, which is how a table without a GM changes its rules.
      */
-    async overrideRule(device: Device, admin: boolean, id: string, change: { off?: boolean; body?: RuleText }) {
-      await mayChangeRule(device, admin, id);
+    async overrideRule(
+      device: Device,
+      admin: boolean,
+      id: string,
+      change: { off?: boolean; body?: RuleText },
+      warned = false,
+    ) {
+      await mayChangeRule(device, admin || device.manages, id, warned, change.body?.audience);
       const exists = (await rulesOf(device.campaignId)).some((entry) => entry.id === id);
       if (!exists && !change.body) throw new TableError("not-found");
       await db.query(
@@ -325,30 +410,13 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     /** Back to the book's version. An added entry disappears. */
-    async restoreRule(device: Device, admin: boolean, id: string): Promise<void> {
-      await mayChangeRule(device, admin, id);
+    async restoreRule(device: Device, admin: boolean, id: string, warned = false): Promise<void> {
+      await mayChangeRule(device, admin || device.manages, id, warned);
       await db.query("DELETE FROM rule_overrides WHERE campaign_id = $1 AND entry_id = $2", [device.campaignId, id]);
     },
 
     journal(member: Member): Promise<JournalEntry[]> {
       return sessions.journal(member.sessionId, member.viewer);
-    },
-
-    /** A one-time code with which another phone takes the GM seat. A newer one replaces it. */
-    async createHandover(device: Device): Promise<string> {
-      if (!(await isGm(device))) throw new TableError("not-allowed");
-      return this.handoverFor(device.campaignId);
-    },
-
-    /** The same code without asking who wants it: the caller has to have checked. */
-    async handoverFor(campaignId: string): Promise<string> {
-      const code = newCode(10);
-      await db.query(
-        `INSERT INTO gm_handovers (campaign_id, code_hash, expires_at) VALUES ($1, $2, $3)
-         ON CONFLICT (campaign_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at`,
-        [campaignId, digest(code), new Date(now().getTime() + HANDOVER_MINUTES * 60_000)],
-      );
-      return code;
     },
 
     /** A one-time code that lets someone who is not the admin start a campaign. */
@@ -377,13 +445,17 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       name: string;
       systemId: string;
       admin: boolean;
+      password: string;
       invite?: string;
+      phone: string;
+      active: Device | null;
     }): Promise<{ id: string; roomCode: string; token: string }> {
       const definition = await systems.load(input.systemId);
       if (!definition) throw new TableError("not-found");
       const id = crypto.randomUUID();
       const session = crypto.randomUUID();
       const roomCode = newCode(ROOM_CODE_LENGTH);
+      const passwordHash = await hashPassword(input.password);
 
       await db.transaction(async (tx) => {
         if (!input.admin) {
@@ -398,14 +470,17 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
           [input.systemId],
         );
         await tx.query(
-          "INSERT INTO campaigns (id, name, system_id, definition_version, room_code) VALUES ($1, $2, $3, $4, $5)",
-          [id, input.name, input.systemId, version.rows[0]?.version, roomCode],
+          `INSERT INTO campaigns (id, name, system_id, definition_version, room_code, gm_password_hash)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [id, input.name, input.systemId, version.rows[0]?.version, roomCode, passwordHash],
         );
         await tx.query("INSERT INTO game_sessions (id, campaign_id, number) VALUES ($1, $2, 1)", [session, id]);
       });
 
-      const token = await newDevice(id);
-      await db.query("UPDATE campaigns SET owner_device = $2 WHERE id = $1", [id, digest(token)]);
+      if (input.active) await adopt(input.phone, input.active);
+      // The campaign is new, so the phone holds no device of it yet.
+      const token = (await newDevice(id, input.phone)) as string;
+      await db.query("UPDATE devices SET manages = true, gm_known = true WHERE token_hash = $1", [digest(token)]);
       const shared: SessionEvent[] = definition.pools
         .filter((pool) => pool.scope !== "entity")
         .map((pool) => ({
@@ -415,27 +490,194 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
           ...(pool.max === undefined ? { max: UNBOUNDED, unbounded: true as const } : { max: pool.max }),
         }));
       if (shared.length > 0) await sessions.system(session, shared);
+      await retire(input.active, id);
       return { id, roomCode, token };
     },
 
-    /** The room code admits a device to a campaign. It holds no seat yet. */
-    async join(roomCode: string, held?: string): Promise<{ token: string; campaignId: string }> {
+    /**
+     * The room code admits a phone to a campaign, holding no seat yet. A phone that already holds the
+     * campaign switches to it. Null when that is the campaign in use, whose token stays.
+     */
+    async join(roomCode: string, phone: string, active: Device | null): Promise<string | null> {
       const { rows } = await db.query<{ id: string }>("SELECT id FROM campaigns WHERE room_code = $1", [
         roomCode.replace(/[^a-z0-9]/gi, "").toUpperCase(),
       ]);
-      if (!rows[0]) throw new TableError("not-found");
+      const campaignId = rows[0]?.id;
+      if (!campaignId) throw new TableError("not-found");
+      if (active) await adopt(phone, active);
       // A phone already known to this campaign stays itself: a new identity would lose what it owns.
-      if (held && (await this.device(held))?.campaignId === rows[0].id) return { token: held, campaignId: rows[0].id };
-      return { token: await newDevice(rows[0].id), campaignId: rows[0].id };
+      if (active?.campaignId === campaignId) return null;
+      let token = await newDevice(campaignId, phone);
+      if (!token) {
+        const known = await held(phone, campaignId);
+        // A removed one comes back with nothing but its identity.
+        const revive = "seat_id = CASE WHEN removed THEN NULL ELSE seat_id END, manages = manages AND NOT removed, removed = false";
+        token = known ? await rotate(known.tokenHash, revive) : null;
+        if (!token) throw new TableError("taken");
+      }
+      await retire(active, campaignId);
+      return token;
+    },
+
+    adopt,
+    knowsPhone,
+    phoneFor,
+
+    /** The campaigns this phone remembers, in the order it first joined them. */
+    async campaigns(phone: string, active: Device | null): Promise<RememberedCampaign[]> {
+      const { rows } = await db.query<{
+        id: string;
+        name: string;
+        token_hash: string;
+        kind: "player" | "gm" | null;
+        character_id: string | null;
+      }>(
+        `SELECT c.id, c.name, d.token_hash, s.kind, s.character_id
+         FROM devices d JOIN campaigns c ON c.id = d.campaign_id LEFT JOIN seats s ON s.id = d.seat_id
+         WHERE d.phone_hash = $1 AND NOT d.removed ORDER BY d.created_at, c.id`,
+        [digest(phone)],
+      );
+      return Promise.all(
+        rows.map(async ({ id, name, token_hash, kind, character_id }) => {
+          // Seen as a viewer with no seat, so only what everyone may see can appear.
+          const view = character_id && (await sessions.view(await currentSession(id), { seat: "", kind: "player" }));
+          const character = view ? view.characters.find((c) => c.id === character_id)?.name : undefined;
+          return {
+            id,
+            name,
+            active: token_hash === active?.tokenHash,
+            seat: kind,
+            ...(character !== undefined ? { character } : {}),
+          };
+        }),
+      );
+    },
+
+    /** The new token of a campaign the phone holds, or null when it is the one in use. */
+    async switchTo(phone: string, campaignId: string, active: Device | null): Promise<string | null> {
+      if (active) await adopt(phone, active);
+      const known = await held(phone, campaignId);
+      if (!known || known.removed) throw new TableError("not-found");
+      if (known.tokenHash === active?.tokenHash) return null;
+      const token = await rotate(known.tokenHash);
+      if (!token) throw new TableError("not-found");
+      await retire(active, campaignId);
+      return token;
+    },
+
+    /** Frees the seat and ends management. The character and its PIN stay. */
+    async remove(phone: string, campaignId: string, active: Device | null): Promise<void> {
+      if (active) await adopt(phone, active);
+      const known = await held(phone, campaignId);
+      if (!known || known.removed) throw new TableError("not-found");
+      await rotate(known.tokenHash, "seat_id = NULL, manages = false, removed = true");
+      await sessions.refresh(await currentSession(campaignId));
     },
 
     async device(token: string | undefined): Promise<Device | null> {
       if (!token) return null;
-      const { rows } = await db.query<{ campaign_id: string; seat_id: string | null }>(
-        "SELECT campaign_id, seat_id FROM devices WHERE token_hash = $1",
+      const { rows } = await db.query<{
+        campaign_id: string;
+        seat_id: string | null;
+        manages: boolean;
+        phone_hash: string | null;
+      }>(
+        "SELECT campaign_id, seat_id, manages, phone_hash FROM devices WHERE token_hash = $1",
         [digest(token)],
       );
-      return rows[0] ? { tokenHash: digest(token), campaignId: rows[0].campaign_id, seatId: rows[0].seat_id } : null;
+      const found = rows[0];
+      if (!found) return null;
+      return {
+        tokenHash: digest(token),
+        campaignId: found.campaign_id,
+        seatId: found.seat_id,
+        manages: found.manages,
+        phoneHash: found.phone_hash,
+      };
+    },
+
+    /**
+     * Gives the phone the right to manage its campaign. A phone that has entered the password before
+     * is counted on its own, so strangers failing on purpose cannot lock it out. Everyone else shares
+     * the campaign's count.
+     */
+    async unlock(device: Device, password: string): Promise<void> {
+      const outcome = await db.transaction(async (tx) => {
+        type Attempts = { gm_failed_count: number; gm_locked_until: Date | null };
+        const campaign = (
+          await tx.query<Attempts & { gm_password_hash: string | null }>(
+            "SELECT gm_password_hash, gm_failed_count, gm_locked_until FROM campaigns WHERE id = $1 FOR NO KEY UPDATE",
+            [device.campaignId],
+          )
+        ).rows[0];
+        if (!campaign?.gm_password_hash) return "not-allowed" as const;
+        const own = (
+          await tx.query<Attempts>(
+            "SELECT gm_failed_count, gm_locked_until FROM devices WHERE token_hash = $1 AND gm_known FOR NO KEY UPDATE",
+            [device.tokenHash],
+          )
+        ).rows[0];
+        const counter = own ?? campaign;
+        if (counter.gm_locked_until && counter.gm_locked_until > now()) return "locked" as const;
+
+        const right = await verifyPassword(password, campaign.gm_password_hash);
+        const failed = right ? 0 : Number(counter.gm_failed_count) + 1;
+        await tx.query(
+          `UPDATE ${own ? "devices" : "campaigns"} SET gm_failed_count = $2, gm_locked_until = $3
+           WHERE ${own ? "token_hash" : "id"} = $1`,
+          [
+            own ? device.tokenHash : device.campaignId,
+            failed,
+            right ? null : new Date(now().getTime() + lockoutSeconds(failed) * 1000),
+          ],
+        );
+        if (!right) return "wrong-password" as const;
+        await tx.query("UPDATE devices SET manages = true, gm_known = true WHERE token_hash = $1", [device.tokenHash]);
+        return "ok" as const;
+      });
+      if (outcome !== "ok") throw new TableError(outcome);
+    },
+
+    /**
+     * Sets or replaces a campaign's GM password; the caller has checked that the sender may manage it.
+     * The first one ends nothing. A later one ends the right and the GM seat on every other phone.
+     */
+    async setPassword(
+      campaignId: string,
+      password: string,
+      admin: boolean,
+      device: Device | null,
+      phone?: string,
+    ): Promise<void> {
+      const passwordHash = await hashPassword(password);
+      const keep = device?.campaignId === campaignId ? device.tokenHash : "";
+      const replaced = await db.transaction(async (tx) => {
+        const { rows } = await tx.query<{ set: boolean }>(
+          'SELECT gm_password_hash IS NOT NULL AS "set" FROM campaigns WHERE id = $1 FOR UPDATE',
+          [campaignId],
+        );
+        if (!rows[0]) throw new TableError("not-found");
+        if (!admin) {
+          // Another manager may have replaced the password since the request was let in.
+          const still = await tx.query("SELECT 1 FROM devices WHERE token_hash = $1 AND manages", [keep]);
+          if (!rows[0].set || still.rows.length === 0) throw new TableError("not-allowed");
+        }
+        await tx.query(
+          "UPDATE campaigns SET gm_password_hash = $2, gm_failed_count = 0, gm_locked_until = NULL WHERE id = $1",
+          [campaignId, passwordHash],
+        );
+        if (!rows[0].set) return false;
+        await tx.query(
+          `UPDATE devices SET manages = false, gm_known = false, gm_failed_count = 0, gm_locked_until = NULL,
+             seat_id = CASE WHEN seat_id IN (SELECT id FROM seats WHERE campaign_id = $1 AND kind = 'gm')
+               THEN NULL ELSE seat_id END
+           WHERE campaign_id = $1 AND token_hash <> $2 AND ($3::text IS NULL OR phone_hash IS DISTINCT FROM $3)`,
+          // The sender's phone may hold this campaign without using it.
+          [campaignId, keep, phone ? digest(phone) : null],
+        );
+        return true;
+      });
+      if (replaced) await sessions.refresh(await currentSession(campaignId));
     },
 
     async member(token: string | undefined): Promise<Member | null> {
@@ -470,16 +712,16 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       );
       // Projected for a viewer with no seat, so only what everyone may see can appear.
       const view = await sessions.view(session, { seat: "", kind: "player" });
-      const campaign = await db.query<{ name: string; room_code: string }>(
-        "SELECT name, room_code FROM campaigns WHERE id = $1",
+      const campaign = await db.query<{ name: string; room_code: string; has_password: boolean }>(
+        "SELECT name, room_code, gm_password_hash IS NOT NULL AS has_password FROM campaigns WHERE id = $1",
         [device.campaignId],
       );
       if (!campaign.rows[0]) throw new TableError("not-found");
       return {
-        campaign: { name: campaign.rows[0].name, roomCode: campaign.rows[0].room_code },
-        owner: await ownedBy(device),
+        campaign: { id: device.campaignId, name: campaign.rows[0].name, roomCode: campaign.rows[0].room_code },
+        manages: device.manages,
+        hasPassword: campaign.rows[0].has_password,
         hasGm: seats.rows.some((seat) => seat.kind === "gm" && seat.held),
-        gmPin: seats.rows.some((seat) => seat.kind === "gm" && seat.pin),
         mine: device.seatId,
         characters: view.characters.map(({ id, name, fields, portrait, intro }) => {
           const seat = seats.rows.find((s) => s.character_id === id);
@@ -498,14 +740,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       };
     },
 
-    async claim(device: Device, playerName: string, claim: Claim): Promise<void> {
+    async claim(device: Device, playerName: string, claim: Claim, admin = false): Promise<void> {
       const session = await currentSession(device.campaignId);
       const chosen = [claim.character, claim.newCharacter, claim.gm].filter(Boolean).length;
       if (chosen !== 1) throw new TableError("invalid");
 
-      // The campaign's creator decides who runs it, or the GM does by handing over a code.
-      const handed = claim.gm && claim.code ? await takeHandover(device.campaignId, claim.code) : false;
-      if (claim.gm && !handed && !(await ownedBy(device))) throw new TableError("not-allowed");
+      if (claim.gm && !admin && !device.manages) throw new TableError("not-allowed");
 
       let characterId = claim.character ?? null;
       if (claim.newCharacter) characterId = crypto.randomUUID();
@@ -529,11 +769,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
           const guarded = await db.query("SELECT 1 FROM seats WHERE id = $1 AND pin_hash IS NOT NULL", [seatId]);
           if (guarded.rows.length === 0) throw new TableError("invalid");
         }
-        // The GM who made the code already agreed, PIN and all.
-        if (!handed) {
-          await checkPin(seatId, claim.pin);
-          if (existing.rows[0]?.held && !claim.takeOver) throw new TableError("taken");
-        }
+        await checkPin(seatId, claim.pin);
+        if (existing.rows[0]?.held && !claim.takeOver) throw new TableError("taken");
       } else {
         seatId = crypto.randomUUID();
         const pinHash = claim.pin && !claim.gm ? await hashPassword(claim.pin) : null;
@@ -547,27 +784,31 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       }
 
       await db.transaction(async (tx) => {
+        if (claim.gm && !admin) {
+          // The password may have changed since the request came in. A change holds this row too.
+          await tx.query("SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE", [device.campaignId]);
+          const still = await tx.query("SELECT 1 FROM devices WHERE token_hash = $1 AND manages", [device.tokenHash]);
+          if (still.rows.length === 0) throw new TableError("not-allowed");
+        }
         // Two phones may have passed the check above together: the row lock lets one of them through.
         await tx.query("SELECT 1 FROM seats WHERE id = $1 FOR UPDATE", [seatId]);
-        if (!handed && !claim.takeOver) {
+        if (!claim.takeOver) {
           const other = await tx.query("SELECT 1 FROM devices WHERE seat_id = $1 AND token_hash <> $2", [
             seatId,
             device.tokenHash,
           ]);
           if (other.rows.length > 0) throw new TableError("taken");
         }
-        // A code was made for the GM seat as it was held until now: taking it or leaving it ends that.
-        await tx.query(
-          `DELETE FROM gm_handovers WHERE campaign_id = $1 AND ($2 OR EXISTS (
-             SELECT 1 FROM devices d JOIN seats s ON s.id = d.seat_id WHERE d.token_hash = $3 AND s.kind = 'gm'))`,
-          [device.campaignId, claim.gm === true, device.tokenHash],
-        );
         // One device per seat: whoever held it before is signed out of it.
         await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seatId]);
-        await tx.query("UPDATE devices SET seat_id = $2 WHERE token_hash = $1", [device.tokenHash, seatId]);
+        await tx.query("UPDATE devices SET seat_id = $2, manages = manages OR $3 WHERE token_hash = $1", [
+          device.tokenHash,
+          seatId,
+          claim.gm === true,
+        ]);
         await tx.query(
-          "UPDATE seats SET display_name = $2, first_device = CASE WHEN $4 THEN $3 ELSE COALESCE(first_device, $3) END WHERE id = $1",
-          [seatId, playerName, device.tokenHash, handed],
+          "UPDATE seats SET display_name = $2, first_device = COALESCE(first_device, $3) WHERE id = $1",
+          [seatId, playerName, device.tokenHash],
         );
       });
 
@@ -581,7 +822,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
 
     async setPin(device: Device, pin: string, current?: string): Promise<void> {
       const seatId = device.seatId;
-      if (!seatId) throw new TableError("not-allowed");
+      // The GM seat is guarded by the campaign's password alone.
+      if (!seatId || (await isGm(device))) throw new TableError("not-allowed");
       // Counts failures and locks like any other PIN check. Passes when no PIN is set yet.
       const holds = await db.query("SELECT 1 FROM devices WHERE token_hash = $1 AND seat_id = $2", [device.tokenHash, seatId]);
       await checkPin(seatId, current, holds.rows.length > 0);
@@ -600,15 +842,8 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
 
     /** Recovery for a forgotten PIN, or one set by the wrong person. */
     async resetPin(device: Device, character: string, admin: boolean): Promise<void> {
-      const allowed =
-        admin ||
-        (
-          await db.query(
-            `SELECT 1 FROM campaigns WHERE id = $1 AND owner_device = $2
-             UNION SELECT 1 FROM seats WHERE id = $3 AND campaign_id = $1 AND kind = 'gm'`,
-            [device.campaignId, device.tokenHash, device.seatId],
-          )
-        ).rows.length > 0;
+      // A GM seated before the campaign had a password manages nothing yet, but keeps this.
+      const allowed = admin || device.manages || (await isGm(device));
       if (!allowed) throw new TableError("not-allowed");
       const reset = await db.query(
         `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL, holder_failed_count = 0, holder_locked_until = NULL
@@ -619,7 +854,6 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     },
 
     async leave(device: Device): Promise<void> {
-      if (await isGm(device)) await db.query("DELETE FROM gm_handovers WHERE campaign_id = $1", [device.campaignId]);
       await db.query("UPDATE devices SET seat_id = NULL WHERE token_hash = $1", [device.tokenHash]);
       // Open sockets of this device look again, and find they have no seat.
       await sessions.refresh(await currentSession(device.campaignId));

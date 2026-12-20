@@ -28,7 +28,7 @@ const tableCookie = (response: { cookies: { name: string; value: string }[] }) =
   `hireling_table=${response.cookies.find((c) => c.name === "hireling_table")?.value}`;
 
 async function table() {
-  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
   const id = created.json().id as string;
   const roomCode = created.json().roomCode as string;
   const join = async () => tableCookie(await call("POST", "/api/join", { roomCode }, ""));
@@ -44,10 +44,10 @@ const free = (id: string, body: object, cookie = admin) => call("POST", `/api/ad
 const detail = async (id: string) =>
   (await call("GET", `/api/admin/campaigns/${id}`)).json() as { seats: { kind: string; held: boolean; pin: boolean }[] };
 
-test("only the admin frees a seat", async () => {
-  const { id, player, gm, character } = await table();
+test("only the admin or a manager frees a seat", async () => {
+  const { id, player, character } = await table();
   expect((await free(id, { character }, "")).statusCode).toBe(401);
-  expect((await free(id, { character }, gm)).statusCode).toBe(401);
+  expect((await free(id, { character }, player)).statusCode).toBe(401);
   expect((await call("GET", "/api/table", undefined, player)).json().mine).not.toBeNull();
 });
 
@@ -77,19 +77,16 @@ test("an open connection of the old phone is closed", async () => {
   expect(await closed).toBe(4401);
 });
 
-test("the GM seat is freed with its waiting code, and what the GM wrote stays theirs", async () => {
+test("the GM seat is freed, and what the GM wrote stays theirs", async () => {
   const { id, gm, player, join } = await table();
-  const code = (await call("POST", `/api/admin/campaigns/${id}/gm-code`, {})).json().code as string;
   expect((await free(id, { gm: true })).statusCode).toBe(204);
   expect((await call("GET", "/api/table", undefined, gm)).statusCode).toBe(401);
-  expect((await db.query("SELECT 1 FROM gm_handovers")).rows).toEqual([]);
   expect((await db.query("SELECT 1 FROM seats WHERE kind = 'gm'")).rows).toHaveLength(1);
   // A player cannot walk into the freed seat.
   expect((await call("POST", "/api/table/claim", { playerName: "p", gm: true }, player)).statusCode).toBe(403);
   const next = await join();
-  expect((await call("POST", "/api/table/claim", { playerName: "g2", gm: true, code }, next)).statusCode).toBe(403);
-  const fresh = (await call("POST", `/api/admin/campaigns/${id}/gm-code`, {})).json().code as string;
-  expect((await call("POST", "/api/table/claim", { playerName: "g2", gm: true, code: fresh }, next)).statusCode).toBe(204);
+  expect((await call("POST", "/api/table/unlock", { password: "the lantern road" }, next)).statusCode).toBe(204);
+  expect((await call("POST", "/api/table/claim", { playerName: "g2", gm: true }, next)).statusCode).toBe(204);
 });
 
 test("freeing needs one seat that exists", async () => {

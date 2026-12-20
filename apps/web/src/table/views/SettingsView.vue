@@ -14,9 +14,7 @@ const store = useSession();
 
 const gm = computed(() => store.view?.me.kind === "gm");
 const mine = computed(() => store.view?.characters.find((c) => c.mine));
-const hasPin = computed(() =>
-  gm.value ? (store.lobby?.gmPin ?? false) : (store.lobby?.characters.find((c) => c.mine)?.pin ?? false),
-);
+const hasPin = computed(() => store.lobby?.characters.find((c) => c.mine)?.pin ?? false);
 const introShown = computed(() => mine.value?.sharing?.["intro"] !== "owner");
 const secure = window.isSecureContext;
 const touch = useMedia(TOUCH_ONLY);
@@ -162,10 +160,15 @@ async function setPin() {
       </select>
     </label>
 
-    <h2 class="gap">
+    <!-- The GM seat has no PIN: the campaign's GM password guards it. -->
+    <h2
+      v-if="!gm"
+      class="gap"
+    >
       PIN
     </h2>
     <form
+      v-if="!gm"
       class="form"
       novalidate
       @submit.prevent="setPin"

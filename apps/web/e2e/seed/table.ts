@@ -3,6 +3,7 @@
 import type { Command, SessionView } from "@hireling/shared";
 
 export const ADMIN_PASSWORD = "e2e admin password";
+export const GM_PASSWORD = "e2e gm password";
 export const PINS = { wren: "246810", tamsin: "135790" } as const;
 
 export const MARKERS = {
@@ -130,7 +131,7 @@ export async function seedTable(
 ): Promise<Table> {
   const owner = newActor(asAdmin.cookie);
   const created = (await (
-    await ok(await call(base, owner, "POST", "/api/campaigns", { name, systemId }))
+    await ok(await call(base, owner, "POST", "/api/campaigns", { name, systemId, password: GM_PASSWORD }))
   ).json()) as { id: string; roomCode: string };
   // The owner keeps only the seat cookie: a GM is not an admin.
   owner.cookie = owner.cookie

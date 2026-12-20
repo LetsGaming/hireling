@@ -56,7 +56,7 @@ const upload = (id: string, content: string) =>
   });
 
 test("the uploader learns only counts; the GM reads it, a player is told there is nothing", async () => {
-  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
   const { id, roomCode } = created.json() as { id: string; roomCode: string };
   const none = await call("GET", `/api/admin/campaigns/${id}/adventure`);
   expect([none.statusCode, none.body]).toEqual([204, ""]);
@@ -84,7 +84,7 @@ test("the uploader learns only counts; the GM reads it, a player is told there i
 });
 
 test("the server sets a scene up in one step, once, only for the GM, and makes no fact of its text", async () => {
-  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
   const { id, roomCode } = created.json() as { id: string; roomCode: string };
   await upload(id, "%PDF-1.7 test");
   const gm = cookieOf(created);

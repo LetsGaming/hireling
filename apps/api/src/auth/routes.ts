@@ -6,7 +6,7 @@ const UNCHANGED = "The new password is the same as the current one.";
 export const ADMIN_COOKIE = "hireling_admin";
 export const DEVICE_COOKIE = "hireling_admin_device";
 
-const PASSWORD = { type: "string", minLength: 10, maxLength: 200 } as const;
+export const PASSWORD = { type: "string", minLength: 10, maxLength: 200 } as const;
 
 // Per client address, on top of the per-account lockout.
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
@@ -122,5 +122,24 @@ export function requireAdmin(auth: AdminAuth) {
   return async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
     if (await auth.isSession(request.cookies[ADMIN_COOKIE])) return undefined;
     return reply.code(401).send({ error: "Admin sign-in required." });
+  };
+}
+
+/**
+ * Route guard for preparing and running a campaign: the admin, or a phone that entered its GM password.
+ * `managedBy` answers which campaign the sender's phone manages; `reaches` whether the request stays
+ * within it, which by default means the one named in the URL.
+ */
+export function requireManage(
+  auth: AdminAuth,
+  managedBy: (request: FastifyRequest) => Promise<string | null>,
+  reaches: (request: FastifyRequest, campaignId: string) => boolean | Promise<boolean> = (request, campaignId) =>
+    (request.params as { id?: string }).id === campaignId,
+) {
+  return async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {
+    if (await auth.isSession(request.cookies[ADMIN_COOKIE])) return undefined;
+    const managed = await managedBy(request);
+    if (managed !== null && (await reaches(request, managed))) return undefined;
+    return reply.code(401).send({ error: "Admin sign-in or the GM password is required." });
   };
 }

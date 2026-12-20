@@ -65,14 +65,21 @@ const unreachable = loopback();
 // Only secure pages have a clipboard.
 const clipboard = Boolean(navigator.clipboard);
 
+/** Fills the code in on the screen that starts a campaign. */
+const link = computed(() => `${origin}/campaigns/new?invite=${invite.value}`);
+
 const steps = () => [
-  `Open ${origin} on your phone.`,
-  "Tap Start a campaign.",
-  `Enter the code ${invite.value} and a campaign name.`,
-  "Create your character. Friends join with the room code the app shows you.",
+  "Open the link on your phone. The invite code is filled in.",
+  "Give the campaign a name and a GM password.",
+  "Invite your players with the link on the campaign page.",
 ];
 const message = () =>
-  ["Your invite code for Hireling:", invite.value, "", ...steps().map((step, at) => `${at + 1}. ${step}`)].join("\n");
+  [
+    "Your invite to start a campaign in Hireling:",
+    link.value,
+    "",
+    ...steps().map((step, at) => `${at + 1}. ${step}`),
+  ].join("\n");
 
 async function make() {
   busy.value = true;
@@ -110,6 +117,12 @@ async function make() {
       >
         {{ invite }}
       </p>
+      <p
+        v-if="!unreachable"
+        class="invite-link"
+      >
+        {{ link }}
+      </p>
       <p>Works once, for 7 days. It is shown only here.</p>
       <p
         v-if="unreachable"
@@ -142,14 +155,14 @@ async function make() {
       <CopyButton
         v-else-if="clipboard"
         :text="message()"
-        label="Copy code and steps"
+        label="Copy link and steps"
         primary
       />
       <p
         v-else
         class="hint"
       >
-        {{ unreachable ? "Select the code to copy it." : "Select the code and the steps to copy them." }}
+        {{ unreachable ? "Select the code to copy it." : "Select the link and the steps to copy them." }}
       </p>
       <RouterLink
         class="btn line"
@@ -273,8 +286,16 @@ async function make() {
 .howto {
   margin: 0;
   padding-left: 1.4rem;
+  overflow-wrap: anywhere;
 }
-.howto.send {
+.howto li {
+  margin-bottom: var(--space-2);
+}
+.howto.send,
+.invite-link {
   user-select: all;
+}
+.invite-link {
+  overflow-wrap: anywhere;
 }
 </style>

@@ -1,29 +1,52 @@
 <script setup lang="ts">
-import type { Lobby } from "@hireling/shared";
+import type { Lobby, RememberedCampaign } from "@hireling/shared";
 import { computed, onMounted, ref } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { ApiError } from "../../admin/api";
+import { focusOn } from "../../admin/focus";
+import ProblemNote from "../../admin/ProblemNote.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
 import SourceLink from "../../components/SourceLink.vue";
-import { tableApi } from "../api";
+import { reasonOf, tableApi, words } from "../api";
+import { lastListed, rememberedCampaigns, removeCampaign, switchCampaign } from "../campaigns";
+import { keyOf, unsentIn } from "../kept";
+
+const OFFLINE = "Removing a campaign needs a connection.";
+const NO_SWITCH = "Switching campaigns needs a connection.";
 
 const route = useRoute();
+const router = useRouter();
 const lost = computed(() => route.query["missing"] === "1");
 const lobby = ref<Lobby | null>(null);
 /** No network, but this phone holds a copy of a sheet. */
 const cached = ref(false);
 /** A server without a single rulebook has nothing to join or start yet. */
 const empty = ref(false);
+/** Every campaign this phone has joined. */
+const campaigns = ref<RememberedCampaign[]>([]);
+/** The campaign about to be removed from this phone. */
+const removing = ref<string | null>(null);
+const problem = ref<{ id: string; text: string } | null>(null);
+const busy = ref(false);
+/** The list is the one kept from before: the server did not give one. */
+const stale = ref(false);
 
-onMounted(async () => {
-  const [found, systems] = await Promise.all([
+async function load() {
+  const [found, systems, remembered] = await Promise.all([
     tableApi.lobby().catch(() => null),
     tableApi.systems().catch(() => null),
+    rememberedCampaigns().then(
+      (list) => ((stale.value = false), list),
+      () => ((stale.value = true), lastListed()),
+    ),
   ]);
   lobby.value = found;
-  cached.value = !found && systems === null && Boolean(localStorage.getItem("hireling.cache"));
-  empty.value = !found && systems?.length === 0;
-});
+  campaigns.value = remembered;
+  cached.value = !found && systems === null && Boolean(localStorage.getItem(keyOf("hireling.cache")));
+  empty.value = !found && !remembered.length && systems?.length === 0;
+}
+onMounted(load);
 
 const resume = computed(() => {
   const table = lobby.value;
@@ -36,6 +59,94 @@ const resume = computed(() => {
     ? { to: "/play", label: "Continue", hint: `${character.name} in ${campaign}` }
     : { to: "/gm", label: "Continue", hint: `Run ${campaign}` };
 });
+
+const roleIn = (item: RememberedCampaign) => {
+  if (item.seat === "gm") return "You are the GM";
+  if (item.seat !== "player") return "No character yet";
+  return item.character ? `You play ${item.character}` : "You are a player";
+};
+
+async function failed(id: string, error: unknown) {
+  // Not on this phone any more, so the list is what is out of date.
+  if (reasonOf(error) === "not-found") await load();
+  problem.value = { id, text: words(error) };
+}
+
+/** Whether a change of campaigns can reach the server, after one more try where the list is an old one. */
+async function reachable(): Promise<boolean> {
+  if (stale.value) await load();
+  return !stale.value && navigator.onLine;
+}
+
+async function change(item: RememberedCampaign) {
+  if (busy.value) return;
+  busy.value = true;
+  problem.value = null;
+  removing.value = null;
+  try {
+    if (!(await reachable())) {
+      problem.value = { id: item.id, text: NO_SWITCH };
+      return;
+    }
+    await switchCampaign(item.id);
+    await router.push(item.seat === "player" ? "/play" : item.seat === "gm" ? "/gm" : "/claim");
+  } catch (error) {
+    await failed(item.id, error);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function ask(id: string) {
+  problem.value = null;
+  if (!(await reachable())) {
+    removing.value = null;
+    problem.value = { id, text: OFFLINE };
+    return;
+  }
+  removing.value = id;
+  await focusOn("[data-keep]");
+}
+
+async function keep(id: string) {
+  removing.value = null;
+  await focusOn(`[data-remove="${id}"]`);
+}
+
+/** What removing costs, said before it is done. */
+function warning(item: RememberedCampaign): string {
+  const waiting = unsentIn(item.id);
+  const seat =
+    item.seat === "gm"
+      ? "This frees the GM seat."
+      : item.seat === "player"
+        ? `This frees your seat. ${item.character ?? "The character"} stays in the campaign. Without a PIN, whoever takes it next reads your private notes.`
+        : "";
+  return [
+    seat,
+    "Any right to manage it from this phone ends. Joining again needs the room code.",
+    waiting ? `${waiting} unsent ${waiting === 1 ? "change is" : "changes are"} lost.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+async function remove(id: string) {
+  if (busy.value) return;
+  busy.value = true;
+  problem.value = null;
+  try {
+    await removeCampaign(id);
+    removing.value = null;
+    await load();
+    await focusOn("h1");
+  } catch (error) {
+    if ((error instanceof ApiError && error.status === 0) || !navigator.onLine) problem.value = { id, text: OFFLINE };
+    else await failed(id, error);
+  } finally {
+    busy.value = false;
+  }
+}
 </script>
 
 <template>
@@ -72,6 +183,68 @@ const resume = computed(() => {
           v-bind="resume"
           next
         />
+        <section
+          v-if="campaigns.length"
+          class="campaigns"
+          aria-labelledby="campaigns-title"
+        >
+          <h2 id="campaigns-title">
+            Your campaigns
+          </h2>
+          <ul>
+            <li
+              v-for="item in campaigns"
+              :key="item.id"
+            >
+              <div class="campaign-row">
+                <p class="campaign-name">
+                  <b>{{ item.name }}</b>
+                  <span class="sub">{{ roleIn(item) }}{{ item.active ? ". In use" : "" }}</span>
+                </p>
+                <button
+                  v-if="!item.active"
+                  type="button"
+                  class="btn line"
+                  :disabled="busy"
+                  @click="change(item)"
+                >
+                  Switch<span class="sr">{{ ` to ${item.name}` }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="link"
+                  :data-remove="item.id"
+                  :disabled="busy"
+                  @click="ask(item.id)"
+                >
+                  Remove<span class="sr">{{ ` ${item.name} from this phone` }}</span>
+                </button>
+              </div>
+              <ProblemNote v-if="removing === item.id">
+                <p>Remove {{ item.name }} from this phone? {{ warning(item) }}</p>
+                <button
+                  type="button"
+                  class="btn destructive"
+                  :disabled="busy"
+                  @click="remove(item.id)"
+                >
+                  Remove from this phone
+                </button>
+                <button
+                  type="button"
+                  class="btn line"
+                  data-keep
+                  @click="keep(item.id)"
+                >
+                  Keep it
+                </button>
+              </ProblemNote>
+              <ProblemNote v-if="problem?.id === item.id">
+                <p>{{ problem.text }}</p>
+              </ProblemNote>
+            </li>
+          </ul>
+        </section>
         <ChoiceLink
           to="/join"
           label="Join a table"
@@ -88,7 +261,7 @@ const resume = computed(() => {
           hint="Whoever runs this server: rulebook and invite codes"
         />
         <p
-          v-if="!resume"
+          v-if="!resume && !campaigns.length"
           class="sub"
         >
           First time on a new server? Choose Admin. It lists what to do in order.
@@ -105,5 +278,25 @@ const resume = computed(() => {
   flex-direction: column;
   gap: var(--space-3);
   padding-block: var(--space-4);
+}
+.campaigns li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+.campaign-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.campaign-name {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 </style>

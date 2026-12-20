@@ -118,15 +118,29 @@ The database is migrated when `api` starts. A line that begins with `Incompatibl
 
 To go back to an older release, restore the backup that you made with it. An older release refuses a newer database.
 
+## Campaigns
+
+**Start one.** The admin, or a person with an invite code, gives a name, a rulebook and a GM password of at least 10 characters. The campaign page then lists what can be prepared: an adventure, pre-made characters and the invite link with its QR code. Players open the link, give their name and pick or make a character.
+
+**GM password.** Whoever has it can manage the campaign on any phone and take the GM seat. Players pick **I run this game** on the character list; a phone that manages finds **Manage campaign** in the menu. To hand a game over, tell the new GM the password. Changing it ends management and the GM seat on every other phone.
+
+**GM material without the GM seat.** On the campaign page, **Open GM material** shows the adventure and the GM's rules after a warning, for reading and for editing rules. Scenes are run from the GM seat only.
+
+**Several campaigns.** A phone keeps every campaign it joined, listed on the start screen. **Remove** there frees the seat; the character stays.
+
+**Campaigns from an older release** have no GM password. Set one on the campaign page as the admin. Until then seated phones keep working, and nobody else can manage the campaign or take an empty GM seat.
+
 ## Admin tasks
 
 **Help.** **Help** in the header of `/admin` (on a phone under **Menu**) sums up these tasks.
 
-**Change the admin password.** Open `/admin`, then **Change password** in the header (on a phone under **Menu**). Enter the current password and the new one, at least 10 characters. Every other browser is signed out, and invite codes and GM handover codes that were not used yet stop working: make new ones where needed. Campaigns and players are not affected.
+**Change the admin password.** Open `/admin`, then **Change password** in the header (on a phone under **Menu**). Enter the current password and the new one, at least 10 characters. Every other browser is signed out, and invite codes that were not used yet stop working: make new ones where needed. Campaigns, their GM passwords and players are not affected, and a phone that manages a campaign keeps doing so: if the password leaked, change the GM passwords too.
 
 **Invite codes.** **Make an invite code** on the checklist also lists the codes that are not used yet, each with the time it was made and until when it works. A code cannot be shown again, only revoked.
 
-**Free a seat** when a phone is lost or no longer used: open the campaign, then **Free the seat** beside the character, or **Free the GM seat**. That device is signed out of the campaign and has to join with the room code again. The character, its sheet and its notes stay, and the PIN of a character is deleted. Anyone with the room code can then take the character and read its notes, also the private ones. For the GM seat, make a GM code for the new device; what only the GM may see stays hidden, and a PIN the GM set stays.
+**Free a seat** when a phone is lost or no longer used: open the campaign, then **Free the seat** beside the character, or **Free the GM seat**. That device is signed out of the campaign and has to join with the room code again. The character, its sheet and its notes stay, and the PIN of a character is deleted. Anyone with the room code can then take the character and read its notes, also the private ones. For the GM seat, enter the campaign's GM password on the new device and take the seat; what only the GM may see stays hidden.
+
+**Reset a GM password** when it is forgotten: open the campaign, then **Change or reset the password**.
 
 ## Reset the admin password
 

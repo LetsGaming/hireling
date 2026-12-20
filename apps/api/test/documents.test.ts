@@ -117,7 +117,7 @@ async function add(campaign: string, document: Omit<ReferenceDocument, "secret">
 }
 
 async function table() {
-  const made = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep" });
+  const made = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
   const { id, roomCode } = made.json() as { id: string; roomCode: string };
   const device = (response: typeof made) =>
     `hireling_table=${response.cookies.find((c) => c.name === "hireling_table")?.value}`;

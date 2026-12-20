@@ -1,6 +1,7 @@
 import type { SessionView } from "@hireling/shared";
 import { reactive } from "vue";
 import { whenOf } from "./journal";
+import { current } from "./kept";
 
 export type SessionStatus = SessionView["session"]["status"];
 
@@ -25,7 +26,7 @@ export const sessionSince = ({ status, since }: SessionView["session"]): string 
 
 /** The paused or ended state this device chose to look past; the next change of state shows again. */
 export const peek = reactive({ key: "" });
-export const peekKey = ({ number, status }: SessionView["session"]): string => `${number}:${status}`;
+export const peekKey = ({ number, status }: SessionView["session"]): string => `${current()}:${number}:${status}`;
 /** Whether the paused or ended state takes the place of the table. */
 export const coversTable = (session: SessionView["session"] | undefined): boolean =>
   session !== undefined && session.status !== "open" && peek.key !== peekKey(session);

@@ -824,10 +824,6 @@ input.tick:not(:checked)::before {
   .attribution {
     font-size: 0.875rem;
   }
-  .admin .gm-code {
-    font-size: 0.875rem;
-    letter-spacing: 0;
-  }
 }
 
 /* A short phone shows the first enemy above the tray, and the party screen needs no scroll. */

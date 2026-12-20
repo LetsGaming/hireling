@@ -3,7 +3,7 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import { createAdminAuth } from "./auth/admin.js";
-import { registerAdminRoutes, requireAdmin } from "./auth/routes.js";
+import { registerAdminRoutes, requireAdmin, requireManage } from "./auth/routes.js";
 import { registerCharacterRoutes, registerPortraitRoute } from "./characters/routes.js";
 import type { Db } from "./db/db.js";
 import { sameOrigin, unstorable } from "./input.js";
@@ -16,7 +16,7 @@ declare module "fastify" {
 }
 import { registerChannel } from "./session/channel.js";
 import { createSessions } from "./session/service.js";
-import { registerTableRoutes, TABLE_COOKIE } from "./table/routes.js";
+import { acceptedWarning, registerTableRoutes, sentPhone, TABLE_COOKIE } from "./table/routes.js";
 import { createTables } from "./table/store.js";
 import type { Importer } from "./imports/client.js";
 import { registerImportRoutes, registerPlayerBook } from "./imports/routes.js";
@@ -70,12 +70,30 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
 
   const sessions = createSessions(db);
   const tables = createTables(db, sessions);
-  const handover = (campaignId: string) => tables.handoverFor(campaignId);
-  registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth), handover });
+  const managedBy = async (request: FastifyRequest) => {
+    const device = await tables.device(request.cookies[TABLE_COOKIE]);
+    return device?.manages ? device.campaignId : null;
+  };
+  const manageGuard = requireManage(auth, managedBy);
+  const anyGuard = requireManage(auth, managedBy, () => true);
+  // A reading that is gone passes: the route then answers for itself that there is nothing.
+  const readingGuard = requireManage(auth, managedBy, async (request, campaignId) => {
+    const others = await db.query("SELECT 1 FROM sheet_imports WHERE id::text = $1 AND campaign_id <> $2", [
+      (request.params as { id: string }).id,
+      campaignId,
+    ]);
+    return others.rows.length === 0;
+  });
+  const managingDevice = async (request: FastifyRequest, campaignId: string) => {
+    const device = await tables.device(request.cookies[TABLE_COOKIE]);
+    return device?.manages && device.campaignId === campaignId ? device.tokenHash : null;
+  };
+  const sendersPhone = (request: FastifyRequest) => sentPhone(request, secureCookies);
+  registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth), manageGuard, managingDevice, sendersPhone });
   const seatedAs = (request: FastifyRequest) => tables.member(request.cookies[TABLE_COOKIE]);
   registerAssetRoutes(app, { db, sessions, member: seatedAs, definitionOf: (id) => tables.definitionFor(id) });
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
-  await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies }));
+  await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies, manageGuard }));
   registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
   registerPlayerBook(app, db, (token) => tables.device(token), TABLE_COOKIE);
   if (imports) {
@@ -85,16 +103,24 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
       registerAdventureRoutes(scope, {
         db,
         ...imports,
-        guard: requireAdmin(auth),
+        guard: manageGuard,
+        anyGuard,
         member,
         sessions,
+        reader: async (request) => {
+          const device = await tables.device(request.cookies[TABLE_COOKIE]);
+          if (!device) return null;
+          if (await acceptedWarning(auth, request, device)) return device.campaignId;
+          const who = await member(request);
+          return who?.viewer.kind === "gm" ? who.campaignId : null;
+        },
         definitionOf: (id) => tables.definitionFor(id),
         settingEntries: (id) => tables.settingEntries(id),
       }),
     );
-    await app.register((scope) => registerDocumentRoutes(scope, { db, sessions, ...imports, guard: requireAdmin(auth) }));
+    await app.register((scope) => registerDocumentRoutes(scope, { db, sessions, ...imports, guard: manageGuard, anyGuard }));
     await app.register((scope) =>
-      registerCharacterRoutes(scope, { db, sessions, ...imports, guard: requireAdmin(auth) }),
+      registerCharacterRoutes(scope, { db, sessions, ...imports, guard: manageGuard, anyGuard, readingGuard }),
     );
   }
   if (imports) {

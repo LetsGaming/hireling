@@ -3,11 +3,13 @@ import { computed, ref, watch } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import { factText, type Passage, tooLong } from "./adventure";
 import FactEditor from "./gm/FactEditor.vue";
+import { useGmPeek } from "./gmPeek";
 import { useSession } from "./session";
 
 /** An adventure's own text, for the GM to read. None of it can be revealed until it is made a fact. */
 const { passages } = defineProps<{ passages: Passage[] }>();
 const store = useSession();
+const peek = useGmPeek();
 
 /** A trimmed fact is still its passage's; a few words typed by hand are not. */
 const MIN_PART = 20;
@@ -69,7 +71,8 @@ watch(
       >
         Too long for one fact: only the start is taken.
       </p>
-      <template v-if="opened?.at === at && editing">
+      <template v-if="peek" />
+      <template v-else-if="opened?.at === at && editing">
         <p class="sub">
           Saved, nobody sees it yet. Trim it to what they learn.
         </p>

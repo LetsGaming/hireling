@@ -1,5 +1,7 @@
 import type { PublicDefinition } from "@hireling/shared";
 import { request } from "../admin/api";
+import { gmPeekHeaders } from "./gmPeek";
+import { keyOf } from "./kept";
 import { LOOKED_UP, uuid } from "./store";
 
 export interface RuleText {
@@ -40,11 +42,13 @@ export interface RuleView extends RuleHit {
 const path = (id: string) => `/api/table/rules/${encodeURIComponent(id)}`;
 
 export const rulesApi = {
-  search: (query: string) => request<RuleHit[]>("GET", `/api/table/rules?q=${encodeURIComponent(query)}`),
-  entry: (id: string) => request<RuleView>("GET", path(id)),
-  setOff: (id: string, off: boolean) => request("PUT", path(id), { json: { off } }),
-  write: (id: string, body: RuleText & { audience: Audience }) => request("PUT", path(id), { json: { body } }),
-  restore: (id: string) => request("DELETE", path(id)),
+  search: (query: string) =>
+    request<RuleHit[]>("GET", `/api/table/rules?q=${encodeURIComponent(query)}`, { headers: gmPeekHeaders() }),
+  entry: (id: string) => request<RuleView>("GET", path(id), { headers: gmPeekHeaders() }),
+  setOff: (id: string, off: boolean) => request("PUT", path(id), { json: { off }, headers: gmPeekHeaders() }),
+  write: (id: string, body: RuleText & { audience: Audience }) =>
+    request("PUT", path(id), { json: { body }, headers: gmPeekHeaders() }),
+  restore: (id: string) => request("DELETE", path(id), { headers: gmPeekHeaders() }),
 };
 
 export const rulePath = (id: string): string => `/rules/${encodeURIComponent(id)}`;
@@ -113,7 +117,7 @@ interface LookedUp {
 
 export function lookedUp(key: string): LookedUp["items"] {
   try {
-    const stored = JSON.parse(localStorage.getItem(LOOKED_UP) ?? "null") as LookedUp | null;
+    const stored = JSON.parse(localStorage.getItem(keyOf(LOOKED_UP)) ?? "null") as LookedUp | null;
     return stored?.key === key ? stored.items : [];
   } catch {
     return [];
@@ -122,7 +126,7 @@ export function lookedUp(key: string): LookedUp["items"] {
 
 function keep(key: string, items: LookedUp["items"]): void {
   try {
-    localStorage.setItem(LOOKED_UP, JSON.stringify({ key, items }));
+    localStorage.setItem(keyOf(LOOKED_UP), JSON.stringify({ key, items }));
   } catch {
     // A full store only costs the offline copy.
   }

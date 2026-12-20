@@ -10,7 +10,7 @@ import { createAdminAuth } from "../../../api/src/auth/admin.js";
 import type { Importer } from "../../../api/src/imports/client.js";
 import { createSystemStore } from "../../../api/src/systems/store.js";
 import { testDb } from "../../../api/test/helpers.js";
-import { type Actor, call, connect, MARKERS, newActor, PINS, seedTable, type Table } from "../seed/table.ts";
+import { type Actor, call, connect, GM_PASSWORD, MARKERS, newActor, PINS, seedTable, type Table } from "../seed/table.ts";
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 let base: string;
@@ -88,18 +88,25 @@ const answer = (sent: Promise<void>) =>
   );
 
 test("admin routes answer only to the admin", async () => {
-  const routes = [
+  const everyone = [newActor(), await joined(), a.wren, b.gm!];
+  const adminOnly = [
     ["GET", "/api/admin/campaigns"],
-    ["GET", `/api/admin/campaigns/${a.campaignId}`],
     ["DELETE", `/api/admin/campaigns/${a.campaignId}`],
-    ["POST", `/api/admin/campaigns/${a.campaignId}/gm-code`],
     ["GET", "/api/admin/imports"],
     ["HEAD", "/api/admin/imports"],
     ["POST", "/api/admin/invites"],
+  ] as const;
+  const managed = [
+    ["GET", `/api/admin/campaigns/${a.campaignId}`],
+    ["PUT", `/api/admin/campaigns/${a.campaignId}/password`],
     ["GET", `/api/admin/campaigns/${a.campaignId}/documents`],
   ] as const;
-  for (const who of [newActor(), await joined(), a.wren, a.gm!, b.gm!]) {
-    for (const [method, path] of routes) expect(await status(who, method, path), `${method} ${path}`).toBe(401);
+  for (const who of [...everyone, a.gm!]) {
+    for (const [method, path] of adminOnly) expect(await status(who, method, path), `${method} ${path}`).toBe(401);
+  }
+  // Whoever made campaign A holds its GM password; nobody else reaches these.
+  for (const who of everyone) {
+    for (const [method, path] of managed) expect(await status(who, method, path), `${method} ${path}`).toBe(401);
   }
 });
 
@@ -241,22 +248,24 @@ test("joins are limited per address and a PIN locks after three wrong tries", as
   expect(tries).toEqual([403, 403, 403, 429]);
 });
 
-test("a handover code works once and the old GM device loses the seat", async () => {
-  const table = await seedTable(base, admin, { name: "Handover" });
+test("the GM password moves a held GM seat, and only when asked to", async () => {
+  const table = await seedTable(base, admin, { name: "Retake" });
   const old = await connect(base, table.gm!);
-  const { code } = (await (await call(base, table.gm!, "POST", "/api/table/gm/handover")).json()) as { code: string };
-  expect(await status(await joined(b), "POST", "/api/table/claim", { playerName: "f", gm: true, code })).toBe(403);
-  expect(await status(await joined(table), "POST", "/api/table/claim", { playerName: "n", gm: true, code })).toBe(204);
-  expect(await status(await joined(table), "POST", "/api/table/claim", { playerName: "m", gm: true, code })).toBe(403);
+  const next = await joined(table);
+  const take = (takeOver: boolean) =>
+    status(next, "POST", "/api/table/claim", { playerName: "n", gm: true, ...(takeOver ? { takeOver } : {}) });
+  expect(await take(true)).toBe(403);
+  expect(await status(next, "POST", "/api/table/unlock", { password: "not the password" })).toBe(403);
+  expect(await status(next, "POST", "/api/table/unlock", { password: GM_PASSWORD })).toBe(204);
+  expect(await take(false)).toBe(409);
+  expect(await take(true)).toBe(204);
   await expect(old.send({ type: "session.pause" })).rejects.toThrow();
-  expect(await status(table.gm!, "POST", "/api/table/gm/handover")).toBe(403);
-  expect(await status(table.gm!, "GET", "/api/table/adventure")).toBe(404);
 });
 
 test("a closed setting chapter's ability rules stay closed", async () => {
   const owner = newActor(admin.cookie);
   const created = (await (
-    await call(base, owner, "POST", "/api/campaigns", { name: "Sealed", systemId: "sealed" })
+    await call(base, owner, "POST", "/api/campaigns", { name: "Sealed", systemId: "sealed", password: GM_PASSWORD })
   ).json()) as { id: string; roomCode: string };
   expect(await status(admin, "PUT", `/api/admin/campaigns/${created.id}/setting`, { open: false })).toBe(204);
   const { actor, id } = await player("Prober", { roomCode: created.roomCode } as Table);
@@ -349,7 +358,7 @@ test("a name of spaces is refused", async () => {
 test("markup stays text, and leaving erases the phone's copy of the table", async ({ page, request }) => {
   const { invite } = (await (await request.get("/api/e2e/invite")).json()) as { invite: string };
   const created = (await (
-    await page.request.post("/api/campaigns", { data: { name: "sec markup", systemId: "emberdeep", invite } })
+    await page.request.post("/api/campaigns", { data: { name: "sec markup", systemId: "emberdeep", password: GM_PASSWORD, invite } })
   ).json()) as { roomCode: string };
   const markup = '<img src=x onerror="window.injected=1">';
   await page.request.post("/api/join", { data: { roomCode: created.roomCode } });
@@ -357,13 +366,10 @@ test("markup stays text, and leaving erases the phone's copy of the table", asyn
   await page.goto("/play");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("onerror");
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("hireling.cache"))).not.toBeNull();
+  const keptKeys = () => page.evaluate(() => Object.keys(localStorage).filter((key) => /^hireling\.(cache|unsent|looked-up)(:|$)/.test(key)));
+  await expect.poll(keptKeys).not.toEqual([]);
   await page.goto("/leave/free");
   await page.getByRole("button", { name: /^Let go of / }).click();
   await expect(page).toHaveURL(/\/$/);
-  expect(await page.evaluate(() => ["hireling.cache", "hireling.unsent", "hireling.looked-up"].map((key) => localStorage.getItem(key)))).toEqual([
-    null,
-    null,
-    null,
-  ]);
+  expect(await keptKeys()).toEqual([]);
 });

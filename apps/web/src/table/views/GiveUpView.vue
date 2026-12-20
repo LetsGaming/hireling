@@ -12,6 +12,11 @@ const busy = ref(false);
 
 const mine = computed(() => store.view?.characters.find((c) => c.mine));
 const unsent = computed(() => store.waiting + store.failed.length);
+const gmAgain = computed(() =>
+  store.lobby?.hasPassword === false
+    ? "Nobody can take it again until the server admin sets a GM password."
+    : "Anyone with the GM password can take it again.",
+);
 
 async function leave() {
   busy.value = true;
@@ -30,7 +35,7 @@ async function leave() {
 <template>
   <TableScreen
     :title="mine ? `Let go of ${mine.name}?` : 'Leave the GM seat?'"
-    :subtitle="mine ? 'The sheet stays in the campaign.' : 'Whoever started the campaign can take it again, or anyone with a new GM code.'"
+    :subtitle="mine ? 'The sheet stays in the campaign.' : gmAgain"
   >
     <p v-if="unsent">
       {{ unsent }} {{ unsent === 1 ? "change on this phone is" : "changes on this phone are" }} not sent yet. Leaving

@@ -136,7 +136,7 @@ test("a player takes back their own placement, and deleting a character takes it
     method: "POST",
     url: "/api/campaigns",
     headers: { cookie: admin },
-    payload: { name: "Demo", systemId: "emberdeep" },
+    payload: { name: "Demo", systemId: "emberdeep", password: "the lantern road" },
   });
   const cookie = `hireling_table=${created.cookies.find((c) => c.name === "hireling_table")?.value}`;
   await app.inject({

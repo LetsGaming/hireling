@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import FileField from "../components/FileField.vue";
-import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "./sending";
+import { STALLED, useAskWhileFilled, useAskWhileSending, useStalled } from "../admin/sending";
 import { onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
-import ProblemNote from "./ProblemNote.vue";
-import { type AdventureCounts, adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type Profile } from "./api";
-import { useExplain } from "./explain";
-import { focusOn } from "./focus";
-import { size } from "./format";
+import ProblemNote from "../admin/ProblemNote.vue";
+import { type AdventureCounts, adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type Profile } from "../admin/api";
+import { NOT_MANAGING, useExplain } from "../admin/explain";
+import { focusOn } from "../admin/focus";
+import { size } from "../admin/format";
+import UnlockLink from "./UnlockLink.vue";
 
 const hintId1 = useId();
 const hintId2 = useId();
@@ -15,6 +16,8 @@ const hintId2 = useId();
 const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
 const { campaign } = defineProps<{ campaign: string }>();
+/** Whether one is stored now. */
+const emit = defineEmits<{ stored: [has: boolean] }>();
 const explain = useExplain();
 /** Null when there is none, undefined while that is not known. */
 const counts = ref<AdventureCounts | null>();
@@ -76,6 +79,7 @@ async function submit() {
     counts.value = await adminApi.uploadAdventure(campaign, profile.value, book, controller.signal, (share) => {
       percent.value = Math.floor(share * 100);
     });
+    emit("stored", true);
     notice.value = "The adventure is stored. The GM finds it on the table screen.";
     asking.value = null;
     file.value = null;
@@ -97,6 +101,7 @@ async function remove() {
   try {
     await adminApi.removeAdventure(campaign);
     counts.value = null;
+    emit("stored", false);
     asking.value = null;
     notice.value = "The adventure is deleted.";
   } catch (error) {
@@ -142,8 +147,12 @@ onUnmounted(cancel);
     </p>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <UnlockLink
+        v-if="problem === NOT_MANAGING"
+        :campaign="campaign"
+      />
       <button
-        v-if="counts === undefined"
+        v-else-if="counts === undefined"
         type="button"
         class="btn line"
         @click="load"

@@ -49,19 +49,15 @@ test("the change ends every other sign-in and keeps this one", async () => {
   expect((await post("/api/admin/login", { password: next })).statusCode).toBe(204);
 });
 
-test("the change ends the invite codes and GM handover codes that were not used", async () => {
+test("the change ends the invite codes that were not used", async () => {
   const here = await claimed();
   await db.query("INSERT INTO invites (code_hash, expires_at) VALUES ('h', now() + interval '1 day')");
   await createSystemStore(db).save(definition);
-  const started = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" }, here);
+  const started = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" }, here);
   expect(started.statusCode).toBe(201);
-  await db.query(
-    "INSERT INTO gm_handovers (campaign_id, code_hash, expires_at) SELECT id, 'g', now() + interval '1 hour' FROM campaigns",
-  );
-  const left = async () =>
-    (await db.query("SELECT code_hash FROM invites UNION ALL SELECT code_hash FROM gm_handovers")).rows.length;
+  const left = async () => (await db.query("SELECT code_hash FROM invites")).rows.length;
   await change(here, { current: "not the password", password: next });
-  expect(await left()).toBe(2);
+  expect(await left()).toBe(1);
   expect((await change(here)).statusCode).toBe(204);
   expect(await left()).toBe(0);
 });

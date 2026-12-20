@@ -39,17 +39,23 @@ const card = async (page: Page, name: RegExp) => {
 export const TABLE_VIEWS: Record<string, TableView> = {
   start: { url: "/" },
   join: { url: "/join?code=ABC234", scenario: unjoined },
+  "start with several campaigns": { url: "/", scenario: { several: true } },
+  "start, removing a campaign": {
+    url: "/",
+    scenario: { several: true },
+    act: (page) => click(page, /^Remove Ferry/),
+  },
   "start a campaign": { url: "/campaigns/new", scenario: unjoined },
   "start on a new server": { url: "/", scenario: { seat: "unjoined", fresh: true } },
   "start after joining without a seat": { url: "/", scenario: choosing },
-  "campaign ready": {
-    url: "/campaigns/new",
+  "start a campaign, a password too short": {
+    url: "/campaigns/new?invite=K7M2Q9XDAB",
     scenario: unjoined,
     act: async (page) => {
-      await page.getByLabel("Invite code").fill("K7M2Q9XDAB");
       await page.getByLabel("Campaign name").fill("The causeway");
+      await page.getByLabel("GM password").fill("short");
       await click(page, "Start the campaign");
-      await expect(page.getByRole("button", { name: "Create a character" })).toBeVisible();
+      await expect(page.getByRole("alert")).toBeVisible();
     },
   },
   "choose a character": {
@@ -332,20 +338,8 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await expect(page.getByText("Session 3 started")).toBeVisible();
     },
   },
-  "hand over the GM seat": {
-    url: "/leave/handover",
-    scenario: gm,
-    act: async (page) => {
-      await expect(page.getByText("K7M2Q9XDAB")).toBeVisible();
-    },
-  },
-  "take the GM seat with a code": {
-    url: "/claim",
-    scenario: { seat: "none", gmTaken: true },
-    act: async (page) => {
-      await page.getByRole("radio", { name: "Take the GM seat with a code" }).check();
-    },
-  },
+  "I run this game": { url: "/claim?step=gm", scenario: { seat: "none", gmTaken: true } },
+  "I run this game, password given": { url: "/claim?step=gm", scenario: { seat: "none", manages: true } },
   scenes: { url: "/scenes", scenario: gm, act: synced },
   "scenes, removing one": {
     url: "/scenes",

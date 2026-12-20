@@ -7,6 +7,7 @@ import RuleMarks from "../RuleMarks.vue";
 import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
+import { useGmPeek } from "../gmPeek";
 import { lookedUp, type RuleHit, rulePath, rulesApi, search } from "../rules";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
@@ -14,6 +15,8 @@ import { useSession } from "../session";
 const TYPING_MS = 250;
 
 const store = useSession();
+const peek = useGmPeek();
+const definition = computed(() => (peek.value ? peek.value.definition : store.definition));
 const route = useRoute();
 const router = useRouter();
 
@@ -23,7 +26,7 @@ const hits = ref<RuleHit[]>([]);
 /** The question `hits` answers; nothing is called missing before its answer is here. */
 const answered = ref<string>();
 const problem = ref("");
-const offline = computed(() => store.status === "offline");
+const offline = computed(() => !peek.value && store.status === "offline");
 const may = useRuleRights();
 
 let latest = 0;
@@ -78,7 +81,7 @@ watch(field, async (input) => {
 
 const recent = computed(() => {
   const view = store.view;
-  return view ? lookedUp(`${view.me.seat}:${view.session.number}`) : [];
+  return view && !peek.value ? lookedUp(`${view.me.seat}:${view.session.number}`) : [];
 });
 
 const stale = computed(() => answered.value !== asked());
@@ -94,7 +97,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
 <template>
   <TableScreen
     title="Rules"
-    :subtitle="store.definition?.system.name"
+    :subtitle="definition?.system.name"
     quiet-subtitle
     current="rules"
     :anchor-bottom="false"
@@ -165,6 +168,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
         <AppIcon name="plus" />Add a missing rule
       </RouterLink>
       <RouterLink
+        v-if="!peek"
         class="btn line"
         :to="{ path: '/journal', query: { note: `Look up: ${asked()}` } }"
       >
@@ -247,7 +251,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
       </section>
     </template>
 
-    <LicenceNotice :text="store.definition?.system.attribution" />
+    <LicenceNotice :text="definition?.system.attribution" />
 
     <template
       v-if="may && !missing && !offline"

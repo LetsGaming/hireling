@@ -27,6 +27,8 @@ export const VIEWS: Record<string, View> = {
   },
   "managing a campaign": { url: "/admin/campaigns/c1" },
   "a campaign with an adventure": { url: "/admin/campaigns/c1", scenario: { adventure: true } },
+  "managing a campaign by its GM password": { url: "/campaigns/c1", scenario: { signedIn: false } },
+  "a campaign without a GM password": { url: "/admin/campaigns/c1", scenario: { noPassword: true } },
   "replacing an adventure": {
     url: "/admin/campaigns/c1",
     scenario: { adventure: true },
@@ -37,6 +39,11 @@ export const VIEWS: Record<string, View> = {
     scenario: { adventure: true },
     act: (page) => click(page, "Delete the adventure"),
   },
+  "the warning before GM material": {
+    url: "/admin/campaigns/c1",
+    scenario: { adventure: true },
+    act: (page) => click(page, "Open GM material"),
+  },
   "adding a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Add a document") },
   "replacing a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Replace House rules") },
   "deleting a document": { url: "/admin/campaigns/c1", act: (page) => click(page, "Delete House rules") },
@@ -44,7 +51,6 @@ export const VIEWS: Record<string, View> = {
   "freeing the GM seat": { url: "/admin/campaigns/c1", act: (page) => click(page, "Free the GM seat") },
   "the QR code unfolded": { url: `${NETWORK}/admin/campaigns/c1`, act: (page) => page.locator(".join-qr summary").click() },
   "change the password": { url: "/admin/password", act: (page) => click(page, "Change the password") },
-  "a new GM code": { url: "/admin/campaigns/c1", act: (page) => click(page, "Move the GM seat to another phone") },
   "gaps and plain gear unfolded": {
     url: "/admin/characters",
     act: async (page) => {

@@ -17,7 +17,8 @@ const PARTS: { title: string; lines: string[] }[] = [
     title: "People",
     lines: [
       "An invite code lets someone start a campaign of their own. Unused codes can be revoked.",
-      "A GM code gives one phone the GM seat. It works once, for a short time.",
+      "Each campaign has a GM password. Whoever has it can prepare and run that campaign on any phone.",
+      "A forgotten GM password is replaced on the campaign's page.",
       "A lost phone: open the campaign and free the seat. The character stays. Anyone with the room code can then take it and read its notes.",
       "A forgotten PIN is reset on the campaign's page.",
     ],

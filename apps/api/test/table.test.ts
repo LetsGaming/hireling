@@ -36,7 +36,7 @@ const tableCookie = (response: { cookies: { name: string; value: string }[] }) =
   `hireling_table=${response.cookies.find((c) => c.name === "hireling_table")?.value}`;
 
 async function campaign() {
-  const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep" }, adminCookie);
+  const created = await post("/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" }, adminCookie);
   return { id: created.json().id as string, owner: tableCookie(created), roomCode: created.json().roomCode as string };
 }
 
@@ -79,7 +79,7 @@ async function phone(cookie: string, headers: Record<string, string> = {}) {
 }
 
 test("only the admin or the holder of a fresh invite starts a campaign", async () => {
-  const input = { name: "Demo", systemId: "emberdeep" };
+  const input = { name: "Demo", systemId: "emberdeep", password: "the lantern road" };
   expect((await post("/api/campaigns", input)).statusCode).toBe(403);
   const { invite } = (await post("/api/admin/invites", {}, adminCookie)).json();
   expect((await post("/api/campaigns", { ...input, invite })).statusCode).toBe(201);
@@ -127,7 +127,7 @@ test("strangers who fail a PIN cannot lock its holder out", async () => {
   expect((await post("/api/table/pin", { pin: "999999", current: "123456" }, holder)).statusCode).toBe(204);
 });
 
-test("only the creator can take the GM seat", async () => {
+test("a phone without the GM password cannot take the GM seat", async () => {
   const { owner, roomCode } = await campaign();
   expect((await claim(await join(roomCode), { gm: true })).statusCode).toBe(403);
   expect((await claim(owner, { gm: true })).statusCode).toBe(204);
@@ -229,7 +229,7 @@ test("a PIN is set by whoever holds the seat, never silently dropped", async () 
   expect((await claim(second, { character, takeOver: true })).statusCode).toBe(403);
 });
 
-test("changing a PIN needs the old one, and the table's owner can reset it", async () => {
+test("changing a PIN needs the old one, and a manager can reset it", async () => {
   const { owner, roomCode } = await campaign();
   const player = await join(roomCode);
   await claim(player, newCharacter("Wren"));
@@ -271,8 +271,8 @@ test("anyone may read which systems are installed, and the lobby names the table
   expect((await app.inject("/api/systems")).json()).toEqual([{ id: "emberdeep", name: "Emberdeep" }]);
   const { owner, roomCode } = await campaign();
   const lobby = async (cookie: string) => (await app.inject({ url: "/api/table", headers: { cookie } })).json();
-  expect(await lobby(owner)).toMatchObject({ campaign: { name: "Demo", roomCode }, owner: true });
-  expect(await lobby(await join(roomCode))).toMatchObject({ owner: false });
+  expect(await lobby(owner)).toMatchObject({ campaign: { name: "Demo", roomCode }, manages: true });
+  expect(await lobby(await join(roomCode))).toMatchObject({ manages: false });
 });
 
 test("a seated device searches and reads the rules of its campaign", async () => {
@@ -368,46 +368,6 @@ test("an entry tells the GM who may read it, and says whether there is a book", 
   expect(await read(player)).not.toHaveProperty("audience");
   await claim(owner, { gm: true });
   expect(await read(owner)).toMatchObject({ audience: "player" });
-});
-
-test("the GM hands their seat to another phone with a code that works once", async () => {
-  const { owner, roomCode } = await campaign();
-  await claim(owner, { gm: true });
-  const [next, third] = [await join(roomCode), await join(roomCode)];
-  expect((await post("/api/table/gm/handover", {}, next)).statusCode).toBeGreaterThanOrEqual(400);
-  const { code } = (await post("/api/table/gm/handover", {}, owner)).json() as { code: string };
-
-  expect((await claim(third, { gm: true })).statusCode).toBe(403);
-  expect((await claim(third, { gm: true, code: "WRONGCODE" })).statusCode).toBe(403);
-  expect((await claim(next, { gm: true, code: code.toLowerCase() })).statusCode).toBe(204);
-  expect((await claim(third, { gm: true, code })).statusCode).toBe(403);
-  const lobby = async (cookie: string) => (await app.inject({ url: "/api/table", headers: { cookie } })).json();
-  expect((await lobby(owner)).mine).toBeNull();
-  expect((await lobby(next)).mine).not.toBeNull();
-});
-
-test("a handover code dies when the GM seat is taken or left", async () => {
-  const { owner, roomCode } = await campaign();
-  await claim(owner, { gm: true });
-  const other = await join(roomCode);
-  const make = async (cookie: string) => (await post("/api/table/gm/handover", {}, cookie)).json().code as string;
-
-  const before = await make(owner);
-  await post("/api/table/leave", {}, owner);
-  expect((await claim(other, { gm: true, code: before })).statusCode).toBe(403);
-
-  await claim(owner, { gm: true });
-  const again = await make(owner);
-  await claim(owner, { gm: true });
-  expect((await claim(other, { gm: true, code: again })).statusCode).toBe(403);
-});
-
-test("a handover code dies when its GM moves to a character", async () => {
-  const { owner, roomCode } = await campaign();
-  await claim(owner, { gm: true });
-  const code = (await post("/api/table/gm/handover", {}, owner)).json().code as string;
-  await claim(owner, newCharacter("Ash"));
-  expect((await claim(await join(roomCode), { gm: true, code })).statusCode).toBe(403);
 });
 
 const record = async () => JSON.stringify((await db.query("SELECT type, payload FROM events ORDER BY position")).rows);

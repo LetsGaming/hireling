@@ -10,7 +10,10 @@ export interface DocumentOptions {
   db: Db;
   importer: Importer;
   dataDir: string;
+  /** For whoever may manage the campaign in the URL. */
   guard: preHandlerHookHandler;
+  /** For whoever may manage any campaign. */
+  anyGuard: preHandlerHookHandler;
 }
 
 const MAX_NAME = 60;
@@ -41,11 +44,11 @@ async function sent(request: FastifyRequest, reply: FastifyReply): Promise<Sent 
 }
 
 /**
- * Setting books and rule variants of one campaign. The admin who uploads one may also play, so every
- * answer holds the name the admin gave it and a count, never anything read from the file.
+ * Setting books and rule variants of one campaign. Whoever uploads one may also play, so every
+ * answer holds the name the uploader gave it and a count, never anything read from the file.
  */
 export async function registerDocumentRoutes(app: FastifyInstance, options: DocumentOptions): Promise<void> {
-  const { db, sessions, importer, dataDir, guard } = options;
+  const { db, sessions, importer, dataDir, guard, anyGuard } = options;
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 4 } });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ImporterError) {
@@ -54,7 +57,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, options: Docu
     throw error;
   });
 
-  app.get("/api/admin/reference-profiles", { preHandler: guard }, () => importer.referenceProfiles());
+  app.get("/api/admin/reference-profiles", { preHandler: anyGuard }, () => importer.referenceProfiles());
 
   app.get<{ Params: { id: string } }>(
     "/api/admin/campaigns/:id/documents",

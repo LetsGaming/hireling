@@ -19,9 +19,26 @@ function database(): Promise<IDBDatabase> {
   return opening;
 }
 
-async function write(value: string | null, at: number): Promise<void> {
+async function write(key: string, value: string | null, at: number): Promise<void> {
   const transaction = (await database()).transaction(STORE, "readwrite", { durability: "strict" });
-  transaction.objectStore(STORE).put({ at, value }, UNSENT);
+  transaction.objectStore(STORE).put({ at, value }, key);
+}
+
+/** Unsent changes are kept by campaign, each under a key of its own. */
+const isUnsent = (key: string): boolean => key === UNSENT || key.startsWith(`${UNSENT}:`);
+const whenOf = (key: string): string => key.replace(UNSENT, WHEN);
+
+function restore(key: string, found: unknown): void {
+  const kept = typeof found === "string" ? { at: 0, value: found } : found;
+  if (!kept || typeof kept !== "object" || !("at" in kept) || !("value" in kept)) return;
+  if (typeof kept.at !== "number") return;
+  const local = Number(localStorage.getItem(whenOf(key)) ?? 0);
+  // The same moment, but nothing left in `localStorage`: the copy it lost.
+  const lost = kept.at === local && typeof kept.value === "string" && localStorage.getItem(key) === null;
+  if (kept.at <= local && !lost) return;
+  if (typeof kept.value === "string") localStorage.setItem(key, kept.value);
+  else localStorage.removeItem(key);
+  localStorage.setItem(whenOf(key), String(kept.at));
 }
 
 /** Brings back what `localStorage` lost. Call it before anything reads the unsent changes. */
@@ -29,32 +46,26 @@ export async function restoreUnsent(): Promise<void> {
   if (typeof indexedDB === "undefined") return;
   const read = database().then(
     (db) =>
-      new Promise<unknown>((resolve) => {
-        const request = db.transaction(STORE).objectStore(STORE).get(UNSENT);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => resolve(undefined);
+      new Promise<[string, unknown][]>((resolve) => {
+        const transaction = db.transaction(STORE);
+        const keys = transaction.objectStore(STORE).getAllKeys();
+        const values = transaction.objectStore(STORE).getAll();
+        transaction.oncomplete = () => resolve(keys.result.map((key, at) => [String(key), values.result[at] as unknown]));
+        transaction.onerror = () => resolve([]);
       }),
   );
   // The app must start even where the database hangs or is refused.
-  const late = new Promise<undefined>((resolve) => setTimeout(resolve, 2000));
-  const value = await Promise.race([read, late]).catch(() => undefined);
-  const kept = typeof value === "string" ? { at: 0, value } : value;
-  if (!kept || typeof kept !== "object" || !("at" in kept) || !("value" in kept)) return;
-  if (typeof kept.at !== "number") return;
-  const local = Number(localStorage.getItem(WHEN) ?? 0);
-  // The same moment, but nothing left in `localStorage`: the copy it lost.
-  const lost = kept.at === local && typeof kept.value === "string" && localStorage.getItem(UNSENT) === null;
-  if (kept.at <= local && !lost) return;
-  if (typeof kept.value === "string") localStorage.setItem(UNSENT, kept.value);
-  else localStorage.removeItem(UNSENT);
-  localStorage.setItem(WHEN, String(kept.at));
+  const late = new Promise<[string, unknown][]>((resolve) => setTimeout(() => resolve([]), 2000));
+  for (const [key, found] of await Promise.race([read, late]).catch((): [string, unknown][] => [])) {
+    if (isUnsent(key)) restore(key, found);
+  }
 }
 
 const mirror = (key: string, value: string | null): void => {
-  if (key !== UNSENT) return;
+  if (!isUnsent(key)) return;
   const at = Date.now();
-  localStorage.setItem(WHEN, String(at));
-  if (typeof indexedDB !== "undefined") void write(value, at).catch(() => undefined);
+  localStorage.setItem(whenOf(key), String(at));
+  if (typeof indexedDB !== "undefined") void write(key, value, at).catch(() => undefined);
 };
 
 export const durable: Pick<Storage, "getItem" | "setItem" | "removeItem"> = {
