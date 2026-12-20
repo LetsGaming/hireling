@@ -84,7 +84,11 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
     ]);
     return others.rows.length === 0;
   });
-  registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth), manageGuard });
+  const managingDevice = async (request: FastifyRequest, campaignId: string) => {
+    const device = await tables.device(request.cookies[TABLE_COOKIE]);
+    return device?.manages && device.campaignId === campaignId ? device.tokenHash : null;
+  };
+  registerCampaignRoutes(app, { db, sessions, guard: requireAdmin(auth), manageGuard, managingDevice });
   const seatedAs = (request: FastifyRequest) => tables.member(request.cookies[TABLE_COOKIE]);
   registerAssetRoutes(app, { db, sessions, member: seatedAs, definitionOf: (id) => tables.definitionFor(id) });
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });

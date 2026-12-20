@@ -1,5 +1,5 @@
 import { unlink } from "node:fs/promises";
-import type { FastifyInstance, preHandlerHookHandler } from "fastify";
+import type { FastifyInstance, FastifyRequest, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
 import { knowsSetting } from "../lookup/setting.js";
 import type { Sessions } from "../session/service.js";
@@ -11,6 +11,8 @@ export interface ManageOptions {
   guard: preHandlerHookHandler;
   /** For whoever may manage the campaign in the URL. */
   manageGuard: preHandlerHookHandler;
+  /** The token hash of the sender's phone, if it manages the campaign. */
+  managingDevice: (request: FastifyRequest, campaignId: string) => Promise<string | null>;
 }
 
 const uuid = { type: "string", format: "uuid" } as const;
@@ -18,7 +20,7 @@ const byId = { params: { type: "object", properties: { id: uuid } } };
 
 /** What is done to a campaign that already exists. */
 export function registerCampaignRoutes(app: FastifyInstance, options: ManageOptions): void {
-  const { db, sessions, guard, manageGuard } = options;
+  const { db, sessions, guard, manageGuard, managingDevice } = options;
   async function find(id: string) {
     const { rows } = await db.query<{
       name: string;
@@ -193,6 +195,7 @@ export function registerCampaignRoutes(app: FastifyInstance, options: ManageOpti
     async (request, reply) => {
       const { id } = request.params;
       const { character } = request.body;
+      const own = await managingDevice(request, id);
       const freed = await db.transaction(async (tx) => {
         const { rows } = await tx.query<{ id: string }>(
           `SELECT id FROM seats WHERE campaign_id = $1
@@ -202,7 +205,9 @@ export function registerCampaignRoutes(app: FastifyInstance, options: ManageOpti
         const seat = rows[0]?.id;
         if (!seat) return false;
         // The device itself goes, not only its seat: it may hold the right to manage the campaign.
-        await tx.query("DELETE FROM devices WHERE seat_id = $1", [seat]);
+        // The sender's own phone only leaves the seat: deleting it would sign the manager out.
+        await tx.query("DELETE FROM devices WHERE seat_id = $1 AND token_hash <> $2", [seat, own ?? ""]);
+        await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seat]);
         if (character) {
           await tx.query(
             `UPDATE seats SET pin_hash = NULL, first_device = NULL, failed_count = 0, locked_until = NULL,

@@ -418,14 +418,14 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         type Attempts = { gm_failed_count: number; gm_locked_until: Date | null };
         const campaign = (
           await tx.query<Attempts & { gm_password_hash: string | null }>(
-            "SELECT gm_password_hash, gm_failed_count, gm_locked_until FROM campaigns WHERE id = $1 FOR UPDATE",
+            "SELECT gm_password_hash, gm_failed_count, gm_locked_until FROM campaigns WHERE id = $1 FOR NO KEY UPDATE",
             [device.campaignId],
           )
         ).rows[0];
         if (!campaign?.gm_password_hash) return "not-allowed" as const;
         const own = (
           await tx.query<Attempts>(
-            "SELECT gm_failed_count, gm_locked_until FROM devices WHERE token_hash = $1 AND gm_known FOR UPDATE",
+            "SELECT gm_failed_count, gm_locked_until FROM devices WHERE token_hash = $1 AND gm_known FOR NO KEY UPDATE",
             [device.tokenHash],
           )
         ).rows[0];
@@ -545,12 +545,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       };
     },
 
-    async claim(device: Device, playerName: string, claim: Claim): Promise<void> {
+    async claim(device: Device, playerName: string, claim: Claim, admin = false): Promise<void> {
       const session = await currentSession(device.campaignId);
       const chosen = [claim.character, claim.newCharacter, claim.gm].filter(Boolean).length;
       if (chosen !== 1) throw new TableError("invalid");
 
-      if (claim.gm && !device.manages) throw new TableError("not-allowed");
+      if (claim.gm && !admin && !device.manages) throw new TableError("not-allowed");
 
       let characterId = claim.character ?? null;
       if (claim.newCharacter) characterId = crypto.randomUUID();
@@ -589,7 +589,7 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       }
 
       await db.transaction(async (tx) => {
-        if (claim.gm) {
+        if (claim.gm && !admin) {
           // The password may have changed since the request came in. A change holds this row too.
           await tx.query("SELECT 1 FROM campaigns WHERE id = $1 FOR UPDATE", [device.campaignId]);
           const still = await tx.query("SELECT 1 FROM devices WHERE token_hash = $1 AND manages", [device.tokenHash]);
@@ -606,7 +606,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         }
         // One device per seat: whoever held it before is signed out of it.
         await tx.query("UPDATE devices SET seat_id = NULL WHERE seat_id = $1", [seatId]);
-        await tx.query("UPDATE devices SET seat_id = $2 WHERE token_hash = $1", [device.tokenHash, seatId]);
+        await tx.query("UPDATE devices SET seat_id = $2, manages = manages OR $3 WHERE token_hash = $1", [
+          device.tokenHash,
+          seatId,
+          claim.gm === true,
+        ]);
         await tx.query(
           "UPDATE seats SET display_name = $2, first_device = COALESCE(first_device, $3) WHERE id = $1",
           [seatId, playerName, device.tokenHash],

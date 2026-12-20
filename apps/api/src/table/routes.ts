@@ -238,7 +238,7 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
       const device = await seated(request, reply);
       if (!device) return reply;
       const { playerName, ...claim } = request.body;
-      await tables.claim(device, playerName, claim);
+      await tables.claim(device, playerName, claim, await auth.isSession(request.cookies[ADMIN_COOKIE]));
       return reply.code(204).send();
     },
   );

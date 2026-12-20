@@ -54,6 +54,8 @@ const lobby = async (cookie: string) => (await call("GET", "/api/table", cookie)
 const newCharacter = { newCharacter: { name: "Ash", pools: { "hit-points": 8 } } };
 const setPassword = async (id: string, cookie: string, password = NEXT) =>
   (await call("PUT", `/api/admin/campaigns/${id}/password`, cookie, { password })).statusCode;
+const campaignCount = async () =>
+  (await db.query("SELECT gm_failed_count AS failed, gm_locked_until IS NOT NULL AS locked FROM campaigns")).rows[0];
 const manages = async (id: string, cookie: string) => (await call("GET", `/api/admin/campaigns/${id}`, cookie)).statusCode;
 
 test("a campaign starts with a GM password of at least ten characters, and its creator manages it", async () => {
@@ -85,6 +87,49 @@ test("the password gives a phone, seated or not, the right to manage and to take
   expect((await claim(seated, { gm: true })).statusCode).toBe(204);
 });
 
+test("the admin takes the GM seat without the password, and the seat brings management", async () => {
+  const { id, join } = await campaign();
+  const phone = await join();
+  expect((await claim(`${phone}; ${admin}`, { gm: true })).statusCode).toBe(204);
+  expect(await manages(id, phone)).toBe(200);
+});
+
+test("a manager who frees their own GM seat stays a manager and can retake it", async () => {
+  const { id, gm } = await campaign();
+  await claim(gm, { gm: true });
+  expect((await call("POST", `/api/admin/campaigns/${id}/free`, gm, { gm: true })).statusCode).toBe(204);
+  expect(await manages(id, gm)).toBe(200);
+  expect((await lobby(gm)).mine).toBeNull();
+  expect((await claim(gm, { gm: true })).statusCode).toBe(204);
+});
+
+test("another campaign's character or document cannot be reached through one's own campaign", async () => {
+  const mine = await campaign("Mine");
+  const theirs = await campaign("Theirs");
+  const player = await theirs.join();
+  await claim(player, { ...newCharacter, pin: "123456" });
+  const character = (await lobby(player)).characters[0].id as string;
+  const document = crypto.randomUUID();
+  await db.query(
+    "INSERT INTO reference_documents (id, campaign_id, kind, name, sections) VALUES ($1, $2, 'variant', 'House', '[]')",
+    [document, theirs.id],
+  );
+  const base = `/api/admin/campaigns/${mine.id}`;
+
+  const routes: [Method, string, object?][] = [
+    ["POST", `${base}/pin-reset`, { character }],
+    ["POST", `${base}/free`, { character }],
+    ["DELETE", `${base}/characters/${character}`],
+    ["PUT", `${base}/documents/${document}`],
+    ["DELETE", `${base}/documents/${document}`],
+  ];
+  for (const [method, url, payload] of routes) {
+    expect((await call(method, url, mine.gm, payload)).statusCode, `${method} ${url}`).toBe(404);
+  }
+  expect((await lobby(player)).characters).toMatchObject([{ id: character, mine: true, pin: true }]);
+  expect((await db.query("SELECT name FROM reference_documents")).rows).toEqual([{ name: "House" }]);
+});
+
 test("a held GM seat asks first, and has no PIN", async () => {
   const { gm, join } = await campaign();
   await claim(gm, { gm: true });
@@ -108,11 +153,26 @@ test("strangers who fail the password lock each other out, not a phone that knew
   const [known, stranger, second] = [await join(), await join(), await join()];
   expect(await unlock(known)).toBe(204);
   for (let i = 0; i < 3; i++) expect(await unlock(stranger, "not the password")).toBe(403);
+  expect(await campaignCount()).toEqual({ failed: 3, locked: true });
   // The delay after three failures is one second: stretched, so a slow run cannot outlast it.
-  await db.query("UPDATE campaigns SET gm_locked_until = now() + interval '1 hour'");
+  await db.query("UPDATE campaigns SET gm_locked_until = now() + interval '1 hour' WHERE gm_locked_until IS NOT NULL");
   expect(await unlock(stranger)).toBe(429);
   expect(await unlock(second)).toBe(429);
   expect(await unlock(known)).toBe(204);
+});
+
+test("a phone that knew the password is locked by its own failures, not the campaign", async () => {
+  const { join } = await campaign();
+  const known = await join();
+  expect(await unlock(known)).toBe(204);
+  for (let i = 0; i < 3; i++) expect(await unlock(known, "not the password")).toBe(403);
+  const { rows } = await db.query(
+    "SELECT gm_failed_count AS failed, gm_locked_until IS NOT NULL AS locked FROM devices WHERE gm_failed_count > 0",
+  );
+  expect(rows).toEqual([{ failed: 3, locked: true }]);
+  expect(await campaignCount()).toEqual({ failed: 0, locked: false });
+  await db.query("UPDATE devices SET gm_locked_until = now() + interval '1 hour' WHERE gm_locked_until IS NOT NULL");
+  expect(await unlock(known)).toBe(429);
 });
 
 test("unlocking is rate limited", async () => {
