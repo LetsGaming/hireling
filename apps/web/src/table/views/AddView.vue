@@ -98,9 +98,10 @@ const offer = computed(() => !loading.value && !step.value && Boolean(name.value
 
 /** Without a draft there is nothing to offer, and without a name no step but the first. */
 watch(
-  [loading, asked],
+  [loading, asked, name],
   () => {
-    if (loading.value || !store.value) return;
+    // Done and discard empty the draft too, and say themselves where to go.
+    if (loading.value || busy.value || !store.value) return;
     const lost = name.value ? Boolean(asked.value) && !step.value : asked.value !== "about";
     if (lost) void router.replace({ query: { step: "about" } });
   },
@@ -267,6 +268,9 @@ async function done(agreed = false) {
     const finished = name.value;
     const json = campaign ? {} : { playerName: player.value.trim(), ...(pin.value ? { pin: pin.value } : {}) };
     if (!(await open.finish(() => request("POST", `${base}/done`, { json })))) {
+      // Added or discarded elsewhere: the form is empty again, and there is nothing to report.
+      const gone = !open.state.stored && !open.unsaved && !open.state.problem;
+      if (gone) return void (await router.replace({ query: { step: "about" } }));
       problem.value = open.state.offline ? NOT_SAVED : open.state.problem || NOT_SAVED;
       return;
     }

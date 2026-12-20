@@ -103,7 +103,9 @@ function apply(draft: CharacterDraft, command: Command, definition: PublicDefini
     case "entry.add": {
       const { kind, label, ref, note } = command;
       if (kind === "item") {
-        draft.items = [...draft.items, { ...(ref ? { id: ref } : {}), label, ...(note ? { note } : {}) }];
+        // The server takes an id once: a second of one thing from the rules is kept by its name.
+        const id = ref && !draft.items.some((item) => item.id === ref) ? ref : undefined;
+        draft.items = [...draft.items, { ...(id ? { id } : {}), label, ...(note ? { note } : {}) }];
         return ["items"];
       }
       const id = ref ?? `free-${uuid()}`;
@@ -193,6 +195,23 @@ export function createDraftStore(base: string) {
     };
   }
 
+  /** Added or discarded elsewhere: nothing typed for it may make it again. */
+  function gone(): void {
+    dirty.clear();
+    state.draft = empty();
+    state.stored = false;
+    state.offline = false;
+    state.problem = "";
+    clearDrafts();
+  }
+
+  /** A refused save also answers "not found" for a preset that is no longer offered. */
+  const missing = (): Promise<boolean> =>
+    request("GET", base).then(
+      () => false,
+      (error: unknown) => error instanceof ApiError && error.status === 404,
+    );
+
   async function push(): Promise<void> {
     if (closed || !dirty.size || !state.draft.name) return;
     const parts = [...dirty];
@@ -203,6 +222,7 @@ export function createDraftStore(base: string) {
       state.offline = false;
       state.problem = "";
     } catch (error) {
+      if (state.stored && error instanceof ApiError && error.status === 404 && (await missing())) return gone();
       for (const part of parts) dirty.add(part);
       failed(error);
     }
@@ -226,13 +246,7 @@ export function createDraftStore(base: string) {
         state.stored = true;
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 404)) throw error;
-        // Added or discarded elsewhere: nothing typed for it may make it again.
-        if (state.stored) {
-          dirty.clear();
-          state.draft = empty();
-          clearDrafts();
-        }
-        state.stored = false;
+        if (state.stored) gone();
       }
       state.offline = false;
       state.problem = "";
@@ -289,9 +303,11 @@ export function createDraftStore(base: string) {
      * which only a draft about to be thrown away may be.
      */
     async finish(last: () => Promise<unknown>, { discard = false } = {}): Promise<boolean> {
+      const held = state.stored;
       if (!discard) await save();
       else await chain;
-      if (!discard && dirty.size) return false;
+      // Also false when the last save found the draft gone: there is nothing left to add.
+      if (!discard && (dirty.size || (held && !state.stored))) return false;
       closed = true;
       try {
         await last();

@@ -383,3 +383,111 @@ test("the definition a manager fills a sheet from links no rule and is theirs al
   expect(JSON.stringify(known)).not.toContain("ruleEntry");
   expect((await (await joined(roomCode)).call("GET", url)).statusCode).toBe(401);
 });
+
+/** Runs `then` right after the first statement that starts with `sql`, as a request arriving in between would. */
+function between(sql: string, then: () => Promise<unknown>) {
+  const real = db.query.bind(db);
+  let armed = true;
+  db.query = (async (text: string, params?: unknown[]) => {
+    const result = await real(text, params);
+    if (armed && text.startsWith(sql)) {
+      armed = false;
+      await then();
+    }
+    return result;
+  }) as Db["query"];
+}
+
+test("a save that Done or discard overtakes leaves no partial draft behind", async () => {
+  const { roomCode } = await campaign();
+  const p = await joined(roomCode);
+  await save(p, { name: "Ash" });
+  between("SELECT body, portrait_id", () => db.query("DELETE FROM character_drafts"));
+  expect((await save(p, { name: "Ash", intro: "late" })).statusCode).toBe(404);
+  expect((await db.query("SELECT 1 FROM character_drafts")).rows).toEqual([]);
+});
+
+test("Done completes a draft that lacks parts", async () => {
+  const { id, roomCode } = await campaign();
+  const p = await joined(roomCode);
+  await save(p, { name: "Ash" });
+  await db.query(`UPDATE character_drafts SET body = '{"name":"Ash"}'`);
+  expect((await done(p)).statusCode).toBe(201);
+  expect((await sessionView(id)).characters).toMatchObject([
+    { name: "Ash", fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {} },
+  ]);
+});
+
+test("a failure after the character was added does not bring the draft back", async () => {
+  const { id, roomCode } = await campaign();
+  const p = await joined(roomCode);
+  await save(p, { name: "Ash" });
+  await picture(p, "/api/table/draft/portrait");
+  // The connection drops as soon as the character's event is committed.
+  const transaction = db.transaction.bind(db);
+  db.transaction = (async (work) => {
+    let added = false;
+    const result = await transaction((tx) =>
+      work({
+        ...tx,
+        query: (async (text: string, params?: unknown[]) => {
+          added ||= text.includes("INSERT INTO events");
+          return tx.query(text, params);
+        }) as Db["query"],
+      }),
+    );
+    if (added) throw new Error("after");
+    return result;
+  }) as Db["transaction"];
+  expect((await done(p)).statusCode).toBe(201);
+  db.transaction = transaction;
+  expect((await draft(p)).statusCode).toBe(404);
+  expect((await db.query("SELECT kind FROM files")).rows).toEqual([{ kind: "portrait" }]);
+  expect((await sessionView(id)).characters).toHaveLength(1);
+});
+
+test("a failed Done beside a newer draft drops its own picture", async () => {
+  const { roomCode } = await campaign();
+  const p = await joined(roomCode);
+  await save(p, { name: "Ash" });
+  await picture(p, "/api/table/draft/portrait");
+  await db.exec(`
+    CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+    CREATE TRIGGER refuse BEFORE INSERT ON seats FOR EACH ROW EXECUTE FUNCTION refuse();
+  `);
+  between("DELETE FROM character_drafts", () => save(p, { name: "Birch" }));
+  expect((await done(p)).statusCode).toBe(500);
+  expect((await draft(p)).json().name).toBe("Birch");
+  expect((await db.query("SELECT 1 FROM files")).rows).toEqual([]);
+  expect(await readdir(dataDir)).toEqual([]);
+});
+
+test("an id is named once in a list", async () => {
+  const { roomCode } = await campaign();
+  const p = await joined(roomCode);
+  const twice = <T>(entry: T) => [entry, entry];
+  for (const part of [
+    { own: twice({ id: "own-a", kind: "skill", label: "x", value: 1 }) },
+    { abilities: twice({ id: "lamplight-ward", label: "x" }) },
+    { items: twice({ id: "free-a", label: "x" }) },
+  ]) {
+    expect((await save(p, { name: "Ash", ...part })).statusCode, JSON.stringify(part)).toBe(400);
+  }
+  // Items without an id may repeat.
+  expect((await save(p, { name: "Ash", items: twice({ label: "Rope" }) })).statusCode).toBe(200);
+});
+
+test("another preset takes back the card fields the old one filled, unless they were changed", async () => {
+  const { roomCode } = await campaign();
+  const p = await joined(roomCode);
+  await save(p, { name: "Ash", preset: "reed-walker", fields: { keywords: ["Quiet"] } });
+  expect((await save(p, { name: "Ash", preset: "" })).json().fields).toEqual({ keywords: ["Quiet"] });
+  await save(p, { name: "Ash", preset: "reed-walker" });
+  // The web app sends the fields it holds, the old preset's value among them.
+  const resent = await save(p, { name: "Ash", preset: "", fields: { calling: "Reed Walker", keywords: ["Loud"] } });
+  expect(resent.json().fields).toEqual({ keywords: ["Loud"] });
+  await save(p, { name: "Ash", preset: "reed-walker" });
+  await save(p, { name: "Ash", fields: { calling: "Lamplighter" } });
+  expect((await save(p, { name: "Ash", preset: "" })).json().fields).toEqual({ calling: "Lamplighter" });
+  expect((await save(p, { name: "Ash", preset: "reed-walker" })).json().fields).toEqual({ calling: "Lamplighter" });
+});

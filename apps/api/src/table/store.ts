@@ -792,14 +792,14 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       };
     },
 
-    /** `drafted` is a finished draft, taken as a new character. Returns the character now held. */
+    /** `drafted` is a finished draft, taken as a new character under the id given. */
     async claim(
       device: Device,
       playerName: string,
       claim: Claim,
       admin = false,
-      drafted?: CharacterData,
-    ): Promise<string | null> {
+      drafted?: { id: string; data: CharacterData },
+    ): Promise<void> {
       const session = await currentSession(device.campaignId);
       const chosen = [claim.character, claim.newCharacter, claim.gm, drafted].filter(Boolean).length;
       if (chosen !== 1) throw new TableError("invalid");
@@ -807,9 +807,10 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       if (claim.gm && !admin && !device.manages) throw new TableError("not-allowed");
 
       let characterId = claim.character ?? null;
-      if (claim.newCharacter || drafted) characterId = crypto.randomUUID();
+      if (claim.newCharacter) characterId = crypto.randomUUID();
+      if (drafted) characterId = drafted.id;
       // Before any seat is made, so that a refused start leaves nothing behind.
-      const data = claim.newCharacter ? await newCharacterData(device.campaignId, claim.newCharacter) : drafted;
+      const data = claim.newCharacter ? await newCharacterData(device.campaignId, claim.newCharacter) : drafted?.data;
       const existing = await db.query<{ id: string; held: boolean }>(
         `SELECT id, EXISTS (SELECT 1 FROM devices d WHERE d.seat_id = seats.id AND d.token_hash <> $3) AS held
          FROM seats WHERE campaign_id = $1 AND ${claim.gm ? "kind = 'gm' AND $2::uuid IS NULL" : "character_id = $2::uuid"}`,
@@ -877,7 +878,6 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
         await sessions.system(session, [{ type: "character-seated", id: characterId, seat: seatId }]);
       }
       await sessions.refresh(session);
-      return characterId;
     },
 
     async setPin(device: Device, pin: string, current?: string): Promise<void> {

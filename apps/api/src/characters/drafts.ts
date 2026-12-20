@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import multipart from "@fastify/multipart";
 import type { CharacterData, CharacterDraft, CharacterDraftChange, SystemDefinition } from "@hireling/shared";
-import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
 import { MAX_ENTRIES, MAX_SECTIONS } from "../session/commands.js";
 import type { Sessions } from "../session/service.js";
@@ -52,6 +52,10 @@ function checked(change: CharacterDraftChange, definition: SystemDefinition): Pa
   within(change.attributes, definition.attributes);
   within(change.skills, definition.skills);
   within(change.derived, (definition.derived ?? []).filter((d) => d.pool === undefined));
+  for (const entries of [change.own, change.abilities, change.items]) {
+    const ids = (entries ?? []).flatMap(({ id }) => id ?? []);
+    if (new Set(ids).size < ids.length) refuse();
+  }
 
   const { fields, abilities, items, own, pools, ...plain } = change;
   // Which preset applies is `save`'s to decide.
@@ -102,6 +106,9 @@ function checked(change: CharacterDraftChange, definition: SystemDefinition): Pa
   };
 }
 
+/** What a sheet must hold for the views to read it. */
+const emptySheet = () => ({ fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {} });
+
 interface Row {
   body: CharacterDraft;
   portrait_id: string | null;
@@ -135,31 +142,64 @@ function createDrafts(db: Db, tables: Tables) {
     return rows[0];
   }
 
+  /** The card fields a preset fills in, or none once it can no longer be picked. */
+  async function filledBy(campaignId: string, name: string, preset: string | undefined): Promise<CharacterData["fields"]> {
+    if (preset === undefined) return {};
+    try {
+      return (await tables.newCharacterData(campaignId, { name, pools: {}, preset })).fields;
+    } catch (error) {
+      if (error instanceof TableError && error.reason === "not-found") return {};
+      throw error;
+    }
+  }
+
   async function save(campaignId: string, owner: string, change: CharacterDraftChange): Promise<Row> {
     const sent = checked(change, await tables.openDefinition(campaignId));
     const before = (await stored(campaignId, owner))?.body;
     const preset = change.preset === undefined ? before?.preset : change.preset || undefined;
-    let filled: Partial<CharacterDraft> = {};
-    if (!before || preset !== before.preset) {
-      const fresh = await tables.newCharacterData(campaignId, {
-        name: change.name,
-        pools: {},
-        ...(preset !== undefined ? { preset } : {}),
-      });
+    const refilled = !before || preset !== before.preset;
+    const fresh = refilled
+      ? await tables.newCharacterData(campaignId, {
+          name: change.name,
+          pools: {},
+          ...(preset !== undefined ? { preset } : {}),
+        })
+      : undefined;
+    const patch: Partial<CharacterDraft> = {
+      ...(fresh && preset !== undefined
+        ? { attributes: fresh.attributes, abilities: fresh.abilities, pools: fresh.pools }
+        : {}),
+      ...sent,
+      ...(preset !== undefined ? { preset } : {}),
+    };
+    if (fresh && before) {
       const { attributes, abilities, pools } = fresh;
-      filled = before
-        ? { attributes, abilities, pools, fields: { ...before.fields, ...fresh.fields } }
-        : (fresh as CharacterDraft);
+      const old = await filledBy(campaignId, change.name, before.preset);
+      // What the old preset filled goes with it; what the user wrote over it stays.
+      const written = Object.entries(sent.fields ?? before.fields).filter(
+        ([id, value]) => JSON.stringify(value) !== JSON.stringify(old[id]),
+      );
+      Object.assign(patch, { attributes, abilities, pools, ...sent });
+      patch.fields = { ...fresh.fields, ...Object.fromEntries(written) };
     }
-    const patch = { ...filled, ...sent, ...(preset !== undefined ? { preset } : {}) };
     const cleared = [...(preset === undefined ? ["preset"] : []), ...(patch.intro === "" ? ["intro"] : [])];
-    const { rows } = await db.query<Row>(
-      `INSERT INTO character_drafts (campaign_id, phone_hash, body) VALUES ($1, $2, $3::jsonb - $4::text[])
-       ON CONFLICT (campaign_id, phone_hash) DO UPDATE SET body = (character_drafts.body || $3::jsonb) - $4::text[]
-       RETURNING body, portrait_id`,
-      [campaignId, owner, JSON.stringify(patch), cleared],
-    );
-    return rows[0] as Row;
+    const values = [campaignId, owner, JSON.stringify(patch), cleared];
+    // A draft that was there when the save began only changes: once Done or discard took it, nothing
+    // brings it back. A new one starts as a whole sheet.
+    const { rows } = before
+      ? await db.query<Row>(
+          `UPDATE character_drafts SET body = (body || $3::jsonb) - $4::text[] WHERE ${at}
+           RETURNING body, portrait_id`,
+          values,
+        )
+      : await db.query<Row>(
+          `INSERT INTO character_drafts (campaign_id, phone_hash, body) VALUES ($1, $2, $5::jsonb - $4::text[])
+           ON CONFLICT (campaign_id, phone_hash) DO UPDATE SET body = (character_drafts.body || $3::jsonb) - $4::text[]
+           RETURNING body, portrait_id`,
+          [...values, JSON.stringify({ ...fresh, ...patch })],
+        );
+    if (!rows[0]) throw new TableError("not-found");
+    return rows[0];
   }
 
   async function discard(campaignId: string, owner: string): Promise<void> {
@@ -189,26 +229,47 @@ function createDrafts(db: Db, tables: Tables) {
     return rows[0].path;
   }
 
-  /** Turns the draft into a character through `add`. The draft comes back when adding fails. */
-  async function finish(campaignId: string, owner: string, add: (data: CharacterData) => Promise<unknown>): Promise<void> {
+  async function wasAdded(id: string): Promise<boolean> {
+    const found = await db.query("SELECT 1 FROM events WHERE type = 'character-added' AND payload->>'id' = $1", [id]);
+    return found.rows.length > 0;
+  }
+
+  /**
+   * Turns the draft into a character through `add`. The draft comes back when no character came of it;
+   * a failure after that is only reported to the log.
+   */
+  async function finish(
+    campaignId: string,
+    owner: string,
+    log: FastifyBaseLogger,
+    add: (id: string, data: CharacterData) => Promise<unknown>,
+  ): Promise<string> {
     const found = await take(campaignId, owner);
-    const data = { ...found.body };
+    const id = crypto.randomUUID();
+    const data = { ...emptySheet(), ...found.body };
     delete data.preset;
     const picture = found.portrait_id;
     const file = (kind: string) => db.query("UPDATE files SET kind = $2 WHERE id = $1", [picture, kind]);
     try {
       // Before the character is announced, so that no phone asks for a picture that is not there yet.
       if (picture) await file("portrait");
-      await add({ ...data, ...(picture ? { portrait: `/api/table/portraits/${picture}` } : {}), origin: "entered" });
+      await add(id, { ...data, ...(picture ? { portrait: `/api/table/portraits/${picture}` } : {}), origin: "entered" });
     } catch (error) {
+      if (await wasAdded(id)) {
+        log.error(error, "the character was added, but what follows failed");
+        return id;
+      }
       if (picture) await file("draft-portrait");
-      await db.query(
+      const back = await db.query(
         `INSERT INTO character_drafts (campaign_id, phone_hash, body, portrait_id) VALUES ($1, $2, $3::jsonb, $4)
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT DO NOTHING RETURNING 1`,
         [campaignId, owner, JSON.stringify(found.body), picture],
       );
+      // A newer draft has taken its place, so nothing names the picture any more.
+      if (back.rows.length === 0) await dropPicture(db, picture ?? "", campaignId, "draft-portrait");
       throw error;
     }
+    return id;
   }
 
   return { find, save, discard, setPicture, picturePath, finish };
@@ -330,10 +391,9 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
       if (!device) return reply;
       const { owner } = await draftOwner(request, reply, device.campaignId);
       const { playerName, pin } = request.body;
-      let id: string | null = null;
-      await drafts.finish(device.campaignId, owner, async (data) => {
-        id = await tables.claim(device, playerName, pin === undefined ? {} : { pin }, false, data);
-      });
+      const id = await drafts.finish(device.campaignId, owner, request.log, (character, data) =>
+        tables.claim(device, playerName, pin === undefined ? {} : { pin }, false, { id: character, data }),
+      );
       return reply.code(201).send({ id });
     },
   );
@@ -341,9 +401,8 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
   app.post(`${fromCampaignPage.base}/done`, guarded(fromCampaignPage), async (request, reply) => {
     const who = await fromCampaignPage.whose(request, reply);
     if (!who) return reply;
-    const id = crypto.randomUUID();
     const session = await tables.currentSession(who.campaignId);
-    await drafts.finish(who.campaignId, who.owner, (data) =>
+    const id = await drafts.finish(who.campaignId, who.owner, request.log, (id, data) =>
       sessions.system(session, [{ type: "character-added", id, seat: null, data }]),
     );
     return reply.code(201).send({ id });
