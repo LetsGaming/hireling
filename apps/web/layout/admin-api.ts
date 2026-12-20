@@ -17,6 +17,8 @@ export interface Scenario {
   adventure?: boolean;
   /** Nothing is uploaded or started yet. */
   fresh?: boolean;
+  /** The campaign is from before GM passwords. */
+  noPassword?: boolean;
 }
 
 const FILE_NAME = "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf";
@@ -64,7 +66,7 @@ function entries() {
 
 /** Answers the API as the server would, so the real app can be laid out without one. */
 export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
-  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false, adventure = false } = scenario;
+  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false, adventure = false, noPassword = false } = scenario;
   await serveByNetworkName(page);
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
@@ -77,7 +79,7 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     if (path === "setup") return reply({ error: "The setup code is wrong or already used." }, 403);
     if (path === "/api/systems") return reply(fresh ? [] : [{ id: "synthetic", name: CAMPAIGN.system }]);
     if (path === "campaigns") return reply(fresh ? [] : [{ id: "c1", name: LONG, roomCode: "ABC234" }]);
-    if (path === "campaigns/c1") return reply({ ...CAMPAIGN, adventure });
+    if (path === "campaigns/c1") return reply({ ...CAMPAIGN, adventure, hasPassword: !noPassword });
     if (path === "adventure-profiles") return reply([{ id: "synthetic", name: "Synthetic adventure" }]);
     if (path === "campaigns/c1/adventure") {
       return adventure ? reply({ scenes: 14, threats: 37, tests: 52, facts: 120 }) : reply({ error: "Not found." }, 404);
@@ -115,7 +117,6 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
       const characters = sheetImport.characters.map((c) => ({ ...c, warnings: [...c.warnings, gap], matches: [...c.matches, blanket] }));
       return reply({ ...sheetImport, characters });
     }
-    if (path === "campaigns/c1/gm-code") return reply({ code: "K7M2Q9XDAB" });
     if (path === "imports") {
       if (route.request().method() === "POST") return stuck ? undefined : reply({ id: "j1" }, 202);
       if (fresh) return reply([]);

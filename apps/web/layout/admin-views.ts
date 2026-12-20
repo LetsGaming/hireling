@@ -27,6 +27,8 @@ export const VIEWS: Record<string, View> = {
   },
   "managing a campaign": { url: "/admin/campaigns/c1" },
   "a campaign with an adventure": { url: "/admin/campaigns/c1", scenario: { adventure: true } },
+  "managing a campaign by its GM password": { url: "/campaigns/c1", scenario: { signedIn: false } },
+  "a campaign without a GM password": { url: "/admin/campaigns/c1", scenario: { noPassword: true } },
   "replacing an adventure": {
     url: "/admin/campaigns/c1",
     scenario: { adventure: true },

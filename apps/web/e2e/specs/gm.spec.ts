@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { GM_PASSWORD } from "../seed/table.ts";
 
 type State = Awaited<ReturnType<BrowserContext["storageState"]>>;
 let seats: { gm: State; wren: State; roomCode: string };
@@ -25,7 +26,9 @@ test.beforeAll(async ({ browser }) => {
   if (await stillSeated(browser)) return;
   const gm = await browser.newContext();
   const { invite } = (await (await gm.request.get("/api/e2e/invite")).json()) as { invite: string };
-  const created = await gm.request.post("/api/campaigns", { data: { name: "Spec table", systemId: "emberdeep", invite } });
+  const created = await gm.request.post("/api/campaigns", {
+    data: { name: "Spec table", systemId: "emberdeep", password: GM_PASSWORD, invite },
+  });
   expect(created.ok()).toBe(true);
   const { roomCode } = (await created.json()) as { roomCode: string };
   expect((await gm.request.post("/api/table/claim", { data: { playerName: "Gwen", gm: true } })).ok()).toBe(true);

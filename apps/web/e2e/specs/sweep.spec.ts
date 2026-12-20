@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 /** Starts a campaign without a GM and gives this browser a character in it. */
 async function seated(page: Page, name: string) {
   const { invite } = (await (await page.request.get("/api/e2e/invite")).json()) as { invite: string };
-  const made = await page.request.post("/api/campaigns", { data: { name, systemId: "emberdeep", invite } });
+  const made = await page.request.post("/api/campaigns", { data: { name, systemId: "emberdeep", password: "e2e gm password", invite } });
   expect(made.ok()).toBe(true);
   const claimed = await page.request.post("/api/table/claim", {
     data: { playerName: "Ana", newCharacter: { name: "Wren", pools: { "hit-points": 8, "spell-slots": 2 } } },

@@ -26,6 +26,8 @@ export interface TableScenario {
   noGm?: boolean;
   /** Before a seat is chosen, someone already runs the game. */
   gmTaken?: boolean;
+  /** This phone gave the campaign's GM password. */
+  manages?: boolean;
   /** An adventure scene is running, with a fact to reveal and enemies without a tracker. */
   running?: boolean;
   /** Declarations of the player's that have no result yet. */
@@ -192,16 +194,15 @@ const HITS = [
 ];
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, running = false, openTest = false }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
-      ? { owner: true, mine: "seat-gm" }
+      ? { manages: true, mine: "seat-gm" }
       : seat === "none"
         ? {
             mine: null,
-            owner: true,
+            manages,
             hasGm: gmTaken,
-            gmPin: false,
             characters: [
               {
                 id: "wren",
@@ -240,7 +241,6 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       const seen = ASSETS.filter((asset) => (asset.fromBook ? seat === "gm" && asked : true));
       return route.fulfill({ json: seat === "gm" ? seen : seen.map((asset) => ({ ...asset, pools: undefined })) });
     }
-    if (path === "/api/table/gm/handover") return route.fulfill({ json: { code: "K7M2Q9XDAB" } });
     if (path === "/api/table/rules") {
       const q = new URL(route.request().url()).searchParams.get("q");
       return route.fulfill({ json: q === "grapnel" ? [] : HITS });

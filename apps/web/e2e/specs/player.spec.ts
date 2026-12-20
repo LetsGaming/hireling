@@ -1,5 +1,6 @@
 // Player flows. A test marked with test.fail() asserts the correct behaviour of a known defect.
 import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { GM_PASSWORD } from "../seed/table.ts";
 
 // One table serves the whole file: the harness server sees a single address, so joining, claiming and
 // creating campaigns are limited to ten a minute for all specs together. Tests run in order, and the
@@ -28,7 +29,12 @@ test.beforeAll(async ({ browser }) => {
   if (roomCode) return;
   const gm = await phone(browser);
   const { invite } = (await (await gm.context.request.get("/api/e2e/invite")).json()) as { invite: string };
-  const created = await post(gm, "/api/campaigns", { name: "Player spec", systemId: "emberdeep", invite });
+  const created = await post(gm, "/api/campaigns", {
+    name: "Player spec",
+    systemId: "emberdeep",
+    password: GM_PASSWORD,
+    invite,
+  });
   roomCode = ((await created.json()) as { roomCode: string }).roomCode;
   await post(gm, "/api/table/claim", { playerName: "Gwen", gm: true });
   seats.gm = await gm.context.storageState();
@@ -287,13 +293,11 @@ test("leaving asks first, and Stay changes nothing", async ({ browser }) => {
   await expect(wren.page.getByText("This phone holds no character")).toBeVisible();
 });
 
-test("a GM with a PIN can take the seat back", async ({ browser }) => {
+test("a GM who gave up the seat takes it again without the password", async ({ browser }) => {
   const { gm } = await table(browser);
-  await post(gm, "/api/table/pin", { pin: "424242" });
   await post(gm, "/api/table/leave", {});
-  await gm.page.goto("/claim");
+  await gm.page.goto("/claim?step=gm");
   await gm.page.getByLabel("Your name").fill("Gwen");
-  await gm.page.getByRole("radio", { name: "Run the game as GM" }).check();
-  const pin = gm.page.getByLabel("PIN", { exact: false }).first();
-  await expect(pin).toBeVisible({ timeout: 2000 });
+  await gm.page.getByRole("button", { name: "Take the GM seat" }).click();
+  await expect(gm.page).toHaveURL(/\/gm$/);
 });
