@@ -14,7 +14,7 @@ import LicenceNotice from "../components/LicenceNotice.vue";
 import PasswordField from "../components/PasswordField.vue";
 import JoinCode from "../table/JoinCode.vue";
 import { words } from "../table/api";
-import { openGmPeek } from "../table/gmPeek";
+import { closeGmPeek, openGmPeek } from "../table/gmPeek";
 import { loopback } from "../table/reach";
 import { onCampaign } from "../table/campaigns";
 import AdventurePart from "./AdventurePart.vue";
@@ -187,6 +187,7 @@ async function toTable(to: RouteLocationRaw, first?: () => Promise<void>) {
     await first?.();
     await router.push(to);
   } catch (error) {
+    closeGmPeek();
     stayed();
     problem.value = words(error);
     await focusOn(".problem");

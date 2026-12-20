@@ -7,7 +7,7 @@ import RuleMarks from "../RuleMarks.vue";
 import RuleRows from "../RuleRows.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
-import { useGmPeek } from "../gmPeek";
+import { gmPeek, useGmPeek } from "../gmPeek";
 import { bookLink, cachedRule, connections, noteLookedUp, paragraphs, rulePath, rulesApi, type RuleView } from "../rules";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
@@ -45,7 +45,8 @@ async function load() {
     return;
   }
   try {
-    const asked = peek.value !== null;
+    // As the header is sent, which a GM seat does too.
+    const asked = gmPeek.value !== null;
     const found = await rulesApi.entry(wanted);
     if (turn !== latest) return;
     warned = asked;

@@ -17,11 +17,12 @@ const { adventure, problem, load } = useAdventure();
 
 const items = computed(() =>
   (adventure.value?.scenes ?? []).map((scene, index) => {
-    const found = setUp(index, adventure.value?.scenes[index], store.view?.scenes ?? []);
+    // Without the GM seat, what was used is not known.
+    const found = peek.value ? undefined : setUp(index, adventure.value?.scenes[index], store.view?.scenes ?? []);
     return {
       id: String(index),
       label: sceneName(scene),
-      // An untitled scene is already named by its page. Without the GM seat, what was used is not known.
+      // An untitled scene is already named by its page.
       hint: [peek.value ? "" : found ? (found.current ? "Running" : "Used") : "Not used yet", scene.title.trim() ? `page ${scene.page}` : ""]
         .filter(Boolean)
         .join(", "),

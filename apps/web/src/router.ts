@@ -122,8 +122,9 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   });
 
   // The warning is asked for again the next time.
-  router.afterEach((to) => {
-    if (!to.meta["gmPeek"]) closeGmPeek();
+  router.afterEach((to, _from, failure) => {
+    // A refused navigation stays on the GM material, with what was typed there.
+    if (!failure && !to.meta["gmPeek"]) closeGmPeek();
   });
 
   // What a design hangs its rules for one screen on.

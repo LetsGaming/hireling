@@ -27,7 +27,7 @@ beforeEach(async () => {
   db = await testDb();
   const importer = { adventure: async () => adventure, adventureProfiles: async () => [] } as unknown as Importer;
   app = await buildApp({ db, imports: { importer, dataDir: await mkdtemp(join(tmpdir(), "hireling-warned-")) } });
-  await createSystemStore(db).save(definition);
+  await createSystemStore(db).save({ ...definition, ruleEntries: [...definition.ruleEntries, chapter] });
   const auth = createAdminAuth(db);
   admin = `hireling_admin=${(await auth.claim((await auth.issueSetupCode()) ?? "", "correct horse battery"))?.session}`;
 });
@@ -44,6 +44,15 @@ const call = (method: Method, url: string, cookie: string, accepted?: string, pa
   });
 const tableCookie = (response: { cookies: { name: string; value: string }[] }) =>
   `hireling_table=${response.cookies.find((c) => c.name === "hireling_table")?.value}`;
+
+const chapter = {
+  id: "the-fens",
+  title: "The Fens",
+  audience: "player" as const,
+  setting: true as const,
+  summary: "CHAPTER fens.",
+  edges: [],
+};
 
 const secretRule = { body: { title: "Secret door", summary: "SECRET-RULE behind the hearth.", audience: "gm" } };
 const openRule = { body: { title: "Open door", summary: "Everyone sees it.", audience: "player" } };
@@ -114,9 +123,37 @@ test("accepting the warning helps nobody without the right, and no other campaig
   const manager = await one.manager(false);
   await seesNothing(manager, two.id, [403]);
   await seesNothing(manager, "accepted", [403]);
-  // The other campaign's manager, on this campaign's table without its password.
-  const foreign = `${await two.join()}`;
-  await seesNothing(foreign, one.id, [403]);
+  await seesNothing(await two.manager(false), one.id, [403]);
+});
+
+test("a phone without the right changes nothing by stating the warning", async () => {
+  const one = await campaign();
+  const two = await campaign();
+  const stored = async () =>
+    (await db.query("SELECT campaign_id, entry_id, off, body FROM rule_overrides ORDER BY campaign_id, entry_id")).rows;
+  const before = await stored();
+  for (const phone of [await one.join(), await two.manager(false)]) {
+    for (const url of ["/api/table/rules/secret-door", "/api/table/rules/the-fens"]) {
+      expect((await call("PUT", url, phone, one.id, { off: true })).statusCode).toBe(403);
+      expect((await call("DELETE", url, phone, one.id)).statusCode).toBe(403);
+    }
+  }
+  expect(await stored()).toEqual(before);
+});
+
+test("an entry of a closed setting chapter is GM material, to read and to change", async () => {
+  const { id, manager } = await campaign();
+  await db.query("UPDATE campaigns SET setting_closed = true WHERE id = $1", [id]);
+  const phone = await manager(true);
+  const url = "/api/table/rules/the-fens";
+  expect((await call("GET", url, phone)).statusCode).toBe(404);
+  expect((await call("GET", "/api/table/rules?q=fens", phone)).body).toBe("[]");
+  expect((await call("GET", url, phone, id)).body).toContain("CHAPTER");
+  expect((await call("GET", "/api/table/rules?q=fens", phone, id)).body).toContain("CHAPTER");
+  expect((await call("PUT", url, phone, undefined, { off: true })).statusCode).toBe(403);
+  expect((await call("DELETE", url, phone)).statusCode).toBe(403);
+  expect((await call("PUT", url, phone, id, { off: true })).statusCode).toBe(204);
+  expect((await call("DELETE", url, phone, id)).statusCode).toBe(204);
 });
 
 test("the admin needs the accepted warning too", async () => {

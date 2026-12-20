@@ -2173,6 +2173,46 @@ describe("GM material without the GM seat", () => {
     expect(warnedCalls).toEqual([]);
   });
 
+  test("keeps an edited rule editable when Close asks about it first", async () => {
+    const { app, router, show } = await managing();
+    await show();
+    await router.push("/rules/hidden-door/edit");
+    await flushPromises();
+    await app.get("textarea").setValue("Ours.");
+    await link(app, /^Close$/).trigger("click");
+    await flushPromises();
+    expect(app.text()).toContain("Discard changes?");
+    await button(app, "Keep editing").trigger("click");
+    expect((app.get("textarea").element as HTMLTextAreaElement).value).toBe("Ours.");
+  });
+
+  test("keeps nothing read through it on the phone, also once the GM seat is known", async () => {
+    const { app, router } = await managing();
+    replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
+    await button(app, "Open GM material").trigger("click");
+    await button(app, "Show the rules").trigger("click");
+    await flushPromises();
+    await arrive(gmView());
+    await router.push("/rules/hidden-door");
+    await flushPromises();
+    expect(app.text()).toContain("Behind the hearth.");
+    expect(JSON.stringify({ ...localStorage })).not.toContain("hearth");
+  });
+
+  test("ticks no scene as used, which a seat without the GM's view cannot know", async () => {
+    const { app } = await managing();
+    replies["GET /api/table"] = { body: lobby({ manages: true }) };
+    await button(app, "Open GM material").trigger("click");
+    await button(app, "Show the adventure").trigger("click");
+    await flushPromises();
+    const view = playerView();
+    await arrive({ ...view, scenes: [{ id: "s1", name: "The toll house", source: "adventure:0" }] } as SessionView);
+    const row = app.get(".adventure-list li");
+    expect(row.text()).toContain("The toll house");
+    // Only the arrow that leads on: a used scene has its tick in front.
+    expect(row.findAll("svg")).toHaveLength(1);
+  });
+
   test("is over once a play screen is shown", async () => {
     const { router, show } = await managing();
     await show();
