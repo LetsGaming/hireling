@@ -44,6 +44,10 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return `${named(definition?.attributes) ?? "A score"} ${to ?? "cleared"}`;
       case "skill":
         return `${named(definition?.skills) ?? "A skill"} ${to ?? "cleared"}`;
+      case "derived": {
+        const known = definition?.derived?.find((item) => item.id === ref);
+        return `${known?.label ?? "A value"} ${to ?? (known?.formula ? "back to calculated" : "cleared")}`;
+      }
       case "score":
         return `${entry.text} ${to ?? "removed"}`;
       case "maximum":

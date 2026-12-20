@@ -36,6 +36,10 @@ class Pool(Record):
     start: str | None = None
 
 
+class Derived(Record):
+    pool: str | None = None
+
+
 class Definition(BaseModel):
     """The parts of a system definition a sheet is read against."""
 
@@ -45,6 +49,7 @@ class Definition(BaseModel):
     abilities: list[Record]
     items: list[Record]
     cardFields: list[Record]
+    derived: list[Derived] = []
 
 
 def _values(
@@ -110,6 +115,14 @@ def _pools(parsed: ParsedSheet, pools: list[Pool], warnings: list[FieldWarning])
     return values
 
 
+def _derived(parsed: ParsedSheet, records: list[Derived], warnings: list[FieldWarning]) -> dict[str, int]:
+    values = {r.id: parsed.derived[r.id] for r in records if r.pool is None and r.id in parsed.derived}
+    if unknown := len(parsed.derived) - len(values):
+        message = f"{unknown} values on the sheet have no entry in the definition."
+        warnings.append(FieldWarning(field="derived", message=message))
+    return values
+
+
 def _link(kind: str, names: list[str], records: list[Record], prefixes: tuple[str, ...]) -> list[NameMatch]:
     known = [(record.id, record.label) for record in records]
     matches = []
@@ -153,6 +166,7 @@ def character(parsed: ParsedSheet, definition: Definition) -> SheetCharacter:
         portrait=portrait,
         intro=parsed.intro,
         attributes=_values(parsed.attributes, definition.attributes, "attributes", warnings),
+        derived=_derived(parsed, definition.derived, warnings) or None,
         abilities=[
             CharacterAbility(
                 id=found.id or f"sheet-{free.take(found.label)}", label=found.label, text=text or None

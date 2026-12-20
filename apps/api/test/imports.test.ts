@@ -327,7 +327,6 @@ test("unknown jobs and entries are not found", async () => {
 test("a seated phone reads the player edition of its campaign's book, never the full one", async () => {
   const base = await imported();
   await call("POST", `${base}/accept-high`);
-  await call("POST", `${base}/accept-gm-unseen`);
   await call("POST", `${base}/accept-rest`);
   const { systemId } = (await call("POST", `${base}/seed`)).json() as { systemId: string };
 
@@ -351,7 +350,6 @@ test("the list of imports says which books were saved", async () => {
   const saved = async () => ((await call("GET", "/api/admin/imports")).json() as { saved: boolean }[]).map((i) => i.saved);
   expect(await saved()).toEqual([false]);
   await call("POST", `${base}/accept-high`);
-  await call("POST", `${base}/accept-gm-unseen`);
   await call("POST", `${base}/accept-rest`);
   await call("POST", `${base}/seed`);
   expect(await saved()).toEqual([true]);
@@ -464,4 +462,26 @@ test("an import keeps its profile's name after the profile is deleted", async ()
 test("a shipped profile's name is kept too", async () => {
   await imported();
   expect((await call("GET", "/api/admin/imports")).json()).toMatchObject([{ profileName: "Synthetic" }]);
+});
+
+test("derived values of a draft are in the seeded system", async () => {
+  const [attribute] = draft.definition["attributes"] as { id: string }[];
+  const derived = [{ id: "guard", label: "Guard", formula: { terms: [{ attribute: attribute?.id }] } }];
+  importer.draft = async () => ({
+    ...draft,
+    definition: { ...draft.definition, derived } as unknown as typeof draft.definition,
+    entries: [...draft.entries, { list_name: "derived", id: "guard", confidence: "high" }],
+  });
+  const base = await imported();
+  await call("POST", `${base}/accept-high`);
+  const entries = (await call("GET", `${base}/entries`)).json() as { list: string; id: string; status: string }[];
+  for (const entry of entries.filter((e) => e.status === "pending")) {
+    await call("POST", `${base}/entries/${entry.list}/${entry.id}/status`, { status: "accepted" });
+  }
+  const { systemId, version } = (await call("POST", `${base}/seed`)).json() as { systemId: string; version: number };
+  const { rows } = await db.query<{ body: { derived?: unknown } }>(
+    "SELECT body FROM definitions WHERE system_id = $1 AND version = $2",
+    [systemId, version],
+  );
+  expect(rows[0]?.body.derived).toEqual(derived);
 });

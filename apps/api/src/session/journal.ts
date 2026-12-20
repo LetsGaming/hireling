@@ -10,7 +10,7 @@ export interface JournalEntry {
   session: number;
   kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet";
   /** Which part of a sheet was edited. What was written there is not repeated. */
-  part?: "entry" | "attribute" | "skill" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
+  part?: "entry" | "attribute" | "skill" | "derived" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   /** Who it happened to, by name. Absent for the table as a whole. */
   who?: string;
   /** A pool, condition or test category id, for the screen to name. */
@@ -205,6 +205,8 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
       return edited(event.character, { part: "attribute", ref: event.attribute, ...to(event.value) });
     case "skill-set":
       return edited(event.character, { part: "skill", ref: event.skill, ...to(event.value) });
+    case "derived-set":
+      return edited(event.character, { part: "derived", ref: event.id, ...to(event.value) });
     case "own-added":
       return edited(event.character, { part: "score", text: event.label, amount: event.value });
     case "own-set": {

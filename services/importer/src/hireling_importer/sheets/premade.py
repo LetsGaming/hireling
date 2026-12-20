@@ -91,6 +91,8 @@ class Sheet(Part):
     attributes: BBox
     skills: Skills
     pools: dict[str, Pool]
+    values: dict[str, Pool] = {}
+    """Derived values the sheet prints, by their id in the definition."""
     ability_names: BBox
     """The list of ability names."""
     items: list[BBox]
@@ -371,6 +373,7 @@ def _sheet(lines: Sequence[Line], rule: Sheet, words: Words, parsed: ParsedSheet
     parsed.optional_skills = frozenset(rule.skills.optional)
     parsed.pools = _pools(lines, rule.pools)
     parsed.optional_pools = frozenset(key for key, pool in rule.pools.items() if pool.optional)
+    parsed.derived = _pools(lines, rule.values)
     parsed.items = _items(lines, rule.items)
     has_abilities = False
     for section in _sections(lines, rule):

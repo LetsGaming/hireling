@@ -16,6 +16,7 @@ export const LISTS = {
   entityTypes: ["Stat block type", "Stat block types"],
   entities: ["Stat block", "Stat blocks"],
   cardFields: ["Card field", "Card fields"],
+  derived: ["Derived value", "Derived values"],
 } as const;
 
 export type ListName = keyof typeof LISTS;

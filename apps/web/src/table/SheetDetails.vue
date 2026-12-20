@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CharacterView } from "@hireling/shared";
+import { type CharacterView, derivedValues } from "@hireling/shared";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
@@ -24,6 +24,8 @@ interface Row {
   value?: string | number | undefined;
   rule?: string | undefined;
   text?: string | undefined;
+  /** Said under the name. */
+  note?: string | undefined;
   /** What the ability's reminders say, which is what it does at the table. */
   reminders?: string[];
 }
@@ -53,6 +55,16 @@ const groups = computed(() =>
     {
       title: "Attributes",
       rows: scores(store.definition?.attributes ?? [], character.attributes, "attribute"),
+    },
+    {
+      title: "Values",
+      // A viewer who may not see the numbers has nothing to calculate them from either.
+      rows: (character.attributes ? derivedValues(store.definition?.derived ?? [], character) : []).flatMap(
+        ({ id, label, ruleEntry, value, stored }): Row[] =>
+          value === undefined
+            ? []
+            : [{ key: id, label, value, rule: ruleEntry, note: stored === undefined ? "Calculated" : undefined }],
+      ),
     },
     { title: "Skills", rows: scores(skillsOf(store.definition), character.skills, "skill") },
     {
@@ -142,7 +154,10 @@ const any = computed(
             class="sheet-row"
             v-bind="row.rule ? { to: rulePath(row.rule) } : {}"
           >
-            <span class="sheet-row-name">{{ row.label }}</span>
+            <span class="sheet-row-name">{{ row.label }}<span
+              v-if="row.note"
+              class="sheet-row-note"
+            >{{ row.note }}</span></span>
             <span
               class="sheet-row-value"
               :class="{ numeral: typeof row.value === 'number' }"
@@ -286,6 +301,12 @@ const any = computed(
   min-width: 0;
   font-weight: 700;
   overflow-wrap: break-word;
+}
+.sheet-row-note {
+  display: block;
+  color: var(--soot);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 .sheet-row-value {
   display: inline-flex;

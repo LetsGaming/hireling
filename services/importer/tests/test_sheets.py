@@ -254,3 +254,22 @@ def test_a_skill_only_some_sheets_carry_is_not_reported_missing(parsed) -> None:
     fields = [w.field for w in character(sheet, definition).warnings]
     assert "skills.climb" not in fields
     assert "skills.listen" in fields
+
+
+def test_printed_values_are_read_where_the_profile_points() -> None:
+    profile = load_sheet_profile("synthetic")
+    spark = profile.sheet.pools["spark"]
+    sheet = profile.sheet.model_copy(update={"values": {"guard": spark, "pace": spark}})
+    definition = Definition.model_validate(
+        SHEET_DEFINITION | {"derived": [{"id": "guard", "label": "Guard"}]}
+    )
+    read = read_sheets(SHEETS.read_bytes(), profile.model_copy(update={"sheet": sheet}))
+    first = character(read[0], definition)
+    assert first.data.derived == {"guard": 2}
+    assert [w.message for w in first.warnings if w.field == "derived"] == [
+        "1 values on the sheet have no entry in the definition."
+    ]
+
+
+def test_a_definition_without_derived_values_still_takes_a_sheet(characters) -> None:
+    assert characters[0].data.derived is None

@@ -176,6 +176,7 @@ function characterView(id: string, character: CharacterState, viewer: Viewer, de
     ...(data.intro && intro ? { intro: data.intro } : {}),
     ...(may("attributes") ? { attributes: { ...data.attributes } } : {}),
     ...(may("attributes") && data.skills ? { skills: { ...data.skills } } : {}),
+    ...(may("attributes") && data.derived ? { derived: { ...data.derived } } : {}),
     ...(may("attributes") && data.own ? { own: structuredClone(data.own) } : {}),
     ...(may("abilities") ? { abilities: structuredClone(data.abilities) } : {}),
     ...(may("items") ? { items: structuredClone(data.items) } : {}),

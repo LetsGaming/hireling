@@ -64,6 +64,7 @@ function view(seat: "player" | "gm"): SessionView {
         sharing: seat === "player" ? { "pool:vigour": "party" } : {},
         items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }],
         skills: { rowing: 2 },
+        derived: { pace: 6, guard: 4 },
         own: [
           { id: "own-1", kind: "attribute", label: "Standing with the ferry families", value: 2 },
           { id: "own-2", kind: "skill", label: "Whistling", value: 1 },
@@ -112,6 +113,14 @@ function view(seat: "player" | "gm"): SessionView {
 }
 
 const at = "2026-03-02T19:30:00.000Z";
+/** A value typed over, one calculated, one without a formula, and a pool's calculated maximum. */
+const DERIVED = [
+  { id: "guard", label: "Guard", ruleEntry: "nerve", formula: { terms: [{ attribute: "nerve" }] } },
+  { id: "composure", label: "Composure under a sustained bombardment", formula: { terms: [{ attribute: "nerve", factor: 2 }] } },
+  { id: "pace", label: "Pace" },
+  { id: "most-vigour", label: "Vigour", pool: "vigour", formula: { terms: [{ attribute: "nerve" }] } },
+];
+
 const JOURNAL = [
   { id: "e1", at, session: 1, kind: "session", what: "ended" },
   { id: "e2", at, session: 3, kind: "session", what: "started" },
@@ -217,7 +226,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/definition") {
-      return route.fulfill({ json: { ...definition, system: { ...definition.system, attribution: NOTICE } } });
+      return route.fulfill({ json: { ...definition, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
     }
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
     if (path === "/api/table/adventure") {

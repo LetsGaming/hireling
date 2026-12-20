@@ -108,6 +108,7 @@ class CharacterData(Contract):
     portrait: str | Omitted = Field(None, description="A PNG data URI.")
     intro: str | Omitted = None
     attributes: dict[str, int]
+    derived: dict[str, int] | Omitted = Field(None, description="Derived values the sheet prints.")
     abilities: list[CharacterAbility]
     items: list[CharacterItem]
     background: list[BackgroundBlock] = Field(description="Owner only.")

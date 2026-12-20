@@ -3359,3 +3359,58 @@ describe("what one tap and one key do", () => {
     expect(document.title).toBe(`${app.get("h1").text()} | Hireling`);
   });
 });
+
+describe("derived values", () => {
+  const derived = [
+    { id: "guard", label: "Guard", formula: { terms: [{ attribute: "nerve" }], plus: -1 } },
+    { id: "pace", label: "Pace" },
+    { id: "most-vigour", label: "Vigour", pool: "vigour", formula: { terms: [{ attribute: "nerve", factor: 2 }] } },
+  ];
+  const withValues = (stored?: Record<string, number>): SessionView => {
+    const view = sheet();
+    const wren = view.characters[0] as SessionView["characters"][number];
+    wren.attributes = { nerve: 3 };
+    if (stored) wren.derived = stored;
+    return view;
+  };
+  beforeEach(() => {
+    replies["GET /api/table/definition"] = { body: { ...definition, derived } };
+  });
+
+  test("shows what is written and calculates the rest", async () => {
+    const { app } = await open("/character");
+    await arrive(withValues({ pace: 6 }));
+    const text = app.get(".details").text();
+    expect(text).toContain("GuardCalculated2");
+    expect(text).toContain("Pace6");
+    expect(text).not.toContain("Vigour");
+  });
+
+  test("types over a calculated value and goes back to it", async () => {
+    const { app } = await open("/edit?step=attributes");
+    await arrive(withValues());
+    const field = () => app.get<HTMLInputElement>("[data-derived=guard] input");
+    expect(field().element.value).toBe("2");
+    await field().setValue(5);
+    expect(commands()[0]?.command).toEqual({ type: "derived.set", character: "wren", id: "guard", value: 5 });
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await arrive(withValues({ guard: 5 }));
+    expect(field().element.value).toBe("5");
+    await button(app, "Use calculated (2) for Guard").trigger("click");
+    expect(commands()[1]?.command).toEqual({ type: "derived.set", character: "wren", id: "guard", value: null });
+  });
+
+  test("takes off a written value that has no formula", async () => {
+    const { app } = await open("/edit?step=attributes");
+    await arrive(withValues({ pace: 6 }));
+    await button(app, "Remove Pace").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "derived.set", character: "wren", id: "pace", value: null });
+  });
+
+  test("offers the calculated maximum of a pool", async () => {
+    const { app } = await open("/edit?step=pools");
+    await arrive(withValues());
+    await button(app, "Use calculated (6) for Vigour").trigger("click");
+    expect(commands()[0]?.command).toMatchObject({ type: "pool.max", pool: "vigour", max: 6 });
+  });
+});

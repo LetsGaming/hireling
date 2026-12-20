@@ -61,6 +61,7 @@ The exact schema is [definition.ts](../packages/shared/src/definition.ts). All l
 - `entityTypes`: `id`, `label`, `attributes`, `pools` (both lists of ids).
 - `entities`: `id`, `label`, `type` (an entity type), `audience` (`player`, `gm`), `keywords`, optional `attributes` (id to number), `pools` (id to `{ "max": n }`), `setting`. A player-audience entity with `"preset": true` is offered as a start for a new character, with its attributes, pool maximums and the abilities in `abilities` (ability ids).
 - `cardFields`: `id`, `label`, `kind` (`text`, `list`, `image`, `intro`). These are the public fields of a character.
+- `derived` (optional): numbers of a character sheet that follow from others: `id`, `label`, optional `formula`, `pool` and `ruleEntry`. A `formula` has `terms`, each `{ "attribute": id }`, `{ "skill": id }` or `{ "field": id }` (a card field, counted where it holds a number) with an optional `factor`, then optional `plus`, `"halve": true` (halves round up) and `min`. A character's printed or typed value wins over the formula. With `pool`, the value is the maximum of that pool.
 - `ruleEntries`: `id`, `title`, `audience`, `summary`, `edges`, optional `text`, `parent`, `page`, `pageEnd`, `setting`. An edge has `type` (`reference`, `triggers`, `prerequisite`, `modifies`) and `to` (a rule, test or condition).
 
 `setting: true` marks content of the setting chapter, which a campaign can close to players.

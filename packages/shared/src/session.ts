@@ -122,6 +122,8 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("pool.max"), character: Id, pool: Id, max: Type.Integer({ minimum: 1, maximum: 999 }) }, closed),
   Type.Object({ type: Type.Literal("attribute.set"), character: Id, attribute: Id, value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]) }, closed),
+  /** Types a derived value over, or with `null` goes back to what the formula gives. */
+  Type.Object({ type: Type.Literal("derived.set"), character: Id, id: Id, value: Type.Union([Type.Integer({ minimum: 0, maximum: 999 }), Type.Null()]) }, closed),
   /** Nothing is rolled: this only says that a test is being made, so reminders can appear. */
   Type.Object(
     {
@@ -260,6 +262,8 @@ export interface CharacterData {
   attributes: Record<string, number>;
   /** Skill id to its total. */
   skills?: Record<string, number>;
+  /** Derived values printed on the sheet or typed over; any other follows from its formula. */
+  derived?: Record<string, number>;
   abilities: { id: string; label: string; text?: string }[];
   items: { id?: string; label: string; note?: string }[];
   /** Scores the book does not name. */
@@ -294,6 +298,7 @@ export interface CharacterView {
   intro?: string;
   attributes?: Record<string, number>;
   skills?: Record<string, number>;
+  derived?: Record<string, number>;
   abilities?: CharacterData["abilities"];
   own?: CharacterData["own"];
   items?: CharacterData["items"];
@@ -430,6 +435,7 @@ export interface PublicDefinition {
   items: { id: string; label: string; ruleEntry?: string }[];
   keywords: { id: string; label: string; ruleEntry?: string }[];
   cardFields: SystemDefinition["cardFields"];
+  derived?: SystemDefinition["derived"];
   /** Ready-made starts for a new character, by name. */
   presets?: { id: string; label: string }[];
 }

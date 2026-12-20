@@ -63,6 +63,8 @@ Two ways populate a system definition, both producing the same data: the coded i
 
 A pool has a **scope level** (per entity, per party, or GM) and a **role** (harm, own, party, GM) that fixes its colour and shape. Its **thresholds** name values that change the character's state, so the interface can mark them without knowing the game. Keywords are first-class because many rules and triggers apply conditionally on them. Every card field except the name is optional, because not every system has portraits, introductions or a home world.
 
+A **derived value** is a number of a sheet that follows from others, held in the definition as a label and a formula in data (attributes, skills and numeric card fields with factors, a constant, halving and a minimum). A printed or typed value wins over the formula, and can be given back to it. A derived value may also name a pool, as its maximum. There is no expression language.
+
 The instance also stores, outside the game primitives: campaigns, seats (player and GM), devices with their tokens, room codes and invite codes, and uploaded files.
 
 Scenes are created as free text during play or come from an imported adventure.
@@ -201,7 +203,7 @@ A deterministic, profile-driven parser that turns a rulebook PDF into a reviewed
 
 A sheet is mostly references and numbers. Talents and wargear link by name to imported definitions, and the ability text printed on the sheet comes along. Trigger-rules are authored by hand, once per ability.
 
-**v1 path**: a premade character PDF with a text layer and no form fields. A layout profile reads each labelled block by position: attributes, skills, weapons table, talents with their text, gear, pool maximums, and the character card fields including the portrait. The cover page fills the public card. The background, connections, secrets and objectives blocks import as owner only, so no other player sees a character's secrets, including whoever uploads the file; a GM can see them, within the limits under Sharing defaults. A sheet file is at most 50 MB.
+**v1 path**: a premade character PDF with a text layer and no form fields. A layout profile reads each labelled block by position: attributes, skills, weapons table, talents with their text, gear, pool maximums, the derived values it prints, and the character card fields including the portrait. The cover page fills the public card. The background, connections, secrets and objectives blocks import as owner only, so no other player sees a character's secrets, including whoever uploads the file; a GM can see them, within the limits under Sharing defaults. A sheet file is at most 50 MB.
 
 **Built to extend** (pluggable importers behind one interface): later fillable PDF forms, a fast entry form with autocomplete from the archetype, and virtual tabletop exports.
 

@@ -24,7 +24,9 @@ LISTS = (
     "entities",
     "cardFields",
     "ruleEntries",
+    "derived",
 )
+_TERM_LISTS = {"attribute": "attributes", "skill": "skills", "field": "cardFields"}
 
 
 @cache
@@ -47,6 +49,14 @@ def _predicate_references(predicate: dict) -> Iterator[tuple[str, str]]:
 
 def _references(definition: dict) -> Iterator[tuple[str, str, str]]:
     """Every (place, list, id) that has to exist."""
+    for value in definition.get("derived", []):
+        where = f"derived {value['id']}"
+        if "pool" in value:
+            yield where, "pools", value["pool"]
+        for term in value.get("formula", {}).get("terms", []):
+            for key, name in _TERM_LISTS.items():
+                if key in term:
+                    yield where, name, term[key]
     for name in ("attributes", "skills", "pools", "testCategories", "keywords", "items", "abilities"):
         for record in definition[name]:
             if "ruleEntry" in record:
@@ -103,7 +113,7 @@ def validate_definition(definition: dict) -> list[str]:
         return errors
     ids: dict[str, set[str]] = {name: set() for name in LISTS}
     for name in LISTS:
-        for record in definition[name]:
+        for record in definition.get(name, []):
             if record["id"] in ids[name]:
                 errors.append(f"{name}: duplicate id {record['id']}")
             ids[name].add(record["id"])

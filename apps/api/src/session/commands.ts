@@ -469,6 +469,12 @@ export function resolve(
       if (!definition.skills.some((s) => s.id === command.skill)) fail("not-found");
       return [{ type: "skill-set", character: command.character, skill: command.skill, value: command.value }];
 
+    case "derived.set":
+      editable(command.character);
+      // A pool's maximum is the pool's own to hold.
+      if (!definition.derived?.some((d) => d.id === command.id && d.pool === undefined)) fail("not-found");
+      return [{ type: "derived-set", character: command.character, id: command.id, value: command.value }];
+
     case "test.declare": {
       if (command.name !== undefined) gmOnly();
       const category = definition.testCategories.find((c) => c.id === command.test) ?? fail("not-found");

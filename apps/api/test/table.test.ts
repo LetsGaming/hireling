@@ -687,3 +687,22 @@ test("refuses to take back what happened in a past session, whoever sends the co
   const again = await wren.send({ type: "pool.change", target: { kind: "character", id }, pool: "hit-points", delta: 1 });
   expect((await gm.send({ type: "undo", event: again.events?.[0] as string })).type).toBe("ack");
 });
+
+test("a new character's pool maximum is calculated where nothing gives one", async () => {
+  const might = definition.attributes[0]?.id as string;
+  await createSystemStore(db).save({
+    ...definition,
+    entityTypes: [...definition.entityTypes, { id: "calling", label: "Calling", attributes: [], pools: [] }],
+    entities: [
+      ...definition.entities,
+      { type: "calling", id: "reed", label: "Reed", preset: true, audience: "player", attributes: { [might]: 4 }, keywords: [] },
+    ],
+    derived: [{ id: "hits", label: "Hits", pool: "hit-points", formula: { terms: [{ attribute: might, factor: 2 }] } }],
+  });
+  const { roomCode } = await campaign();
+  const player = await join(roomCode);
+  expect((await claim(player, { newCharacter: { name: "Ash", pools: {}, preset: "reed" } })).statusCode).toBe(204);
+  const seen = (await app.inject({ url: "/api/table/definition", headers: { cookie: player } })).json();
+  expect(seen.derived).toHaveLength(1);
+  expect((await phone(player)).view().characters[0]?.pools["hit-points"]?.max).toBe(8);
+});

@@ -19,7 +19,7 @@ export interface JournalEntry {
   at: string;
   session: number;
   kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet";
-  part?: "entry" | "attribute" | "skill" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
+  part?: "entry" | "attribute" | "skill" | "derived" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   who?: string;
   ref?: string;
   text?: string;

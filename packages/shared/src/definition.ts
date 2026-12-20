@@ -205,6 +205,38 @@ const CardField = Type.Object(
   closed,
 );
 
+const Factor = Type.Optional(Type.Integer());
+const Term = Type.Union([
+  Type.Object({ attribute: Id, factor: Factor }, closed),
+  Type.Object({ skill: Id, factor: Factor }, closed),
+  /** A card field, read as a number where it holds one. */
+  Type.Object({ field: Id, factor: Factor }, closed),
+]);
+
+/** Summed and added to `plus`, then halved with halves rounded up, then raised to `min`. */
+const Formula = Type.Object(
+  {
+    terms: Type.Array(Term, { minItems: 1 }),
+    plus: Type.Optional(Type.Integer()),
+    halve: Type.Optional(Type.Literal(true)),
+    min: Type.Optional(Type.Integer()),
+  },
+  closed,
+);
+
+/** A number of a sheet that follows from others. Without a formula it is only ever printed or typed. */
+const Derived = Type.Object(
+  {
+    id: Id,
+    label: Label,
+    /** The value is the maximum of this pool, not a number of its own. */
+    pool: Type.Optional(Id),
+    formula: Type.Optional(Formula),
+    ruleEntry: Type.Optional(Id),
+  },
+  closed,
+);
+
 const Edge = Type.Object(
   {
     type: Type.Union([
@@ -260,11 +292,14 @@ export const SystemDefinition = Type.Object(
     entities: Type.Array(Entity),
     cardFields: Type.Array(CardField),
     ruleEntries: Type.Array(RuleEntry),
+    derived: Type.Optional(Type.Array(Derived)),
   },
   closed,
 );
 
 export type SystemDefinition = Static<typeof SystemDefinition>;
 export type Predicate = Static<typeof Predicate>;
+export type Derived = Static<typeof Derived>;
+export type DerivedFormula = Static<typeof Formula>;
 export type Trigger = Static<typeof Trigger>;
 export type Audience = Static<typeof Audience>;

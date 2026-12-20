@@ -37,6 +37,8 @@ class ParsedSheet:
     """Label as printed to value."""
     pools: dict[str, int] = field(default_factory=dict)
     """Pool id to maximum."""
+    derived: dict[str, int] = field(default_factory=dict)
+    """Derived value id to the number printed."""
     optional_skills: frozenset[str] = frozenset()
     """Skills, as printed, that only some characters have."""
     optional_pools: frozenset[str] = frozenset()

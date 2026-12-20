@@ -412,6 +412,14 @@
             "title": "Background",
             "type": "array"
           },
+          "derived": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Derived values the sheet prints.",
+            "title": "Derived",
+            "type": "object"
+          },
           "fields": {
             "additionalProperties": {
               "anyOf": [
