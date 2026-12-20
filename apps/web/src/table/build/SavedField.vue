@@ -15,6 +15,7 @@ const {
   min = 0,
   required = false,
   hint = undefined,
+  suggestions = [],
 } = defineProps<{
   label: string;
   value: string;
@@ -25,6 +26,8 @@ const {
   min?: number;
   required?: boolean;
   hint?: string | undefined;
+  /** Offered while typing; anything else may be typed. */
+  suggestions?: string[];
 }>();
 
 const MAX = 999;
@@ -102,6 +105,7 @@ onBeforeUnmount(commit);
       v-else
       v-model="typed"
       :type="kind"
+      :list="suggestions.length ? `${hintId}-list` : undefined"
       :inputmode="kind === 'number' ? 'numeric' : undefined"
       :min="kind === 'number' ? min : undefined"
       :max="kind === 'number' ? MAX : undefined"
@@ -112,6 +116,16 @@ onBeforeUnmount(commit);
       @input="problem = ''"
       @change="commit"
     >
+    <datalist
+      v-if="suggestions.length"
+      :id="`${hintId}-list`"
+    >
+      <option
+        v-for="item in suggestions"
+        :key="item"
+        :value="item"
+      />
+    </datalist>
     <span
       v-if="problem"
       :id="wrong"

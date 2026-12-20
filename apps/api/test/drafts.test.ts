@@ -191,6 +191,21 @@ test("a draft takes only what the system and the sheet commands allow", async ()
   expect(kept).not.toHaveProperty("origin");
 });
 
+test("a draft takes blocks with options, whose text is what is kept of them", async () => {
+  const { roomCode } = await campaign();
+  const p = await joined(roomCode);
+  const block = {
+    heading: "Bonds",
+    text: "something else",
+    choices: [{ text: "To the ferry.", kept: false }],
+    choose: 1,
+    most: 1,
+  };
+  const kept = (await save(p, { name: "Ash", background: [block] })).json();
+  expect(kept.background).toEqual([{ ...block, text: "" }]);
+  expect((await done(p)).statusCode).toBe(201);
+});
+
 test("a draft is seen by nobody else", async () => {
   const { id, roomCode, creator } = await campaign();
   const other = await campaign("Other");

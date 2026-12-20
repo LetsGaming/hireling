@@ -259,7 +259,13 @@ test("others read a goal only once that part of the sheet is shared, and a hidde
   play(wren, { type: "share.set", section: "background", audience: "party" });
   expect(seen(state, osk, "wren")).toMatchObject({ goal: { text: "GOAL-BETA" }, goalsAchieved: ["GOAL-BETA"] });
   expect(seen(state, osk, "wren")?.goalAllowed).toBeUndefined();
+  expect(seen(state, gm, "wren")?.origin).toBe("imported");
+  expect(seen(state, osk, "wren")?.origin).toBeUndefined();
+  expect(seen(state, gm, "wren")?.goalHidden).toBeUndefined();
   play(wren, save({ ...vows("GOAL-BETA"), gmHidden: true }));
+  expect(seen(state, gm, "wren")?.goalHidden).toBe("achieved");
+  expect(seen(state, osk, "wren")?.goalHidden).toBeUndefined();
+  expect(seen(state, wren, "wren")?.goalHidden).toBeUndefined();
   for (const viewer of [gm, osk]) expect(JSON.stringify(view(state, viewer))).not.toContain("GOAL-BETA");
   expect(seen(state, wren, "wren")?.goal?.text).toBe("GOAL-BETA");
 });

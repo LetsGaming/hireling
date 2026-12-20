@@ -3,11 +3,12 @@ import { computed, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceBlock from "../ChoiceBlock.vue";
+import GoalPick from "../GoalPick.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
-import { choiceBlocks, openChoices } from "../sheet";
+import { choiceBlocks, openChoices, picksGoal } from "../sheet";
 
-/** The options of one's own sheet: what is picked, and the picking. */
+/** The options of one's own sheet, and the picking. */
 const store = useSession();
 const character = computed(() => store.view?.characters.find((c) => c.mine));
 const blocks = computed(() => choiceBlocks(character.value));
@@ -17,11 +18,15 @@ const router = useRouter();
 const first = useRoute().query["first"] === "1";
 if (first) {
   // Decided once, on the sheet as it first arrives.
-  const stop = watch(character, (mine) => {
-    if (!mine) return;
-    stop();
-    if (!openChoices(mine)) void router.replace("/play");
-  });
+  // Which block holds goals is the definition's to say.
+  const stop = watch(
+    () => (store.definition ? character.value : undefined),
+    (mine) => {
+      if (!mine) return;
+      stop();
+      if (!openChoices(store.definition, mine)) void router.replace("/play");
+    },
+  );
 }
 
 function keep(index: number, choices: { text: string; kept: boolean }[]) {
@@ -58,36 +63,6 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
     </p>
     <template v-else>
       <section
-        data-part="picked"
-        class="section picked"
-        aria-labelledby="picked"
-      >
-        <h2 id="picked">
-          Picked
-        </h2>
-        <div
-          v-for="{ part, index, choices } in blocks"
-          :key="index"
-        >
-          <h3>{{ part.heading }}</h3>
-          <ul v-if="choices.some((choice) => choice.kept)">
-            <li
-              v-for="choice in choices.filter((c) => c.kept)"
-              :key="choice.text"
-              class="written"
-            >
-              {{ choice.text }}
-            </li>
-          </ul>
-          <p
-            v-else
-            class="sub"
-          >
-            Nothing picked yet.
-          </p>
-        </div>
-      </section>
-      <section
         data-part="pickers"
         class="section pickers"
         aria-labelledby="options"
@@ -105,7 +80,14 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
           v-for="{ part, index, choices } in blocks"
           :key="index"
         >
+          <GoalPick
+            v-if="character && picksGoal(store.definition, character, part)"
+            :heading="part.heading"
+            :choices="choices"
+            :character="character"
+          />
           <ChoiceBlock
+            v-else
             :heading="part.heading"
             :choices="choices"
             :choose="part.choose ?? 0"
@@ -131,20 +113,15 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
         class="btn line"
         to="/play"
       >
-        {{ openChoices(character) ? "Skip for now" : "Continue to the sheet" }}
+        {{ openChoices(store.definition, character) ? "Skip for now" : "Continue to the sheet" }}
       </RouterLink>
     </template>
   </TableScreen>
 </template>
 
 <style>
-.picked,
 .pickers {
   gap: var(--space-4);
   overflow-wrap: anywhere;
-}
-.picked li {
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--rule);
 }
 </style>

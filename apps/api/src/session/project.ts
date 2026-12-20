@@ -1,4 +1,14 @@
-import type { BackgroundSection, CharacterView, NpcView, SessionView, ShareAudience, SystemDefinition, TallyView, ZoneView } from "@hireling/shared";
+import {
+  type BackgroundSection,
+  type CharacterView,
+  type NpcView,
+  originOf,
+  type SessionView,
+  type ShareAudience,
+  type SystemDefinition,
+  type TallyView,
+  type ZoneView,
+} from "@hireling/shared";
 import { resettable } from "./commands.js";
 import { currentGoal, hiddenFromGm } from "./goals.js";
 import { triggersOf } from "./reminders.js";
@@ -184,6 +194,7 @@ function characterView(id: string, character: CharacterState, viewer: Viewer, de
     ...(may("background")
       ? { background: mine ? structuredClone(data.background) : readByOthers(data.background) }
       : {}),
+    ...(all ? { origin: originOf(data) } : {}),
     ...(may("background") ? goalOf(character, definition, mine, all) : {}),
     pools: Object.fromEntries(
       Object.entries(heldPools(data.pools, definition)).filter(([pool]) => may(`pool:${pool}`)),
@@ -198,9 +209,18 @@ function goalOf(
   { goal }: SystemDefinition,
   mine: boolean,
   all: boolean,
-): Pick<CharacterView, "goal" | "goalsAchieved" | "goalAllowed"> {
-  if (!goal || (!mine && hiddenFromGm(character, goal))) return {};
+): Pick<CharacterView, "goal" | "goalHidden" | "goalsAchieved" | "goalAllowed"> {
+  if (!goal) return {};
   const current = currentGoal(character, goal);
+  if (!mine && hiddenFromGm(character, goal)) {
+    // `all` without `mine` is the GM.
+    return all
+      ? {
+          goalHidden: current ? (current.achieved ? "achieved" : "set") : "none",
+          ...(character.allowed ? { goalAllowed: true as const } : {}),
+        }
+      : {};
+  }
   return {
     ...(current ? { goal: { ...current } } : {}),
     ...(character.achieved ? { goalsAchieved: [...character.achieved] } : {}),

@@ -95,7 +95,13 @@ function apply(draft: CharacterDraft, command: Command, definition: PublicDefini
       draft.intro = command.text;
       return ["intro"];
     case "character.background":
-      draft.background = command.sections.map(({ heading, text }) => ({ heading, text }));
+      draft.background = command.sections.map(({ heading, text, choices, choose, most }) => ({
+        heading,
+        text,
+        ...(choices ? { choices } : {}),
+        ...(choose !== undefined ? { choose } : {}),
+        ...(most !== undefined ? { most } : {}),
+      }));
       return ["background"];
     case "attribute.set":
       draft.attributes = set(draft.attributes, command.attribute, command.value);

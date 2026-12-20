@@ -311,7 +311,7 @@ export type CharacterDraftChange = { name: string } & Partial<
 > & {
     abilities?: { id?: string; label: string; text?: string }[];
     own?: { id?: string; kind: "attribute" | "skill"; label: string; value: number }[];
-    background?: Pick<BackgroundSection, "heading" | "text">[];
+    background?: Pick<BackgroundSection, "heading" | "text" | "choices" | "choose" | "most">[];
     /** Maximums by pool. A pool the definition does not have is named `own-…` and needs a label. */
     pools?: Record<string, { max: number; label?: string }>;
   };
@@ -364,9 +364,13 @@ export interface CharacterView {
   own?: CharacterData["own"];
   items?: CharacterData["items"];
   background?: CharacterData["background"];
+  /** The owner and the GM only. */
+  origin?: CharacterData["origin"];
   /** Only for who may read the goal block: the owner, the GM unless it is hidden from them, others once shared. */
   goal?: CharacterGoal;
   goalsAchieved?: string[];
+  /** For a GM who may not read the goal block: how far the goal is, without its words. */
+  goalHidden?: "none" | "set" | "achieved";
   /** The owner may pick again. The owner and the GM only. */
   goalAllowed?: true;
   pools: Record<string, PoolValue>;

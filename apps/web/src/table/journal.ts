@@ -94,6 +94,14 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return entry.text ?? "";
       case "npc":
         return entry.what === "added" ? `${entry.text} added to the table` : `${entry.text} removed`;
+      case "goal": {
+        const label = definition?.goal?.label ?? "Goal";
+        if (entry.what === "allowed") return `A new ${label} allowed`;
+        const said = entry.text ? `: ${entry.text}` : "";
+        if (entry.what !== "achieved") return `${label} set${said}`;
+        const gain = entry.amount ? `, ${named(definition?.pools) ?? "a pool"} ${signed(entry.amount)}` : "";
+        return `${label} achieved${said}${gain}`;
+      }
       case "sheet":
         return edit();
       case "scene":

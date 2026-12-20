@@ -305,7 +305,7 @@ async function done(agreed = false) {
       device.playerName = player.value.trim();
       resetSession();
     }
-    await router.push(campaign ? leaveTo.value : "/play");
+    await router.push(campaign ? leaveTo.value : "/choices?first=1");
   } catch (error) {
     if (error instanceof ApiError && error.status === 0) {
       problem.value = sent

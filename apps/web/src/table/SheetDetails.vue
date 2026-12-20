@@ -8,7 +8,7 @@ import { entryOf, rulePath } from "./rules";
 import { itemNote, ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
-const { character, label, level = 3, open = false, noCard = false } = defineProps<{
+const { character, label, level = 3, open = false, noCard = false, noGoal = false } = defineProps<{
   character: CharacterView;
   label: string;
   /** Shown as a page of its own instead of folded away. */
@@ -17,6 +17,8 @@ const { character, label, level = 3, open = false, noCard = false } = defineProp
   level?: number;
   /** The card, with the introduction, is shown elsewhere on the screen. */
   noCard?: boolean;
+  /** The goal is shown elsewhere. */
+  noGoal?: boolean;
 }>();
 const sheet = useSheetWriter();
 
@@ -121,9 +123,15 @@ function repeatsIntro(text: string): boolean {
 const background = computed(() =>
   (character.background ?? []).filter((part) => (part.choices ? !character.mine : !repeatsIntro(part.text))),
 );
+/** A goal drawn or typed is in no block of another's sheet. */
+const aim = computed(() =>
+  !noGoal && !character.mine && character.goal && character.goal.source !== "sheet" && sheet.definition?.goal
+    ? { label: sheet.definition.goal.label, ...character.goal }
+    : undefined,
+);
 const card = computed(() => !noCard && (Boolean(portrait.value) || facts.value.length > 0));
 const any = computed(
-  () => groups.value.length > 0 || card.value || Boolean(character.intro || background.value.length),
+  () => groups.value.length > 0 || card.value || Boolean(character.intro || background.value.length || aim.value),
 );
 </script>
 
@@ -236,6 +244,20 @@ const any = computed(
       </component>
       <p class="written">
         {{ character.intro }}
+      </p>
+    </template>
+    <template v-if="aim">
+      <component :is="`h${level}`">
+        {{ aim.label }}
+      </component>
+      <p class="written">
+        {{ aim.text }}
+      </p>
+      <p
+        v-if="aim.achieved"
+        class="sub"
+      >
+        Achieved.
       </p>
     </template>
     <template v-if="background.length">

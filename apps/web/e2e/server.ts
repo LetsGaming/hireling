@@ -13,8 +13,36 @@ const db = await testDb();
 const definition = readFileSync(new URL("../../../fixtures/systems/d20-fragment.json", import.meta.url), "utf8");
 await createSystemStore(db).save(JSON.parse(definition));
 
-// No importer runs here: it is only needed for the adventure routes to exist.
-const imports = { importer: {} as Importer, dataDir: tmpdir() };
+// No importer runs here: it only has to exist for the adventure routes, and to read one invented
+// pre-made sheet, which is the only way to a character that picks its goals.
+const premade = {
+  pages: [1],
+  data: {
+    name: "Sedge",
+    fields: { calling: "Warden" },
+    attributes: {},
+    abilities: [],
+    items: [],
+    background: [
+      {
+        heading: "Vows",
+        text: "",
+        choose: 1,
+        most: 1,
+        choices: [
+          { text: "Guard the ferry crossing.", kept: false },
+          { text: "Name the drowned.", kept: false },
+        ],
+      },
+    ],
+    pools: { "spell-slots": { value: 0, max: 2 } },
+  },
+  skills: {},
+  matches: [],
+  warnings: [],
+};
+const importer = { sheets: async () => ({ characters: [premade] }) } as unknown as Importer;
+const imports = { importer, dataDir: tmpdir() };
 const app = await buildApp({ db, secureCookies: false, imports, trustedProxies: ["127.0.0.1", "::1"] });
 // Every spec runs on one machine. A request that claims no address gets a fresh one, so that the limit
 // on sign-ins and joins counts only what a spec means to count.
