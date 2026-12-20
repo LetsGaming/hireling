@@ -26,6 +26,18 @@ export const VIEWS: Record<string, View> = {
     },
   },
   "managing a campaign": { url: "/admin/campaigns/c1" },
+  "adding a character to a campaign": { url: "/admin/campaigns/c1/add?step=about" },
+  "adding a character to a campaign, check": {
+    url: "/admin/campaigns/c1/add?step=about",
+    act: async (page) => {
+      await page.getByLabel("Name", { exact: true }).fill("Pim");
+      await page.getByLabel("Name", { exact: true }).blur();
+      for (const next of [/^Next: Numbers/, /^Next: Abilities/, /^Next: Pools/, /^Next: Background/, /^Next: Check/]) {
+        await click(page, next);
+      }
+      await expect(page.getByText("Done adds it to the campaign")).toBeVisible();
+    },
+  },
   "a campaign with an adventure": { url: "/admin/campaigns/c1", scenario: { adventure: true } },
   "managing a campaign by its GM password": { url: "/campaigns/c1", scenario: { signedIn: false } },
   "a campaign without a GM password": { url: "/admin/campaigns/c1", scenario: { noPassword: true } },

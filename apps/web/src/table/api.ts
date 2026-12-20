@@ -1,4 +1,4 @@
-import type { Lobby, PublicDefinition, RememberedCampaign } from "@hireling/shared";
+import type { CharacterPreview, Lobby, PublicDefinition, RememberedCampaign } from "@hireling/shared";
 import { ApiError, request } from "../admin/api";
 import type { Adventure } from "./adventure";
 import { gmPeekHeaders } from "./gmPeek";
@@ -6,7 +6,6 @@ import { gmPeekHeaders } from "./gmPeek";
 export interface Claim {
   playerName: string;
   character?: string;
-  newCharacter?: { name: string; pools: Record<string, number>; preset?: string };
   gm?: boolean;
   pin?: string;
   takeOver?: boolean;
@@ -65,6 +64,9 @@ export const tableApi = {
     request("POST", `/api/table/campaigns/${encodeURIComponent(id)}/switch`, { json: {} }),
   removeCampaign: (id: string) => request("DELETE", `/api/table/campaigns/${encodeURIComponent(id)}`),
   definition: () => request<PublicDefinition>("GET", "/api/table/definition"),
+  /** Only of a character nobody has held yet. */
+  preview: (character: string) =>
+    request<CharacterPreview>("GET", `/api/table/characters/${encodeURIComponent(character)}/preview`),
   claim: (json: Claim) => request("POST", "/api/table/claim", { json }),
   /** Gives this phone the right to manage the campaign. */
   unlock: (password: string) => request("POST", "/api/table/unlock", { json: { password } }),

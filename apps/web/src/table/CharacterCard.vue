@@ -16,6 +16,7 @@ const {
   selectable = false,
   checked = false,
   held = false,
+  whole = false,
 } = defineProps<{
   name: string;
   fields: Record<string, string | string[]>;
@@ -30,6 +31,8 @@ const {
   checked?: boolean;
   /** Held by someone else. */
   held?: boolean;
+  /** Never cut the introduction short. */
+  whole?: boolean;
 }>();
 const emit = defineEmits<{ pick: [] }>();
 
@@ -49,7 +52,9 @@ const picture = computed(() => ownPicture(portrait));
 
 /** A longer introduction starts cut to a few lines, so that the list stays short. */
 const LONG = 90;
-const long = computed(() => (intro?.length ?? 0) > LONG || (intro?.split("\n").length ?? 0) > 3);
+const long = computed(
+  () => !whole && ((intro?.length ?? 0) > LONG || (intro?.split("\n").length ?? 0) > 3),
+);
 const open = ref(false);
 </script>
 

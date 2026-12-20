@@ -63,7 +63,62 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: choosing,
     act: (page) => page.locator(".card:not(.choice-card) input[type=radio]").first().check(),
   },
-  "new character": { url: "/claim?step=new", scenario: choosing },
+  "a pre-made character, before taking it": {
+    url: "/claim?step=preview&c=wren",
+    scenario: choosing,
+    act: async (page) => {
+      await expect(page.getByRole("button", { name: /^Play Wren/ })).toBeEnabled();
+    },
+  },
+  "adding a sheet": { url: "/add?step=about", scenario: choosing },
+  "adding a sheet, a name already taken": {
+    url: "/add?step=about",
+    scenario: choosing,
+    act: async (page) => {
+      await page.getByLabel("Name", { exact: true }).fill("Osk Ferrow");
+      await page.getByLabel("Name", { exact: true }).blur();
+      await expect(page.getByText(/already called/)).toBeVisible();
+    },
+  },
+  "adding a sheet, no name yet": {
+    url: "/add?step=about",
+    scenario: choosing,
+    act: async (page) => {
+      await click(page, /^Next/);
+      await expect(page.getByText("Give the character a name.")).toBeVisible();
+    },
+  },
+  "adding a sheet, going on or discarding": { url: "/add", scenario: { seat: "none", draft: true } },
+  "adding a sheet, discarding": {
+    url: "/add",
+    scenario: { seat: "none", draft: true },
+    act: (page) => click(page, "Discard and start over"),
+  },
+  "adding a sheet, numbers": { url: "/add?step=numbers", scenario: { seat: "none", draft: true } },
+  "adding a sheet, abilities and items": { url: "/add?step=abilities", scenario: { seat: "none", draft: true } },
+  "adding a sheet, pools": { url: "/add?step=pools", scenario: { seat: "none", draft: true } },
+  "adding a sheet, background": { url: "/add?step=background", scenario: { seat: "none", draft: true } },
+  "adding a sheet, check": { url: "/add?step=check", scenario: { seat: "none", draft: true } },
+  "adding a sheet, giving up a character": {
+    url: "/add?step=check",
+    scenario: { draft: true },
+    act: async (page) => {
+      await page.getByLabel("Your name").fill("Ana");
+      await click(page, "Done");
+      await expect(page.getByRole("button", { name: "Add this character here" })).toBeVisible();
+    },
+  },
+  "adding a sheet offline": {
+    url: "/add?step=about",
+    scenario: { seat: "none", draft: true },
+    act: async (page) => {
+      await page.route("**/api/table/draft", (route) => route.abort());
+      await page.getByLabel("Calling").fill("Ferrier");
+      await page.getByLabel("Calling").blur();
+      await expect(page.getByText(/^Adding needs a connection/)).toBeVisible();
+    },
+  },
+  "choices of a character just taken": { url: "/choices?first=1", act: synced },
   "take over": { url: "/claim?step=takeover&c=bryn", scenario: choosing },
   "wrong PIN": {
     url: "/claim?step=pin&c=osk",

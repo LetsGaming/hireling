@@ -29,26 +29,26 @@ async function phone(browser: Browser) {
   return { context, page, received };
 }
 
-/** A new character has a name and nothing else; the steps follow. */
+/** Starts a sheet and gives it its name; the steps follow. */
 async function createAs(page: Page, roomCode: string, player: string, character: string) {
   await page.goto(`/join?code=${roomCode}`);
   await page.getByLabel("Your name").fill(player);
   await page.getByRole("button", { name: "Join" }).click();
-  await page.getByRole("radio", { name: "New blank character" }).check();
-  await page.getByRole("button", { name: "Create a character" }).click();
-  await page.getByLabel("Character name").fill(character);
-  await page.getByRole("button", { name: "Create a character" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Card" })).toBeVisible();
-  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: "Add my sheet" }).check();
+  await page.getByRole("button", { name: "Add my sheet" }).click();
+  await page.getByLabel("Name", { exact: true }).fill(character);
 }
 
 const next = (page: Page, step: string) => page.getByRole("button", { name: `Next: ${step}` }).click();
 
 /** From the pools step to the sheet. */
-async function finishWithPools(page: Page, character: string) {
+async function finishWithPools(page: Page, character: string, background?: () => Promise<void>) {
   await page.getByLabel("Hit Points, maximum").fill("8");
   await page.getByLabel("Spell Slots, maximum").fill("2");
-  await page.getByRole("button", { name: "Finish" }).click();
+  await next(page, "Background");
+  await background?.();
+  await next(page, "Check");
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(character) })).toBeVisible();
   // A pool that starts full is full, one that counts harm starts empty.
   await expect(page.locator(".pool").filter({ hasText: "Spell Slots" })).toContainText("2/2");
@@ -118,18 +118,19 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
 
   await createAs(wren.page, code as string, "Ana", "Wren");
   await wren.page.getByLabel("Calling").fill("Lamp Warden");
-  await wren.page.getByLabel("New heading").fill("Secrets");
-  await wren.page.getByLabel("New text").fill(PRIVATE);
-  await next(wren.page, "Attributes");
-  await next(wren.page, "Skills");
+  await next(wren.page, "Numbers");
   await wren.page.getByRole("spinbutton", { name: "Climb" }).fill("2");
-  await next(wren.page, "Abilities");
+  await next(wren.page, "Abilities and items");
   await wren.page.getByLabel("New ability").fill("Night Eyes");
-  await next(wren.page, "Items");
   await wren.page.getByLabel("New item").fill("Coil of rope");
   await wren.page.getByRole("button", { name: "Add item" }).click();
   await next(wren.page, "Pools");
-  await finishWithPools(wren.page, "Wren");
+  // A reload keeps what was copied.
+  await wren.page.reload();
+  await finishWithPools(wren.page, "Wren", async () => {
+    await wren.page.getByLabel("New heading").fill("Secrets");
+    await wren.page.getByLabel("New text").fill(PRIVATE);
+  });
   await wren.page.getByRole("link", { name: "Skills and gear" }).click();
   for (const written of ["Lamp Warden", "Climb", "Night Eyes", "Coil of rope", PRIVATE]) {
     await expect(wren.page.locator(".details")).toContainText(written);
@@ -138,7 +139,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
 
   // Every step can be skipped.
   await createAs(osk.page, code as string, "Mira", "Osk");
-  for (const step of ["Attributes", "Skills", "Abilities", "Items", "Pools"]) await next(osk.page, step);
+  for (const step of ["Numbers", "Abilities and items", "Pools"]) await next(osk.page, step);
   await finishWithPools(osk.page, "Osk");
   expect(osk.received.join()).not.toContain(PRIVATE);
 
@@ -355,7 +356,7 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   const code = /Room code ([A-Z0-9]+)/.exec((await gm.page.getByText(/GM\. Room code/).textContent()) ?? "")?.[1] as string;
 
   await createAs(wren.page, code, "Ana", "Wren");
-  for (const step of ["Attributes", "Skills", "Abilities", "Items", "Pools"]) await next(wren.page, step);
+  for (const step of ["Numbers", "Abilities and items", "Pools"]) await next(wren.page, step);
   await finishWithPools(wren.page, "Wren");
 
   await gm.page.request.post(`/api/e2e/adventure?room=${code}`, { data: { title: "Invented", scenes: [scene] } });
@@ -422,4 +423,45 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   await expect.poll(() => wren.received.join()).toContain("cut from below");
 
   for (const device of [gm, wren]) await device.context.close();
+});
+
+test("a sheet added from the campaign page is read before a player takes it", async ({ browser }) => {
+  const [gm, player] = [await phone(browser), await phone(browser)];
+  const { invite } = (await (await gm.page.request.get("/api/e2e/invite")).json()) as { invite: string };
+  const created = await gm.page.request.post("/api/campaigns", {
+    data: { name: "Preview", systemId: "emberdeep", password: GM_PASSWORD, invite },
+  });
+  const { id, roomCode } = (await created.json()) as { id: string; roomCode: string };
+
+  await gm.page.goto(`/campaigns/${id}`);
+  await gm.page.getByRole("link", { name: "Add a character by hand" }).click();
+  await gm.page.getByLabel("Name", { exact: true }).fill("Bryn");
+  await gm.page.getByLabel("Calling").fill("Ferrier");
+  await next(gm.page, "Numbers");
+  await next(gm.page, "Abilities and items");
+  await gm.page.getByLabel("New item").fill("Boat hook of her own");
+  await next(gm.page, "Pools");
+  await gm.page.getByLabel("Hit Points, maximum").fill("7");
+  await next(gm.page, "Background");
+  await gm.page.getByLabel("New heading").fill("Secrets");
+  await gm.page.getByLabel("New text").fill(PRIVATE);
+  await next(gm.page, "Check");
+  await gm.page.getByRole("button", { name: "Done" }).click();
+  await expect(gm.page.getByText("Bryn is added. A player can pick it.")).toBeVisible();
+
+  const { page } = player;
+  await page.goto(`/join?code=${roomCode}`);
+  await page.getByLabel("Your name").fill("Ana");
+  await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("radio", { name: "Bryn" }).check();
+  await page.getByRole("button", { name: "Look at Bryn" }).click();
+  for (const written of ["Ferrier", "Boat hook of her own", "Hit Points"]) {
+    await expect(page.locator(".preview")).toContainText(written);
+  }
+  await expect(page.getByText(PRIVATE)).toHaveCount(0);
+  await page.getByRole("button", { name: "Play Bryn" }).click();
+  await expect(page).toHaveURL(/\/play$/);
+  await expect(page.getByRole("heading", { level: 1, name: /Bryn/ })).toBeVisible();
+  await gm.context.close();
+  await player.context.close();
 });

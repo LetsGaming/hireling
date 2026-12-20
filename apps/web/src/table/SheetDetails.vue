@@ -3,20 +3,22 @@ import { type CharacterView, derivedValues } from "@hireling/shared";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import { useSheetWriter } from "./build/writer";
 import { entryOf, rulePath } from "./rules";
-import { useSession } from "./session";
 import { itemNote, ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
-const { character, label, level = 3, open = false } = defineProps<{
+const { character, label, level = 3, open = false, noCard = false } = defineProps<{
   character: CharacterView;
   label: string;
   /** Shown as a page of its own instead of folded away. */
   open?: boolean;
   /** The heading level of the parts, to fit the outline around them. */
   level?: number;
+  /** The card, with the introduction, is shown elsewhere on the screen. */
+  noCard?: boolean;
 }>();
-const store = useSession();
+const sheet = useSheetWriter();
 
 interface Row {
   key: string;
@@ -43,10 +45,9 @@ const scores = (
 ];
 
 function remindersOf(ability: string): string[] {
-  return (store.view?.abilityRules ?? [])
-    .filter((rule) => rule.character === character.id && rule.ability === ability && rule.setting !== "off")
-    .flatMap((rule) => rule.triggers.map((trigger) => trigger.text))
-    .filter(Boolean);
+  const rule = sheet.abilityRule(character.id, ability);
+  if (!rule || rule.setting === "off") return [];
+  return rule.triggers.map((trigger) => trigger.text).filter(Boolean);
 }
 
 /** What is looked up most during play comes first. */
@@ -54,26 +55,26 @@ const groups = computed(() =>
   [
     {
       title: "Attributes",
-      rows: scores(store.definition?.attributes ?? [], character.attributes, "attribute"),
+      rows: scores(sheet.definition?.attributes ?? [], character.attributes, "attribute"),
     },
     {
       title: "Values",
       // A viewer who may not see the numbers has nothing to calculate them from either.
-      rows: (character.attributes ? derivedValues(store.definition?.derived ?? [], character) : []).flatMap(
+      rows: (character.attributes ? derivedValues(sheet.definition?.derived ?? [], character) : []).flatMap(
         ({ id, label, ruleEntry, value, stored }): Row[] =>
           value === undefined
             ? []
             : [{ key: id, label, value, rule: ruleEntry, note: stored === undefined ? "Calculated" : undefined }],
       ),
     },
-    { title: "Skills", rows: scores(skillsOf(store.definition), character.skills, "skill") },
+    { title: "Skills", rows: scores(skillsOf(sheet.definition), character.skills, "skill") },
     {
       title: "Abilities",
       rows: (character.abilities ?? []).map(
         (a): Row => ({
           key: a.id,
           label: a.label,
-          rule: entryOf(store.definition?.abilities, a.id),
+          rule: entryOf(sheet.definition?.abilities, a.id),
           text: a.text,
           reminders: remindersOf(a.id),
         }),
@@ -85,7 +86,7 @@ const groups = computed(() =>
         (item, index): Row => ({
           key: `${index} ${item.label}`,
           label: item.label,
-          rule: entryOf(store.definition?.items, item.id),
+          rule: entryOf(sheet.definition?.items, item.id),
           value: itemNote(item.note),
         }),
       ),
@@ -95,18 +96,18 @@ const groups = computed(() =>
 
 const portrait = computed(() => ownPicture(character.portrait));
 const facts = computed(() =>
-  (store.definition?.cardFields ?? []).flatMap((field) => {
+  (sheet.definition?.cardFields ?? []).flatMap((field) => {
     const value = field.kind === "text" || field.kind === "list" ? character.fields[field.id] : undefined;
     const words = (value === undefined ? [] : [value].flat()).filter(Boolean).map((word) => ({
       word,
       /** Only a word the system explains leads anywhere. */
-      rule: field.kind === "list" ? entryOf(store.definition?.keywords, word) : undefined,
+      rule: field.kind === "list" ? entryOf(sheet.definition?.keywords, word) : undefined,
     }));
     return words.length ? [{ id: field.id, label: field.label, words }] : [];
   }),
 );
 const introLabel = computed(
-  () => store.definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction",
+  () => sheet.definition?.cardFields.find((f) => f.kind === "intro")?.label ?? "Introduction",
 );
 const plain = (text: string) => text.replace(/\s+/g, " ").trim();
 /** Shorter text may stand in the introduction by chance. */
@@ -120,7 +121,7 @@ function repeatsIntro(text: string): boolean {
 const background = computed(() =>
   (character.background ?? []).filter((part) => (part.choices ? !character.mine : !repeatsIntro(part.text))),
 );
-const card = computed(() => Boolean(portrait.value) || facts.value.length > 0);
+const card = computed(() => !noCard && (Boolean(portrait.value) || facts.value.length > 0));
 const any = computed(
   () => groups.value.length > 0 || card.value || Boolean(character.intro || background.value.length),
 );
@@ -229,7 +230,7 @@ const any = computed(
         </div>
       </dl>
     </template>
-    <template v-if="character.intro">
+    <template v-if="character.intro && !noCard">
       <component :is="`h${level}`">
         {{ introLabel }}
       </component>
