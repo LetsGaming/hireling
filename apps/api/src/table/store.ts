@@ -349,6 +349,12 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     currentSession,
     newCharacterData,
 
+    /** What a sheet added from the campaign page is filled from. No rule is linked, so none is read. */
+    async draftDefinition(campaignId: string): Promise<PublicDefinition> {
+      await currentSession(campaignId);
+      return publicDefinition(await this.openDefinition(campaignId), false, false, new Set());
+    },
+
     /** What a new character of this campaign may refer to: a closed setting chapter is not part of it. */
     async openDefinition(campaignId: string): Promise<SystemDefinition> {
       const definition = await definitionOf(campaignId);

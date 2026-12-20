@@ -374,3 +374,12 @@ test("a Done that fails keeps the draft and its picture", async () => {
   expect((await p.call("GET", before.portrait)).rawPayload).toEqual(PNG);
   expect((await db.query("SELECT kind FROM files")).rows).toEqual([{ kind: "draft-portrait" }]);
 });
+
+test("the definition a manager fills a sheet from links no rule and is theirs alone", async () => {
+  const { id, roomCode, creator } = await campaign();
+  const url = `/api/admin/campaigns/${id}/draft/definition`;
+  const known = (await creator.call("GET", url)).json() as { presets: { id: string }[] };
+  expect(known.presets.map((preset) => preset.id)).toContain("reed-walker");
+  expect(JSON.stringify(known)).not.toContain("ruleEntry");
+  expect((await (await joined(roomCode)).call("GET", url)).statusCode).toBe(401);
+});

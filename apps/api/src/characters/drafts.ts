@@ -283,6 +283,11 @@ export function registerDraftRoutes(app: FastifyInstance, options: DraftRouteOpt
     ...(portrait_id ? { portrait: `${base}/portrait?v=${portrait_id}` } : {}),
   });
 
+  // The table's own definition answers for the campaign a phone is on, which this one need not be.
+  app.get(`${fromCampaignPage.base}/definition`, guarded(fromCampaignPage), async (request) =>
+    tables.draftDefinition((request.params as { id: string }).id),
+  );
+
   for (const way of ways) {
     app.get(way.base, guarded(way), async (request, reply) => {
       const who = await way.whose(request, reply);
