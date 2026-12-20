@@ -80,7 +80,7 @@ export interface CampaignDetail {
   /** Whether one is stored. */
   adventure: boolean;
   seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean; held?: boolean }[];
-  /** `premade`: nobody has it, or it was imported from a sheet. */
+  /** `premade`: imported from a sheet. */
   characters: { id: string; name: string; claimed: boolean; premade: boolean }[];
 }
 

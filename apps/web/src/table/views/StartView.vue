@@ -9,10 +9,11 @@ import AppScreen from "../../components/AppScreen.vue";
 import ChoiceLink from "../../components/ChoiceLink.vue";
 import SourceLink from "../../components/SourceLink.vue";
 import { reasonOf, tableApi, words } from "../api";
-import { rememberedCampaigns, removeCampaign, switchCampaign } from "../campaigns";
+import { lastListed, rememberedCampaigns, removeCampaign, switchCampaign } from "../campaigns";
 import { keyOf, unsentIn } from "../kept";
 
 const OFFLINE = "Removing a campaign needs a connection.";
+const NO_SWITCH = "Switching campaigns needs a connection.";
 
 const route = useRoute();
 const router = useRouter();
@@ -28,12 +29,17 @@ const campaigns = ref<RememberedCampaign[]>([]);
 const removing = ref<string | null>(null);
 const problem = ref<{ id: string; text: string } | null>(null);
 const busy = ref(false);
+/** The list is the one kept from before: the server did not give one. */
+const stale = ref(false);
 
 async function load() {
   const [found, systems, remembered] = await Promise.all([
     tableApi.lobby().catch(() => null),
     tableApi.systems().catch(() => null),
-    rememberedCampaigns().catch(() => []),
+    rememberedCampaigns().then(
+      (list) => ((stale.value = false), list),
+      () => ((stale.value = true), lastListed()),
+    ),
   ]);
   lobby.value = found;
   campaigns.value = remembered;
@@ -66,12 +72,22 @@ async function failed(id: string, error: unknown) {
   problem.value = { id, text: words(error) };
 }
 
+/** Whether a change of campaigns can reach the server, after one more try where the list is an old one. */
+async function reachable(): Promise<boolean> {
+  if (stale.value) await load();
+  return !stale.value && navigator.onLine;
+}
+
 async function change(item: RememberedCampaign) {
   if (busy.value) return;
   busy.value = true;
   problem.value = null;
   removing.value = null;
   try {
+    if (!(await reachable())) {
+      problem.value = { id: item.id, text: NO_SWITCH };
+      return;
+    }
     await switchCampaign(item.id);
     await router.push(item.seat === "player" ? "/play" : item.seat === "gm" ? "/gm" : "/claim");
   } catch (error) {
@@ -83,7 +99,7 @@ async function change(item: RememberedCampaign) {
 
 async function ask(id: string) {
   problem.value = null;
-  if (!navigator.onLine) {
+  if (!(await reachable())) {
     removing.value = null;
     problem.value = { id, text: OFFLINE };
     return;

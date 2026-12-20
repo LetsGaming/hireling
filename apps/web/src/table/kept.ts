@@ -20,15 +20,19 @@ export function setCurrent(campaign: string | null): void {
 
 /** This campaign is the one in use. What was kept before campaigns were told apart belongs to the first one named. */
 export function follow(campaign: string): void {
-  if (!current()) {
-    for (const name of NAMES) {
-      const value = durable.getItem(name);
-      if (value === null) continue;
-      durable.setItem(keyFor(name, campaign), value);
-      durable.removeItem(name);
+  try {
+    if (!current()) {
+      for (const name of NAMES) {
+        const value = durable.getItem(name);
+        if (value === null) continue;
+        durable.setItem(keyFor(name, campaign), value);
+        durable.removeItem(name);
+      }
     }
+    setCurrent(campaign);
+  } catch {
+    // A full store: everything stays where it is, and the next naming tries again.
   }
-  setCurrent(campaign);
 }
 
 function read<T>(key: string): T | null {
@@ -51,10 +55,13 @@ export function unsentIn(campaign: string | null): number {
   return (kept?.queue?.length ?? 0) + (kept?.failed?.length ?? 0);
 }
 
-/** Drops the copy of a seat this phone no longer holds there. */
-export function dropOtherSeat(campaign: string, seat: string | null): void {
+/** Drops the copy of a seat this phone no longer holds there, and counts the unsent changes that went with it. */
+export function dropOtherSeat(campaign: string, seat: string | null): number {
   const cached = read<{ view?: { me?: { seat?: string } } }>(keyFor(CACHE, campaign));
-  if (cached && cached.view?.me?.seat !== seat) for (const name of NAMES) durable.removeItem(keyFor(name, campaign));
+  if (!cached || cached.view?.me?.seat === seat) return 0;
+  const lost = unsentIn(campaign);
+  for (const name of NAMES) durable.removeItem(keyFor(name, campaign));
+  return lost;
 }
 
 export function forgetCampaign(campaign: string): void {

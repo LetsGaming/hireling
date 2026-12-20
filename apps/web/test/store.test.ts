@@ -1,5 +1,6 @@
 import type { Command, SessionView } from "@hireling/shared";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { ApiError } from "../src/admin/api.ts";
 import { createSessionStore, type SocketLike, uuid } from "../src/table/store.ts";
 import { definition, gmView, lobby, playerView } from "./table-data.ts";
 
@@ -459,4 +460,115 @@ describe("several campaigns", () => {
     socket().drop();
     await vi.advanceTimersByTimeAsync(0);
   }
+});
+
+describe("a campaign that the phone and the server may disagree on", () => {
+  const here = lobby().campaign.id;
+  let pointer: string | null;
+  /** The campaign the table cookie stands for; null when its token is dead. */
+  let cookie: string | null;
+  let held: { id: string; seat: "player" | null }[] | null;
+
+  function startIn() {
+    const store = createSessionStore({
+      connect: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+      storage,
+      load: {
+        lobby: async () => {
+          if (!cookie) throw new ApiError(401, "Join with a room code first.");
+          return { ...lobby(), campaign: { ...lobby().campaign, id: cookie } };
+        },
+        definition: async () => definition,
+        campaigns: async () => {
+          if (!held) throw new ApiError(0, "no answer");
+          return held.map((item) => ({ ...item, name: item.id, active: item.id === cookie }));
+        },
+      },
+      newId: () => `id-${++ids}`,
+      campaign: { current: () => pointer, learn: (id) => (pointer = id) },
+    });
+    store.start();
+    return store;
+  }
+  const unsent = (seat: string) => JSON.stringify({ seat, queue: [{ id: "q", command: hurt(), action: "q", ...label }], failed: [] });
+  const keep = (id: string, seat = playerView().me.seat) => {
+    storage.setItem(`hireling.cache:${id}`, JSON.stringify({ view: playerView(), lobby: null, definition: null }));
+    storage.setItem(`hireling.unsent:${id}`, unsent(seat));
+  };
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    pointer = here;
+    cookie = here;
+    held = [{ id: here, seat: "player" }];
+  });
+
+  test.each([
+    ["the campaign is still held with a seat", [{ id: here, seat: "player" as const }]],
+    ["the list cannot be had", null],
+  ])("keeps what is stored on a dead token when %s", async (_, list) => {
+    keep(here);
+    cookie = null;
+    held = list;
+    const store = startIn();
+    socket().drop(4401);
+    await settle();
+    expect(store.away).toBe(true);
+    expect(storage.data.has(`hireling.cache:${here}`)).toBe(true);
+    expect(storage.data.has(`hireling.unsent:${here}`)).toBe(true);
+  });
+
+  test("forgets on a dead token when the campaign is no longer held", async () => {
+    keep(here);
+    cookie = null;
+    held = [];
+    const store = startIn();
+    socket().drop(4401);
+    await settle();
+    expect(store.status).toBe("unseated");
+    expect(storage.data.has(`hireling.unsent:${here}`)).toBe(false);
+  });
+
+  test("takes no view of another campaign than the one its data is filed under", async () => {
+    keep(here);
+    keep("other");
+    pointer = "other";
+    const store = startIn();
+    socket().view({ ...playerView(), me: { seat: "elsewhere", kind: "player" } });
+    expect(sockets[0]?.commands()).toEqual([]);
+    await settle();
+    expect(pointer).toBe(here);
+    expect(storage.data.get("hireling.unsent:other")).toContain('"q"');
+    expect(JSON.parse(storage.data.get("hireling.cache:other") ?? "").view.me.seat).toBe(playerView().me.seat);
+    socket().view();
+    await settle();
+    expect(store.waiting).toBe(1);
+  });
+
+  test("leaves a stored entry of another seat when it has nothing of its own to keep", async () => {
+    keep(here, "another-seat");
+    startIn();
+    socket().view();
+    await settle();
+    expect(storage.data.get(`hireling.unsent:${here}`)).toContain("another-seat");
+  });
+
+  test("keeps the campaign left while another tab is joining one and the pointer is gone", async () => {
+    keep(here);
+    startIn();
+    socket().view();
+    await settle();
+    pointer = null;
+    cookie = null;
+    socket().drop(4401);
+    await settle();
+    socket().drop(4401);
+    await settle();
+    expect(storage.data.has(`hireling.cache:${here}`)).toBe(true);
+    expect(storage.data.get(`hireling.unsent:${here}`)).toContain('"q"');
+  });
 });

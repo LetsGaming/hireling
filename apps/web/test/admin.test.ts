@@ -1930,7 +1930,7 @@ describe("the campaign screen for a holder of its GM password", () => {
     expect(app.find('a[href="/claim?step=gm"]').exists()).toBe(true);
   });
 
-  test("ticks pre-made characters only for one from a sheet or one nobody has", async () => {
+  test("ticks pre-made characters only for one from a sheet", async () => {
     const own = { id: "c9", name: "Wren", claimed: true, premade: false };
     const step = async (characters: object[]) => {
       const { app } = await open("/campaigns/c1", routes({ characters }));

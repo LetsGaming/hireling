@@ -82,7 +82,7 @@ export function registerCampaignRoutes(app: FastifyInstance, options: ManageOpti
         id: c.id,
         name: c.name,
         claimed: c.seat !== null,
-        premade: c.seat === null || sheets.has(c.id),
+        premade: sheets.has(c.id),
       }));
       const { settingClosed, ...rest } = campaign;
       const without = await db.query(

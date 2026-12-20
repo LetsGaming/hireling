@@ -8,6 +8,7 @@ import ReminderSlip from "../components/ReminderSlip.vue";
 import ScreenDock from "../components/ScreenDock.vue";
 import type { NavItem } from "../components/types";
 import ChangeStrip from "./ChangeStrip.vue";
+import DroppedNote from "./DroppedNote.vue";
 import HeaderTools from "./HeaderTools.vue";
 import { useGmPeek } from "./gmPeek";
 import ReminderList from "./ReminderList.vue";
@@ -170,6 +171,14 @@ watch(
   { immediate: true },
 );
 
+watch(
+  () => store.away,
+  (away) => {
+    if (away) void router.replace("/");
+  },
+  { immediate: true },
+);
+
 // A GM has no sheet, and a player no GM screen.
 watch(
   () => store.view?.me.kind,
@@ -279,6 +288,7 @@ watch(
       </aside>
     </template>
 
+    <DroppedNote />
     <div
       v-if="unseated"
       class="table-notice"

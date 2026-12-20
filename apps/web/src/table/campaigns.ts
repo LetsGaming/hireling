@@ -3,9 +3,25 @@
  * an answer arriving late would bring back the cookie of the campaign just left.
  */
 import type { RememberedCampaign } from "@hireling/shared";
+import { ref } from "vue";
 import { tableApi } from "./api";
+import { clearDrafts } from "./build/drafts";
 import { current, dropOtherSeat, follow, forgetCampaign, setCurrent } from "./kept";
 import { attach, detach } from "./session";
+
+const LISTED = "hireling.campaigns";
+
+/** Unsent changes that a change of campaign found to belong to a seat since lost. */
+export const droppedUnsent = ref(0);
+
+/** The list as it last came, for a phone without a connection. */
+export function lastListed(): RememberedCampaign[] {
+  try {
+    return JSON.parse(localStorage.getItem(LISTED) ?? "[]") as RememberedCampaign[];
+  } catch {
+    return [];
+  }
+}
 
 let last: Promise<unknown> = Promise.resolve();
 
@@ -19,6 +35,11 @@ async function list(): Promise<RememberedCampaign[]> {
   const found = await tableApi.campaigns();
   const active = found.find((item) => item.active);
   if (active) follow(active.id);
+  try {
+    localStorage.setItem(LISTED, JSON.stringify(found));
+  } catch {
+    // A full store only costs the offline copy.
+  }
   return found;
 }
 
@@ -39,10 +60,14 @@ function move<T>(request: () => Promise<T>, target: string | null = null): Promi
         throw error;
       });
       const lobby = await tableApi.lobby().catch(() => null);
+      let dropped = 0;
       if (lobby) {
         follow(lobby.campaign.id);
-        dropOtherSeat(lobby.campaign.id, lobby.mine);
+        dropped = dropOtherSeat(lobby.campaign.id, lobby.mine);
       } else await list().catch(() => undefined);
+      droppedUnsent.value = dropped;
+      // Typed text belongs to the sheet it was typed into.
+      if (dropped || current() !== from) clearDrafts();
       return answer;
     } finally {
       attach();
@@ -60,6 +85,7 @@ export const removeCampaign = (id: string): Promise<void> =>
     await detach();
     try {
       await tableApi.removeCampaign(id);
+      if (current() === id) clearDrafts();
       forgetCampaign(id);
     } finally {
       attach();

@@ -152,3 +152,12 @@ test("the admin renames a campaign", async () => {
   const gone = "00000000-0000-4000-8000-000000000000";
   expect((await call("PUT", `/api/admin/campaigns/${gone}/name`, { name: "x" })).statusCode).toBe(404);
 });
+
+test("a character a player made does not count as pre-made, also after its seat was freed", async () => {
+  const { id } = await campaign();
+  const character = (await call("GET", `/api/admin/campaigns/${id}`)).json().characters[0].id as string;
+  expect((await call("POST", `/api/admin/campaigns/${id}/free`, { character })).statusCode).toBe(204);
+  expect((await call("GET", `/api/admin/campaigns/${id}`)).json().characters).toMatchObject([
+    { premade: false },
+  ]);
+});

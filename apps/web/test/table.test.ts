@@ -3169,9 +3169,16 @@ describe("the saved names screen", () => {
     replies["GET /api/table/assets?saved=true"] = { body: [{ id: "a1", kind: "item", name: "Lamp", version: 1 }] };
     const { app } = await open("/saved");
     expect(app.text()).not.toContain("Loading the saved names.");
-    socket().receive({ type: "view", revision: 1, view: playerView() });
-    await app.vm.$nextTick();
+    const answer = fetch;
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (path.includes("/assets")) await held;
+      return answer(path, init);
+    });
+    await arrive(playerView());
     expect(app.text()).toContain("Loading the saved names.");
+    release();
     await flushPromises();
     expect(app.text()).not.toContain("Loading the saved names.");
     await button(app, "Delete Lamp").trigger("click");
@@ -3621,5 +3628,107 @@ describe("a seated GM of a campaign without a GM password", () => {
     const { app } = await open("/claim?step=gm");
     expect(app.text()).toContain("no GM password yet");
     expect(app.get('.dock a[href="/gm"]').text()).toBe("Open the table");
+  });
+});
+
+describe("an unreliable connection while changing campaigns", () => {
+  const here = lobby().campaign.id;
+  const remembered = [
+    { id: here, name: "Causeway", active: true, seat: "player", character: "Wren" },
+    { id: "other", name: "Ferry", active: false, seat: "player", character: "Tam" },
+  ];
+  beforeEach(() => {
+    replies["GET /api/systems"] = { body: [] };
+    replies["GET /api/table/campaigns"] = { body: remembered };
+  });
+
+  test("keeps unsent changes when the server switched but its answer was lost", async () => {
+    const seat = playerView().me.seat;
+    const item = { id: "q", action: "q", done: "Vigour", short: "Vigour +1", reason: "server" };
+    const command = { type: "pool.change", target: { kind: "character", id: "wren" }, pool: "vigour", delta: 1 };
+    const kept = JSON.stringify({ seat, queue: [], failed: [{ ...item, command }] });
+    localStorage.setItem("hireling.campaign", here);
+    localStorage.setItem(`hireling.cache:${here}`, JSON.stringify({ view: playerView(), lobby: lobby(), definition }));
+    localStorage.setItem(`hireling.unsent:${here}`, kept);
+    const { app, router } = await open("/");
+    replies["POST /api/table/campaigns/other/switch"] = () => {
+      replies["GET /api/table"] = { status: 401, body: { error: "Join with a room code first." } };
+      throw new TypeError("lost");
+    };
+    await button(app, "Switch to Ferry").trigger("click");
+    await flushPromises();
+    await router.push("/play");
+    await flushPromises();
+    socket().onclose?.({ code: 4401 });
+    await flushPromises();
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBe(kept);
+    expect(router.currentRoute.value.path).toBe("/");
+  });
+
+  test("shows the campaigns last listed without a connection, and changes none", async () => {
+    await open("/");
+    mounted?.unmount();
+    replies["GET /api/table/campaigns"] = () => {
+      throw new TypeError("offline");
+    };
+    const { app } = await open("/");
+    expect(app.text()).toContain("Ferry");
+    await button(app, "Switch to Ferry").trigger("click");
+    await flushPromises();
+    expect(app.text()).toContain("Switching campaigns needs a connection.");
+    await button(app, "Remove Ferry from this phone").trigger("click");
+    await flushPromises();
+    expect(app.text()).toContain("Removing a campaign needs a connection.");
+    expect(calls.some((call) => call.method !== "GET")).toBe(false);
+  });
+
+  test("says how many unsent changes a lost seat took with it", async () => {
+    localStorage.setItem("hireling.campaign", here);
+    localStorage.setItem(`hireling.cache:${here}`, JSON.stringify({ view: playerView(), lobby: lobby(), definition }));
+    localStorage.setItem(`hireling.unsent:${here}`, JSON.stringify({ seat: playerView().me.seat, queue: [{}, {}], failed: [] }));
+    replies["POST /api/join"] = {};
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
+    const { app } = await open("/join?code=abc234");
+    await app.get("input[name=player]").setValue("Ana");
+    await app.get("#join-form").trigger("submit");
+    await flushPromises();
+    expect(app.text()).toContain("2 unsent changes were dropped");
+  });
+
+  test("keeps what is typed when the campaign stays the same", async () => {
+    localStorage.setItem("hireling.campaign", here);
+    replies["POST /api/join"] = {};
+    await open("/");
+    const [{ useDraft }, { joinCampaign }] = await Promise.all([
+      import("../src/table/build/drafts.ts"),
+      import("../src/table/campaigns.ts"),
+    ]);
+    const draft = useDraft("x");
+    draft.value = "half a word";
+    await joinCampaign("ABC234");
+    expect(draft.value).toBe("half a word");
+    replies["GET /api/table"] = { body: { ...lobby(), campaign: { id: "other", name: "Ferry", roomCode: "F" } } };
+    await joinCampaign("F");
+    expect(draft.value).toBe("");
+  });
+
+  test("starts even when the phone's storage is full", async () => {
+    localStorage.setItem("hireling.cache", JSON.stringify({ lobby: lobby() }));
+    const { adopt } = await import("../src/table/kept.ts");
+    const full = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    expect(() => adopt()).not.toThrow();
+    full.mockRestore();
+    expect(localStorage.getItem("hireling.cache")).not.toBeNull();
+  });
+
+  test("files a paused state looked past by campaign", async () => {
+    const { peekKey } = await import("../src/table/running.ts");
+    const session = { number: 1, status: "paused" as const };
+    localStorage.setItem("hireling.campaign", here);
+    const first = peekKey(session);
+    localStorage.setItem("hireling.campaign", "other");
+    expect(peekKey(session)).not.toBe(first);
   });
 });

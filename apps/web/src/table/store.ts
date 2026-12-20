@@ -13,7 +13,12 @@ export interface SocketLike {
 export interface StoreOptions {
   connect: () => SocketLike;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
-  load: { lobby(): Promise<Lobby>; definition(): Promise<PublicDefinition> };
+  load: {
+    lobby(): Promise<Lobby>;
+    definition(): Promise<PublicDefinition>;
+    /** What the phone still holds, asked when the server no longer knows its token. */
+    campaigns?(): Promise<{ id: string; seat: "player" | "gm" | null }[]>;
+  };
   newId?: () => string;
   /** Which campaign the phone is on, as far as it knows. What is kept is filed by it. */
   campaign?: { current(): string | null; learn(id: string): void };
@@ -106,6 +111,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
   /** Counts starts and stops, so that an answer to an earlier one is ignored. */
   let run = 0;
   let pending: Promise<unknown> = Promise.resolve();
+  /** The server has said that this connection is for the campaign the data here is filed under. */
+  let verified = false;
+  /** The newest view waiting for that word. */
+  let unverified: SessionView | null = null;
   const read = <T>(name: string): T | null => {
     try {
       return JSON.parse(storage.getItem(key(name)) ?? "null") as T | null;
@@ -145,6 +154,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
     dropped: 0,
     /** The copy on this phone is too old to show. */
     stale: false,
+    /** The token is dead but the seat may not be: what is kept stays, and the start page leads back. */
+    away: false,
   });
 
   let socket: SocketLike | null = null;
@@ -177,7 +188,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
     if (!seat) return;
     const queue = state.queue.filter((item) => queueable(item.command));
     if (queue.length || state.failed.length) storage.setItem(key(UNSENT), JSON.stringify({ seat, queue, failed: state.failed }));
-    else storage.removeItem(key(UNSENT));
+    // Another seat's entry is not this view's to remove: the view may not be the one the changes were made on.
+    else if (read<{ seat: string }>(UNSENT)?.seat === seat) storage.removeItem(key(UNSENT));
   };
 
   let seenAt = Date.now();
@@ -232,6 +244,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
     const next = connect();
     socket = next;
     ready = false;
+    verified = false;
+    unverified = null;
     inflight = null;
     awaiting = true;
     next.onmessage = (event) => receive(JSON.parse(String(event.data)) as ServerMessage);
@@ -317,9 +331,47 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
       if (lobby.mine === null) return unseat();
     } catch (error) {
       if (at !== run) return;
-      if (error instanceof ApiError && error.status === 401) return unseat();
+      if (error instanceof ApiError && error.status === 401) return deadToken(at);
     }
     lost();
+  }
+
+  /** A dead token also follows a change of campaign whose answer was lost. Only the list can tell. */
+  async function deadToken(at: number): Promise<void> {
+    if (load.campaigns) {
+      const asked = load.campaigns();
+      pending = asked.catch(() => undefined);
+      const held = await asked.catch(() => null);
+      if (at !== run) return;
+      if (!held || held.some((item) => item.id === bound && item.seat !== null)) {
+        detach();
+        state.away = true;
+        return;
+      }
+    }
+    unseat();
+  }
+
+  /** A view does not name its campaign, and the cookie may stand for another one than the phone noted. */
+  function verify(view: SessionView): void {
+    const asking = unverified !== null;
+    unverified = view;
+    if (asking) return;
+    const from = socket;
+    const asked = load.lobby();
+    pending = asked.catch(() => undefined);
+    void asked.then(
+      (lobby) => {
+        if (socket !== from) return;
+        if (bound && lobby.campaign.id !== bound) return moved(lobby.campaign.id);
+        campaign?.learn(lobby.campaign.id);
+        verified = true;
+        arrived(unverified as SessionView);
+      },
+      () => {
+        if (socket === from) lost();
+      },
+    );
   }
 
   function unseat(): void {
@@ -341,7 +393,10 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
   function receive(message: ServerMessage): void {
     awaiting = false;
     seenAt = Date.now();
-    if (message.type === "view") arrived(message.view);
+    if (message.type === "view") {
+      if (campaign && !verified) verify(message.view);
+      else arrived(message.view);
+    }
     else if (message.type === "ack") acked(message.id, message.events);
     else if (message.type === "refused") refused(message.id, message.reason);
   }
@@ -548,6 +603,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
     bound = campaign?.current() ?? null;
     state.status = "connecting";
     state.dropped = 0;
+    state.away = false;
     state.readFacts = read<string[]>(READ) ?? [];
     const cached = read<Cache>(CACHE);
     if (cached) {
@@ -705,6 +761,9 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
       return state.dropped;
     },
 
+    get away() {
+      return state.away;
+    },
     start,
     stop,
     detach,

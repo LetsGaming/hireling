@@ -9,6 +9,7 @@ import AppScreen from "../../components/AppScreen.vue";
 import PasswordField from "../../components/PasswordField.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
 import CharacterCard from "../CharacterCard.vue";
+import DroppedNote from "../DroppedNote.vue";
 import NameField from "../NameField.vue";
 import PlayerName from "../PlayerName.vue";
 import { focusOn } from "../../admin/focus";
@@ -264,6 +265,7 @@ const subtitle = computed(() => {
       ref="content"
       class="claim"
     >
+      <DroppedNote />
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
         <button

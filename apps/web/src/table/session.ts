@@ -19,7 +19,7 @@ export function useSession(): SessionStore {
         return new WebSocket(`${scheme}://${location.host}/api/table/socket`) as SocketLike;
       },
       storage: durable,
-      load: { lobby: tableApi.lobby, definition: tableApi.definition },
+      load: { lobby: tableApi.lobby, definition: tableApi.definition, campaigns: tableApi.campaigns },
       campaign: { current, learn: follow },
     });
     window.addEventListener("online", () => created.wake());
@@ -38,7 +38,6 @@ export function useSession(): SessionStore {
 export async function detach(): Promise<void> {
   moving = true;
   wanted = false;
-  clearDrafts();
   store?.detach();
   await store?.idle();
 }
