@@ -864,6 +864,63 @@ describe("review", () => {
     ]);
   });
 
+  describe("goal tables", () => {
+    const goal = { label: "Vow", block: "Vows", pool: "spell-slots", amount: 1, die: 6, field: "calling" };
+    const withGoal = (extra: Record<string, unknown> = {}) => ({
+      [`GET ${base}`]: { body: { ...done, goal, missingGoalValues: ["Reed Walker", "Fen Piper"], ...extra } },
+    });
+    const table = `${base}/entries/goalTables/warden-vows`;
+
+    test("lists a table under its card value and names the values that have none", async () => {
+      const { app } = await review("", withGoal());
+      expect(rows(app).some((text) => text.includes("Warden") && text.includes("Goal table"))).toBe(true);
+      const note = app.get("[data-goal-missing]").text();
+      expect(note).toContain("No vow table");
+      expect(note).toContain("calling");
+      expect(note).toContain("Reed Walker");
+      expect(note).toContain("Fen Piper");
+      expect(note).not.toContain("Warden");
+    });
+
+    test("says nothing when every value has a table, or the book has no goal", async () => {
+      expect((await review("", withGoal({ missingGoalValues: [] }))).app.find("[data-goal-missing]").exists()).toBe(false);
+      expect((await review()).app.find("[data-goal-missing]").exists()).toBe(false);
+    });
+
+    test("edits the rows of a table by die result", async () => {
+      const at = reviewEntries().findIndex((e) => e.list === "goalTables");
+      const { app } = await review(`?entry=${at}`, { ...withGoal(), [`PUT ${table}`]: {} });
+      await click(app, "Edit");
+      expect(detail(app).find("textarea[name=rows]").exists()).toBe(false);
+      await detail(app).get("[name='rows.1.text']").setValue("Written by hand.");
+      await click(app, "Add row");
+      await detail(app).get("[name='rows.2.roll']").setValue("3");
+      await detail(app).get("[name='rows.2.text']").setValue("A third.");
+      await detail(app).get("form").trigger("submit");
+      await flushPromises();
+      expect(json(sent("PUT", table)[0])).toMatchObject({
+        id: "warden-vows",
+        value: "Warden",
+        rows: [
+          { roll: 1, text: "Keep a lamp burning until dawn." },
+          { roll: 2, text: "Written by hand." },
+          { roll: 3, text: "A third." },
+        ],
+      });
+    });
+
+    test("does not send a row without a number", async () => {
+      const at = reviewEntries().findIndex((e) => e.list === "goalTables");
+      const { app } = await review(`?entry=${at}`, { ...withGoal(), [`PUT ${table}`]: {} });
+      await click(app, "Edit");
+      await detail(app).get("[name='rows.0.roll']").setValue("");
+      await detail(app).get("form").trigger("submit");
+      await flushPromises();
+      expect(sent("PUT", table)).toHaveLength(0);
+      expect(detail(app).get("[role=alert]").text()).toContain("Rows, row 1");
+    });
+  });
+
   test("accepts and skips, then moves to the next pending entry", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const { app } = await review("?entry=1", {

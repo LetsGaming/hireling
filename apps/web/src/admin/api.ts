@@ -20,6 +20,10 @@ export interface Job {
   playerEdition: boolean;
   /** Whether a rulebook was saved from it. */
   saved: boolean;
+  /** The kind of goal the book describes, with its card field. */
+  goal: { label: string; field: string } | null;
+  /** Values of that card field the book has a table for and the importer found none. */
+  missingGoalValues: string[];
 }
 
 export interface Profile {

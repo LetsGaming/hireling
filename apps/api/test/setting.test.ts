@@ -56,6 +56,7 @@ const draftOf = (definition: SystemDefinition): ImportDraft => ({
   entries: LISTS.flatMap((list) =>
     (definition[list] ?? []).map(({ id }) => ({ list_name: list, id, confidence: "high" as const })),
   ),
+  missing_goal_values: [],
 });
 
 const job: ImportJob = { id: "j1", profile: "synthetic", status: "done", steps: [] };

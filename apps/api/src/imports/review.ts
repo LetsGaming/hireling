@@ -87,9 +87,11 @@ export function createReviewStore(db: Db) {
       const definition = draft.definition as SystemDefinition;
       const reports = new Map(draft.entries.map((e) => [`${e.list_name}/${e.id}`, e]));
       await db.transaction(async (tx) => {
-        await tx.query("UPDATE import_jobs SET system = $2 WHERE id = $1", [
+        await tx.query("UPDATE import_jobs SET system = $2, goal = $3, missing_goal_values = $4 WHERE id = $1", [
           jobId,
           JSON.stringify(definition.system),
+          definition.goal ? JSON.stringify(definition.goal) : null,
+          JSON.stringify(draft.missing_goal_values ?? []),
         ]);
         await tx.query("DELETE FROM draft_entries WHERE job_id = $1", [jobId]);
         const kept = await tx.query<{ list: string; id: string; body: Item }>(
@@ -251,6 +253,11 @@ export function createReviewStore(db: Db) {
     /** Turns the accepted entries into the next version of the system definition. */
     async seed(jobId: string): Promise<{ systemId: string; version: number }> {
       const system = await systemOf(jobId);
+      const kept = await db.query<{ goal: SystemDefinition["goal"] | null }>(
+        "SELECT goal FROM import_jobs WHERE id = $1",
+        [jobId],
+      );
+      const goal = kept.rows[0]?.goal;
       const { rows } = await db.query<{ list: ListName; body: Item }>(
         "SELECT list, body FROM draft_entries WHERE job_id = $1 AND status = 'accepted' ORDER BY list, position, page, id",
         [jobId],
@@ -262,6 +269,7 @@ export function createReviewStore(db: Db) {
       const definition = withoutLinksToLeftOut({
         system,
         ...others,
+        ...(goal ? { goal } : {}),
         ...(derived.length ? { derived } : {}),
         ...(goalTables.length ? { goalTables } : {}),
       } as unknown as SystemDefinition);

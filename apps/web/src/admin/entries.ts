@@ -17,6 +17,7 @@ export const LISTS = {
   entities: ["Stat block", "Stat blocks"],
   cardFields: ["Card field", "Card fields"],
   derived: ["Derived value", "Derived values"],
+  goalTables: ["Goal table", "Goal tables"],
 } as const;
 
 export type ListName = keyof typeof LISTS;
@@ -44,7 +45,7 @@ export const HIDDEN_TITLE = "GM-only entry";
 export function entryTitle({ body, id }: ReviewEntry): string {
   // An id is made from the name, so it would give GM-only content away.
   if (!body) return HIDDEN_TITLE;
-  const name = body["title"] ?? body["label"];
+  const name = body["title"] ?? body["label"] ?? body["value"];
   return typeof name === "string" && name ? name : id;
 }
 
@@ -191,6 +192,7 @@ const LABELS: Record<string, string> = {
   maxFrom: "Where the maximum comes from",
   valueWord: "Word beside the value",
   picksSkill: "Player picks a skill",
+  value: "Card value",
 };
 
 export function fieldLabel(key: string): string {
