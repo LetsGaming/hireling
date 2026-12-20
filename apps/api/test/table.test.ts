@@ -478,6 +478,22 @@ test("taking back a reveal keeps the fact the GM typed", async () => {
   await untold();
 });
 
+test("a fact taken back leaves the player's phone, and stays gone after a reload", async () => {
+  const { owner, roomCode } = await campaign();
+  const player = await join(roomCode);
+  await claim(player, newCharacter("Wren"));
+  await claim(owner, { gm: true });
+  const [wren, gm] = [await phone(player), await phone(owner)];
+  await gm.send({ type: "fact.add", text: "THE-CLUE", to: [wren.view().me.seat] });
+  await wren.until(() => (wren.view().facts.length === 1 ? true : undefined));
+  const fact = await gm.until(() => gm.view().facts[0]?.id);
+  expect((await wren.send({ type: "fact.withdraw", fact })).type).toBe("refused");
+  expect((await gm.send({ type: "fact.withdraw", fact })).type).toBe("ack");
+  await wren.until(() => (wren.view().facts.length === 0 ? true : undefined));
+  expect((await phone(player)).view().facts).toEqual([]);
+  expect(JSON.stringify(await journalOf(player))).not.toContain("THE-CLUE");
+});
+
 test("a fact holds as much text as a passage of an adventure", async () => {
   const { owner } = await campaign();
   await claim(owner, { gm: true });

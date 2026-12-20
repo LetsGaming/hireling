@@ -77,12 +77,13 @@ export function project(
       .filter((test) => gm || test.mine)
       // The table looks at what just happened, not at the evening's history.
       .slice(-RECENT_TESTS)
-      .map(({ id, character, test, skill, skillName, outcome, mine }) => ({
+      .map(({ id, character, test, skill, skillName, name, outcome, mine }) => ({
         id,
         character,
         test,
         ...(skill !== undefined ? { skill } : {}),
         ...(skillName !== undefined ? { skillName } : {}),
+        ...(gm && name !== undefined ? { name } : {}),
         ...(outcome !== undefined ? { outcome } : {}),
         mine,
       })),

@@ -10,6 +10,7 @@ const Text = Type.String({ minLength: 1, maxLength: 2000 });
 /** A fact may be a whole passage of an adventure. */
 const FactText = Type.String({ minLength: 1, maxLength: 4000 });
 const Short = Type.String({ minLength: 1, maxLength: 120, pattern: "\\S" });
+export const MAX_TEST_NAME = 80;
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
 /** How many zones one scene may have. */
@@ -87,9 +88,11 @@ export const Command = Type.Union([
   ),
   Type.Object({ type: Type.Literal("fact.add"), text: FactText, to: Type.Array(Id, { maxItems: 20 }) }, closed),
   Type.Object({ type: Type.Literal("fact.reveal"), fact: Id, to: Type.Array(Id, { minItems: 1, maxItems: 20 }) }, closed),
-  /** Only a fact nobody knows yet can be changed or removed. */
   Type.Object({ type: Type.Literal("fact.edit"), fact: Id, text: FactText }, closed),
+  /** Only a fact nobody knows can be removed. */
   Type.Object({ type: Type.Literal("fact.remove"), fact: Id }, closed),
+  /** Takes a revealed fact from everyone who was told it. */
+  Type.Object({ type: Type.Literal("fact.withdraw"), fact: Id }, closed),
   /** Whom the GM has in mind for a fact, or `null` for nobody. A note to themself: it tells nobody anything. */
   Type.Object({ type: Type.Literal("fact.meant"), fact: Id, character: Type.Union([Id, Type.Null()]) }, closed),
   Type.Object({ type: Type.Literal("note.add"), text: Text, audience: Audience_ }, closed),
@@ -131,6 +134,8 @@ export const Command = Type.Union([
       ]),
       test: Id,
       skill: Type.Optional(Id),
+      /** What the GM calls it, such as the name an adventure gives. Only the GM sets and reads it. */
+      name: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_TEST_NAME, pattern: "\\S" })),
     },
     closed,
   ),
@@ -345,6 +350,8 @@ export interface TestView {
   skill?: string;
   /** The name of a skill only that character's sheet has. */
   skillName?: string;
+  /** What the GM called it. The GM's view only. */
+  name?: string;
   outcome?: "passed" | "failed" | "skipped";
   /** This viewer declared it or owns the character. */
   mine: boolean;

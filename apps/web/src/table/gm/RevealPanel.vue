@@ -1,37 +1,29 @@
 <script setup lang="ts">
-import type { Command } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { type Adventure, MAX_FACT, sceneName, scenePassages, setUp } from "../adventure";
 import ScenePassages from "../ScenePassages.vue";
 import { useSession } from "../session";
+import FactEditor from "./FactEditor.vue";
+import { useReaders } from "./facts";
+import RevealTo from "./RevealTo.vue";
 
 const { adventure = null } = defineProps<{ adventure?: Adventure | null | undefined }>();
 const store = useSession();
 const text = ref("");
 const to = ref<string[]>([]);
 
-const players = computed(() =>
-  (store.view?.characters ?? []).flatMap((c) => (c.seat ? [{ seat: c.seat, name: c.name }] : [])),
-);
-const characters = computed(() => store.view?.characters ?? []);
+const { players, names } = useReaders();
 const facts = computed(() =>
   (store.view?.facts ?? []).map((fact) => {
     const known = fact.to ?? [];
-    const meant = characters.value.find((c) => c.id === fact.meant);
-    const rest = players.value.filter((p) => !known.includes(p.seat));
     return {
       ...fact,
+      known: known.length > 0,
       readers: players.value.filter((p) => known.includes(p.seat)).map((p) => p.name),
-      intended: meant,
-      rest: [...rest.filter((p) => p.seat === meant?.seat), ...rest.filter((p) => p.seat !== meant?.seat)],
+      intended: store.view?.characters.find((c) => c.id === fact.meant),
     };
   }),
 );
-const names = (seats: string[]) =>
-  players.value
-    .filter((p) => seats.includes(p.seat))
-    .map((p) => p.name)
-    .join(", ");
 
 /** The adventure's scene the table is in, with its text. */
 const running = computed(() => {
@@ -51,31 +43,25 @@ function add() {
   to.value = [];
 }
 
-/** The fact being changed; only one nobody knows can be. */
+/** The fact being changed, and the one about to be taken back. */
 const changing = ref("");
-const reword = ref("");
-const meant = ref("");
+const taking = ref("");
+const root = useTemplateRef<HTMLUListElement>("root");
 
-type Fact = { id: string; text: string; meant?: string };
-
-function change(fact: Fact) {
-  changing.value = changing.value === fact.id ? "" : fact.id;
-  reword.value = fact.text;
-  meant.value = fact.meant ?? "";
+function change(id: string) {
+  changing.value = changing.value === id ? "" : id;
+  taking.value = "";
 }
 
-function save(fact: Fact) {
-  const value = reword.value.trim();
-  if (!value || !store.online) return;
-  const commands: Command[] = [
-    ...(value !== fact.text ? [{ type: "fact.edit" as const, fact: fact.id, text: value }] : []),
-    ...(meant.value !== (fact.meant ?? "")
-      ? [{ type: "fact.meant" as const, fact: fact.id, character: meant.value || null }]
-      : []),
-  ];
-  if (!commands.length) return;
-  store.sendAll(commands, { done: "Fact changed", short: "Fact" });
+async function ask(id: string) {
+  taking.value = id;
   changing.value = "";
+  await nextTick();
+  root.value?.querySelector<HTMLElement>("[data-keep]")?.focus();
+}
+
+function withdraw(fact: string) {
+  if (store.send({ type: "fact.withdraw", fact }, { done: "Fact taken back", short: "Taking back" })) taking.value = "";
 }
 
 function drop(fact: string) {
@@ -141,14 +127,17 @@ function reveal(fact: string, seats: string[]) {
       Revealing needs a connection.
     </p>
   </form>
-  <ul class="facts-known">
+  <ul
+    ref="root"
+    class="facts-known"
+  >
     <li
       v-for="fact in facts"
       :key="fact.id"
     >
       <p>{{ fact.text }}</p>
       <p class="sub">
-        {{ fact.readers.length ? `Known to ${fact.readers.join(", ")}` : "Nobody knows it yet" }}
+        {{ fact.readers.length ? `Known to ${fact.readers.join(", ")}` : fact.known ? "Known to a player without a character now" : "Nobody knows it yet" }}
       </p>
       <p
         v-if="fact.intended && !fact.readers.includes(fact.intended.name)"
@@ -156,19 +145,27 @@ function reveal(fact: string, seats: string[]) {
       >
         Meant for {{ fact.intended.name }}{{ fact.intended.seat ? "" : ", who has no player yet" }}
       </p>
-      <div
-        v-if="!fact.readers.length"
-        class="fact-tools"
-      >
+      <div class="fact-tools">
         <button
           type="button"
           class="chip"
           :aria-expanded="changing === fact.id"
-          @click="change(fact)"
+          @click="change(fact.id)"
         >
           Change<span class="sr"> this fact</span>
         </button>
         <button
+          v-if="fact.known"
+          type="button"
+          class="chip"
+          :aria-expanded="taking === fact.id"
+          :disabled="!store.online"
+          @click="ask(fact.id)"
+        >
+          Take back<span class="sr"> this fact</span>
+        </button>
+        <button
+          v-else
           type="button"
           class="chip"
           :disabled="!store.online"
@@ -177,73 +174,42 @@ function reveal(fact: string, seats: string[]) {
           Remove<span class="sr"> this fact</span>
         </button>
       </div>
-      <form
-        v-if="changing === fact.id && !fact.readers.length"
-        class="reveal fact-change"
-        @submit.prevent="save(fact)"
-      >
-        <label class="field">
-          What they learn
-          <textarea
-            v-model="reword"
-            name="fact-change"
-            rows="2"
-            :maxlength="MAX_FACT"
-          />
-        </label>
-        <label class="field">
-          Meant for
-          <select
-            v-model="meant"
-            name="fact-meant"
-          >
-            <option value="">Nobody in particular</option>
-            <option
-              v-for="character in characters"
-              :key="character.id"
-              :value="character.id"
-            >{{ character.name }}</option>
-          </select>
-        </label>
-        <button
-          type="submit"
-          class="btn line"
-          :disabled="!store.online || !reword.trim()"
-        >
-          Save the change
-        </button>
-      </form>
       <div
-        v-if="fact.rest.length"
-        class="reveal-to"
+        v-if="taking === fact.id && fact.known"
+        class="fact-confirm"
         role="group"
-        aria-label="Reveal to"
+        aria-label="Take this fact back?"
       >
-        <span
-          class="sub"
-          aria-hidden="true"
-        >Reveal to</span>
+        <p>
+          Take this back{{ fact.readers.length ? ` from ${fact.readers.join(", ")}` : "" }}? They may already have read it, and a phone that is offline shows it until it connects again.
+        </p>
         <button
-          v-for="player in fact.rest"
-          :key="player.seat"
           type="button"
-          class="btn"
-          :class="player.seat === fact.intended?.seat ? 'primary' : 'line'"
+          class="btn destructive"
           :disabled="!store.online"
-          @click="reveal(fact.id, [player.seat])"
+          @click="withdraw(fact.id)"
         >
-          <span class="sr">Reveal to </span>{{ player.name }}
+          Take it back
         </button>
         <button
-          v-if="fact.rest.length > 1"
           type="button"
           class="btn line"
-          :disabled="!store.online"
-          @click="reveal(fact.id, fact.rest.map((p) => p.seat))"
+          data-keep
+          @click="taking = ''"
         >
-          <span class="sr">Reveal to </span>Everyone else
+          Keep it
         </button>
       </div>
+      <FactEditor
+        v-if="changing === fact.id"
+        :fact="fact"
+        @done="changing = ''"
+      />
+      <RevealTo
+        :known="fact.to"
+        :meant="fact.meant"
+        @reveal="(seats) => reveal(fact.id, seats)"
+      />
     </li>
   </ul>
   <template v-if="running">
@@ -274,12 +240,14 @@ function reveal(fact: string, seats: string[]) {
   padding: 0;
   color: var(--soot);
 }
-.reveal-to {
+.fact-confirm {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-2);
   padding-top: var(--space-2);
+}
+.fact-confirm p {
+  flex: 1 1 100%;
 }
 .fact-tools {
   display: flex;

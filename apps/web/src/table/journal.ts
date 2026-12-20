@@ -93,8 +93,10 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
         return edit();
       case "scene":
         return `Scene ${entry.what}: ${entry.text}`;
-      case "reveal":
-        return `Revealed: ${entry.text}`;
+      case "reveal": {
+        if (entry.what === "removed") return `Taken back${entry.to ? ` from ${entry.to}` : ""}: ${entry.text}`;
+        return `Revealed${entry.to ? ` to ${entry.to}` : ""}: ${entry.text}`;
+      }
     }
   };
   /** These name whom they happened to in their own words. */

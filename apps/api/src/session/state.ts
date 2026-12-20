@@ -18,6 +18,8 @@ export interface DeclaredTest {
   by: string;
   test: string;
   skill?: string;
+  /** What the GM called it; for the GM alone. */
+  name?: string;
   outcome?: "passed" | "failed" | "skipped";
 }
 
@@ -115,6 +117,7 @@ export type SessionEvent =
   | { type: "fact-revealed"; fact: string; to: string[] }
   | { type: "fact-edited"; fact: string; text: string }
   | { type: "fact-removed"; fact: string }
+  | { type: "fact-withdrawn"; fact: string }
   | { type: "fact-meant"; fact: string; character: string | null }
   | { type: "note-added"; id: string; author: string; text: string; audience: ShareAudience }
   | { type: "note-shared"; note: string; audience: ShareAudience }
@@ -405,6 +408,11 @@ export function apply(state: SessionState, event: SessionEvent): void {
     case "fact-removed":
       Reflect.deleteProperty(state.facts, event.fact);
       break;
+    case "fact-withdrawn": {
+      const fact = own(state.facts, event.fact);
+      if (fact) fact.to = [];
+      break;
+    }
     case "fact-meant": {
       const fact = own(state.facts, event.fact);
       if (!fact) break;

@@ -2224,8 +2224,28 @@ describe("an adventure", () => {
     await button(app, "Make a fact: The bell").trigger("click");
     expect(commands().map((m) => m.command)).toEqual([{ type: "fact.add", text: "The bell: It is hollow.", to: [] }]);
     await arrive({ ...atTable(), facts: [{ id: "f", text: "The bell: It is hollow.", to: [] }] });
+    // The new fact is open under its passage, to be trimmed and told.
+    expect((passage.get("textarea[name=fact-change]").element as HTMLTextAreaElement).value).toBe("The bell: It is hollow.");
+    expect(passage.find("select[name=fact-meant]").exists()).toBe(true);
+    await button(app, "Close the fact of The bell").trigger("click");
     expect(passage.text()).toContain("Already a fact");
     expect(passage.find("button").exists()).toBe(false);
+  });
+
+  test("saves what was trimmed before telling the new fact", async () => {
+    const { app } = await open("/adventure/0");
+    await arrive(atTable());
+    await button(app, "Make a fact: The bell").trigger("click");
+    socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
+    await arrive({ ...atTable(), facts: [{ id: "f", text: "The bell: It is hollow.", to: [] }] });
+    await app.get("textarea[name=fact-change]").setValue("The bell is hollow and cracked.");
+    await button(app, "Reveal to Osk Ferrow").trigger("click");
+    const sent = () => commands().map((m) => m.command);
+    expect(sent()[1]).toEqual({ type: "fact.edit", fact: "f", text: "The bell is hollow and cracked." });
+    socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
+    await flushPromises();
+    expect(sent()[2]).toEqual({ type: "fact.reveal", fact: "f", to: ["seat-osk"] });
+    expect(app.find("textarea[name=fact-change]").exists()).toBe(false);
   });
 
   test("offers the passages of the running scene where the GM reveals", async () => {
@@ -2457,6 +2477,28 @@ describe("closing the gaps", () => {
     await app.get("select[name=fact-meant]").setValue("wren");
     await app.get(".fact-change").trigger("submit");
     expect(commands().map((m) => m.command)).toEqual([{ type: "fact.meant", fact: "f9", character: "wren" }]);
+  });
+
+  test("takes a revealed fact back only after asking", async () => {
+    const { app } = await asGm("/gm");
+    await arrive({ ...gmView(), facts: [{ id: "f9", text: "Told too soon.", to: ["seat-osk"] }] });
+    expect(app.get(".facts-known li").text()).not.toContain("Remove");
+    await button(app, "Take back this fact").trigger("click");
+    expect(app.get(".fact-confirm").text()).toContain("from Osk Ferrow? They may already have read it");
+    await button(app, "Keep it").trigger("click");
+    expect(commands()).toEqual([]);
+    await button(app, "Take back this fact").trigger("click");
+    await button(app, "Take it back").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "fact.withdraw", fact: "f9" });
+  });
+
+  test("rewords a fact that players already know", async () => {
+    const { app } = await asGm("/gm");
+    await arrive({ ...gmView(), facts: [{ id: "f9", text: "The tol is a lie.", to: ["seat-osk"] }] });
+    await button(app, "Change this fact").trigger("click");
+    await app.get("textarea[name=fact-change]").setValue("The toll is a lie.");
+    await app.get(".fact-change").trigger("submit");
+    expect(commands().map((m) => m.command)).toEqual([{ type: "fact.edit", fact: "f9", text: "The toll is a lie." }]);
   });
 
   test("gives the admin's phone the rule controls at a table without a GM, and nobody else", async () => {

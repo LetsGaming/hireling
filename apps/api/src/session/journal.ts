@@ -18,6 +18,10 @@ export interface JournalEntry {
   text?: string;
   /** The skill a test uses. */
   skill?: string;
+  /** What the GM called a test. The GM's lines only. */
+  name?: string;
+  /** The characters who were told a fact, or had it taken back. The GM's lines only. */
+  to?: string;
   /** A pool change, or damage done. */
   amount?: number;
   what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
@@ -87,10 +91,15 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   return entries;
 }
 
-const tested = (state: SessionState, declared: DeclaredTest) => {
-  const { test, skill } = declared;
+const tested = (state: SessionState, declared: DeclaredTest, gm: boolean) => {
+  const { test, skill, name } = declared;
   const text = ownSkill(state, declared);
-  return { ref: test, ...(skill !== undefined ? { skill } : {}), ...(text !== undefined ? { text } : {}) };
+  return {
+    ref: test,
+    ...(skill !== undefined ? { skill } : {}),
+    ...(text !== undefined ? { text } : {}),
+    ...(gm && name !== undefined ? { name } : {}),
+  };
 };
 
 const nameAt = (state: SessionState, seat: string): string | undefined =>
@@ -148,11 +157,11 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
     case "tests-declared":
       return event.tests
         .filter((test) => mine(test.character) || test.by === viewer.seat)
-        .map((test) => line(name(test.character), { kind: "test", what: "declared", ...tested(state, test) }));
+        .map((test) => line(name(test.character), { kind: "test", what: "declared", ...tested(state, test, gm) }));
     case "test-outcome": {
       const test = own(state.tests, event.declared);
       if (!test || !(mine(test.character) || test.by === viewer.seat)) return [];
-      return [line(name(test.character), { kind: "test", what: event.outcome, ...tested(state, test) })];
+      return [line(name(test.character), { kind: "test", what: event.outcome, ...tested(state, test, gm) })];
     }
     case "damage-logged":
       return gm || event.by === viewer.seat ? [{ kind: "damage", text: event.against, amount: event.amount }] : [];
@@ -172,9 +181,20 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
       const scene = own(state.scenes, event.scene);
       return gm && scene ? [{ kind: "scene", what: "opened", text: scene.name }] : [];
     }
-    case "fact-revealed": {
+    case "fact-revealed":
+    case "fact-withdrawn": {
       const fact = own(state.facts, event.fact);
-      return gm && fact ? [{ kind: "reveal", text: fact.text }] : [];
+      if (!gm || !fact) return [];
+      const seats = event.type === "fact-revealed" ? event.to : fact.to;
+      const readers = seats.flatMap((seat) => nameAt(state, seat) ?? []).join(", ");
+      return [
+        {
+          kind: "reveal",
+          ...(event.type === "fact-withdrawn" ? { what: "removed" as const } : {}),
+          text: fact.text,
+          ...(readers ? { to: readers } : {}),
+        },
+      ];
     }
     case "npc-added":
       return gm ? [{ kind: "npc", what: "added", text: event.label }] : [];
