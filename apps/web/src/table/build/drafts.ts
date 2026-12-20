@@ -20,4 +20,8 @@ export function useStepCommit(commit: () => void): void {
   onBeforeUnmount(() => commits?.delete(commit));
 }
 
+/** Whether text waits under such keys to be added. A search is not text to be added. */
+export const hasDraft = (prefix: string): boolean =>
+  [...drafts].some(([key, value]) => key.startsWith(prefix) && !key.endsWith(" find") && String(value).trim() !== "");
+
 export const clearDrafts = (): void => drafts.clear();

@@ -26,9 +26,9 @@ const fail = (reason: CommandError["reason"]): never => {
   throw new CommandError(reason);
 };
 
-const MAX_ENTRIES = 200;
+export const MAX_ENTRIES = 200;
 /** As many as the command schema takes, so that the owner can still save what the GM added to. */
-const MAX_SECTIONS = 20;
+export const MAX_SECTIONS = 20;
 
 /**
  * The GM was sent only part of a sheet's blocks, so a GM's list replaces the plain ones alone:

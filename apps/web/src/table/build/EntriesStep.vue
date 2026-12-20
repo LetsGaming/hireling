@@ -3,21 +3,21 @@ import type { CharacterView } from "@hireling/shared";
 import { computed, useId } from "vue";
 import AbilityRules from "../AbilityRules.vue";
 import { entryOf } from "../rules";
-import { useSession } from "../session";
 import { itemNote } from "../sheet";
 import { useDraft, useStepCommit } from "./drafts";
 import ReadRule from "./ReadRule.vue";
+import { useSheetWriter } from "./writer";
 
 const hintId1 = useId();
 const hintId2 = useId();
 
 /** The abilities or items of one character, picked from the system or written down. */
 const { character, kind } = defineProps<{ character: CharacterView; kind: "ability" | "item" }>();
-const store = useSession();
+const sheet = useSheetWriter();
 
 const SHOWN = 20;
 const list = computed(() => (kind === "item" ? character.items : character.abilities) ?? []);
-const known = computed(() => (kind === "item" ? store.definition?.items : store.definition?.abilities) ?? []);
+const known = computed(() => (kind === "item" ? sheet.definition?.items : sheet.definition?.abilities) ?? []);
 const find = useDraft(`${character.id} ${kind} find`);
 const typed = useDraft(`${character.id} ${kind}`);
 const note = useDraft(`${character.id} ${kind} note`);
@@ -31,11 +31,10 @@ const matches = computed(() => {
 
 const noteOf = (entry: { note?: string; text?: string }) => (kind === "item" ? itemNote(entry.note) : entry.text);
 
-const rules = (ability: string) =>
-  store.view?.abilityRules.find((r) => r.character === character.id && r.ability === ability);
+const rules = (ability: string) => sheet.abilityRule(character.id, ability);
 
 function add(label: string, ref?: string, about?: string): boolean {
-  return store.send(
+  return sheet.send(
     { type: "entry.add", character: character.id, kind, label, ...(ref ? { ref } : {}), ...(about ? { note: about } : {}) },
     { done: `${label} added`, short: label },
   );
@@ -48,7 +47,7 @@ function write() {
 useStepCommit(write);
 
 function remove(index: number, label: string) {
-  store.send(
+  sheet.send(
     { type: "entry.remove", character: character.id, kind, index, label },
     { done: `${label} removed`, short: `Removing ${label}` },
   );
@@ -74,7 +73,7 @@ function remove(index: number, label: string) {
         <button
           type="button"
           class="link"
-          :disabled="!store.online"
+          :disabled="!sheet.online"
           @click="remove(index, entry.label)"
         >
           Remove<span class="sr">{{ ` ${entry.label}` }}</span>
@@ -125,7 +124,7 @@ function remove(index: number, label: string) {
         <button
           type="button"
           class="btn line"
-          :disabled="!store.online"
+          :disabled="!sheet.online"
           @click="add(entry.label, entry.id)"
         >
           Add<span class="sr">{{ ` ${entry.label}` }}</span>
@@ -188,7 +187,7 @@ function remove(index: number, label: string) {
       <button
         type="submit"
         class="btn line"
-        :disabled="!store.online || !typed.trim()"
+        :disabled="!sheet.online || !typed.trim()"
       >
         Add<span class="sr">{{ ` ${kind}` }}</span>
       </button>

@@ -1,6 +1,7 @@
 import {
   calculate,
   type CharacterData,
+  type CharacterPreview,
   type Lobby,
   type PublicDefinition,
   type RememberedCampaign,
@@ -150,7 +151,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   async function knowsPhone(phone: string): Promise<boolean> {
-    const found = await db.query("SELECT 1 FROM devices WHERE phone_hash = $1 LIMIT 1", [digest(phone)]);
+    const found = await db.query(
+      `SELECT 1 FROM devices WHERE phone_hash = $1
+       UNION ALL SELECT 1 FROM character_drafts WHERE phone_hash = $1 LIMIT 1`,
+      [digest(phone)],
+    );
     return found.rows.length > 0;
   }
 
@@ -341,6 +346,53 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
   }
 
   return {
+    currentSession,
+    newCharacterData,
+
+    /** What a sheet added from the campaign page is filled from. No rule is linked, so none is read. */
+    async draftDefinition(campaignId: string): Promise<PublicDefinition> {
+      await currentSession(campaignId);
+      return publicDefinition(await this.openDefinition(campaignId), false, await settingClosed(campaignId), new Set());
+    },
+
+    /** What a new character of this campaign may refer to: a closed setting chapter is not part of it. */
+    async openDefinition(campaignId: string): Promise<SystemDefinition> {
+      const definition = await definitionOf(campaignId);
+      if (!(await settingClosed(campaignId))) return definition;
+      const open = <T extends { setting?: true }>(list: T[]) => list.filter((item) => !item.setting);
+      return { ...definition, abilities: open(definition.abilities), items: open(definition.items) };
+    },
+
+    /** A character nobody has held yet, without anything of its story. */
+    async preview(device: Device, id: string): Promise<CharacterPreview> {
+      // Seen as the GM, so that nothing is left out; only what is named below leaves.
+      const view = await sessions.view(await currentSession(device.campaignId), { seat: "", kind: "gm" });
+      const found = view.characters.find((c) => c.id === id);
+      if (!found) throw new TableError("not-found");
+      const seat = await db.query("SELECT 1 FROM seats WHERE campaign_id = $1 AND character_id::text = $2", [
+        device.campaignId,
+        id,
+      ]);
+      if (seat.rows.length > 0) throw new TableError("not-allowed");
+      const { name, fields, portrait, intro, attributes = {}, skills, derived, own, abilities = [], items = [] } = found;
+      return {
+        id,
+        name,
+        fields,
+        ...(portrait ? { portrait } : {}),
+        ...(intro ? { intro } : {}),
+        attributes,
+        ...(skills ? { skills } : {}),
+        ...(derived ? { derived } : {}),
+        ...(own ? { own } : {}),
+        abilities,
+        items,
+        pools: Object.fromEntries(
+          Object.entries(found.pools).map(([pool, { max, label }]) => [pool, { max, ...(label ? { label } : {}) }]),
+        ),
+      };
+    },
+
     /** The installed systems, by name, with the notice the newest version of each carries. */
     async systems(): Promise<{ id: string; name: string; attribution?: string }[]> {
       const { rows } = await db.query<{ id: string; name: string; attribution: string | null }>(
@@ -740,17 +792,25 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       };
     },
 
-    async claim(device: Device, playerName: string, claim: Claim, admin = false): Promise<void> {
+    /** `drafted` is a finished draft, taken as a new character under the id given. */
+    async claim(
+      device: Device,
+      playerName: string,
+      claim: Claim,
+      admin = false,
+      drafted?: { id: string; data: CharacterData },
+    ): Promise<void> {
       const session = await currentSession(device.campaignId);
-      const chosen = [claim.character, claim.newCharacter, claim.gm].filter(Boolean).length;
+      const chosen = [claim.character, claim.newCharacter, claim.gm, drafted].filter(Boolean).length;
       if (chosen !== 1) throw new TableError("invalid");
 
       if (claim.gm && !admin && !device.manages) throw new TableError("not-allowed");
 
       let characterId = claim.character ?? null;
       if (claim.newCharacter) characterId = crypto.randomUUID();
+      if (drafted) characterId = drafted.id;
       // Before any seat is made, so that a refused start leaves nothing behind.
-      const data = claim.newCharacter ? await newCharacterData(device.campaignId, claim.newCharacter) : null;
+      const data = claim.newCharacter ? await newCharacterData(device.campaignId, claim.newCharacter) : drafted?.data;
       const existing = await db.query<{ id: string; held: boolean }>(
         `SELECT id, EXISTS (SELECT 1 FROM devices d WHERE d.seat_id = seats.id AND d.token_hash <> $3) AS held
          FROM seats WHERE campaign_id = $1 AND ${claim.gm ? "kind = 'gm' AND $2::uuid IS NULL" : "character_id = $2::uuid"}`,

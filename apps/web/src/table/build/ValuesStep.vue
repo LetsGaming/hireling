@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import type { CharacterView } from "@hireling/shared";
 import { computed, ref, watch } from "vue";
-import { useSession } from "../session";
 import { skillsOf } from "../sheet";
 import { useDraft, useStepCommit } from "./drafts";
 import ReadRule from "./ReadRule.vue";
 import SavedField from "./SavedField.vue";
+import { useSheetWriter } from "./writer";
 
 /** The numbers of one character: its attributes or its skills, with those the book does not name. */
 const { character, kind } = defineProps<{ character: CharacterView; kind: "attribute" | "skill" }>();
-const store = useSession();
+const sheet = useSheetWriter();
 
 /** A list longer than this gets a field to narrow it. */
 const LONG = 6;
 const MAX = 999;
 const find = useDraft(`${character.id} ${kind} find`);
-const all = computed(() => (kind === "skill" ? skillsOf(store.definition) : (store.definition?.attributes ?? [])));
+const all = computed(() => (kind === "skill" ? skillsOf(sheet.definition) : (sheet.definition?.attributes ?? [])));
 const own = computed(() => (character.own ?? []).filter((entry) => entry.kind === kind));
 const matching = <T extends { label: string }>(entries: T[]): T[] => {
   const term = find.value.trim().toLowerCase();
@@ -30,7 +30,7 @@ function save(entry: { id: string; label: string }, value: number): boolean {
     kind === "skill"
       ? ({ type: "skill.set", character: character.id, skill: entry.id, value } as const)
       : ({ type: "attribute.set", character: character.id, attribute: entry.id, value } as const);
-  return store.send(command, { done: `${entry.label} now ${value}`, short: entry.label });
+  return sheet.send(command, { done: `${entry.label} now ${value}`, short: entry.label });
 }
 
 function takeOff(entry: { id: string; label: string }) {
@@ -38,12 +38,12 @@ function takeOff(entry: { id: string; label: string }) {
     kind === "skill"
       ? ({ type: "skill.set", character: character.id, skill: entry.id, value: null } as const)
       : ({ type: "attribute.set", character: character.id, attribute: entry.id, value: null } as const);
-  store.send(command, { done: `${entry.label} taken off the sheet`, short: entry.label });
+  sheet.send(command, { done: `${entry.label} taken off the sheet`, short: entry.label });
 }
 
 function setOwn(entry: { id: string; label: string }, value: number | null): boolean {
   const done = value === null ? `${entry.label} removed` : `${entry.label} now ${value}`;
-  return store.send({ type: "own.set", character: character.id, id: entry.id, value }, { done, short: entry.label });
+  return sheet.send({ type: "own.set", character: character.id, id: entry.id, value }, { done, short: entry.label });
 }
 
 const fresh = useDraft(`${character.id} own ${kind}`);
@@ -60,7 +60,7 @@ function add() {
   else if (!typed || !Number.isInteger(value) || value < 0 || value > MAX) refused.value = `Give it a value of 0 to ${MAX}.`;
   if (refused.value) return;
   const command = { type: "own.add", character: character.id, kind, label, value } as const;
-  if (store.send(command, { done: `${label} added`, short: label })) fresh.value = score.value = "";
+  if (sheet.send(command, { done: `${label} added`, short: label })) fresh.value = score.value = "";
 }
 useStepCommit(add);
 </script>
@@ -97,7 +97,7 @@ useStepCommit(add);
         v-if="held[entry.id] !== undefined"
         type="button"
         class="link value-remove"
-        :disabled="!store.online"
+        :disabled="!sheet.online"
         @click="takeOff(entry)"
       >
         Remove<span class="sr">{{ ` ${entry.label}` }}</span>
@@ -118,7 +118,7 @@ useStepCommit(add);
       <button
         type="button"
         class="link value-remove"
-        :disabled="!store.online"
+        :disabled="!sheet.online"
         @click="setOwn(entry, null)"
       >
         Remove<span class="sr">{{ ` ${entry.label}` }}</span>
@@ -154,7 +154,7 @@ useStepCommit(add);
     <button
       type="submit"
       class="btn line"
-      :disabled="!store.online || !fresh.trim()"
+      :disabled="!sheet.online || !fresh.trim()"
     >
       Add<span class="sr">{{ ` ${kind}` }}</span>
     </button>

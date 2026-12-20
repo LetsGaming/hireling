@@ -117,5 +117,6 @@ test("adds the chosen characters once, with resolved names and their portrait as
   const events = await db.query<{ payload: string }>("SELECT payload::text AS payload FROM events WHERE type = 'character-added'");
   expect(events.rows[0]?.payload).toContain("lamplight-ward");
   expect(events.rows[0]?.payload).not.toContain(PIXEL);
+  expect(events.rows[0]?.payload).toContain('"origin": "imported"');
   expect(roomCode).toBeTruthy();
 });

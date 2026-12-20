@@ -4,6 +4,7 @@ import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
 import { closeGmPeek } from "./table/gmPeek";
+import AddView from "./table/views/AddView.vue";
 import AdventureSceneView from "./table/views/AdventureSceneView.vue";
 import AdventureView from "./table/views/AdventureView.vue";
 import CharacterSheetView from "./table/views/CharacterSheetView.vue";
@@ -43,6 +44,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/", name: "home", component: StartView, meta: { screen: "start", title: "Start" } },
       { path: "/join", component: JoinView, meta: { screen: "join", title: "Join a table" } },
       { path: "/claim", component: ClaimView, meta: { screen: "claim", title: "Choose your character" } },
+      { path: "/add", component: AddView, meta: { screen: "add", title: "Add my sheet" } },
+      { path: "/campaigns/:id/add", name: "campaign-add", component: AddView, props: (to) => ({ campaign: to.params["id"] }), meta: { screen: "campaign-add", title: "Add a character" } },
       { path: "/campaigns/new", component: NewCampaignView, meta: { screen: "campaign-new", title: "Start a campaign" } },
       // For whoever holds the campaign's GM password: no admin sign-in in front.
       { path: "/campaigns/:id", name: "manage", component: () => import("./campaign/CampaignView.vue"), props: (to) => ({ id: to.params["id"], admin: false }), meta: { screen: "campaign-manage", title: "Prepare your campaign" } },
@@ -78,6 +81,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/admin/help", name: "admin-help", component: () => import("./admin/views/AdminHelpView.vue"), meta: { screen: "admin-help", gate: "admin", title: "Admin help" } },
       { path: "/admin/invite", name: "invite", component: () => import("./admin/views/InviteView.vue"), meta: { screen: "admin-invite", gate: "admin", title: "Invite code" } },
       { path: "/admin/campaigns/:id", name: "campaign", component: () => import("./campaign/CampaignView.vue"), props: (to) => ({ id: to.params["id"], admin: true }), meta: { screen: "admin-campaign", gate: "admin", title: "Manage a campaign" } },
+      { path: "/admin/campaigns/:id/add", name: "admin-campaign-add", component: AddView, props: (to) => ({ campaign: to.params["id"], admin: true }), meta: { screen: "admin-campaign-add", gate: "admin", title: "Add a character to a campaign" } },
       { path: "/admin/setup", name: "setup", component: () => import("./admin/views/SetupView.vue"), meta: { screen: "admin-setup", gate: "setup", title: "Set up this server" } },
       { path: "/admin/sign-in", name: "sign-in", component: () => import("./admin/views/SignInView.vue"), meta: { screen: "admin-sign-in", gate: "sign-in", title: "Admin sign-in" } },
       { path: "/admin/unreachable", name: "unreachable", component: () => import("./admin/views/UnreachableView.vue"), meta: { screen: "admin-unreachable", title: "Server not reachable" } },

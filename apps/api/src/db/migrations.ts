@@ -358,6 +358,19 @@ ALTER TABLE devices ADD COLUMN removed boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX devices_phone ON devices (phone_hash, campaign_id);
 `,
   },
+  {
+    // A character being typed in. It stays out of the record of play, so that no view can hold it.
+    id: 27,
+    sql: `
+CREATE TABLE character_drafts (
+  campaign_id uuid NOT NULL REFERENCES campaigns ON DELETE CASCADE,
+  phone_hash text NOT NULL,
+  body jsonb NOT NULL,
+  portrait_id uuid,
+  PRIMARY KEY (campaign_id, phone_hash)
+);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

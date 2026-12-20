@@ -16,6 +16,7 @@ import JoinCode from "../table/JoinCode.vue";
 import { words } from "../table/api";
 import { closeGmPeek, openGmPeek } from "../table/gmPeek";
 import { loopback } from "../table/reach";
+import { added } from "../table/add/draft";
 import { onCampaign } from "../table/campaigns";
 import AdventurePart from "./AdventurePart.vue";
 import DocumentsPart from "./DocumentsPart.vue";
@@ -85,6 +86,12 @@ async function load() {
   }
 }
 onMounted(load);
+onMounted(async () => {
+  if (!added.name) return;
+  notice.value = `${added.name} is added. A player can pick it.`;
+  added.name = "";
+  await focusOn(".notice");
+});
 
 async function act(work: () => Promise<void>) {
   busy.value = true;
@@ -389,6 +396,12 @@ async function remove() {
           :to="admin ? { name: 'characters', query: { campaign: id } } : { name: 'campaign-characters', params: { id } }"
         >
           Import character sheets
+        </RouterLink>
+        <RouterLink
+          class="btn line"
+          :to="{ name: admin ? 'admin-campaign-add' : 'campaign-add', params: { id } }"
+        >
+          Add a character by hand
         </RouterLink>
       </section>
 

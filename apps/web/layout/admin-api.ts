@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { gmBody, reviewEntries, sheetImport, steps } from "../test/admin-data.ts";
+import { definition } from "../test/table-data.ts";
 import { serveByNetworkName } from "./network.ts";
 
 export interface Scenario {
@@ -80,6 +81,12 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     if (path === "/api/systems") return reply(fresh ? [] : [{ id: "synthetic", name: CAMPAIGN.system }]);
     if (path === "campaigns") return reply(fresh ? [] : [{ id: "c1", name: LONG, roomCode: "ABC234" }]);
     if (path === "campaigns/c1") return reply({ ...CAMPAIGN, adventure, hasPassword: !noPassword });
+    if (path === "campaigns/c1/draft/definition") return reply(definition);
+    if (path === "campaigns/c1/draft") {
+      return route.request().method() === "PUT"
+        ? reply({ fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {}, ...(route.request().postDataJSON() as object) })
+        : reply({ error: "not-found" }, 404);
+    }
     if (path === "adventure-profiles") return reply([{ id: "synthetic", name: "Synthetic adventure" }]);
     if (path === "campaigns/c1/adventure") {
       return adventure ? reply({ scenes: 14, threats: 37, tests: 52, facts: 120 }) : reply({ error: "Not found." }, 404);

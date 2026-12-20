@@ -90,6 +90,16 @@ async function arrive(view: SessionView) {
   await flushPromises();
 }
 const commands = () => socket().sent.filter((m) => m.type === "command");
+const previewOfWren = {
+  id: "wren",
+  name: "Wren Aldous",
+  fields: { calling: "Lamp Warden" },
+  intro: "Keeps the lamps.",
+  attributes: { nerve: 3 },
+  abilities: [{ id: "ferry-sense", label: "Ferry Sense" }],
+  items: [{ id: "boat-hook", label: "Boat hook" }],
+  pools: { vigour: { max: 8 } },
+};
 const button = (app: VueWrapper, name: string | RegExp) => {
   const found = app
     .findAll("button")
@@ -691,20 +701,53 @@ describe("joining", () => {
     expect(app.text()).toContain("Taken by Mira");
   });
 
-  test("claims a free character", async () => {
+  test("shows a character nobody has held before taking it, and then its open choices", async () => {
     replies["GET /api/table"] = { body: free };
+    replies["GET /api/table/characters/wren/preview"] = { body: previewOfWren };
     replies["POST /api/table/claim"] = {};
     const { app, router } = await open("/claim");
     await app.get("input[name=player]").setValue("Ana");
     await app.get(".card:not(.choice-card) input[type=radio]").trigger("change");
-    await button(app, "Play Wren Aldous").trigger("click");
+    await button(app, "Look at Wren Aldous").trigger("click");
+    await flushPromises();
+    const shown = app.get(".preview").text();
+    for (const part of ["Keeps the lamps.", "Lamp Warden", "Nerve", "Ferry Sense", "Boat hook", "Vigour"]) {
+      expect(shown).toContain(part);
+    }
+    expect(shown).not.toContain("Background");
+    expect(app.find(".preview a").exists()).toBe(false);
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+
+    await app.get("form").trigger("submit");
     await flushPromises();
     expect(calls).toContainEqual({
       method: "POST",
       path: "/api/table/claim",
       body: { playerName: "Ana", character: "wren" },
     });
+    expect(router.currentRoute.value.fullPath).toBe("/choices?first=1");
+    await arrive(playerView());
     expect(router.currentRoute.value.path).toBe("/play");
+  });
+
+  test("stays on the choices of a character just taken until they are skipped", async () => {
+    const view = playerView();
+    Object.assign(view.characters[0] as object, {
+      background: [{ heading: "Aims", text: "", choose: 1, choices: [{ text: "Light it.", kept: false }] }],
+    });
+    const { app, router } = await open("/choices?first=1");
+    await arrive(view);
+    expect(router.currentRoute.value.path).toBe("/choices");
+    expect(app.get(".dock a").text()).toBe("Skip for now");
+  });
+
+  test("goes back to the list when somebody took the character meanwhile", async () => {
+    replies["GET /api/table"] = { body: free };
+    replies["GET /api/table/characters/wren/preview"] = { status: 403, body: { error: "not-allowed" } };
+    const { app, router } = await open("/claim?step=preview&c=wren");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/claim");
+    expect(app.text()).toContain("taken or removed that character");
   });
 
   test("asks before taking over, and never tries a guarded character without its PIN", async () => {
@@ -730,35 +773,22 @@ describe("joining", () => {
     });
   });
 
-  test("creates a character from a name alone and goes on to its first step", async () => {
-    replies["GET /api/table"] = { body: free };
-    replies["POST /api/table/claim"] = {};
-    const { app, router } = await open("/claim?step=new");
-    const inputs = app.findAll("input");
-    await inputs[0]?.setValue("Ana");
-    await inputs[1]?.setValue("Pim");
-    await app.get("form").trigger("submit");
-    await flushPromises();
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
-      playerName: "Ana",
-      newCharacter: { name: "Pim", pools: {} },
-    });
-    expect(router.currentRoute.value.fullPath).toBe("/edit?step=card");
-  });
-
   test("offers a PIN for a character nobody holds and sends it with the claim", async () => {
     replies["GET /api/table"] = { body: free };
+    replies["GET /api/table/characters/wren/preview"] = { body: previewOfWren };
     replies["POST /api/table/claim"] = {};
     const { app } = await open("/claim");
     await app.get("input[name=player]").setValue("Ana");
     expect(app.find(".claim-pin").exists()).toBe(false);
     await app.get(".card:not(.choice-card) input[type=radio]").setValue(true);
+    await button(app, "Look at Wren Aldous").trigger("click");
+    await flushPromises();
     expect(app.get(".claim-pin").text()).toContain("reads your private notes");
     await app.get(".claim-pin input").setValue("123");
-    await button(app, "Play Wren Aldous").trigger("click");
+    await app.get("form").trigger("submit");
     expect(app.text()).toContain("A PIN has 6 characters or more.");
     await app.get(".claim-pin input").setValue("123456");
-    await button(app, "Play Wren Aldous").trigger("click");
+    await app.get("form").trigger("submit");
     await flushPromises();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       playerName: "Ana",
@@ -1649,10 +1679,13 @@ describe("choosing a character without a name", () => {
 
   test("moves to the name field and says there what is missing", async () => {
     replies["GET /api/table"] = { body: free };
+    replies["GET /api/table/characters/wren/preview"] = { body: previewOfWren };
     const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => undefined);
     const { app } = await open("/claim");
     await app.get(".card:not(.choice-card) input[type=radio]").setValue(true);
-    await button(app, "Play Wren Aldous").trigger("click");
+    await button(app, "Look at Wren Aldous").trigger("click");
+    await flushPromises();
+    await app.get("form").trigger("submit");
     await flushPromises();
     const name = app.get<HTMLInputElement>("input[name=player]");
     expect(document.activeElement).toBe(name.element);
@@ -1669,15 +1702,17 @@ describe("choosing a character without a name", () => {
     const { app, router } = await open("/claim");
     expect(app.text()).toContain("PIN needed");
     await app.get(".card:not(.choice-card) input[type=radio]").setValue(true);
-    expect(app.get(".dock").text()).not.toContain("New blank character");
-    await router.push("/claim?step=new");
+    expect(app.get(".dock").text()).not.toContain("Add my sheet");
+    await router.push("/claim?step=gm");
     await router.push("/claim");
     await flushPromises();
   });
 
   test("shows the PIN on request", async () => {
     replies["GET /api/table"] = { body: free };
-    const { app } = await open("/claim?step=new");
+    replies["GET /api/table/characters/wren/preview"] = { body: previewOfWren };
+    const { app } = await open("/claim?step=preview&c=wren");
+    await flushPromises();
     expect(app.find("input[type=password]").exists()).toBe(true);
     await app.get(".pin-field input[type=checkbox]").setValue(true);
     expect(app.find("input[type=password]").exists()).toBe(false);
@@ -2723,20 +2758,6 @@ describe("closing the gaps", () => {
     await flushPromises();
     expect(app.text()).toContain("Turn off");
     expect(app.text()).toContain("Edit this rule");
-  });
-
-  test("starts a new character from a ready-made one", async () => {
-    replies["GET /api/table"] = { body: lobby({ mine: null, characters: [] }) };
-    replies["GET /api/table/definition"] = { body: { ...definition, presets: [{ id: "reed", label: "Reed Walker" }] } };
-    replies["POST /api/table/claim"] = {};
-    const { app } = await open("/claim?step=new");
-    const inputs = app.findAll("input");
-    await inputs[0]?.setValue("Ana");
-    await inputs[1]?.setValue("Pim");
-    await app.get("select[name=preset]").setValue("reed");
-    await app.get("form").trigger("submit");
-    await flushPromises();
-    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ newCharacter: { name: "Pim", preset: "reed" } });
   });
 });
 
@@ -3791,5 +3812,255 @@ describe("an unreliable connection while changing campaigns", () => {
     const first = peekKey(session);
     localStorage.setItem("hireling.campaign", "other");
     expect(peekKey(session)).not.toBe(first);
+  });
+});
+
+describe("adding a sheet", () => {
+  const known = {
+    ...definition,
+    presets: [{ id: "reed", label: "Reed Walker" }],
+    derived: [{ id: "most-vigour", label: "Vigour", pool: "vigour", formula: { terms: [{ attribute: "nerve", factor: 2 }] } }],
+  };
+  /** A server that keeps what was saved, as the draft routes do. */
+  function drafts(base = "/api/table/draft", start: Record<string, unknown> | null = null) {
+    let kept = start;
+    replies[`GET ${base}`] = () => (kept ? { body: kept } : { status: 404, body: { error: "not-found" } });
+    replies[`PUT ${base}`] = () => {
+      const sent = calls.at(-1)?.body as Record<string, unknown>;
+      kept = { fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {}, ...kept, ...sent };
+      return { body: kept };
+    };
+    replies[`DELETE ${base}`] = () => {
+      kept = null;
+      return {};
+    };
+  }
+  const saved = () => calls.filter((c) => c.method === "PUT").map((c) => c.body as Record<string, unknown>);
+  const field = (app: VueWrapper, label: string) => {
+    const found = app.findAll("label").find((l) => l.text().startsWith(label));
+    if (!found) throw new Error(`no field ${label}`);
+    return found.get("input, textarea");
+  };
+  const type = async (app: VueWrapper, label: string, value: string) => {
+    await field(app, label).setValue(value);
+    await field(app, label).trigger("change");
+    await flushPromises();
+  };
+  const press = async (app: VueWrapper, name: string | RegExp) => {
+    await button(app, name).trigger("click");
+    await flushPromises();
+  };
+  beforeEach(() => {
+    replies["GET /api/table"] = { body: lobby({ mine: null }) };
+    replies["GET /api/table/definition"] = { body: known };
+  });
+
+  test("starts at the first step and saves nothing before there is a name", async () => {
+    drafts();
+    const { app, router } = await open("/add");
+    expect(router.currentRoute.value.fullPath).toBe("/add?step=about");
+    expect(app.text()).toContain("Step 1 of 5");
+    await type(app, "Calling", "Lamp Warden");
+    await press(app, /^Next/);
+    expect(app.text()).toContain("Give the character a name.");
+    expect(saved()).toEqual([]);
+    await type(app, "Name", "Pim");
+    expect(saved()).toEqual([{ name: "Pim", fields: { calling: "Lamp Warden" } }]);
+    await app.get("select[name=preset]").setValue("reed");
+    await flushPromises();
+    expect(saved()[1]).toEqual({ name: "Pim", preset: "reed" });
+    await press(app, /^Next/);
+    expect(router.currentRoute.value.fullPath).toBe("/add?step=numbers");
+  });
+
+  test("warns of a name already in the campaign and goes on all the same", async () => {
+    drafts();
+    const { app, router } = await open("/add");
+    await type(app, "Name", "osk ferrow");
+    expect(app.get(".name-note").text()).toContain("already called");
+    await press(app, /^Next/);
+    expect(router.currentRoute.value.query["step"]).toBe("numbers");
+  });
+
+  test("calculates a maximum from a typed attribute and keeps one typed over it", async () => {
+    drafts("/api/table/draft", { name: "Pim", fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {} });
+    const { app, router } = await open("/add?step=numbers");
+    await type(app, "Nerve", "3");
+    expect(saved().at(-1)).toMatchObject({ attributes: { nerve: 3 }, pools: { vigour: { max: 6 } } });
+    await type(app, "Nerve", "4");
+    expect(saved().at(-1)).toMatchObject({ pools: { vigour: { max: 8 } } });
+    await router.push("/add?step=pools");
+    await flushPromises();
+    await type(app, "Vigour, maximum", "11");
+    await router.push("/add?step=numbers");
+    await flushPromises();
+    await type(app, "Nerve", "5");
+    expect(saved().at(-1)).toEqual({ name: "Pim", attributes: { nerve: 5 } });
+  });
+
+  test("offers to go on with a draft or to throw it away", async () => {
+    drafts("/api/table/draft", { name: "Pim", fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {} });
+    const { app, router } = await open("/add");
+    expect(app.text()).toContain("You started adding Pim.");
+    await press(app, "Discard and start over");
+    expect(calls.filter((c) => c.method === "DELETE")).toEqual([]);
+    await press(app, "Discard");
+    expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+    expect(router.currentRoute.value.fullPath).toBe("/add?step=about");
+    expect(field(app, "Name").element).toHaveProperty("value", "");
+  });
+
+  test("lists what is empty, asks before giving up a character and adds at Done", async () => {
+    replies["GET /api/table"] = { body: lobby() };
+    drafts("/api/table/draft", { name: "Pim", fields: {}, attributes: { nerve: 2 }, abilities: [], items: [], background: [], pools: {} });
+    replies["POST /api/table/draft/done"] = { status: 201, body: { id: "pim" } };
+    const { app, router } = await open("/add?step=check");
+    const gaps = app.get(".gaps").text();
+    for (const part of ["Portrait", "Calling", "Abilities", "Items", "Vigour", "Background"]) expect(gaps).toContain(part);
+    expect(gaps).not.toContain("Nerve");
+    expect(app.get(".gaps a").attributes("href")).toBe("/add?step=about");
+    await app.get("input[name=player]").setValue("Ana");
+    await press(app, "Done");
+    expect(app.text()).toContain("This phone holds Wren Aldous and gives that character up.");
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    await press(app, "Add this character here");
+    expect(calls).toContainEqual({ method: "POST", path: "/api/table/draft/done", body: { playerName: "Ana" } });
+    expect(router.currentRoute.value.path).toBe("/play");
+  });
+
+  test("keeps what was typed without a connection and adds only once it is saved", async () => {
+    drafts("/api/table/draft", { name: "Pim", fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {} });
+    replies["POST /api/table/draft/done"] = { status: 201, body: { id: "pim" } };
+    const { app, router } = await open("/add?step=about");
+    const put = replies["PUT /api/table/draft"] as () => Answer;
+    delete replies["PUT /api/table/draft"];
+    await type(app, "Calling", "Ferrier");
+    expect(app.get(".add-state").text()).toContain("Adding needs a connection.");
+    await router.push("/add?step=check");
+    await flushPromises();
+    await app.get("input[name=player]").setValue("Ana");
+    await press(app, "Done");
+    expect(app.text()).toContain("Not saved yet.");
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    replies["PUT /api/table/draft"] = put;
+    window.dispatchEvent(new Event("online"));
+    await flushPromises();
+    expect(saved().at(-1)).toEqual({ name: "Pim", fields: { calling: "Ferrier" } });
+  });
+
+  test("leaves a character added from the campaign page for a player to pick", async () => {
+    const base = "/api/admin/campaigns/c1/draft";
+    drafts(base);
+    replies[`GET ${base}/definition`] = { body: known };
+    replies["GET /api/admin/campaigns/c1"] = {
+      body: {
+        name: "Demo campaign",
+        roomCode: "ABC234",
+        systemId: "demo",
+        system: "Demo system",
+        version: 1,
+        latest: 1,
+        hasPassword: true,
+        setting: { open: false, known: false, book: false },
+        adventure: false,
+        seats: [],
+        characters: [],
+      },
+    };
+    replies["GET /api/admin/campaigns/c1/documents"] = { body: [] };
+    replies["GET /api/admin/campaigns/c1/adventure"] = { status: 404, body: { error: "Not found." } };
+    replies[`POST ${base}/done`] = { status: 201, body: { id: "pim" } };
+    const { app, router } = await open("/campaigns/c1/add");
+    await type(app, "Name", "Pim");
+    await router.push("/campaigns/c1/add?step=check");
+    await flushPromises();
+    expect(app.find("input[name=player]").exists()).toBe(false);
+    await press(app, "Done");
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(calls).toContainEqual({ method: "POST", path: `${base}/done`, body: {} });
+    expect(router.currentRoute.value.path).toBe("/campaigns/c1");
+    expect(app.text()).toContain("Pim is added. A player can pick it.");
+  });
+
+  const whole = { name: "Pim", fields: {}, attributes: {}, abilities: [], items: [], background: [], pools: {} };
+
+  test("saves a new sheet after the draft is discarded", async () => {
+    drafts("/api/table/draft", whole);
+    const { app } = await open("/add");
+    await press(app, "Discard and start over");
+    await press(app, "Discard");
+    await type(app, "Name", "Pam");
+    expect(saved()).toEqual([{ name: "Pam" }]);
+  });
+
+  test("leaves for the list when a Done whose answer was lost had added the character", async () => {
+    drafts("/api/table/draft", whole);
+    let kept = true;
+    const read = replies["GET /api/table/draft"] as () => Answer;
+    replies["GET /api/table/draft"] = () => (kept ? read() : { status: 404, body: { error: "not-found" } });
+    replies["POST /api/table/draft/done"] = () => {
+      kept = false;
+      const held = lobby({ mine: null });
+      held.characters.push({ id: "pim", name: "Pim", fields: {}, heldBy: "Ana", pin: false, mine: true });
+      replies["GET /api/table"] = { body: held };
+      throw new TypeError("offline");
+    };
+    const { app, router } = await open("/add?step=check");
+    await app.get("input[name=player]").setValue("Ana");
+    await press(app, "Done");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/claim");
+    expect(app.text()).toContain("Pim has been added.");
+  });
+
+  test("keeps the steps a preset fills shut while the preset is not saved", async () => {
+    drafts("/api/table/draft", whole);
+    const { app, router } = await open("/add?step=about");
+    delete replies["PUT /api/table/draft"];
+    await app.get("select[name=preset]").setValue("reed");
+    await flushPromises();
+    await router.push("/add?step=numbers");
+    await flushPromises();
+    expect(app.get("fieldset.step-fields").attributes("disabled")).toBeDefined();
+    expect(app.text()).toContain("Waiting for the ready-made values.");
+  });
+
+  test("warns of typed text not yet added, also after leaving the screen", async () => {
+    drafts("/api/table/draft", whole);
+    const { app, router } = await open("/add?step=abilities");
+    await field(app, "New ability").setValue("Night Eyes");
+    await router.push("/claim");
+    await flushPromises();
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+  });
+
+  test("says that the draft was discarded when Done finds it gone and nothing added", async () => {
+    drafts("/api/table/draft", whole);
+    const read = replies["GET /api/table/draft"] as () => Answer;
+    let kept = true;
+    replies["GET /api/table/draft"] = () => (kept ? read() : { status: 404, body: { error: "not-found" } });
+    replies["POST /api/table/draft/done"] = () => {
+      kept = false;
+      return { status: 404, body: { error: "not-found" } };
+    };
+    const { app, router } = await open("/add?step=check");
+    await app.get("input[name=player]").setValue("Ana");
+    await press(app, "Done");
+    await flushPromises();
+    expect(router.currentRoute.value.fullPath).toBe("/add?step=about");
+    expect(app.text()).toContain("Pim was discarded elsewhere. Nothing was added.");
+  });
+
+  test("does not press Done for a campaign the phone has left in another tab", async () => {
+    drafts("/api/table/draft", whole);
+    const { app } = await open("/add?step=check");
+    await app.get("input[name=player]").setValue("Ana");
+    localStorage.setItem("hireling.campaign", "c2");
+    await press(app, "Done");
+    expect(app.text()).toContain("This phone is on another campaign now.");
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 });

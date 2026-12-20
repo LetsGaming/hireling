@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useId, watch } from "vue";
-import { useSession } from "../session";
 import { unsent } from "./unsent";
+import { useSheetWriter } from "./writer";
 
 const hintId = useId();
 
@@ -28,9 +28,9 @@ const {
 }>();
 
 const MAX = 999;
-const store = useSession();
+const sheet = useSheetWriter();
 /** Text that could not be sent is kept, by the sheet and field it was typed into, until it can be. */
-const key = `${store.view?.me.seat ?? ""} ${location.search} ${label}`;
+const key = `${sheet.key} ${location.search} ${label}`;
 const typed = ref<string | number>(unsent.get(key) ?? value);
 let sent = value;
 /** Said beside the field when what was typed cannot be kept. */
@@ -66,7 +66,7 @@ function commit() {
   } else unsent.set(key, next);
 }
 watch(
-  () => store.online,
+  () => sheet.online,
   (online) => {
     if (online && unsent.has(key)) commit();
   },

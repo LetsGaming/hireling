@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import type { Lobby, PublicDefinition } from "@hireling/shared";
+import type { CharacterPreview, Lobby, PublicDefinition } from "@hireling/shared";
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { adminApi } from "../../admin/api";
+import { adminApi, ApiError } from "../../admin/api";
+import { added } from "../add/draft";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
@@ -12,18 +13,19 @@ import CharacterCard from "../CharacterCard.vue";
 import DroppedNote from "../DroppedNote.vue";
 import NameField from "../NameField.vue";
 import PlayerName from "../PlayerName.vue";
+import PreviewSheet from "../PreviewSheet.vue";
 import { focusOn } from "../../admin/focus";
 import PinField from "../PinField.vue";
 import { type Claim, reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
-import { current, unsentIn } from "../kept";
 import { resetSession } from "../session";
+import { switchWarning } from "../switching";
 
 const NEW = "new";
 /** The GM seat: its step, and its take over. */
 const GM = "gm";
 
-type Field = "player" | "name" | "pin" | "password";
+type Field = "player" | "pin" | "password";
 
 const route = useRoute();
 const router = useRouter();
@@ -34,12 +36,12 @@ const player = ref(device.playerName);
 const problem = ref("");
 const busy = ref(false);
 const pin = ref("");
-const name = ref("");
 const password = ref("");
 /** The admin of the server takes the GM seat without the campaign's password. */
 const admin = ref(false);
-/** The ready-made start of a new character, or none. */
-const preset = ref("");
+/** Added by a Done whose answer was lost: said once. */
+const justAdded = added.name;
+added.name = "";
 /** What is wrong with one field. It is said beside that field, which may be far above the button. */
 const wrong = ref<{ field: Field; text: string } | null>(null);
 const content = useTemplateRef<HTMLElement>("content");
@@ -52,9 +54,9 @@ async function refuse(field: Field, text: string) {
   input?.focus({ preventScroll: true });
   input?.scrollIntoView({ block: "center" });
 }
-watch([player, name, pin, password], () => (wrong.value = null));
+watch([player, pin, password], () => (wrong.value = null));
 
-/** "list", "new", "pin", "takeover" or "gm", from the address so that Back works. */
+/** "list", "preview", "pin", "takeover" or "gm", from the address so that Back works. */
 const step = computed(() => (typeof route.query["step"] === "string" ? route.query["step"] : "list"));
 const subject = computed(() => String(route.query["c"] ?? ""));
 const character = computed(() => lobby.value?.characters.find((c) => c.id === subject.value));
@@ -86,13 +88,14 @@ const campaignPage = computed(() => ({
 onMounted(load);
 /** An address naming a step or a character that does not exist leads back to the list. */
 watch([lobby, step, subject], () => {
-  if (!lobby.value || ["list", "new", GM].includes(step.value)) return;
+  if (!lobby.value || ["list", GM].includes(step.value)) return;
   if (subject.value === GM && step.value === "takeover") {
     if (!runs.value) void router.replace({ query: { step: GM } });
     return;
   }
-  const known = lobby.value.characters.some((c) => c.id === subject.value);
-  if (!known || (step.value !== "pin" && step.value !== "takeover")) void router.replace("/claim");
+  const found = character.value;
+  const fits = step.value === "preview" ? found && unclaimed(found) : step.value === "pin" || step.value === "takeover";
+  if (!found || !fits) void router.replace("/claim");
 });
 watch(step, () => {
   problem.value = "";
@@ -101,14 +104,6 @@ watch(step, () => {
   password.value = "";
 });
 watch([picked, step], () => (switching.value = null));
-watch(picked, async () => {
-  pin.value = "";
-  wrong.value = null;
-  await nextTick();
-  // A PIN field that opens under the dock is not seen.
-  content.value?.querySelector(".claim-pin")?.scrollIntoView({ block: "nearest" });
-});
-
 const SHORT_PIN = "A PIN has 6 characters or more.";
 /** Nobody holds it, nobody has played it and no PIN locks it, so whoever takes it may set one. */
 const unclaimed = (item: Lobby["characters"][number]) => !item.mine && !item.heldBy && !item.pin && !item.played;
@@ -120,47 +115,35 @@ const stateOf = (item: Lobby["characters"][number]) => {
 };
 
 const chosen = computed(() => {
-  if (picked.value === NEW) return "Create a character";
+  if (picked.value === NEW) return "Add my sheet";
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
   if (!found) return "Pick a character first";
   if (found.mine) return `Open ${found.name}`;
-  return found.heldBy ? `Take over ${found.name}` : `Play ${found.name}`;
+  if (found.heldBy) return `Take over ${found.name}`;
+  return unclaimed(found) ? `Look at ${found.name}` : `Play ${found.name}`;
 });
 
 /** A claim that gives up the character this phone holds, waiting to be confirmed. */
 const switching = ref<{ claim: Omit<Claim, "playerName">; warning: string } | null>(null);
 
-/** What would be lost or opened by leaving the character held now; nothing when there is none. */
-function cost(what: Omit<Claim, "playerName">): string {
-  const held = lobby.value?.mine ? lobby.value.characters.find((c) => c.mine) : undefined;
-  const gmSeat = holdsGm.value;
-  if ((!held && !gmSeat) || (held && what.character === held.id) || (gmSeat && what.gm)) return "";
-  const lost = unsentIn(current());
-  return [
-    held ? `This phone holds ${held.name} and gives that character up.` : "This phone holds the GM seat and gives it up.",
-    lost ? `${lost} unsent ${lost === 1 ? "change is" : "changes are"} lost.` : "",
-    what.gm && !lobby.value?.hasGm ? "As GM it shows the enemies, the GM's rules and the adventure." : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
 async function claim(what: Omit<Claim, "playerName">, agreed = false) {
   if (!player.value.trim()) return refuse("player", "Enter your name.");
-  const warning = agreed ? "" : cost(what);
+  const warning = agreed ? "" : switchWarning(lobby.value, what);
   if (warning) {
     switching.value = { claim: what, warning };
     await focusOn("[data-switch]");
     return;
   }
   switching.value = null;
+  // One nobody has held may still have choices to make, which come first.
+  const fresh = lobby.value?.characters.some((c) => c.id === what.character && unclaimed(c));
   busy.value = true;
   problem.value = "";
   try {
     await tableApi.claim({ playerName: player.value.trim(), ...what });
     device.playerName = player.value.trim();
     resetSession();
-    await router.push(what.gm ? "/gm" : what.newCharacter ? "/edit?step=card" : "/play");
+    await router.push(what.gm ? "/gm" : fresh ? "/choices?first=1" : "/play");
   } catch (error) {
     // Someone was faster: ask before taking it from them.
     if (reasonOf(error) === "taken" && !what.takeOver) {
@@ -180,14 +163,39 @@ async function claim(what: Omit<Claim, "playerName">, agreed = false) {
 }
 
 async function choose() {
-  if (picked.value === NEW) return router.push({ query: { step: NEW } });
+  if (picked.value === NEW) return router.push("/add");
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
   if (!found) return (problem.value = "Pick a character first.");
   if (found.mine) return router.push("/play");
   if (found.heldBy) return router.push({ query: { step: "takeover", c: found.id } });
-  if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
-  return claim({ character: found.id, ...(pin.value ? { pin: pin.value } : {}) });
+  if (unclaimed(found)) return router.push({ query: { step: "preview", c: found.id } });
+  return claim({ character: found.id });
 }
+
+function play() {
+  if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
+  return claim({ character: subject.value, ...(pin.value ? { pin: pin.value } : {}) });
+}
+
+const preview = ref<CharacterPreview | null>(null);
+async function look() {
+  preview.value = null;
+  if (step.value !== "preview") return;
+  const wanted = subject.value;
+  try {
+    const found = await tableApi.preview(wanted);
+    if (subject.value === wanted) preview.value = found;
+  } catch (error) {
+    if (!(error instanceof ApiError) || (error.status !== 403 && error.status !== 404)) {
+      problem.value = words(error);
+      return;
+    }
+    await router.replace("/claim");
+    await load();
+    problem.value = "Somebody has taken or removed that character meanwhile.";
+  }
+}
+watch([step, subject], look, { immediate: true, flush: "post" });
 
 async function unlock() {
   if (!password.value) return refuse("password", "Enter the GM password.");
@@ -207,17 +215,6 @@ async function unlock() {
   }
 }
 
-function create() {
-  if (!player.value.trim()) return refuse("player", "Enter your name.");
-  if (!name.value.trim()) return refuse("name", "Give the character a name.");
-  if (pin.value && pin.value.length < 6) return refuse("pin", SHORT_PIN);
-  return claim({
-    // Maximums are set on the sheet's own steps, which follow.
-    newCharacter: { name: name.value.trim(), pools: {}, ...(preset.value ? { preset: preset.value } : {}) },
-    ...(pin.value ? { pin: pin.value } : {}),
-  });
-}
-
 const takeOver = () =>
   subject.value === GM ? claim({ gm: true, takeOver: true }) : claim({ character: subject.value, takeOver: true });
 
@@ -227,7 +224,7 @@ function withPin() {
 }
 
 const title = computed(() => {
-  if (step.value === "new") return "New character";
+  if (step.value === "preview") return character.value?.name ?? "Character";
   if (step.value === GM) return "I run this game";
   if (step.value === "pin") return character.value?.name ?? "Enter the PIN";
   if (step.value === "takeover") return `Take over ${subject.value === GM ? "the GM seat" : (character.value?.name ?? "")}?`;
@@ -266,6 +263,12 @@ const subtitle = computed(() => {
       class="claim"
     >
       <DroppedNote />
+      <p
+        v-if="justAdded && step === 'list'"
+        role="status"
+      >
+        {{ justAdded }} has been added.
+      </p>
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
         <button
@@ -322,16 +325,6 @@ const subtitle = computed(() => {
                 :checked="picked === item.id"
                 @pick="picked = item.id"
               />
-              <PinField
-                v-if="picked === item.id && unclaimed(item)"
-                v-model="pin"
-                class="claim-pin"
-                label="PIN, if you want one"
-                hint="6 characters or more."
-                why="Without a PIN, whoever takes this character later reads your private notes."
-                autocomplete="new-password"
-                :problem="problemOf('pin')"
-              />
               <RouterLink
                 v-if="item.pin && !item.mine"
                 class="link"
@@ -352,7 +345,7 @@ const subtitle = computed(() => {
                   :checked="picked === NEW"
                   @change="picked = NEW"
                 >
-                <AppIcon name="plus" />New blank character
+                <AppIcon name="plus" />Add my sheet
               </label>
             </li>
           </ul>
@@ -404,47 +397,37 @@ const subtitle = computed(() => {
       </template>
 
       <form
-        v-else-if="lobby && step === 'new'"
-        id="new-form"
+        v-else-if="lobby && step === 'preview'"
+        id="preview-form"
         class="form"
         novalidate
-        @submit.prevent="create"
+        @submit.prevent="play"
       >
-        <PlayerName
-          v-model="player"
-          :problem="problemOf('player')"
-        />
-        <NameField
-          v-model="name"
-          label="Character name"
-          field="name"
-          :problem="problemOf('name')"
-        />
-        <label
-          v-if="definition?.presets?.length"
-          class="field"
+        <p
+          v-if="!preview && !problem"
+          role="status"
         >
-          Start from
-          <select
-            v-model="preset"
-            name="preset"
-          >
-            <option value="">Nothing, fill it in myself</option>
-            <option
-              v-for="item in definition.presets"
-              :key="item.id"
-              :value="item.id"
-            >{{ item.label }}</option>
-          </select>
-        </label>
-        <PinField
-          v-model="pin"
-          label="PIN, if you want one"
-          hint="6 characters or more."
-          why="Without a PIN, whoever takes this character later reads your private notes."
-          autocomplete="new-password"
-          :problem="problemOf('pin')"
-        />
+          Loading the character.
+        </p>
+        <template v-else-if="preview && definition">
+          <PreviewSheet
+            :preview="preview"
+            :definition="definition"
+          />
+          <PlayerName
+            v-model="player"
+            :problem="problemOf('player')"
+          />
+          <PinField
+            v-model="pin"
+            class="claim-pin"
+            label="PIN, if you want one"
+            hint="6 characters or more."
+            why="Without a PIN, whoever takes this character later reads your private notes."
+            autocomplete="new-password"
+            :problem="problemOf('pin')"
+          />
+        </template>
       </form>
 
       <form
@@ -504,13 +487,13 @@ const subtitle = computed(() => {
     <template #dock>
       <ScreenDock v-if="lobby">
         <button
-          v-if="step === 'new'"
+          v-if="step === 'preview'"
           type="submit"
-          form="new-form"
+          form="preview-form"
           class="btn primary"
-          :disabled="busy"
+          :disabled="busy || !preview"
         >
-          Create a character
+          Play {{ character?.name }}
         </button>
         <button
           v-else-if="step === 'list'"
@@ -596,9 +579,6 @@ const subtitle = computed(() => {
 /* The link and Show more belong to the card above them, not to the next one. */
 .cards li:has(> .link) {
   padding-bottom: var(--space-3);
-}
-.claim-pin {
-  padding: var(--space-2) 0;
 }
 .choice-card {
   align-items: center;

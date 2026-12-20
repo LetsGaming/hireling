@@ -14,6 +14,8 @@ export const MAX_TEST_NAME = 80;
 
 /** Carries the id of the campaign whose GM-only material the sender was warned about and asked to see. */
 export const GM_WARNING_HEADER = "x-hireling-gm-warning";
+/** Carries the id of the campaign a table draft request is meant for, which the phone may have left. */
+export const DRAFT_CAMPAIGN_HEADER = "x-hireling-draft-campaign";
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
 /** How many zones one scene may have. */
@@ -274,6 +276,41 @@ export interface CharacterData {
   /** Owner-only text such as secrets and objectives. */
   background: BackgroundSection[];
   pools: Record<string, PoolValue>;
+  /** How it came to be. Absent on older characters: read it through `originOf`. */
+  origin?: "imported" | "entered";
+}
+
+export const originOf = ({ origin, background }: Pick<CharacterData, "origin" | "background">): "imported" | "entered" =>
+  origin ?? (background.some((section) => section.choices) ? "imported" : "entered");
+
+/** A character being copied in by one phone, which nobody else sees until it is done. */
+export interface CharacterDraft extends Omit<CharacterData, "origin"> {
+  preset?: string;
+}
+
+/**
+ * One save of a draft. A part that is named replaces what was saved; the others stay. Another preset,
+ * or "" for none, fills the sheet in again.
+ */
+export type CharacterDraftChange = { name: string } & Partial<
+  Pick<CharacterDraft, "preset" | "fields" | "intro" | "attributes" | "skills" | "derived" | "items">
+> & {
+    abilities?: { id?: string; label: string; text?: string }[];
+    own?: { id?: string; kind: "attribute" | "skill"; label: string; value: number }[];
+    background?: Pick<BackgroundSection, "heading" | "text">[];
+    /** Maximums by pool. A pool the definition does not have is named `own-…` and needs a label. */
+    pools?: Record<string, { max: number; label?: string }>;
+  };
+
+/** What can be read of a character nobody has held yet. Never background, conditions or sharing. */
+export interface CharacterPreview
+  extends Pick<
+    CharacterData,
+    "name" | "fields" | "portrait" | "intro" | "attributes" | "skills" | "derived" | "own" | "abilities" | "items"
+  > {
+  id: string;
+  /** Maximums only. */
+  pools: Record<string, { max: number; label?: string }>;
 }
 
 /**

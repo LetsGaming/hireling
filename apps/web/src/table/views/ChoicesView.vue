@@ -1,16 +1,28 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { RouterLink } from "vue-router";
+import { computed, watch } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ChoiceBlock from "../ChoiceBlock.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
-import { choiceBlocks } from "../sheet";
+import { choiceBlocks, openChoices } from "../sheet";
 
 /** The options of one's own sheet: what is picked, and the picking. */
 const store = useSession();
 const character = computed(() => store.view?.characters.find((c) => c.mine));
 const blocks = computed(() => choiceBlocks(character.value));
+
+const router = useRouter();
+/** Just taken: the choices come first, or not at all when the sheet leaves none open. */
+const first = useRoute().query["first"] === "1";
+if (first) {
+  // Decided once, on the sheet as it first arrives.
+  const stop = watch(character, (mine) => {
+    if (!mine) return;
+    stop();
+    if (!openChoices(mine)) void router.replace("/play");
+  });
+}
 
 function keep(index: number, choices: { text: string; kept: boolean }[]) {
   const id = character.value?.id;
@@ -110,6 +122,17 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
           </p>
         </div>
       </section>
+    </template>
+    <template
+      v-if="first && character"
+      #action
+    >
+      <RouterLink
+        class="btn line"
+        to="/play"
+      >
+        {{ openChoices(character) ? "Skip for now" : "Continue to the sheet" }}
+      </RouterLink>
     </template>
   </TableScreen>
 </template>

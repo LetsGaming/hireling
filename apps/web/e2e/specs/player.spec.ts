@@ -326,11 +326,14 @@ test("one phone joins two campaigns, switches both ways and keeps both character
     const field = page.getByLabel("Your name");
     if (await field.count()) await field.fill("Sam");
     await page.getByRole("button", { name: "Join" }).click();
-    await page.getByRole("radio", { name: "New blank character" }).check();
-    await page.getByRole("button", { name: "Create a character" }).click();
-    await page.getByLabel("Character name").fill(character);
-    await page.getByRole("button", { name: "Create a character" }).click();
-    await expect(page).toHaveURL(/\/edit/);
+    await page.getByRole("radio", { name: "Add my sheet" }).check();
+    await page.getByRole("button", { name: "Add my sheet" }).click();
+    await page.getByLabel("Name", { exact: true }).fill(character);
+    for (const step of ["Numbers", "Abilities and items", "Pools", "Background", "Check"]) {
+      await page.getByRole("button", { name: `Next: ${step}` }).click();
+    }
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page).toHaveURL(/\/play$/);
   };
   await join(roomCode, "Ashe");
   // The name is known now and is not asked for again.

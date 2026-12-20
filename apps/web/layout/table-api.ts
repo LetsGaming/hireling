@@ -7,6 +7,8 @@ const NOTICE =
   "This work includes material from a document by its publisher, available at https://example.com/a-long-address/that-does-not-wrap-by-itself/at-all. It is licensed under an open licence.";
 
 export interface TableScenario {
+  /** This phone has a character it has not finished adding. */
+  draft?: boolean;
   /** A server without a rulebook. */
   fresh?: boolean;
   seat?: "player" | "gm" | "none" | "unjoined";
@@ -196,7 +198,21 @@ const HITS = [
 ];
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false }: TableScenario = {}) {
+/** A sheet half copied, in the longest words. */
+export const DRAFT = {
+  name: LONG,
+  fields: { calling: "Lamp Warden", keywords: ["Warden", "Supercalifragilisticexpialidocious"] },
+  intro: WORDS,
+  attributes: { nerve: 3 },
+  skills: { rowing: 2 },
+  own: [{ id: "own-1", kind: "attribute", label: "Standing with the ferry families", value: 2 }],
+  abilities: [{ id: "free-1", label: "Lamplight Vow", text: WORDS }],
+  items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }],
+  background: [{ heading: "Secrets", text: WORDS }],
+  pools: { vigour: { value: 0, max: 8 }, "own-2": { value: 2, max: 2, label: "Favours owed by the ferry families" } },
+};
+
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false, draft = false }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { manages: true, mine: "seat-gm" }
@@ -236,8 +252,17 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     }
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
+    if (path === "/api/table/draft") {
+      const sent = route.request().method() === "PUT" ? (route.request().postDataJSON() as object) : null;
+      if (sent) return route.fulfill({ json: { ...(draft ? DRAFT : { ...DRAFT, name: "" }), ...sent } });
+      return draft ? route.fulfill({ json: DRAFT }) : route.fulfill({ status: 404, json: { error: "not-found" } });
+    }
+    if (path === "/api/table/characters/wren/preview") {
+      return route.fulfill({ json: { ...DRAFT, id: "wren", background: undefined, derived: { pace: 6 } } });
+    }
     if (path === "/api/table/definition") {
-      return route.fulfill({ json: { ...definition, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
+      const presets = [{ id: "reed", label: "Supercalifragilisticexpialidocious reed walker of the causeway" }];
+      return route.fulfill({ json: { ...definition, presets, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
     }
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
     if (path === "/api/table/adventure") {
