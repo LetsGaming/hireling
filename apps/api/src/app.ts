@@ -93,7 +93,8 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
   const seatedAs = (request: FastifyRequest) => tables.member(request.cookies[TABLE_COOKIE]);
   registerAssetRoutes(app, { db, sessions, member: seatedAs, definitionOf: (id) => tables.definitionFor(id) });
   await registerChannel(app, { sessions, member: (request) => tables.member(request.cookies[TABLE_COOKIE]) });
-  await app.register(async (scope) => registerTableRoutes(scope, { tables, auth, secureCookies, manageGuard }));
+  const table = { db, sessions, dataDir: imports?.dataDir, tables, auth, secureCookies, manageGuard };
+  await app.register(async (scope) => registerTableRoutes(scope, table));
   registerPortraitRoute(app, db, async (token) => (await tables.device(token))?.campaignId ?? null, TABLE_COOKIE);
   registerPlayerBook(app, db, (token) => tables.device(token), TABLE_COOKIE);
   if (imports) {

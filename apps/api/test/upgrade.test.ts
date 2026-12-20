@@ -173,3 +173,31 @@ test("an upgraded campaign keeps its seated GM, and loses the PIN, the codes and
   expect((await app.inject(rule)).statusCode).toBe(204);
   expect((await app.inject({ url: `/api/admin/campaigns/${campaign}`, headers })).statusCode).toBe(401);
 });
+
+test("a database from before character drafts upgrades and keeps one", async () => {
+  const db = await emptyDb();
+  await db.exec("CREATE TABLE schema_migrations (id integer PRIMARY KEY)");
+  for (const { id, sql } of MIGRATIONS.filter((m) => m.id <= 26)) {
+    await db.exec(sql);
+    await db.query("INSERT INTO schema_migrations (id) VALUES ($1)", [id]);
+  }
+  const campaign = crypto.randomUUID();
+  const token = newToken();
+  await db.query("INSERT INTO systems (id, name) VALUES ('d20', 'Invented')");
+  await db.query("INSERT INTO definitions (system_id, version, body) VALUES ('d20', 1, $1::jsonb)", [
+    JSON.stringify(definition),
+  ]);
+  await db.query(
+    "INSERT INTO campaigns (id, name, system_id, definition_version, room_code) VALUES ($1, 'Old', 'd20', 1, 'OLDCODE')",
+    [campaign],
+  );
+  await db.query("INSERT INTO game_sessions (id, campaign_id, number) VALUES ($1, $2, 1)", [crypto.randomUUID(), campaign]);
+  await db.query("INSERT INTO devices (token_hash, campaign_id) VALUES ($1, $2)", [digest(token), campaign]);
+
+  await migrate(db);
+
+  const app = await buildApp({ db });
+  const headers = { cookie: `${TABLE_COOKIE}=${token}` };
+  const saved = await app.inject({ method: "PUT", url: "/api/table/draft", headers, payload: { name: "Ash" } });
+  expect(saved.statusCode).toBe(200);
+});

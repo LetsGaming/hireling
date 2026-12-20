@@ -179,6 +179,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
       for (const [position, character] of found.characters.entries()) {
         if (skipped.has(position)) continue;
         const data = structuredClone(character.data) as CharacterData;
+        data.origin = "imported";
         data.skills = character.skills;
         for (const choice of request.body.choices ?? []) {
           if (choice.character !== position || choice.id === null || !known[choice.kind].has(choice.id)) continue;

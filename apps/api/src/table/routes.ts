@@ -2,6 +2,10 @@ import { GM_WARNING_HEADER } from "@hireling/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
 import { ADMIN_COOKIE, PASSWORD, requireAdmin, type requireManage, secureFor } from "../auth/routes.js";
+import { digest } from "../auth/secrets.js";
+import { registerDraftRoutes } from "../characters/drafts.js";
+import type { Db } from "../db/db.js";
+import type { Sessions } from "../session/service.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
@@ -33,7 +37,7 @@ export async function acceptedWarning(auth: AdminAuth, request: FastifyRequest, 
   return true;
 }
 
-const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+export const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 /** At least one character that is not a space. */
 const NAME = { type: "string", minLength: 1, maxLength: 60, pattern: "\\S" } as const;
 const body = (required: string[], properties: Record<string, unknown>) => ({
@@ -51,6 +55,10 @@ const STATUS: Record<TableError["reason"], number> = {
 };
 
 export interface TableRouteOptions {
+  db: Db;
+  sessions: Sessions;
+  /** Where draft portraits are kept; without it there are none. */
+  dataDir?: string | undefined;
   tables: Tables;
   auth: AdminAuth;
   secureCookies?: boolean | undefined;
@@ -90,6 +98,32 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     if (!device) await reply.code(401).send({ error: "Join with a room code first." });
     return device;
   }
+
+  /** Whose draft a request is about: the phone, which stays itself through switches and new tokens. */
+  async function draftOwner(request: FastifyRequest, reply: FastifyReply, campaignId: string) {
+    const active = await activeOf(request);
+    const phone = await keepPhone(request, reply, active);
+    // Read again: the device may only now have been linked to its phone.
+    const device = active?.campaignId === campaignId ? await activeOf(request) : null;
+    return {
+      owner: device?.phoneHash ?? digest(phone),
+      /** A phone that holds no device is known, once it has a draft, by this cookie alone. */
+      remember: async () => {
+        if (await tables.knowsPhone(phone)) setPhone(reply, phone);
+      },
+    };
+  }
+
+  registerDraftRoutes(app, { ...options, seated, draftOwner });
+
+  app.get<{ Params: { id: string } }>(
+    "/api/table/characters/:id/preview",
+    { schema: { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } } },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      return device ? tables.preview(device, request.params.id) : reply;
+    },
+  );
 
   app.get("/api/systems", () => tables.systems());
 
