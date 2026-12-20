@@ -73,6 +73,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/leave/free", component: GiveUpView, meta: { screen: "give-up", title: "Leave" } },
       { path: "/admin", name: "admin", component: () => import("./admin/views/AdminHomeView.vue"), meta: { screen: "admin", gate: "admin", title: "Admin" } },
       { path: "/admin/password", name: "password", component: () => import("./admin/views/PasswordView.vue"), meta: { screen: "admin-password", gate: "admin", title: "Change the password" } },
+      { path: "/admin/help", name: "admin-help", component: () => import("./admin/views/AdminHelpView.vue"), meta: { screen: "admin-help", gate: "admin", title: "Admin help" } },
       { path: "/admin/invite", name: "invite", component: () => import("./admin/views/InviteView.vue"), meta: { screen: "admin-invite", gate: "admin", title: "Invite code" } },
       { path: "/admin/campaigns/:id", name: "campaign", component: () => import("./admin/views/CampaignView.vue"), props: true, meta: { screen: "admin-campaign", gate: "admin", title: "Manage a campaign" } },
       { path: "/admin/setup", name: "setup", component: () => import("./admin/views/SetupView.vue"), meta: { screen: "admin-setup", gate: "setup", title: "Set up this server" } },

@@ -7,6 +7,7 @@ import AmountPicker from "../AmountPicker.vue";
 import NpcEditor from "./NpcEditor.vue";
 import ConditionChips from "../ConditionChips.vue";
 import { jumpTo } from "../focus";
+import { useMedia } from "../media";
 import { deltaFor } from "../pools";
 import { useSession } from "../session";
 
@@ -21,12 +22,22 @@ const editing = ref("");
 const hit = ref(1);
 const picker = useTemplateRef<InstanceType<typeof AmountPicker>>("picker");
 
+/** A phone shows one line for each enemy; its name opens the rest. */
+const narrow = useMedia("(max-width: 40em)");
+const expanded = ref("");
+const whole = (npc: NpcView) => !narrow.value || expanded.value === npc.id;
+const expand = (id: string) => (expanded.value = expanded.value === id ? "" : id);
+
 const chosen = computed(() => npcs.value.filter((npc) => selected.value.includes(npc.id)));
 watch(() => chosen.value.length, (count) => emit("ticked", count), { immediate: true });
 
 /** Damage is counted on the harm pool an entity has in this system. */
 const harm = computed(() => store.definition?.pools.find((p) => p.scope === "entity" && p.role === "harm"));
 const harmOf = (npc: NpcView) => (harm.value ? npc.pools?.[harm.value.id] : undefined);
+/** The pool a closed line counts: the harm pool, else the first. */
+const linePool = (npc: NpcView) => (harmOf(npc) ? harm.value?.id : Object.keys(npc.pools ?? {})[0]);
+const poolsShown = (npc: NpcView) =>
+  Object.entries(npc.pools ?? {}).filter(([id]) => whole(npc) || id === linePool(npc));
 const poolOf = (id: string) => store.definition?.pools.find((p) => p.id === id);
 const poolLabel = (id: string) => poolOf(id)?.label ?? id;
 /** A harm pool counts damage, so more is worse and the buttons say so, as on a character. */
@@ -168,7 +179,7 @@ onUnmounted(() => {
         class="npc role-harm"
         :class="{
           down: npc.down,
-          single: Object.keys(npc.pools ?? {}).length < 2,
+          open: narrow && expanded === npc.id,
           changed: Object.keys(npc.pools ?? {}).some((id) => store.last?.pools.includes(`${npc.id}:${id}`)),
         }"
       >
@@ -179,8 +190,11 @@ onUnmounted(() => {
             class="tick"
             :value="npc.id"
           >
-          <span class="sr">Select </span>
-          <span class="npc-title">
+          <span class="sr">{{ narrow ? `Select ${npc.label}` : "Select " }}</span>
+          <span
+            v-if="!narrow"
+            class="npc-title"
+          >
             <span class="npc-name">{{ npc.label }}</span>
             <span
               v-if="npc.down"
@@ -191,15 +205,53 @@ onUnmounted(() => {
             />Down</span>
           </span>
         </label>
+        <button
+          v-if="narrow"
+          type="button"
+          class="npc-expand"
+          :aria-expanded="expanded === npc.id"
+          @click="expand(npc.id)"
+        >
+          <AppIcon
+            name="go"
+            :size="14"
+            class="npc-chevron"
+          />
+          <span class="npc-title">
+            <span class="npc-name">{{ npc.label }}</span>
+            <span
+              v-if="!npc.listed"
+              class="npc-mark"
+            ><AppIcon
+              name="gm"
+              :size="16"
+              class="tone-gm"
+            /><span class="sr">, hidden from players</span></span>
+            <span
+              v-if="npc.down"
+              class="npc-mark"
+            ><AppIcon
+              name="down"
+              :size="16"
+            /><span class="sr">, down</span></span>
+            <span
+              v-if="npc.conditions?.length"
+              class="npc-mark"
+            ><AppIcon
+              name="warn"
+              :size="16"
+            />{{ npc.conditions.length }}<span class="sr">{{ npc.conditions.length === 1 ? " condition" : " conditions" }}</span></span>
+          </span>
+        </button>
         <div
-          v-for="[id, pool] in Object.entries(npc.pools ?? {})"
+          v-for="[id, pool] in poolsShown(npc)"
           :key="id"
           class="npc-pool"
         >
           <span class="npc-boxes">
             <!-- For pointing only: the steps beside it do the same from a keyboard. -->
             <button
-              v-if="pool.max <= MAX_BOXES"
+              v-if="whole(npc) && pool.max <= MAX_BOXES"
               type="button"
               class="track"
               tabindex="-1"
@@ -222,7 +274,10 @@ onUnmounted(() => {
             </button>
             <span class="count">{{ pool.value }}/{{ pool.max }}</span>
             <!-- One over the other, so that naming the pool keeps the row one line. -->
-            <span class="count-words">
+            <span
+              v-if="whole(npc)"
+              class="count-words"
+            >
               <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
               <span class="npc-pool-name">{{ poolLabel(id) }}</span>
             </span>
@@ -262,7 +317,10 @@ onUnmounted(() => {
         >
           Damage: {{ damageOn(npc.label) }}
         </p>
-        <div class="npc-acts">
+        <div
+          v-if="whole(npc)"
+          class="npc-acts"
+        >
           <!-- The words say how it is now; the rest of the name says what a press does. -->
           <button
             type="button"
@@ -289,7 +347,7 @@ onUnmounted(() => {
         </div>
         <!-- A third line only where something is set. -->
         <div
-          v-if="npc.down || npc.suggestDown || npc.conditions?.length"
+          v-if="whole(npc) && (npc.down || npc.suggestDown || npc.conditions?.length)"
           class="npc-more"
         >
           <button
@@ -322,7 +380,7 @@ onUnmounted(() => {
           />
         </div>
         <NpcEditor
-          v-if="editing === npc.id"
+          v-if="editing === npc.id && whole(npc)"
           :npc="npc"
           @done="editing = ''"
         />
@@ -532,30 +590,44 @@ onUnmounted(() => {
   min-width: 0;
   max-width: 100%;
 }
-/* A phone: the name with its boxes on the first line, everything that acts on it on the second. */
+/* A phone: one line each, and the rest below once the name is tapped. */
 @media (max-width: 40em) {
-  /* Wide enough for a name, so that long boxes drop below it rather than squeezing it. */
   .npc .pick {
-    flex-basis: 6rem;
-    min-width: min(9rem, 100%);
+    flex: none;
+    justify-content: center;
+    min-width: 3rem;
   }
-  .npc-pool {
-    display: contents;
+  .npc-expand {
+    display: flex;
+    flex: 1 1 6rem;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: min(6rem, 100%);
+    min-height: 3rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
-  .npc.single::after {
-    content: "";
-    order: 1;
-    flex-basis: 100%;
+  .npc-expand > .npc-chevron {
+    flex: none;
   }
-  .npc.single > :is(.npc-acts, .npc-more, .npc-damage, .npc-edit),
-  .npc.single .npc-steps {
-    order: 2;
+  .npc-expand[aria-expanded="true"] > .npc-chevron {
+    transform: rotate(90deg);
   }
-  .npc.single > .npc-more {
-    order: 3;
+  .npc-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--soot);
+    font-weight: 700;
   }
-  .npc.single > .npc-edit {
-    order: 4;
+  .npc.open .npc-pool,
+  .npc.open .npc-acts {
+    flex: 1 1 100%;
   }
   .npc .npc-steps {
     gap: var(--space-1);
@@ -565,7 +637,6 @@ onUnmounted(() => {
     padding: 0 var(--space-1);
   }
   .npc-acts {
-    flex: 1 1 auto;
     gap: var(--space-1);
   }
   .npc .npc-acts .chip {
@@ -573,10 +644,10 @@ onUnmounted(() => {
     padding: 0 var(--space-2);
   }
 }
-/* Enlarged text: the name takes a line of its own, so that no word of it is split. */
+/* Enlarged text: the name takes the line beside the tick, so that no word of it is split. */
 @media (max-width: 19em) {
-  .npc .pick {
-    flex-basis: 100%;
+  .npc-expand {
+    flex-basis: calc(100% - 4rem);
   }
 }
 .npc-pool .track {

@@ -2758,6 +2758,26 @@ describe("the enemy rows", () => {
     return opened;
   };
 
+  test("are one line each on a phone, with marks, and open at a tap on the name", async () => {
+    narrow();
+    const { app } = await asGm();
+    const row = app.get(".npc");
+    expect(row.find(".npc-acts").exists()).toBe(false);
+    expect(row.find(".track").exists()).toBe(false);
+    const name = row.get("button.npc-expand");
+    // Said to a screen reader as well as drawn.
+    expect(name.text()).toContain("Wight 1, hidden from players, down");
+    expect(app.get(".npc:nth-child(2) .npc-expand").text()).toContain("1 condition");
+    expect(row.findAll(".npc-steps button")).toHaveLength(2);
+    expect(name.attributes("aria-expanded")).toBe("false");
+    await name.trigger("click");
+    expect(name.attributes("aria-expanded")).toBe("true");
+    expect(row.find(".npc-acts").exists()).toBe(true);
+    expect(row.text()).toContain("Stand up");
+    await name.trigger("click");
+    expect(row.find(".npc-acts").exists()).toBe(false);
+  });
+
   test("say in words whether players see an enemy, and what a press does", async () => {
     const { app } = await asGm();
     const hidden = button(app, "Hidden from players: Wight 2. Show it");
