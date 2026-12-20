@@ -90,7 +90,7 @@ The condition vocabulary is the one place system-specifics try to leak in, so it
 
 Range is never computed in theater-of-mind play: the tool asks and a person confirms, unless the room has opt-in zones.
 
-**Test outcomes.** After a test is declared the declarer is offered Passed, Failed or Skip. Recording it is optional. Rules that react to an outcome fire only when it is recorded.
+**Test outcomes.** After a test is declared the declarer is offered Passed, Failed or Skip. Recording it is optional. Rules that react to an outcome fire only when it is recorded. The GM can name a declared test, such as with the name an adventure gives a test the rulebook does not know; only the GM sees the name.
 
 **Durations.** A duration such as "for 1 round" is shown as text. The player removes the effect by hand; there is no round counter.
 
@@ -100,7 +100,7 @@ Per-player separate views are built from v1. Every fact carries a Scope.
 
 - Scopes: GM only, owner only, revealed to named players, public.
 - The GM view sees truth; player views see only what their character knows.
-- A GM reveal flips one fact into a player's scope (optional; skipping keeps information spoken only). Revealing a prepared fact takes one tap. A fact may note which character it is meant for, which puts that player first. Facts have no tier. The GM can reword or remove a fact only while nobody knows it. Undo of a reveal takes back the reveal and keeps the words.
+- A GM reveal flips one fact into a player's scope (optional; skipping keeps information spoken only). Revealing a prepared fact takes one tap. A fact may note which character it is meant for, which puts that player first. Facts have no tier. The GM can reword a fact at any time and can remove it only while nobody knows it. A revealed fact can be taken back from everyone who knows it; their phones drop it at the next sync. The journal names who got it. Undo of a reveal takes back the reveal and keeps the words. A fact made from an adventure passage opens at once for trimming. A player's phone marks the facts it has not shown yet.
 - Players log damage they deal without ever seeing NPC totals; the GM sees the pool fill.
 
 **Sharing defaults.** The character card is public. Its introduction can be set private by the owner. Everything else on a sheet is owner only until the owner shares it. New journal notes are "Only you" until shared, and a player can address a note to the GM alone. A GM reads the sheet, with two exceptions: of a block with options the GM receives the picked ones only, and a sheet profile can keep a whole block from the GM (`sheet.gm_hidden`).
@@ -245,7 +245,7 @@ The design system and mockups define the interface. Requirements:
 - Targets at least 48px for anything used in play.
 - Pools never move because a message arrives.
 - Declaring a test takes two taps.
-- The GM view is built for a laptop and works down to phone width.
+- The GM view is built for a laptop and works down to phone width. On a phone each enemy is one line, and its name opens the rest.
 
 ## Tech stack, hosting & repo
 
