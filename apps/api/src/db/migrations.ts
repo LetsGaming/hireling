@@ -349,6 +349,15 @@ DROP TABLE gm_handovers;
 UPDATE seats SET pin_hash = NULL WHERE kind = 'gm';
 `,
   },
+  {
+    // A phone holds one device per campaign. A removed one stays, so that a return is the same phone.
+    id: 26,
+    sql: `
+ALTER TABLE devices ADD COLUMN phone_hash text;
+ALTER TABLE devices ADD COLUMN removed boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX devices_phone ON devices (phone_hash, campaign_id);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

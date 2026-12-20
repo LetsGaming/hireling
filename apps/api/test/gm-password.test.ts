@@ -141,11 +141,12 @@ test("a held GM seat asks first, and has no PIN", async () => {
   expect((await call("POST", "/api/table/pin", other, { pin: "123456" })).statusCode).toBe(403);
 });
 
-test("leaving the table ends management", async () => {
+test("giving up the seat does not end management", async () => {
   const { id, gm } = await campaign();
   await claim(gm, { gm: true });
   await call("POST", "/api/table/leave", gm);
-  expect(await manages(id, gm)).toBe(401);
+  expect((await lobby(gm)).mine).toBeNull();
+  expect(await manages(id, gm)).toBe(200);
 });
 
 test("strangers who fail the password lock each other out, not a phone that knew it", async () => {

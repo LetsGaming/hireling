@@ -1,9 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
 import { ADMIN_COOKIE, PASSWORD, requireAdmin, type requireManage, secureFor } from "../auth/routes.js";
+import { newToken } from "../auth/secrets.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
 export const TABLE_COOKIE = "hireling_table";
+/** Names the phone, so that it keeps every campaign it joined. */
+const PHONE_COOKIE = "hireling_phone";
 
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 /** At least one character that is not a space. */
@@ -37,14 +40,29 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     throw error;
   });
 
-  const setDevice = (reply: FastifyReply, token: string) =>
-    reply.setCookie(TABLE_COOKIE, token, {
+  const setCookie = (reply: FastifyReply, name: string, token: string, days: number) =>
+    reply.setCookie(name, token, {
       path: "/api",
       httpOnly: true,
       sameSite: "strict",
       secure: secureFor(reply.request, secureCookies),
-      maxAge: 180 * 24 * 3600,
+      maxAge: days * 24 * 3600,
     });
+  const setDevice = (reply: FastifyReply, token: string) => setCookie(reply, TABLE_COOKIE, token, 180);
+  const setPhone = (reply: FastifyReply, phone: string) => setCookie(reply, PHONE_COOKIE, phone, 365);
+  const phoneOf = (request: FastifyRequest): string => request.cookies[PHONE_COOKIE] || newToken();
+  const activeOf = (request: FastifyRequest) => tables.device(request.cookies[TABLE_COOKIE]);
+
+  /** Starts both cookies' age again, so a phone in use stays signed in. */
+  async function keepSignedIn(request: FastifyRequest, reply: FastifyReply, active: Device | null): Promise<string> {
+    const phone = phoneOf(request);
+    if (active) {
+      await tables.adopt(phone, active);
+      setDevice(reply, request.cookies[TABLE_COOKIE] as string);
+    }
+    if (active || request.cookies[PHONE_COOKIE]) setPhone(reply, phone);
+    return phone;
+  }
 
   async function seated(request: FastifyRequest, reply: FastifyReply): Promise<Device | null> {
     const device = await tables.device(request.cookies[TABLE_COOKIE]);
@@ -155,7 +173,10 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     },
     async (request, reply) => {
       const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
-      const campaign = await tables.createCampaign({ ...request.body, admin });
+      const phone = phoneOf(request);
+      const active = await activeOf(request);
+      const campaign = await tables.createCampaign({ ...request.body, admin, phone, active });
+      setPhone(reply, phone);
       setDevice(reply, campaign.token);
       return reply.code(201).send({ id: campaign.id, roomCode: campaign.roomCode });
     },
@@ -165,15 +186,45 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     "/api/join",
     { ...STRICT, ...body(["roomCode"], { roomCode: { type: "string", maxLength: 20 } }) },
     async (request, reply) => {
-      const { token } = await tables.join(request.body.roomCode, request.cookies[TABLE_COOKIE]);
-      setDevice(reply, token);
+      const phone = phoneOf(request);
+      const token = await tables.join(request.body.roomCode, phone, await activeOf(request));
+      setPhone(reply, phone);
+      setDevice(reply, token ?? (request.cookies[TABLE_COOKIE] as string));
       return reply.code(204).send();
     },
   );
 
   app.get("/api/table", async (request, reply) => {
     const device = await seated(request, reply);
-    return device ? tables.lobby(device) : reply;
+    if (!device) return reply;
+    await keepSignedIn(request, reply, device);
+    return tables.lobby(device);
+  });
+
+  app.get("/api/table/campaigns", async (request, reply) => {
+    const active = await activeOf(request);
+    return tables.campaigns(await keepSignedIn(request, reply, active), active);
+  });
+
+  const byCampaign = {
+    schema: { params: { type: "object", properties: { id: { type: "string", format: "uuid" } } } },
+  };
+
+  app.post<{ Params: { id: string } }>("/api/table/campaigns/:id/switch", byCampaign, async (request, reply) => {
+    const phone = phoneOf(request);
+    const token = await tables.switchTo(phone, request.params.id, await activeOf(request));
+    setPhone(reply, phone);
+    setDevice(reply, token ?? (request.cookies[TABLE_COOKIE] as string));
+    return reply.code(204).send();
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/table/campaigns/:id", byCampaign, async (request, reply) => {
+    const phone = phoneOf(request);
+    const active = await activeOf(request);
+    await tables.remove(phone, request.params.id, active);
+    setPhone(reply, phone);
+    if (active?.campaignId === request.params.id) reply.clearCookie(TABLE_COOKIE, { path: "/api" });
+    return reply.code(204).send();
   });
 
   app.get("/api/table/journal", async (request, reply) => {
@@ -206,8 +257,8 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     },
     async (request, reply) => {
       const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
-      const device = await tables.device(request.cookies[TABLE_COOKIE]);
-      await tables.setPassword(request.params.id, request.body.password, admin, device);
+      const device = await activeOf(request);
+      await tables.setPassword(request.params.id, request.body.password, admin, device, request.cookies[PHONE_COOKIE]);
       return reply.code(204).send();
     },
   );
