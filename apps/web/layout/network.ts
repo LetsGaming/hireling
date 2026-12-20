@@ -5,7 +5,7 @@ export const NETWORK = "https://table.test";
 
 export async function serveByNetworkName(page: Page) {
   await page.route(`${NETWORK}/**`, async (route) => {
-    const response = await route.fetch({ url: route.request().url().replace(NETWORK, "http://localhost:4316") });
+    const response = await route.fetch({ url: route.request().url().replace(NETWORK, `http://localhost:${process.env.LAYOUT_PORT ?? 4316}`) });
     await route.fulfill({ response });
   });
 }
