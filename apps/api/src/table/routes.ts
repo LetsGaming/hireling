@@ -1,3 +1,4 @@
+import { GM_WARNING_HEADER } from "@hireling/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AdminAuth } from "../auth/admin.js";
 import { ADMIN_COOKIE, PASSWORD, requireAdmin, type requireManage, secureFor } from "../auth/routes.js";
@@ -19,6 +20,18 @@ const phoneOverHttps = (request: FastifyRequest, forced: boolean | undefined): b
 /** The phone cookie as sent, not yet checked. Over HTTPS the plain name counts for nothing. */
 export const sentPhone = (request: FastifyRequest, forced: boolean | undefined): string | undefined =>
   request.cookies[phoneOverHttps(request, forced) ? HOST_PHONE_COOKIE : PHONE_COOKIE];
+
+/**
+ * Whether the request asks for GM-only material without the GM seat. Refused unless it names the
+ * campaign in use and the sender manages that one, or is the admin.
+ */
+export async function acceptedWarning(auth: AdminAuth, request: FastifyRequest, device: Device): Promise<boolean> {
+  const accepted = request.headers[GM_WARNING_HEADER];
+  if (accepted === undefined) return false;
+  const may = device.manages || (await auth.isSession(request.cookies[ADMIN_COOKIE]));
+  if (accepted !== device.campaignId || !may) throw new TableError("not-allowed");
+  return true;
+}
 
 const STRICT = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
 /** At least one character that is not a space. */
@@ -98,13 +111,15 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     },
     async (request, reply) => {
       const device = await seated(request, reply);
-      return device ? tables.searchRules(device, request.query.q) : reply;
+      return device ? tables.searchRules(device, request.query.q, await acceptedWarning(auth, request, device)) : reply;
     },
   );
 
   app.get<{ Params: { id: string } }>("/api/table/rules/:id", async (request, reply) => {
     const device = await seated(request, reply);
-    return device ? tables.rule(device, request.params.id, await auth.isSession(request.cookies[ADMIN_COOKIE])) : reply;
+    if (!device) return reply;
+    const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
+    return tables.rule(device, request.params.id, admin, await acceptedWarning(auth, request, device));
   });
 
   app.put<{ Params: { id: string }; Body: Parameters<Tables["overrideRule"]>[3] }>(
@@ -137,7 +152,8 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
       const device = await seated(request, reply);
       if (!device) return reply;
       const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
-      await tables.overrideRule(device, admin, request.params.id, request.body);
+      const warned = await acceptedWarning(auth, request, device);
+      await tables.overrideRule(device, admin, request.params.id, request.body, warned);
       return reply.code(204).send();
     },
   );
@@ -145,7 +161,8 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
   app.delete<{ Params: { id: string } }>("/api/table/rules/:id", async (request, reply) => {
     const device = await seated(request, reply);
     if (!device) return reply;
-    await tables.restoreRule(device, await auth.isSession(request.cookies[ADMIN_COOKIE]), request.params.id);
+    const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
+    await tables.restoreRule(device, admin, request.params.id, await acceptedWarning(auth, request, device));
     return reply.code(204).send();
   });
 

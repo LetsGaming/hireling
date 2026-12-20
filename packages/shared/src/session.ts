@@ -11,6 +11,9 @@ const Text = Type.String({ minLength: 1, maxLength: 2000 });
 const FactText = Type.String({ minLength: 1, maxLength: 4000 });
 const Short = Type.String({ minLength: 1, maxLength: 120, pattern: "\\S" });
 export const MAX_TEST_NAME = 80;
+
+/** Carries the id of the campaign whose GM-only material the sender was warned about and asked to see. */
+export const GM_WARNING_HEADER = "x-hireling-gm-warning";
 const Amount = Type.Integer({ minimum: -999, maximum: 999 });
 
 /** How many zones one scene may have. */

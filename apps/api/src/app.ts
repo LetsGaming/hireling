@@ -16,7 +16,7 @@ declare module "fastify" {
 }
 import { registerChannel } from "./session/channel.js";
 import { createSessions } from "./session/service.js";
-import { registerTableRoutes, sentPhone, TABLE_COOKIE } from "./table/routes.js";
+import { acceptedWarning, registerTableRoutes, sentPhone, TABLE_COOKIE } from "./table/routes.js";
 import { createTables } from "./table/store.js";
 import type { Importer } from "./imports/client.js";
 import { registerImportRoutes, registerPlayerBook } from "./imports/routes.js";
@@ -107,6 +107,13 @@ export async function buildApp({ db, trustedProxies = [], secureCookies, imports
         anyGuard,
         member,
         sessions,
+        reader: async (request) => {
+          const device = await tables.device(request.cookies[TABLE_COOKIE]);
+          if (!device) return null;
+          if (await acceptedWarning(auth, request, device)) return device.campaignId;
+          const who = await member(request);
+          return who?.viewer.kind === "gm" ? who.campaignId : null;
+        },
         definitionOf: (id) => tables.definitionFor(id),
         settingEntries: (id) => tables.settingEntries(id),
       }),

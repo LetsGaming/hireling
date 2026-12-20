@@ -8,6 +8,7 @@ import { byTitle, named, type Titled } from "../lookup/mentions.js";
 import type { Viewer } from "../session/project.js";
 import type { Sessions } from "../session/service.js";
 import type { SessionEvent, SessionState } from "../session/state.js";
+import { TableError } from "./store.js";
 import { abandoned, MAX_UPLOAD_BYTES, readingPdf } from "./upload.js";
 
 type Adventure = ImporterApi["schemas"]["Adventure"];
@@ -22,6 +23,8 @@ export interface AdventureOptions {
   anyGuard: preHandlerHookHandler;
   member: (request: FastifyRequest) => Promise<{ sessionId: string; campaignId: string; viewer: Viewer } | null>;
   sessions: Sessions;
+  /** The campaign whose GM content the sender may read now: as its GM, or warned and allowed. */
+  reader: (request: FastifyRequest) => Promise<string | null>;
   definitionOf: (campaignId: string) => Promise<SystemDefinition>;
   settingEntries: (campaignId: string) => Promise<Titled[]>;
 }
@@ -75,9 +78,10 @@ function setUp(
 }
 
 export async function registerAdventureRoutes(app: FastifyInstance, options: AdventureOptions): Promise<void> {
-  const { db, importer, dataDir, guard, anyGuard, member, definitionOf, sessions, settingEntries } = options;
+  const { db, importer, dataDir, guard, anyGuard, member, definitionOf, sessions, settingEntries, reader } = options;
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 4 } });
   app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof TableError) return reply.code(403).send({ error: error.reason });
     if (error instanceof ImporterError) {
       return reply.code(422).send({ error: "The adventure could not be read with this profile." });
     }
@@ -152,18 +156,18 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
     },
   );
 
-  /** The whole adventure, for the GM's screens. Anyone else is told there is none. */
+  /** The whole adventure, for whoever may read it. Anyone else is told there is none. */
   app.get("/api/table/adventure", async (request, reply) => {
-    const who = await member(request);
-    const adventure = who?.viewer.kind === "gm" ? await stored(who.campaignId) : null;
-    if (!who || !adventure) return reply.code(404).send({ error: "Not found." });
-    const entities = (await definitionOf(who.campaignId)).entities;
+    const campaignId = await reader(request);
+    const adventure = campaignId === null ? null : await stored(campaignId);
+    if (campaignId === null || !adventure) return reply.code(404).send({ error: "Not found." });
+    const entities = (await definitionOf(campaignId)).entities;
     const poolsOf = (name: string) => {
       const found = entities.find((e) => e.label.toLowerCase() === name.toLowerCase());
       const pools = Object.entries(found?.pools ?? {}).flatMap(([id, pool]) => (pool.max ? [[id, pool.max]] : []));
       return pools.length > 0 ? { pools: Object.fromEntries(pools) } : {};
     };
-    const setting = byTitle(await settingEntries(who.campaignId));
+    const setting = byTitle(await settingEntries(campaignId));
     return {
       scenes: adventure.scenes.map((scene) => {
         const npcs = scene.npcs.map((npc) => {
