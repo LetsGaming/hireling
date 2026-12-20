@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import { type CharacterView, derivedValues } from "@hireling/shared";
 import { computed } from "vue";
-import { useSession } from "../session";
 import ReadRule from "./ReadRule.vue";
 import SavedField from "./SavedField.vue";
+import { useSheetWriter } from "./writer";
 
 /** The numbers that follow from others: each can be typed over, and given back to its formula. */
 const { character } = defineProps<{ character: CharacterView }>();
-const store = useSession();
+const sheet = useSheetWriter();
 
-const entries = computed(() => derivedValues(store.definition?.derived ?? [], character));
+const entries = computed(() => derivedValues(sheet.definition?.derived ?? [], character));
 
 function save(entry: { id: string; label: string }, value: number): boolean {
   const command = { type: "derived.set", character: character.id, id: entry.id, value } as const;
-  return store.send(command, { done: `${entry.label} now ${value}`, short: entry.label });
+  return sheet.send(command, { done: `${entry.label} now ${value}`, short: entry.label });
 }
 
 function giveBack(entry: { id: string; label: string }, calculated: number | undefined) {
   const command = { type: "derived.set", character: character.id, id: entry.id, value: null } as const;
   const done = calculated === undefined ? `${entry.label} taken off the sheet` : `${entry.label} now ${calculated}`;
-  store.send(command, { done, short: entry.label });
+  sheet.send(command, { done, short: entry.label });
 }
 </script>
 
@@ -53,7 +53,7 @@ function giveBack(entry: { id: string; label: string }, calculated: number | und
           v-if="entry.stored !== undefined"
           type="button"
           class="link value-remove"
-          :disabled="!store.online"
+          :disabled="!sheet.online"
           @click="giveBack(entry, entry.calculated)"
         >
           <template v-if="entry.calculated === undefined">

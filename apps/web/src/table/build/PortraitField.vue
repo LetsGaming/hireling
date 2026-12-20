@@ -3,21 +3,23 @@ import FileField from "../../components/FileField.vue";
 import type { CharacterView } from "@hireling/shared";
 import { computed, ref, useId } from "vue";
 import { ApiError } from "../../admin/api";
-import { tableApi, words } from "../api";
+import { words } from "../api";
 import { ownPicture } from "../sheet";
 import { shrink } from "./picture";
+import { useSheetWriter } from "./writer";
 
 const hintId = useId();
 
 const { character, label } = defineProps<{ character: CharacterView; label: string }>();
 
+const sheet = useSheetWriter();
 const message = ref("");
 const picture = computed(() => ownPicture(character.portrait));
 
 async function remove() {
   message.value = "Deleting the picture.";
   try {
-    await tableApi.removePortrait(character.id);
+    await sheet.removePortrait(character.id);
     message.value = "Picture deleted.";
   } catch (error) {
     message.value = words(error);
@@ -35,7 +37,7 @@ async function upload(event: Event) {
       message.value = "That picture could not be read. Choose a PNG or JPEG.";
       return;
     }
-    await tableApi.portrait(character.id, small);
+    await sheet.portrait(character.id, small);
     message.value = "Picture saved.";
   } catch (error) {
     message.value =
