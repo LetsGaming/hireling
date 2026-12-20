@@ -50,7 +50,7 @@ check  ->  Done
 - A name already used in the campaign gets a warning, not a block.
 - Adding needs a connection.
 - A phone that already holds a character in this campaign gives it up only at "Done", after the existing warning.
-- Step 5 takes plain headings and text. Blocks with options come with the next part.
+- Step 5 takes headings with text or options, as the goals and choices design says.
 - The campaign and joining part is built first.
 
 ## Added by the password holder
