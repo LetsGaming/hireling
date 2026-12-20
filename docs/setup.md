@@ -126,7 +126,7 @@ To go back to an older release, restore the backup that you made with it. An old
 
 **Invite codes.** **Make an invite code** on the checklist also lists the codes that are not used yet, each with the time it was made and until when it works. A code cannot be shown again, only revoked.
 
-**Free a seat** when a phone is lost or no longer used: open the campaign, then **Free the seat** beside the character, or **Free the GM seat**. That device is signed out of the campaign and has to join with the room code again. The character, its sheet and its notes stay, and the PIN of a character is deleted. Anyone with the room code can then take the character and read its notes, also the private ones. For the GM seat, make a GM code for the new device; what only the GM may see stays hidden, and a PIN the GM set stays.
+**Free a seat** when a phone is lost or no longer used: open the campaign, then **Free the seat** beside the character, or **Free the GM seat**. That device is signed out of the campaign and has to join with the room code again. The character, its sheet and its notes stay, and the PIN of a character is deleted. Anyone with the room code can then take the character and read its notes, also the private ones. For the GM seat, enter the campaign's GM password on the new device and take the seat; what only the GM may see stays hidden.
 
 ## Reset the admin password
 
