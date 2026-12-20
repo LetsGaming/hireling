@@ -571,6 +571,15 @@ describe("a campaign that the phone and the server may disagree on", () => {
     expect(store.waiting).toBe(1);
   });
 
+  test("shows the first view without connecting again when nothing is kept", async () => {
+    pointer = null;
+    const store = startIn();
+    socket().view();
+    await settle();
+    expect(pointer).toBe(here);
+    expect(store.view).not.toBeNull();
+  });
+
   test("keeps what is stored when the token is dead and the pointer gone", async () => {
     keep(here);
     pointer = null;

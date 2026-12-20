@@ -233,11 +233,12 @@ export function createSessionStore({ connect, storage, load, newId = uuid, campa
     start();
   }
 
-  /** True where the campaign was not known until now: what is kept for it has to be read before anything is written. */
+  /** True where unsent changes turn up for a campaign not known until now: they have to be read before anything is written. */
   function learned(id: string): boolean {
     const unknown = bound === null;
     campaign?.learn(id);
-    if (!unknown || !campaign || campaign.current() === null) return false;
+    // With nothing kept there is nothing to read, and a second connection may never come.
+    if (!unknown || !campaign || campaign.current() === null || read(UNSENT) === null) return false;
     restart();
     return true;
   }
