@@ -22,7 +22,10 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
         to: "/leave/free",
         icon: "people",
         label: "Leave the GM seat",
-        hint: "Anyone with the GM password can take it again.",
+        hint:
+          store.lobby?.hasPassword === false
+            ? "Nobody can take it again until the server admin sets a GM password."
+            : "Anyone with the GM password can take it again.",
       }
     : {
         to: "/leave/free",
