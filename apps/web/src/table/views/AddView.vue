@@ -260,7 +260,7 @@ watch(
       if (player.value.trim()) device.playerName = player.value.trim();
       resetSession();
     }
-    await router.push(leaveTo.value);
+    await router.push(campaign ? leaveTo.value : "/choices?first=1");
     store.value.state.added = "";
   },
 );

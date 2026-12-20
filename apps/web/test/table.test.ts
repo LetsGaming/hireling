@@ -2834,6 +2834,13 @@ describe("choices", () => {
     expect(app.find(".picked").exists()).toBe(false);
   });
 
+  test("are sent without the text of the options, which the server works out", async () => {
+    const { app } = await open("/choices");
+    await arrive(withBlocks([aims(true)]));
+    await app.findAll(".choice-block input")[1]?.setValue(true);
+    expect((commands()[0]?.command as { sections: { text: string }[] }).sections[0]?.text).toBe("");
+  });
+
   test("are not on Skills and gear, which does not say the introduction twice", async () => {
     const view = withBlocks([
       { heading: "Before", text: "You have kept the lamp on the seventh stair since the flood." },
@@ -2966,6 +2973,33 @@ describe("goals", () => {
     expect(app.findAll(".goal-pick input").every((i) => i.attributes("disabled") !== undefined)).toBe(true);
   });
 
+  test("show the block's note, wait for a change on its way and let a refused pick go", async () => {
+    const { app } = await open("/choices");
+    await arrive(sheetOf({ origin: "imported", background: [{ ...vows, note: "Choose with care." }] }));
+    expect(app.get(".goal-pick").text()).toContain("Choose with care.");
+    await app.findAll(".goal-pick input")[0]?.setValue(true);
+    await button(app, "Pick it").trigger("click");
+    expect(app.findAll(".goal-pick input").every((i) => i.attributes("disabled") !== undefined)).toBe(true);
+    socket().receive({ type: "refused", id: commands().at(-1)?.id as string, reason: "not-allowed" });
+    await flushPromises();
+    expect(app.findAll(".goal-pick input").some((i) => (i.element as HTMLInputElement).checked)).toBe(false);
+    expect(app.find(".goal-confirm").exists()).toBe(false);
+  });
+
+  test("can be left as they are when changing them", async () => {
+    const { app } = await open("/play");
+    await arrive(sheetOf({ origin: "entered", goal: { text: "Keep watch.", source: "roll" } }));
+    await button(app, "Change your Vow").trigger("click");
+    await button(app, "Keep my Vow").trigger("click");
+    expect(app.find(".goal-set").exists()).toBe(false);
+  });
+
+  test("offer no pick on the sheet once every option is achieved", async () => {
+    const { app } = await open("/play");
+    await arrive(sheetOf({ origin: "imported", background: [vows], goalsAchieved: ["Light the beacon.", "Find the keeper."] }));
+    expect(app.text()).not.toContain("Pick your Vow");
+  });
+
   test("keep a pre-made just taken on its choices until one is picked", async () => {
     const { router } = await open("/choices?first=1");
     await arrive(sheetOf({ origin: "imported", background: [{ ...vows, choose: 0 }] }));
@@ -2986,7 +3020,9 @@ describe("goals", () => {
     await arrive(sheetOf({ origin: "entered" }));
     const form = app.get('[data-add="options"]');
     await form.get("input").setValue("Bonds");
-    await form.get("textarea").setValue("To the ferry.\n\nTo the lamp.");
+    await form.get("textarea").setValue("x".repeat(1001));
+    expect(app.get('[data-add="options"]').text()).toContain("1000 characters");
+    await app.get('[data-add="options"] textarea').setValue("To the ferry.\n\nTo the lamp.");
     await form.trigger("submit");
     expect(commands()[0]?.command).toEqual({
       type: "character.background",
@@ -4147,8 +4183,7 @@ describe("adding a sheet", () => {
     await app.get("input[name=player]").setValue("Ana");
     await press(app, "Done");
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/claim");
-    expect(app.text()).toContain("Pim has been added.");
+    expect(router.currentRoute.value.fullPath).toBe("/choices?first=1");
   });
 
   test("keeps the steps a preset fills shut while the preset is not saved", async () => {

@@ -6,7 +6,7 @@ import ChoiceBlock from "../ChoiceBlock.vue";
 import GoalPick from "../GoalPick.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
-import { choiceBlocks, openChoices, picksGoal } from "../sheet";
+import { choiceBlocks, openChoices, picksGoal, withoutOptionText } from "../sheet";
 
 /** The options of one's own sheet, and the picking. */
 const store = useSession();
@@ -32,7 +32,9 @@ if (first) {
 function keep(index: number, choices: { text: string; kept: boolean }[]) {
   const id = character.value?.id;
   if (!id) return;
-  const sections = (character.value?.background ?? []).map((part, at) => (at === index ? { ...part, choices } : part));
+  const sections = withoutOptionText(
+    (character.value?.background ?? []).map((part, at) => (at === index ? { ...part, choices } : part)),
+  );
   store.send({ type: "character.background", character: id, sections }, { done: "Choice saved", short: "Choice" });
 }
 </script>
@@ -84,6 +86,7 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
             v-if="character && picksGoal(store.definition, character, part)"
             :heading="part.heading"
             :choices="choices"
+            :note="part.note"
             :character="character"
           />
           <ChoiceBlock

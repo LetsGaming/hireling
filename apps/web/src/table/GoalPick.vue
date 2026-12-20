@@ -5,10 +5,11 @@ import AppIcon from "../components/AppIcon.vue";
 import { useSession } from "./session";
 
 /** The goals a pre-made may pick from. A pick is final, so it takes a second tap. */
-const { heading, choices, character } = defineProps<{
+const { heading, choices, character, note = undefined } = defineProps<{
   heading: string;
   choices: { text: string; kept: boolean }[];
   character: CharacterView;
+  note?: string | undefined;
 }>();
 const store = useSession();
 const group = useId();
@@ -22,6 +23,14 @@ watch(
   () => (picked.value = undefined),
 );
 const asking = ref(false);
+// A refused pick leaves the screen as it was.
+watch(
+  () => store.failed.length,
+  (now, before) => {
+    if (now > before) cancel();
+  },
+);
+const busy = computed(() => store.waiting > 0);
 
 const state = computed(() => {
   if (!locked.value) return `Pick one. It stays until it is achieved.`;
@@ -51,6 +60,12 @@ function confirm() {
     :disabled="!store.online"
   >
     <legend>{{ heading }}</legend>
+    <p
+      v-if="note"
+      class="sub"
+    >
+      {{ note }}
+    </p>
     <p class="sub">
       {{ state }}
     </p>
@@ -64,7 +79,7 @@ function confirm() {
         class="tick"
         :name="group"
         :checked="picked === undefined ? character.goal?.text === choice.text : picked === choice.text"
-        :disabled="locked || done(choice.text)"
+        :disabled="locked || busy || done(choice.text)"
         @change="choose(choice.text)"
       >
       <span class="written">{{ choice.text }}
@@ -87,6 +102,7 @@ function confirm() {
       <button
         type="button"
         class="btn primary"
+        :disabled="busy"
         @click="confirm"
       >
         Pick it

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BackgroundSection, CharacterView } from "@hireling/shared";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
-import { picksGoal } from "../sheet";
+import { picksGoal, withoutOptionText } from "../sheet";
 import SavedField from "./SavedField.vue";
 import { useDraft, useStepCommit } from "./drafts";
 import { mirror } from "./mirror";
@@ -33,7 +33,7 @@ const heading = useDraft(`${character.id} heading`);
 const text = useDraft(`${character.id} text`);
 
 function write(next: BackgroundSection[]): boolean {
-  const command = { type: "character.background", character: character.id, sections: next } as const;
+  const command = { type: "character.background", character: character.id, sections: withoutOptionText(next) } as const;
   if (!sheet.send(command, { done: `${HEADING} saved`, short: HEADING })) return false;
   sections.value = next;
   return true;
@@ -66,15 +66,21 @@ useStepCommit(add);
 const optionsHeading = useDraft(`${character.id} options heading`);
 const optionLines = useDraft(`${character.id} options lines`);
 const optionsPick = useDraft(`${character.id} options pick`);
+const MAX_OPTION = 1000;
 const options = computed(() =>
   optionLines.value
     .split("\n")
-    .map((line) => line.trim().slice(0, 1000))
+    .map((line) => line.trim())
     .filter(Boolean),
 );
+const tooLong = computed(() => options.value.some((line) => line.length > MAX_OPTION));
+const optionProblem = computed(() => {
+  if (options.value.length > MAX_OPTIONS) return `At most ${MAX_OPTIONS} options.`;
+  return tooLong.value ? `Keep each option to ${MAX_OPTION} characters or fewer.` : "";
+});
 
 function addOptions() {
-  if (!options.value.length || options.value.length > MAX_OPTIONS || sections.value.length >= MAX_SECTIONS) return;
+  if (!options.value.length || optionProblem.value || sections.value.length >= MAX_SECTIONS) return;
   const choose = Math.min(Math.max(Math.trunc(Number(optionsPick.value)) || 1, 1), options.value.length);
   const block = {
     heading: optionsHeading.value.trim() || OPTIONS_HEADING,
@@ -241,16 +247,16 @@ useStepCommit(addOptions);
         >
       </label>
       <p
-        v-if="options.length > MAX_OPTIONS"
+        v-if="optionProblem"
         class="field-problem"
         role="alert"
       >
-        At most {{ MAX_OPTIONS }} options.
+        {{ optionProblem }}
       </p>
       <button
         type="submit"
         class="btn line"
-        :disabled="!options.length || options.length > MAX_OPTIONS"
+        :disabled="!options.length || Boolean(optionProblem)"
       >
         Add options
       </button>

@@ -34,7 +34,7 @@ const send = (type: "goal.achieve" | "goal.allow", done: string) =>
     <button
       type="button"
       class="btn line"
-      :disabled="!store.online || !open || Boolean(lacking)"
+      :disabled="!store.online || store.waiting > 0 || !open || Boolean(lacking)"
       @click="send('goal.achieve', `${label} achieved`)"
     >
       Achieved
@@ -43,7 +43,7 @@ const send = (type: "goal.achieve" | "goal.allow", done: string) =>
       v-if="character.origin === 'imported'"
       type="button"
       class="btn line"
-      :disabled="!store.online || !held || character.goalAllowed"
+      :disabled="!store.online || store.waiting > 0 || !held || character.goalAllowed"
       @click="send('goal.allow', `New ${label} allowed`)"
     >
       Allow a new one

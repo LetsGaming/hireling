@@ -4,7 +4,7 @@ import { computed, ref, useId, watch } from "vue";
 import { RouterLink } from "vue-router";
 import GoalActions from "./GoalActions.vue";
 import { useSession } from "./session";
-import { choiceBlocks, isGoalBlock, sameWords } from "./sheet";
+import { choiceBlocks, goalToPick, isGoalBlock, sameWords } from "./sheet";
 
 /** One's own goal: read it, and for a sheet of one's own making say what it is this session. */
 const { character } = defineProps<{ character: CharacterView }>();
@@ -98,7 +98,7 @@ const status = computed(() => {
       {{ status }}
     </p>
     <RouterLink
-      v-if="premade && (!current || allowed)"
+      v-if="premade && goalToPick(store.definition, character)"
       class="btn line"
       to="/choices"
     >
@@ -128,6 +128,7 @@ const status = computed(() => {
             :key="side"
             type="button"
             class="btn line"
+            :disabled="store.waiting > 0"
             @click="set({ roll: side })"
           >
             {{ side }}
@@ -150,6 +151,7 @@ const status = computed(() => {
           <button
             type="submit"
             class="btn line"
+            :disabled="store.waiting > 0"
           >
             Use this number
           </button>
@@ -169,11 +171,19 @@ const status = computed(() => {
         <button
           type="submit"
           class="btn line"
-          :disabled="!typed.trim()"
+          :disabled="!typed.trim() || store.waiting > 0"
         >
           Set
         </button>
       </form>
+      <button
+        v-if="current"
+        type="button"
+        class="btn line"
+        @click="changing = false"
+      >
+        Keep my {{ label }}
+      </button>
     </fieldset>
     <button
       v-else-if="settable"

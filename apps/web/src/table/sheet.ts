@@ -149,13 +149,25 @@ export const picksGoal = (
   part: { heading: string; choices?: unknown },
 ): boolean => character?.origin === "imported" && Boolean(part.choices) && isGoalBlock(definition, part);
 
+/** Whether a pre-made may pick a goal now: it holds none, or may pick again, and an option is left. */
+export const goalToPick = (definition: PublicDefinition | null, character: CharacterView | undefined): boolean =>
+  (!character?.goal || Boolean(character.goalAllowed)) &&
+  choiceBlocks(character).some(
+    ({ part, choices }) =>
+      picksGoal(definition, character, part) && choices.some((c) => !character?.goalsAchieved?.includes(c.text)),
+  );
+
 /** How many of them still wait for a pick. */
 export const openChoices = (definition: PublicDefinition | null, character: CharacterView | undefined): number =>
   choiceBlocks(character).filter(({ part, choices }) =>
     picksGoal(definition, character, part)
-      ? (!character?.goal || character.goalAllowed) && choices.some((c) => !character?.goalsAchieved?.includes(c.text))
+      ? goalToPick(definition, character)
       : choices.filter((c) => c.kept).length < (part.choose ?? 0),
   ).length;
+
+/** The text of a block with options is what is kept of them, which the server works out. */
+export const withoutOptionText = <T extends { text: string; choices?: unknown }>(sections: T[]): T[] =>
+  sections.map((section) => (section.choices ? { ...section, text: "" } : section));
 
 /** A note of digits alone says how many there are. */
 export const itemNote = (note: string | undefined): string | undefined => (note && /^\d+$/.test(note) ? `x${note}` : note);
