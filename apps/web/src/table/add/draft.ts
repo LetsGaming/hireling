@@ -4,12 +4,14 @@ import {
   type CharacterDraftChange,
   type CharacterView,
   type Command,
+  DRAFT_CAMPAIGN_HEADER,
   type PublicDefinition,
 } from "@hireling/shared";
 import { reactive } from "vue";
-import { ApiError, request } from "../../admin/api";
-import { words } from "../api";
+import { adminApi, ApiError, request } from "../../admin/api";
+import { tableApi, words } from "../api";
 import { clearDrafts, hasDraft } from "../build/drafts";
+import { current } from "../kept";
 import { uuid } from "../store";
 
 type Part = Exclude<keyof CharacterDraft, "portrait">;
@@ -30,8 +32,13 @@ const PART_NAMES: Record<Part, string> = {
   pools: "Pools",
 };
 
+const ELSEWHERE = "This phone is on another campaign now. Switch back to go on.";
+
 const unreached = (error: unknown): boolean => error instanceof ApiError && error.status === 0;
 const refusal = (error: unknown): boolean => error instanceof ApiError && (error.status === 400 || error.status === 404);
+/** A Done answered like this may or may not have added the character. */
+const unclear = (error: unknown): boolean =>
+  error instanceof ApiError && (error.status === 0 || error.status === 404 || error.status >= 500);
 
 /** The draft of this phone at the table, or the one it makes for a campaign it manages. */
 export const draftBase = (campaign?: string): string =>
@@ -165,7 +172,18 @@ function apply(draft: CharacterDraft, command: Command, definition: PublicDefini
   }
 }
 
-export function createDraftStore(base: string) {
+export function createDraftStore(base: string, campaign = "") {
+  const atTable = base === draftBase();
+  const headers: Record<string, string> = atTable && campaign ? { [DRAFT_CAMPAIGN_HEADER]: campaign } : {};
+  const call = <T = void>(method: string, path: string, form?: FormData, json?: unknown): Promise<T> =>
+    request<T>(method, path, { headers, ...(form ? { form } : {}), ...(json === undefined ? {} : { json }) });
+  /** The table draft belongs to whatever campaign the phone is on, which may have changed in another tab. */
+  const elsewhere = (): boolean => {
+    const now = current();
+    return atTable && campaign !== "" && now !== null && now !== campaign;
+  };
+  /** The characters the campaign had while there was still a draft. */
+  let known = new Set<string>();
   const state = reactive({
     draft: empty(),
     /** The server holds a draft. */
@@ -176,6 +194,8 @@ export function createDraftStore(base: string) {
     filling: false,
     /** The name of a draft that turned out to be a character already, until it has been said. */
     added: "",
+    /** The name of a draft that a Done found discarded, until it has been said. */
+    discarded: "",
   });
   /** Parts changed here that the server does not have yet. */
   const dirty = new Set<Part>();
@@ -238,15 +258,21 @@ export function createDraftStore(base: string) {
 
   /** A refused save also answers "not found" for a preset that is no longer offered. */
   const missing = (): Promise<boolean> =>
-    request("GET", base).then(
+    call("GET", base).then(
       () => false,
       (error: unknown) => error instanceof ApiError && error.status === 404,
     );
 
-  /** The draft a Done was sent for is no longer there, so it is a character now. */
-  function wasAdded(): void {
+  /**
+   * The draft a Done was sent for is no longer there: it is a character now, or somebody discarded it.
+   * Throws while the campaign's characters cannot be read.
+   */
+  async function ended(): Promise<void> {
+    const { name } = state.draft;
+    const { characters } = atTable ? await tableApi.lobby() : await adminApi.campaign(campaign);
     doubtful = false;
-    state.added = state.draft.name;
+    if (characters.some((character) => character.name === name && !known.has(character.id))) state.added = name;
+    else state.discarded = name;
     gone();
   }
 
@@ -254,11 +280,11 @@ export function createDraftStore(base: string) {
   async function settle(): Promise<void> {
     if (!doubtful) return;
     try {
-      await request("GET", base);
+      await call("GET", base);
       doubtful = false;
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 404)) throw error;
-      wasAdded();
+      await ended();
     }
   }
 
@@ -268,7 +294,7 @@ export function createDraftStore(base: string) {
     for (const part of parts) dirty.delete(part);
     flying++;
     try {
-      const answer = await request<CharacterDraft>("PUT", base, { json });
+      const answer = await call<CharacterDraft>("PUT", base, undefined, json);
       for (const part of parts) refused.delete(part);
       take(answer);
       state.stored = true;
@@ -300,6 +326,11 @@ export function createDraftStore(base: string) {
 
   async function push(): Promise<void> {
     if (closed || !dirty.size || !state.draft.name) return;
+    // Kept here until the phone is back on this campaign.
+    if (elsewhere()) {
+      state.problem = ELSEWHERE;
+      return;
+    }
     try {
       await settle();
     } catch (error) {
@@ -339,6 +370,12 @@ export function createDraftStore(base: string) {
 
   return {
     state,
+    /** For whatever else is sent about this draft. */
+    headers,
+    /** The campaign's characters as the screen read them, to tell later whether one was added. */
+    knows(ids: string[]): void {
+      if (!doubtful) known = new Set(ids);
+    },
     get unsaved(): boolean {
       return dirty.size > 0 || refused.size > 0 || flying > 0;
     },
@@ -349,13 +386,13 @@ export function createDraftStore(base: string) {
       await chain;
       closed = false;
       try {
-        const answer = await request<CharacterDraft>("GET", base);
+        const answer = await call<CharacterDraft>("GET", base);
         doubtful = false;
         take(answer);
         state.stored = true;
       } catch (error) {
         if (!(error instanceof ApiError && error.status === 404)) throw error;
-        if (doubtful) wasAdded();
+        if (doubtful) await ended();
         else if (state.stored) gone();
       }
       state.offline = false;
@@ -395,6 +432,7 @@ export function createDraftStore(base: string) {
 
     async portrait(file: File): Promise<void> {
       if (!state.draft.name) throw new ApiError(400, "Enter the character's name first.");
+      if (elsewhere()) throw new ApiError(409, ELSEWHERE);
       const offline = () => new ApiError(400, "Adding a picture needs a connection.");
       await save();
       if (state.offline) throw offline();
@@ -402,7 +440,7 @@ export function createDraftStore(base: string) {
       const form = new FormData();
       form.append("file", file);
       flying++;
-      const sent = chain.then(() => request<{ portrait: string }>("POST", `${base}/portrait`, { form }));
+      const sent = chain.then(() => call<{ portrait: string }>("POST", `${base}/portrait`, form));
       chain = sent.then(
         ({ portrait }) => void (state.draft.portrait = portrait),
         () => undefined,
@@ -418,7 +456,7 @@ export function createDraftStore(base: string) {
     },
 
     async removePortrait(): Promise<void> {
-      await request("DELETE", `${base}/portrait`).catch((error: unknown) => {
+      await call("DELETE", `${base}/portrait`).catch((error: unknown) => {
         throw unreached(error) ? new ApiError(400, "Deleting the picture needs a connection.") : error;
       });
       delete state.draft.portrait;
@@ -429,6 +467,11 @@ export function createDraftStore(base: string) {
      * which only a draft about to be thrown away may be, or when it turns out to be added already.
      */
     async finish(last: () => Promise<unknown>, { discard = false } = {}): Promise<boolean> {
+      if (elsewhere()) {
+        if (discard) throw new ApiError(409, ELSEWHERE);
+        state.problem = ELSEWHERE;
+        return false;
+      }
       const held = state.stored;
       if (!discard) await save();
       else await chain;
@@ -441,12 +484,12 @@ export function createDraftStore(base: string) {
         await last();
       } catch (error) {
         // No answer, or nothing left to add: the draft says which, before anything is saved again.
-        if (!discard && error instanceof ApiError && (error.status === 0 || error.status === 404)) {
+        if (!discard && unclear(error)) {
           doubtful = true;
           await settle().catch(() => undefined);
         }
         closed = false;
-        if (state.added) return false;
+        if (state.added || state.discarded) return false;
         throw error;
       }
       doubtful = false;
@@ -463,8 +506,11 @@ export function createDraftStore(base: string) {
 
     discard(): Promise<boolean> {
       return this.finish(
+        // Also without a draft seen here: a save whose answer was lost may have made one.
         async () => {
-          if (state.stored) await request("DELETE", base);
+          await call("DELETE", base).catch((error: unknown) => {
+            if (!(error instanceof ApiError && error.status === 404)) throw error;
+          });
         },
         { discard: true },
       );
@@ -485,7 +531,7 @@ const stores = new Map<string, { campaign: string; store: DraftStore }>();
 /** One for each draft while the page is open, so that leaving the screen loses nothing unsent. */
 export function draftStore(base: string, campaign: string): DraftStore {
   const key = `${campaign} ${base}`;
-  const found = stores.get(key) ?? { campaign, store: createDraftStore(base) };
+  const found = stores.get(key) ?? { campaign, store: createDraftStore(base, campaign) };
   stores.set(key, found);
   return found.store;
 }
