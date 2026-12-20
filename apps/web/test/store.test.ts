@@ -399,3 +399,64 @@ test("ids are version 4 UUIDs without a secure page", () => {
   expect(uuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   expect(uuid()).not.toBe(uuid());
 });
+
+describe("several campaigns", () => {
+  const here = lobby().campaign.id;
+  let pointer: string | null;
+  function startIn() {
+    const store = createSessionStore({
+      connect: () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+      storage,
+      load: {
+        lobby: async () => ({ ...lobby(seat), campaign: { ...lobby().campaign, id: pointer ?? here } }),
+        definition: async () => definition,
+      },
+      newId: () => `id-${++ids}`,
+      campaign: { current: () => pointer, learn: (id) => (pointer = id) },
+    });
+    store.start();
+    return store;
+  }
+  beforeEach(() => {
+    pointer = here;
+    seat = {};
+  });
+
+  test("files unsent changes by campaign, and detaching keeps them", async () => {
+    const store = startIn();
+    socket().view();
+    await vi.advanceTimersByTimeAsync(0);
+    await offline();
+    store.send(hurt(), label);
+    store.detach();
+    expect(store.view).toBeNull();
+    pointer = "other";
+    store.start();
+    expect(store.waiting).toBe(0);
+    store.detach();
+    pointer = here;
+    store.start();
+    expect(store.waiting).toBe(1);
+  });
+
+  test("follows a campaign changed in another tab instead of reporting a lost seat", async () => {
+    const store = startIn();
+    socket().view();
+    await vi.advanceTimersByTimeAsync(0);
+    pointer = "other";
+    socket().drop(4401);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.status).toBe("connecting");
+    expect(sockets).toHaveLength(2);
+    expect(storage.data.has(`hireling.cache:${here}`)).toBe(true);
+  });
+
+  async function offline() {
+    socket().drop();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+});

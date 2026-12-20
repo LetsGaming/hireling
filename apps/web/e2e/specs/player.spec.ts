@@ -60,6 +60,10 @@ async function table(browser: Browser) {
   };
 }
 
+/** What the phone keeps for the campaign in use. */
+const kept = (page: Page, name: string) =>
+  page.evaluate((key) => localStorage.getItem(`${key}:${localStorage.getItem("hireling.campaign")}`), name);
+
 const hurt = (page: Page) => page.getByRole("button", { name: /Hurt/ });
 const hitPoints = (page: Page) => page.locator(".pool", { hasText: "Hit Points" }).locator(".pool-num");
 
@@ -158,7 +162,7 @@ test("Undo in a test panel leaves an earlier change alone", async ({ browser }) 
   await gm.page.goto("/gm");
   await synced(gm.page);
   const id = await wren.page.evaluate(() => {
-    const cache = JSON.parse(localStorage.getItem("hireling.cache") as string);
+    const cache = JSON.parse(localStorage.getItem(`hireling.cache:${localStorage.getItem("hireling.campaign")}`) as string);
     return cache.view.characters.find((c: { mine: boolean }) => c.mine).id as string;
   });
   await gm.page.evaluate(async (character) => {
@@ -207,7 +211,7 @@ test("a change made offline survives the loss of localStorage", async ({ browser
   const before = Number(await hitPoints(wren.page).innerText());
   await wren.context.setOffline(true);
   await hurt(wren.page).click();
-  await expect.poll(() => wren.page.evaluate(() => localStorage.getItem("hireling.unsent"))).not.toBeNull();
+  await expect.poll(() => kept(wren.page, "hireling.unsent")).not.toBeNull();
   // The database takes the copy a moment after the tap; the app is killed only after that.
   await expect
     .poll(() =>
@@ -217,7 +221,8 @@ test("a change made offline survives the loss of localStorage", async ({ browser
             const open = indexedDB.open("hireling", 1);
             open.onerror = () => resolve(false);
             open.onsuccess = () => {
-              const get = open.result.transaction("kept").objectStore("kept").get("hireling.unsent");
+              const key = `hireling.unsent:${localStorage.getItem("hireling.campaign")}`;
+              const get = open.result.transaction("kept").objectStore("kept").get(key);
               get.onsuccess = () => resolve(get.result !== undefined);
               get.onerror = () => resolve(false);
             };
@@ -226,7 +231,7 @@ test("a change made offline survives the loss of localStorage", async ({ browser
     )
     .toBe(true);
   // As after the app was killed before the browser wrote localStorage to disk.
-  await wren.page.evaluate(() => localStorage.removeItem("hireling.unsent"));
+  await wren.page.evaluate(() => localStorage.removeItem(`hireling.unsent:${localStorage.getItem("hireling.campaign")}`));
   await wren.page.close();
   await wren.context.setOffline(false);
   const again = await wren.context.newPage();
@@ -254,7 +259,7 @@ test("joining the same campaign again keeps unsent changes", async ({ browser })
   await wren.page.getByLabel("Your name").fill("Ana");
   await wren.page.getByRole("button", { name: "Join" }).click();
   await expect(wren.page.getByRole("heading", { level: 1, name: "Who are you playing?" })).toBeVisible();
-  expect(await wren.page.evaluate(() => localStorage.getItem("hireling.unsent"))).not.toBeNull();
+  expect(await kept(wren.page, "hireling.unsent")).not.toBeNull();
 });
 
 test("a journal entry can be seen at 320px with 200% text", async ({ browser }) => {
@@ -300,4 +305,54 @@ test("a GM who gave up the seat takes it again without the password", async ({ b
   await gm.page.getByLabel("Your name").fill("Gwen");
   await gm.page.getByRole("button", { name: "Take the GM seat" }).click();
   await expect(gm.page).toHaveURL(/\/gm$/);
+});
+
+test("one phone joins two campaigns, switches both ways and keeps both characters", async ({ browser }) => {
+  const { roomCode, wren } = await table(browser);
+  const other = await phone(browser);
+  const { invite } = (await (await other.context.request.get("/api/e2e/invite")).json()) as { invite: string };
+  const created = await post(other, "/api/campaigns", {
+    name: "Second table",
+    systemId: "emberdeep",
+    password: GM_PASSWORD,
+    invite,
+  });
+  const second = ((await created.json()) as { roomCode: string }).roomCode;
+
+  const device = await phone(browser);
+  const page = device.page;
+  const join = async (code: string, character: string) => {
+    await page.goto(`/join?code=${code}`);
+    const field = page.getByLabel("Your name");
+    if (await field.count()) await field.fill("Sam");
+    await page.getByRole("button", { name: "Join" }).click();
+    await page.getByRole("radio", { name: "New blank character" }).check();
+    await page.getByRole("button", { name: "Create a character" }).click();
+    await page.getByLabel("Character name").fill(character);
+    await page.getByRole("button", { name: "Create a character" }).click();
+    await expect(page).toHaveURL(/\/edit/);
+  };
+  await join(roomCode, "Ashe");
+  // The name is known now and is not asked for again.
+  await page.goto("/join");
+  await expect(page.getByText("Your name: Sam")).toBeVisible();
+  await join(second, "Birch");
+
+  const switchTo = async (campaign: string, character: string) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: `Switch to ${campaign}` }).click();
+    await expect(page.getByRole("heading", { level: 1, name: character })).toBeVisible();
+    await synced(page);
+    await expect(page.getByText("This phone holds no character")).toHaveCount(0);
+  };
+  await switchTo("Player spec", "Ashe");
+  await switchTo("Second table", "Birch");
+  await switchTo("Player spec", "Ashe");
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Remove Player spec from this phone" }).click();
+  await page.getByRole("button", { name: "Remove from this phone", exact: true }).click();
+  await expect(page.getByText("Player spec")).toHaveCount(0);
+  await switchTo("Second table", "Birch");
+  await wren.context.close();
 });

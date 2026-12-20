@@ -1,4 +1,4 @@
-import type { Lobby, PublicDefinition } from "@hireling/shared";
+import type { Lobby, PublicDefinition, RememberedCampaign } from "@hireling/shared";
 import { ApiError, request } from "../admin/api";
 import type { Adventure } from "./adventure";
 
@@ -59,6 +59,10 @@ export const tableApi = {
     request<{ id: string; roomCode: string }>("POST", "/api/campaigns", { json }),
   join: (roomCode: string) => request("POST", "/api/join", { json: { roomCode } }),
   lobby: () => request<Lobby>("GET", "/api/table"),
+  campaigns: () => request<RememberedCampaign[]>("GET", "/api/table/campaigns"),
+  switchCampaign: (id: string) =>
+    request("POST", `/api/table/campaigns/${encodeURIComponent(id)}/switch`, { json: {} }),
+  removeCampaign: (id: string) => request("DELETE", `/api/table/campaigns/${encodeURIComponent(id)}`),
   definition: () => request<PublicDefinition>("GET", "/api/table/definition"),
   claim: (json: Claim) => request("POST", "/api/table/claim", { json }),
   /** Gives this phone the right to manage the campaign. */

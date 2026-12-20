@@ -9,7 +9,7 @@ import PasswordField from "../../components/PasswordField.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
 import { reasonOf, tableApi, words } from "../api";
-import { resetSession } from "../session";
+import { createCampaign } from "../campaigns";
 
 const hintId = useId();
 const MIN_PASSWORD = 10;
@@ -62,13 +62,12 @@ async function create() {
   if (password.value.length < MIN_PASSWORD) return refuse("gm-password", `Use at least ${MIN_PASSWORD} characters.`);
   busy.value = true;
   try {
-    const made = await tableApi.createCampaign({
+    const made = await createCampaign({
       name: name.value.trim(),
       systemId: system.value,
       password: password.value,
       ...(signedIn.value ? {} : { invite: invite.value.trim() }),
     });
-    resetSession();
     // Replaced, so that Back does not return to a form that would start a second campaign.
     await router.replace({ name: fromAdmin && signedIn.value ? "campaign" : "manage", params: { id: made.id } });
   } catch (error) {

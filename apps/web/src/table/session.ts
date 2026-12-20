@@ -2,9 +2,13 @@ import { tableApi } from "./api";
 import { clearDrafts } from "./build/drafts";
 import { clearUnsent } from "./build/unsent";
 import { durable } from "./durable";
+import { current, follow, keyOf } from "./kept";
 import { createSessionStore, LOOKED_UP, type SessionStore, type SocketLike } from "./store";
 
 let store: SessionStore | undefined;
+/** While the phone changes campaigns, nothing of the table may be asked for. */
+let moving = false;
+let wanted = false;
 
 /** The one store of this page, started on first use. */
 export function useSession(): SessionStore {
@@ -16,6 +20,7 @@ export function useSession(): SessionStore {
       },
       storage: durable,
       load: { lobby: tableApi.lobby, definition: tableApi.definition },
+      campaign: { current, learn: follow },
     });
     window.addEventListener("online", () => created.wake());
     window.addEventListener("offline", () => created.drop());
@@ -24,8 +29,23 @@ export function useSession(): SessionStore {
     });
     store = created;
   }
-  store.start();
+  if (moving) wanted = true;
+  else store.start();
   return store;
+}
+
+/** Before changing campaigns: the connection closes, so that the server closing it is not heard as a lost seat. */
+export async function detach(): Promise<void> {
+  moving = true;
+  wanted = false;
+  clearDrafts();
+  store?.detach();
+  await store?.idle();
+}
+
+export function attach(): void {
+  moving = false;
+  if (wanted) store?.start();
 }
 
 /** After leaving or claiming: the next screen must not show what the last seat could see. */
@@ -34,8 +54,8 @@ export function resetSession(): void {
   clearUnsent();
   if (store) store.reset();
   else {
-    localStorage.removeItem("hireling.cache");
-    durable.removeItem("hireling.unsent");
-    localStorage.removeItem(LOOKED_UP);
+    localStorage.removeItem(keyOf("hireling.cache"));
+    durable.removeItem(keyOf("hireling.unsent"));
+    localStorage.removeItem(keyOf(LOOKED_UP));
   }
 }

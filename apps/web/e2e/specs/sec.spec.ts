@@ -366,13 +366,10 @@ test("markup stays text, and leaving erases the phone's copy of the table", asyn
   await page.goto("/play");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("onerror");
   await expect(page.locator('img[src="x"]')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("hireling.cache"))).not.toBeNull();
+  const keptKeys = () => page.evaluate(() => Object.keys(localStorage).filter((key) => /^hireling\.(cache|unsent|looked-up)(:|$)/.test(key)));
+  await expect.poll(keptKeys).not.toEqual([]);
   await page.goto("/leave/free");
   await page.getByRole("button", { name: /^Let go of / }).click();
   await expect(page).toHaveURL(/\/$/);
-  expect(await page.evaluate(() => ["hireling.cache", "hireling.unsent", "hireling.looked-up"].map((key) => localStorage.getItem(key)))).toEqual([
-    null,
-    null,
-    null,
-  ]);
+  expect(await keptKeys()).toEqual([]);
 });

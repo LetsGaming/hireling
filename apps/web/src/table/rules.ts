@@ -1,5 +1,6 @@
 import type { PublicDefinition } from "@hireling/shared";
 import { request } from "../admin/api";
+import { keyOf } from "./kept";
 import { LOOKED_UP, uuid } from "./store";
 
 export interface RuleText {
@@ -113,7 +114,7 @@ interface LookedUp {
 
 export function lookedUp(key: string): LookedUp["items"] {
   try {
-    const stored = JSON.parse(localStorage.getItem(LOOKED_UP) ?? "null") as LookedUp | null;
+    const stored = JSON.parse(localStorage.getItem(keyOf(LOOKED_UP)) ?? "null") as LookedUp | null;
     return stored?.key === key ? stored.items : [];
   } catch {
     return [];
@@ -122,7 +123,7 @@ export function lookedUp(key: string): LookedUp["items"] {
 
 function keep(key: string, items: LookedUp["items"]): void {
   try {
-    localStorage.setItem(LOOKED_UP, JSON.stringify({ key, items }));
+    localStorage.setItem(keyOf(LOOKED_UP), JSON.stringify({ key, items }));
   } catch {
     // A full store only costs the offline copy.
   }

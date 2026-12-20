@@ -28,6 +28,8 @@ export interface TableScenario {
   gmTaken?: boolean;
   /** This phone gave the campaign's GM password. */
   manages?: boolean;
+  /** This phone remembers several campaigns. */
+  several?: boolean;
   /** An adventure scene is running, with a fact to reveal and enemies without a tracker. */
   running?: boolean;
   /** Declarations of the player's that have no result yet. */
@@ -194,7 +196,7 @@ const HITS = [
 ];
 
 /** Answers REST and the socket as the server would, so the table screens can be laid out without one. */
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { manages: true, mine: "seat-gm" }
@@ -224,6 +226,14 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (path === "/api/admin/state") return route.fulfill({ json: { hasAdmin: true, signedIn: false } });
     if (path === "/api/systems") return route.fulfill({ json: fresh ? [] : [{ id: "demo", name: "Demo system", attribution: NOTICE }] });
     if (path === "/api/campaigns") return route.fulfill({ status: 201, json: { id: "c1", roomCode: "ABC234" } });
+    if (path === "/api/table/campaigns") {
+      const remembered = [
+        { id: "c1", name: LONG, active: true, seat: "player", character: LONG },
+        { id: "c2", name: "Supercalifragilisticexpialidocious".repeat(2), active: false, seat: "gm" },
+        { id: "c3", name: "Ferry", active: false, seat: null },
+      ];
+      return route.fulfill({ json: several ? remembered : [] });
+    }
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/definition") {

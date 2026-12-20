@@ -10,10 +10,12 @@ import PasswordField from "../../components/PasswordField.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
 import CharacterCard from "../CharacterCard.vue";
 import NameField from "../NameField.vue";
+import PlayerName from "../PlayerName.vue";
 import { focusOn } from "../../admin/focus";
 import PinField from "../PinField.vue";
 import { type Claim, reasonOf, tableApi, words } from "../api";
 import { device } from "../device";
+import { current, unsentIn } from "../kept";
 import { resetSession } from "../session";
 
 const NEW = "new";
@@ -127,21 +129,12 @@ const chosen = computed(() => {
 /** A claim that gives up the character this phone holds, waiting to be confirmed. */
 const switching = ref<{ claim: Omit<Claim, "playerName">; warning: string } | null>(null);
 
-function unsent(): number {
-  try {
-    const kept = JSON.parse(localStorage.getItem("hireling.unsent") ?? "null") as { queue?: []; failed?: [] } | null;
-    return (kept?.queue?.length ?? 0) + (kept?.failed?.length ?? 0);
-  } catch {
-    return 0;
-  }
-}
-
 /** What would be lost or opened by leaving the character held now; nothing when there is none. */
 function cost(what: Omit<Claim, "playerName">): string {
   const held = lobby.value?.mine ? lobby.value.characters.find((c) => c.mine) : undefined;
   const gmSeat = holdsGm.value;
   if ((!held && !gmSeat) || (held && what.character === held.id) || (gmSeat && what.gm)) return "";
-  const lost = unsent();
+  const lost = unsentIn(current());
   return [
     held ? `This phone holds ${held.name} and gives that character up.` : "This phone holds the GM seat and gives it up.",
     lost ? `${lost} unsent ${lost === 1 ? "change is" : "changes are"} lost.` : "",
@@ -290,11 +283,8 @@ const subtitle = computed(() => {
       </p>
 
       <template v-else-if="lobby && step === 'list'">
-        <NameField
+        <PlayerName
           v-model="player"
-          label="Your name"
-          field="player"
-          autocomplete="nickname"
           :problem="problemOf('player')"
         />
         <RouterLink
@@ -418,11 +408,8 @@ const subtitle = computed(() => {
         novalidate
         @submit.prevent="create"
       >
-        <NameField
+        <PlayerName
           v-model="player"
-          label="Your name"
-          field="player"
-          autocomplete="nickname"
           :problem="problemOf('player')"
         />
         <NameField
@@ -465,11 +452,8 @@ const subtitle = computed(() => {
         novalidate
         @submit.prevent="withPin"
       >
-        <NameField
+        <PlayerName
           v-model="player"
-          label="Your name"
-          field="player"
-          autocomplete="nickname"
           :problem="problemOf('player')"
         />
         <PinField
@@ -484,11 +468,8 @@ const subtitle = computed(() => {
       </form>
 
       <template v-else-if="lobby && step === 'takeover'">
-        <NameField
+        <PlayerName
           v-model="player"
-          label="Your name"
-          field="player"
-          autocomplete="nickname"
           :problem="problemOf('player')"
         />
         <p>The phone that holds it now is signed out of it.</p>

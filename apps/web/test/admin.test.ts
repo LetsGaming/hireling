@@ -87,7 +87,7 @@ function mockApi(routes: Record<string, Handler>) {
     const method = init.method ?? "GET";
     calls.push({ method, path: url.pathname, search: url.search, init });
     const key = `${method} ${url.pathname}`;
-    const handler = routes[key] ?? (key === "GET /api/admin/imports" ? { body: [] } : undefined);
+    const handler = routes[key] ?? (["GET /api/admin/imports", "GET /api/table/campaigns"].includes(key) ? { body: [] } : undefined);
     if (!handler) throw new Error(`no handler for ${method} ${url.pathname}`);
     const reply = typeof handler === "function" ? await handler(url, init) : handler;
     const status = reply.status ?? (reply.body === undefined ? 204 : 200);

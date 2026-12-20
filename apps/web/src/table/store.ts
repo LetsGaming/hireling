@@ -1,6 +1,7 @@
 import type { Command, Lobby, PublicDefinition, SessionView } from "@hireling/shared";
 import { computed, reactive } from "vue";
 import { ApiError } from "../admin/api";
+import { keyFor } from "./kept";
 
 export interface SocketLike {
   send(data: string): void;
@@ -14,6 +15,8 @@ export interface StoreOptions {
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   load: { lobby(): Promise<Lobby>; definition(): Promise<PublicDefinition> };
   newId?: () => string;
+  /** Which campaign the phone is on, as far as it knows. What is kept is filed by it. */
+  campaign?: { current(): string | null; learn(id: string): void };
 }
 
 export type Status = "connecting" | "synced" | "offline" | "unseated";
@@ -95,10 +98,17 @@ export function uuid(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export function createSessionStore({ connect, storage, load, newId = uuid }: StoreOptions) {
-  const read = <T>(key: string): T | null => {
+export function createSessionStore({ connect, storage, load, newId = uuid, campaign }: StoreOptions) {
+  /** The campaign of what is in memory, which another tab may have left. */
+  let bound: string | null = null;
+  const key = (name: string): string => keyFor(name, (bound ??= campaign?.current() ?? null));
+  const elsewhere = (): boolean => bound !== null && campaign !== undefined && campaign.current() !== bound;
+  /** Counts starts and stops, so that an answer to an earlier one is ignored. */
+  let run = 0;
+  let pending: Promise<unknown> = Promise.resolve();
+  const read = <T>(name: string): T | null => {
     try {
-      return JSON.parse(storage.getItem(key) ?? "null") as T | null;
+      return JSON.parse(storage.getItem(key(name)) ?? "null") as T | null;
     } catch {
       return null;
     }
@@ -121,7 +131,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     /** Said once everything on its way has arrived. */
     closing: "",
     /** Facts already read on this device, each with the words it had then. */
-    readFacts: read<string[]>(READ) ?? [],
+    readFacts: [] as string[],
     /** Something was revealed that has not been opened yet. */
     unread: false,
     reading: false,
@@ -166,8 +176,8 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     const seat = state.base?.me.seat;
     if (!seat) return;
     const queue = state.queue.filter((item) => queueable(item.command));
-    if (queue.length || state.failed.length) storage.setItem(UNSENT, JSON.stringify({ seat, queue, failed: state.failed }));
-    else storage.removeItem(UNSENT);
+    if (queue.length || state.failed.length) storage.setItem(key(UNSENT), JSON.stringify({ seat, queue, failed: state.failed }));
+    else storage.removeItem(key(UNSENT));
   };
 
   let seenAt = Date.now();
@@ -178,7 +188,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     if (!state.base) return;
     if (state.status === "synced") seenAt = Date.now();
     const data: Cache = { at: seenAt, view: state.base, lobby: state.lobby, definition: state.definition };
-    storage.setItem(CACHE, JSON.stringify(data));
+    storage.setItem(key(CACHE), JSON.stringify(data));
   };
 
   /** Only the player's own pools, notes and spends may wait for a connection. */
@@ -190,10 +200,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   }
 
   function reload(): void {
+    const at = run;
     // Offline or refused, the cached copy stays; the socket says whether the seat is gone.
-    Promise.all([load.lobby(), load.definition()]).then(
+    pending = Promise.all([load.lobby(), load.definition()]).then(
       ([lobby, definition]) => {
-        if (stopped) return;
+        if (stopped || at !== run) return;
+        if (bound && lobby.campaign.id !== bound) return moved(lobby.campaign.id);
+        campaign?.learn(lobby.campaign.id);
         state.lobby = lobby;
         state.definition = definition;
         cache();
@@ -202,7 +215,19 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     );
   }
 
+  /** Another tab changed the campaign in use: what this one holds is for the campaign left. */
+  function restart(): void {
+    detach();
+    start();
+  }
+
+  function moved(id: string): void {
+    campaign?.learn(id);
+    restart();
+  }
+
   function open(): void {
+    if (elsewhere()) return restart();
     clearTimeout(retryTimer);
     const next = connect();
     socket = next;
@@ -251,9 +276,13 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   }
 
   function forget(): void {
-    storage.removeItem(CACHE);
-    storage.removeItem(UNSENT);
-    storage.removeItem(LOOKED_UP);
+    storage.removeItem(key(CACHE));
+    storage.removeItem(key(UNSENT));
+    storage.removeItem(key(LOOKED_UP));
+    clear();
+  }
+
+  function clear(): void {
     Object.assign(state, {
       base: null,
       definition: null,
@@ -277,9 +306,17 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
   /** The seat is only given up when the server says so again; otherwise this is a broken connection. */
   async function confirmUnseated(): Promise<void> {
     close();
+    if (elsewhere()) return restart();
+    const at = run;
+    const asked = load.lobby();
+    pending = asked.catch(() => undefined);
     try {
-      if ((await load.lobby()).mine === null) return unseat();
+      const lobby = await asked;
+      if (at !== run) return;
+      if (bound && lobby.campaign.id !== bound) return moved(lobby.campaign.id);
+      if (lobby.mine === null) return unseat();
     } catch (error) {
+      if (at !== run) return;
       if (error instanceof ApiError && error.status === 401) return unseat();
     }
     lost();
@@ -341,7 +378,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       reload();
     } else if (before?.revision !== next.revision) {
       // What was looked up may no longer be readable.
-      storage.removeItem(LOOKED_UP);
+      storage.removeItem(key(LOOKED_UP));
       reload();
     } else if (people(before) !== people(next)) reload();
     cache();
@@ -504,6 +541,50 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
     return true;
   }
 
+  function start(): void {
+    if (!stopped) return;
+    stopped = false;
+    run += 1;
+    bound = campaign?.current() ?? null;
+    state.status = "connecting";
+    state.dropped = 0;
+    state.readFacts = read<string[]>(READ) ?? [];
+    const cached = read<Cache>(CACHE);
+    if (cached) {
+      // A copy cached by an earlier version lacks the newer lists.
+      const { reminders = [], tests = [], abilityRules = [], resets = [], session = { number: 1, status: "open" } } = cached.view;
+      const sharedChanges = cached.view.sharedChanges ?? {};
+      seenAt = cached.at ?? Date.now();
+      state.stale = outdated(cached.view.me.kind);
+      if (!state.stale) {
+        state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
+        state.lobby = cached.lobby;
+        state.definition = cached.definition && complete(cached.definition);
+      }
+      const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
+      const own = unsent?.seat === cached.view.me.seat ? unsent : null;
+      state.queue = (own?.queue ?? []).map((item) => ({ ...item, offline: true }));
+      state.failed = own?.failed ?? [];
+    }
+    reload();
+    open();
+  }
+
+  function stop(): void {
+    stopped = true;
+    run += 1;
+    close();
+  }
+
+  /** Lets go of one campaign and leaves what is kept of it, for the next start to read another. */
+  function detach(): void {
+    stop();
+    clear();
+    bound = null;
+    wasGm = false;
+    Object.assign(state, { status: "connecting", stale: false, dropped: 0 });
+  }
+
   return {
     get stale() {
       return state.stale;
@@ -587,7 +668,7 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       // Marked on closing, so that the list can show what is new while it is open.
       if (!open && state.reading) {
         state.readFacts = (view.value?.facts ?? []).map(readMark);
-        storage.setItem(READ, JSON.stringify(state.readFacts));
+        storage.setItem(key(READ), JSON.stringify(state.readFacts));
       }
       state.reading = open;
       if (open) state.unread = false;
@@ -624,41 +705,17 @@ export function createSessionStore({ connect, storage, load, newId = uuid }: Sto
       return state.dropped;
     },
 
-    start(): void {
-      if (!stopped) return;
-      stopped = false;
-      state.status = "connecting";
-      state.dropped = 0;
-      const cached = read<Cache>(CACHE);
-      if (cached) {
-        // A copy cached by an earlier version lacks the newer lists.
-        const { reminders = [], tests = [], abilityRules = [], resets = [], session = { number: 1, status: "open" } } = cached.view;
-        const sharedChanges = cached.view.sharedChanges ?? {};
-        seenAt = cached.at ?? Date.now();
-        state.stale = outdated(cached.view.me.kind);
-        if (!state.stale) {
-          state.base = { ...cached.view, reminders, tests, abilityRules, resets, session, sharedChanges };
-          state.lobby = cached.lobby;
-          state.definition = cached.definition && complete(cached.definition);
-        }
-        const unsent = read<{ seat: string; queue: Item[]; failed: FailedItem[] }>(UNSENT);
-        const own = unsent?.seat === cached.view.me.seat ? unsent : null;
-        state.queue = (own?.queue ?? []).map((item) => ({ ...item, offline: true }));
-        state.failed = own?.failed ?? [];
-      }
-      reload();
-      open();
-    },
-
-    stop(): void {
-      stopped = true;
-      close();
-    },
+    start,
+    stop,
+    detach,
+    /** Settles once no request of this store is on its way. */
+    idle: (): Promise<void> => pending.then(() => undefined),
 
     /** Leaves no copy of this seat's data on the device. */
     reset(): void {
-      this.stop();
+      stop();
       forget();
+      bound = null;
     },
 
     /** The app came back to the front or the network returned: fetch a fresh snapshot. */

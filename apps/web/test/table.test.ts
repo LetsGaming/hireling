@@ -44,6 +44,7 @@ beforeEach(() => {
     "GET /api/table": { body: lobby() },
     "GET /api/table/definition": { body: definition },
     "GET /api/table/journal": { body: [] },
+    "GET /api/table/campaigns": { body: [] },
   };
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
@@ -402,7 +403,7 @@ describe("what a player can tell from the sheet", () => {
     expect(app.get(".known-facts .new-fact").text()).toBe("New");
     await button(app, "Close").trigger("click");
     expect(app.find(".known b").exists()).toBe(false);
-    expect(localStorage.getItem("hireling.read-facts")).toContain("f:");
+    expect(localStorage.getItem(`hireling.read-facts:${lobby().campaign.id}`)).toContain("f:");
     // A second fact, and new words of the first, are unread again.
     await arrive({ ...playerView(), facts: [...facts, { id: "g", text: "The toll is a lie." }] });
     expect(app.get(".known b").text()).toBe("1 new");
@@ -1350,7 +1351,7 @@ describe("navigation", () => {
     await arrive(playerView());
     expect(app.findAll(".bottom-nav a").map((a) => a.text())).toEqual(["Sheet", "Rules", "Party", "Journal"]);
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Switch character", "Settings", "Help", "Leave", "Start page"]);
     await app.get(".head-menu").trigger("keydown", { key: "Escape" });
     expect(app.find(".menu-list").exists()).toBe(false);
   });
@@ -1864,7 +1865,7 @@ describe("a session", () => {
     await flushPromises();
     expect(app.get(".session-banner").text()).toContain("Session 4 is paused");
     await button(app, "Menu").trigger("click");
-    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Settings", "Help", "Leave", "Start page"]);
+    expect(app.findAll(".menu-list a").map((a) => a.text())).toEqual(["Switch character", "Settings", "Help", "Leave", "Start page"]);
   });
 
   test("lets any player resume at a table without a GM", async () => {
@@ -3453,5 +3454,73 @@ describe("derived values", () => {
     await arrive(withValues());
     await button(app, "Use calculated (6) for Vigour").trigger("click");
     expect(commands()[0]?.command).toMatchObject({ type: "pool.max", pool: "vigour", max: 6 });
+  });
+});
+
+describe("several campaigns on one phone", () => {
+  const here = lobby().campaign.id;
+  const remembered = [
+    { id: here, name: "Causeway", active: true, seat: "player", character: "Wren" },
+    { id: "other", name: "Ferry", active: false, seat: null },
+  ];
+  beforeEach(() => {
+    replies["GET /api/systems"] = { body: [] };
+    replies["GET /api/table/campaigns"] = { body: remembered };
+  });
+
+  test("lists them on the start page and switches, keeping what each has unsent", async () => {
+    localStorage.setItem("hireling.unsent", "kept");
+    const { app, router } = await open("/");
+    // Kept from before campaigns were told apart: it is the one in use.
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBe("kept");
+    expect(app.text()).toContain("You play Wren");
+    replies["POST /api/table/campaigns/other/switch"] = {};
+    replies["GET /api/table"] = { body: { ...lobby({ mine: null }), campaign: { id: "other", name: "Ferry", roomCode: "F" } } };
+    await button(app, "Switch to Ferry").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/claim");
+    expect(localStorage.getItem("hireling.campaign")).toBe("other");
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBe("kept");
+  });
+
+  test("removes one only after asking, and not without a connection", async () => {
+    localStorage.setItem(`hireling.unsent:${here}`, JSON.stringify({ queue: [{}], failed: [] }));
+    localStorage.setItem("hireling.campaign", here);
+    const { app } = await open("/");
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await button(app, "Remove Causeway from this phone").trigger("click");
+    expect(app.text()).toContain("Removing a campaign needs a connection.");
+    online.mockRestore();
+    await button(app, "Remove Causeway from this phone").trigger("click");
+    expect(app.text()).toContain("1 unsent change is lost.");
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    replies[`DELETE /api/table/campaigns/${here}`] = {};
+    replies["GET /api/table/campaigns"] = { body: remembered.slice(1) };
+    replies["GET /api/table"] = { status: 401, body: { error: "Join with a room code first." } };
+    await button(app, "Remove from this phone").trigger("click");
+    await flushPromises();
+    expect(app.text()).not.toContain("Causeway");
+    expect(app.text()).toContain("Ferry");
+    expect(app.text()).not.toContain("Continue");
+    expect(localStorage.getItem(`hireling.unsent:${here}`)).toBeNull();
+  });
+
+  test("does not ask a phone that knows the name again, and offers to change it", async () => {
+    localStorage.setItem("hireling.device", JSON.stringify({ playerName: "Ana" }));
+    const { app } = await open("/join");
+    expect(app.find('input[name="player"]').exists()).toBe(false);
+    expect(app.text()).toContain("Your name: Ana");
+    await button(app, "Change your name").trigger("click");
+    expect(app.get<HTMLInputElement>('input[name="player"]').element.value).toBe("Ana");
+  });
+
+  test("leads a manager from the menu to the campaign and everyone back to the characters", async () => {
+    replies["GET /api/table"] = { body: lobby({ manages: true }) };
+    const { app } = await open("/play");
+    await arrive(playerView());
+    await button(app, "Menu").trigger("click");
+    const links = app.findAll(".menu-list a").map((a) => [a.text(), a.attributes("href")]);
+    expect(links).toContainEqual(["Switch character", "/claim"]);
+    expect(links).toContainEqual(["Manage campaign", `/campaigns/${here}`]);
   });
 });

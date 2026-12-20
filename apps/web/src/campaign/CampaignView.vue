@@ -13,9 +13,9 @@ import CopyButton from "../components/CopyButton.vue";
 import LicenceNotice from "../components/LicenceNotice.vue";
 import PasswordField from "../components/PasswordField.vue";
 import JoinCode from "../table/JoinCode.vue";
-import { tableApi, words } from "../table/api";
+import { words } from "../table/api";
 import { loopback } from "../table/reach";
-import { resetSession } from "../table/session";
+import { joinCampaign } from "../table/campaigns";
 import AdventurePart from "./AdventurePart.vue";
 import DocumentsPart from "./DocumentsPart.vue";
 
@@ -179,12 +179,7 @@ async function toTable(to: RouteLocationRaw) {
   problem.value = "";
   try {
     // A password holder is on this campaign already: the server let the page be read for it.
-    if (admin && campaign.value) {
-      const seat = () => tableApi.lobby().then((lobby) => lobby.mine, () => null);
-      const before = await seat();
-      await tableApi.join(campaign.value.roomCode);
-      if (!before || (await seat()) !== before) resetSession();
-    }
+    if (admin && campaign.value) await joinCampaign(campaign.value.roomCode);
     await router.push(to);
   } catch (error) {
     problem.value = words(error);

@@ -39,6 +39,12 @@ const card = async (page: Page, name: RegExp) => {
 export const TABLE_VIEWS: Record<string, TableView> = {
   start: { url: "/" },
   join: { url: "/join?code=ABC234", scenario: unjoined },
+  "start with several campaigns": { url: "/", scenario: { several: true } },
+  "start, removing a campaign": {
+    url: "/",
+    scenario: { several: true },
+    act: (page) => click(page, /^Remove Ferry/),
+  },
   "start a campaign": { url: "/campaigns/new", scenario: unjoined },
   "start on a new server": { url: "/", scenario: { seat: "unjoined", fresh: true } },
   "start after joining without a seat": { url: "/", scenario: choosing },
