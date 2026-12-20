@@ -376,6 +376,9 @@ test("a GM opens a scene of an adventure and a player learns nothing from it", a
   await gm.page.getByRole("heading", { name: "Reveal facts" }).click();
   await gm.page.locator("details.passage > summary").filter({ hasText: "The bell rope" }).click();
   await gm.page.getByRole("button", { name: "Make a fact: The bell rope" }).click();
+  // It opens under its passage to be trimmed; closed, the passage says it is a fact.
+  await expect(gm.page.locator(".passage textarea[name=fact-change]")).toBeFocused();
+  await gm.page.getByRole("button", { name: "Close the fact of The bell rope" }).click();
   await expect(gm.page.getByText("Already a fact")).toBeVisible();
   const prepared = gm.page.locator(".facts-known li").filter({ hasText: "cut from below" });
   await expect(prepared).toHaveCount(1);
