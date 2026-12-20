@@ -37,6 +37,13 @@ const wrong = useId();
         aria-hidden="true"
       >{{ hint }}</span>
     </label>
+    <label class="check">
+      <input
+        v-model="shown"
+        type="checkbox"
+        class="tick"
+      >Show password
+    </label>
     <p
       v-if="problem"
       :id="wrong"
@@ -45,12 +52,5 @@ const wrong = useId();
     >
       {{ problem }}
     </p>
-    <label class="check">
-      <input
-        v-model="shown"
-        type="checkbox"
-        class="tick"
-      >Show password
-    </label>
   </div>
 </template>

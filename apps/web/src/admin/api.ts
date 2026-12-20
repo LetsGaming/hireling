@@ -80,7 +80,8 @@ export interface CampaignDetail {
   /** Whether one is stored. */
   adventure: boolean;
   seats: { kind: "player" | "gm"; character: string | null; player: string; pin: boolean; held?: boolean }[];
-  characters: { id: string; name: string; claimed: boolean }[];
+  /** `premade`: nobody has it, or it was imported from a sheet. */
+  characters: { id: string; name: string; claimed: boolean; premade: boolean }[];
 }
 
 /** What may be shown of read sheets: the server keeps everything else. */

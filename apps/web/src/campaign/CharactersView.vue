@@ -6,8 +6,9 @@ import { RouterLink, useRoute } from "vue-router";
 import AdminScreen from "../admin/AdminScreen.vue";
 import ProblemNote from "../admin/ProblemNote.vue";
 import { adminApi, ApiError, fileRefused, MAX_SHEET_BYTES, type Campaign, type Profile, type SheetImport } from "../admin/api";
-import { useExplain } from "../admin/explain";
+import { NOT_MANAGING, useExplain } from "../admin/explain";
 import { focusOn } from "../admin/focus";
+import UnlockLink from "./UnlockLink.vue";
 
 const hintId = useId();
 /** The campaign of a password holder, who may not list all of them. */
@@ -177,8 +178,12 @@ const warningText = (message: string): string =>
   >
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <UnlockLink
+        v-if="problem === NOT_MANAGING && fixed"
+        :campaign="fixed"
+      />
       <button
-        v-if="!campaigns"
+        v-else-if="!campaigns"
         type="button"
         class="btn line"
         @click="load"

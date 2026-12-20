@@ -1299,7 +1299,7 @@ describe("review", () => {
 });
 
 describe("a character of a campaign", () => {
-  const detail = (characters: { id: string; name: string; claimed: boolean }[]) => ({
+  const detail = (characters: { id: string; name: string; claimed: boolean; premade: boolean }[]) => ({
     name: "The causeway",
     roomCode: "ABC234",
     systemId: "emberdeep",
@@ -1312,7 +1312,7 @@ describe("a character of a campaign", () => {
   });
 
   test("is deleted only once its name is typed", async () => {
-    let characters = [{ id: "c9", name: "Wren Aldous", claimed: true }];
+    let characters = [{ id: "c9", name: "Wren Aldous", claimed: true, premade: false }];
     const { app } = await open("/admin/campaigns/c1", {
       ...signedIn,
       "GET /api/admin/campaigns/c1": () => ({ body: detail(characters) }),
@@ -1433,7 +1433,7 @@ const table = (over: object = {}) => ({
     { kind: "gm", character: null, player: "Gwen", pin: false, held: true },
     { kind: "player", character: "c9", player: "Mira", pin: true, held: true },
   ],
-  characters: [{ id: "c9", name: "Wren", claimed: true }],
+  characters: [{ id: "c9", name: "Wren", claimed: true, premade: false }],
   ...over,
 });
 
@@ -1930,6 +1930,17 @@ describe("the campaign screen for a holder of its GM password", () => {
     expect(app.find('a[href="/claim?step=gm"]').exists()).toBe(true);
   });
 
+  test("ticks pre-made characters only for one from a sheet or one nobody has", async () => {
+    const own = { id: "c9", name: "Wren", claimed: true, premade: false };
+    const step = async (characters: object[]) => {
+      const { app } = await open("/campaigns/c1", routes({ characters }));
+      return app.findAll(".checklist li")[1]?.text();
+    };
+    expect(await step([own])).toContain("Not done yet.");
+    mounted?.unmount();
+    expect(await step([own, { id: "c8", name: "Osk", claimed: true, premade: true }])).not.toContain("Not done yet.");
+  });
+
   test("changes the GM password after saying what that ends", async () => {
     const { app } = await open("/campaigns/c1", routes());
     await click(app, "Change the password");
@@ -1962,5 +1973,47 @@ describe("the campaign screen for a holder of its GM password", () => {
     await app.get(".password-form").trigger("submit");
     await flushPromises();
     expect(json(sent("PUT", "/api/admin/campaigns/c1/password")[0])).toEqual({ password: "first lantern" });
+  });
+});
+
+describe("the way from the campaign page to the table", () => {
+  const elsewhere = { campaign: { id: "c2" } };
+  const routes = (): Record<string, Handler> => {
+    let joined = false;
+    return {
+      ...signedIn,
+      "GET /api/admin/campaigns/c1": { body: table() },
+      "GET /api/admin/campaigns/c1/adventure": { status: 204 },
+      "GET /api/admin/adventure-profiles": { body: [] },
+      "GET /api/admin/campaigns/c1/documents": { body: [] },
+      "GET /api/admin/reference-profiles": { body: [] },
+      "GET /api/table": () => ({ body: joined ? { campaign: { id: "c1" }, mine: null } : elsewhere }),
+      "POST /api/join": () => {
+        joined = true;
+        return {};
+      },
+    };
+  };
+
+  test.each([
+    ["Take the GM seat", "/claim?step=gm"],
+    ["Play a character", "/claim"],
+  ])("%s joins the campaign of the page first", async (name, path) => {
+    const { app, router } = await open("/admin/campaigns/c1", routes());
+    await click(app, name);
+    await vi.dynamicImportSettled();
+    await flushPromises();
+    expect(json(sent("POST", "/api/join")[0])).toEqual({ roomCode: "ABC234" });
+    expect(router.currentRoute.value.fullPath).toBe(path);
+  });
+
+  test("changes nothing when the reader stays on the page", async () => {
+    vi.stubGlobal("confirm", () => false);
+    const { app, router } = await open("/admin/campaigns/c1", routes());
+    await click(app, "Rename this campaign");
+    await app.get("input[name=campaign-name]").setValue("Another name");
+    await click(app, "Play a character");
+    expect(sent("POST", "/api/join")).toEqual([]);
+    expect(router.currentRoute.value.path).toBe("/admin/campaigns/c1");
   });
 });

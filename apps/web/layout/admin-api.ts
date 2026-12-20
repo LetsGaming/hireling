@@ -44,9 +44,9 @@ const CAMPAIGN = {
     { kind: "player", character: "osk", player: "Mira", pin: false, held: false },
   ],
   characters: [
-    { id: "wren", name: LONG, claimed: true },
-    { id: "osk", name: "Osk", claimed: true },
-    { id: "tam", name: "Tam", claimed: false },
+    { id: "wren", name: LONG, claimed: true, premade: true },
+    { id: "osk", name: "Osk", claimed: true, premade: true },
+    { id: "tam", name: "Tam", claimed: false, premade: true },
   ],
 };
 

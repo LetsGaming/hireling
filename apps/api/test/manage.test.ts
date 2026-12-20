@@ -108,7 +108,7 @@ test("campaigns are listed with their system and characters, with or without an 
   ]);
   expect((await call("GET", `/api/admin/campaigns/${id}`)).json()).toMatchObject({
     systemId: "emberdeep",
-    characters: [{ name: "Ash", claimed: true }],
+    characters: [{ name: "Ash", claimed: true, premade: false }],
   });
 });
 

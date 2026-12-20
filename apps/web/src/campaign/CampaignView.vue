@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from "vue-router";
 import AdminScreen from "../admin/AdminScreen.vue";
 import ProblemNote from "../admin/ProblemNote.vue";
-import { useAskWhileFilled } from "../admin/sending";
+import { mayGiveUp, stayed, useAskWhileFilled } from "../admin/sending";
 import UpdateRulebook from "../admin/UpdateRulebook.vue";
 import { adminApi, ApiError, type CampaignDetail } from "../admin/api";
 import { NOT_MANAGING, useExplain } from "../admin/explain";
@@ -15,9 +15,10 @@ import PasswordField from "../components/PasswordField.vue";
 import JoinCode from "../table/JoinCode.vue";
 import { words } from "../table/api";
 import { loopback } from "../table/reach";
-import { joinCampaign } from "../table/campaigns";
+import { onCampaign } from "../table/campaigns";
 import AdventurePart from "./AdventurePart.vue";
 import DocumentsPart from "./DocumentsPart.vue";
+import UnlockLink from "./UnlockLink.vue";
 
 const MIN_PASSWORD = 10;
 
@@ -114,7 +115,7 @@ useAskWhileFilled(() => asking.value && newName.value.trim() !== campaign.value?
 /** What a campaign is prepared with, in the order it is best done. Each step can be left for later. */
 const checklist = computed(() => [
   { part: "adventure", label: "Adventure", optional: true, done: campaign.value?.adventure ?? false },
-  { part: "characters", label: "Pre-made characters", optional: true, done: Boolean(campaign.value?.characters.length) },
+  { part: "characters", label: "Pre-made characters", optional: true, done: Boolean(campaign.value?.characters.some((item) => item.premade)) },
   { part: "invite", label: "Invite players", optional: false, done: Boolean(players.value.length) },
 ]);
 const after = computed(() => [
@@ -173,15 +174,17 @@ async function savePassword() {
 const link = computed(() => `${location.origin}/join?code=${campaign.value?.roomCode ?? ""}`);
 const unreachable = loopback();
 
-/** The screens of the table answer for the campaign this phone has joined, so it joins first where it must. */
+/** The screens of the table answer for the campaign this phone is on, which may be another one. */
 async function toTable(to: RouteLocationRaw) {
+  // Asked before the phone changes campaigns, which staying on the page could not take back.
+  if (!mayGiveUp()) return;
   busy.value = true;
   problem.value = "";
   try {
-    // A password holder is on this campaign already: the server let the page be read for it.
-    if (admin && campaign.value) await joinCampaign(campaign.value.roomCode);
+    await onCampaign(id, campaign.value?.roomCode);
     await router.push(to);
   } catch (error) {
+    stayed();
     problem.value = words(error);
     await focusOn(".problem");
   } finally {
@@ -290,13 +293,10 @@ async function remove() {
     </ProblemNote>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
-      <RouterLink
+      <UnlockLink
         v-if="problem === NOT_MANAGING"
-        class="btn line"
-        :to="{ path: '/claim', query: { step: 'gm' } }"
-      >
-        Enter the GM password
-      </RouterLink>
+        :campaign="id"
+      />
       <button
         v-else-if="!campaign"
         type="button"

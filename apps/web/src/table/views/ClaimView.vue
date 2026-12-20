@@ -538,7 +538,7 @@ const subtitle = computed(() => {
           Continue
         </button>
         <RouterLink
-          v-else-if="step === 'gm' && runs && holdsGm"
+          v-else-if="step === 'gm' && holdsGm"
           class="btn primary"
           to="/gm"
         >

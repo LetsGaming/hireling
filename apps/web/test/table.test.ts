@@ -3524,3 +3524,13 @@ describe("several campaigns on one phone", () => {
     expect(links).toContainEqual(["Manage campaign", `/campaigns/${here}`]);
   });
 });
+
+describe("a seated GM of a campaign without a GM password", () => {
+  test("can still open the table", async () => {
+    const gm = lobby({ mine: "seat-gm", hasPassword: false });
+    replies["GET /api/table"] = { body: { ...gm, characters: gm.characters.map((c) => ({ ...c, mine: false })) } };
+    const { app } = await open("/claim?step=gm");
+    expect(app.text()).toContain("no GM password yet");
+    expect(app.get('.dock a[href="/gm"]').text()).toBe("Open the table");
+  });
+});

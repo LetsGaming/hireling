@@ -24,9 +24,9 @@ const campaign = {
     { kind: "player", character: "osk", player: "Mira", pin: false },
   ],
   characters: [
-    { id: "wren", name: "Wren", claimed: true },
-    { id: "osk", name: "Osk", claimed: true },
-    { id: "tam", name: "Tam", claimed: false },
+    { id: "wren", name: "Wren", claimed: true, premade: false },
+    { id: "osk", name: "Osk", claimed: true, premade: false },
+    { id: "tam", name: "Tam", claimed: false, premade: true },
   ],
 };
 

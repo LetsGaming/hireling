@@ -46,7 +46,6 @@ export const VIEWS: Record<string, View> = {
   "freeing the GM seat": { url: "/admin/campaigns/c1", act: (page) => click(page, "Free the GM seat") },
   "the QR code unfolded": { url: `${NETWORK}/admin/campaigns/c1`, act: (page) => page.locator(".join-qr summary").click() },
   "change the password": { url: "/admin/password", act: (page) => click(page, "Change the password") },
-  "a new GM code": { url: "/admin/campaigns/c1", act: (page) => click(page, "Move the GM seat to another phone") },
   "gaps and plain gear unfolded": {
     url: "/admin/characters",
     act: async (page) => {

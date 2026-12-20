@@ -5,9 +5,10 @@ import { onMounted, onUnmounted, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "../admin/ProblemNote.vue";
 import { type AdventureCounts, adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type Profile } from "../admin/api";
-import { useExplain } from "../admin/explain";
+import { NOT_MANAGING, useExplain } from "../admin/explain";
 import { focusOn } from "../admin/focus";
 import { size } from "../admin/format";
+import UnlockLink from "./UnlockLink.vue";
 
 const hintId1 = useId();
 const hintId2 = useId();
@@ -146,8 +147,12 @@ onUnmounted(cancel);
     </p>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <UnlockLink
+        v-if="problem === NOT_MANAGING"
+        :campaign="campaign"
+      />
       <button
-        v-if="counts === undefined"
+        v-else-if="counts === undefined"
         type="button"
         class="btn line"
         @click="load"

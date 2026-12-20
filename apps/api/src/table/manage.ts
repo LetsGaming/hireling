@@ -72,7 +72,18 @@ export function registerCampaignRoutes(app: FastifyInstance, options: ManageOpti
       ]);
       // Names and whether someone has them: nothing else of a character is the manager's business here.
       const view = rows[0] && (await sessions.view(rows[0].id, { seat: "", kind: "gm" }));
-      const characters = (view?.characters ?? []).map((c) => ({ id: c.id, name: c.name, claimed: c.seat !== null }));
+      // A character from a sheet is added without a seat; one a player makes is added with theirs.
+      const imported = await db.query<{ id: string }>(
+        "SELECT payload->>'id' AS id FROM events WHERE session_id = $1 AND type = 'character-added' AND payload->>'seat' IS NULL",
+        [rows[0]?.id ?? null],
+      );
+      const sheets = new Set(imported.rows.map((row) => row.id));
+      const characters = (view?.characters ?? []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        claimed: c.seat !== null,
+        premade: c.seat === null || sheets.has(c.id),
+      }));
       const { settingClosed, ...rest } = campaign;
       const without = await db.query(
         `SELECT 1 FROM seeds s JOIN import_jobs j ON j.id = s.job_id

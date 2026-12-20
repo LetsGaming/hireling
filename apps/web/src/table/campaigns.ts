@@ -74,3 +74,15 @@ export function keepSignedIn(): void {
   });
   renew();
 }
+
+/**
+ * Puts the phone on this campaign, for the screens of the table, which answer for the one it is on.
+ * False when it does not hold the campaign and was given no room code to join it with.
+ */
+export async function onCampaign(id: string, roomCode?: string): Promise<boolean> {
+  if ((await tableApi.lobby().then((lobby) => lobby.campaign.id, () => null)) === id) return true;
+  if ((await rememberedCampaigns()).some((item) => item.id === id)) await switchCampaign(id);
+  else if (roomCode) await joinCampaign(roomCode);
+  else return false;
+  return true;
+}

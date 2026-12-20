@@ -6,9 +6,10 @@ import AppIcon from "../components/AppIcon.vue";
 import ProblemNote from "../admin/ProblemNote.vue";
 import { adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, type ReferenceDocument, type ReferenceKind, type ReferenceProfile } from "../admin/api";
 import { plural } from "../admin/entries";
-import { useExplain } from "../admin/explain";
+import { NOT_MANAGING, useExplain } from "../admin/explain";
 import { focusOn } from "../admin/focus";
 import { size } from "../admin/format";
+import UnlockLink from "./UnlockLink.vue";
 
 const hintId1 = useId();
 const hintId2 = useId();
@@ -162,8 +163,12 @@ onUnmounted(cancel);
     </p>
     <ProblemNote v-if="problem">
       <p>{{ problem }}</p>
+      <UnlockLink
+        v-if="problem === NOT_MANAGING"
+        :campaign="campaign"
+      />
       <button
-        v-if="documents === undefined"
+        v-else-if="documents === undefined"
         type="button"
         class="btn line"
         @click="load"
