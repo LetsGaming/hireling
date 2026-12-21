@@ -33,6 +33,14 @@ Put settings into a file named `.env` next to `compose.yaml`.
 | `PROXY_ADDRESSES` | empty | Addresses or ranges of the proxies in front of Hireling, separated by commas. See below. |
 | `DESIGN` | empty | Another look for the whole app. See [designs.md](designs.md). |
 
+## Who can read your books
+
+**Everyone who can reach the server can read the text of every imported rulebook.** The start screen lists the books under **Rulebooks**, and reading needs no sign-in, code or campaign. On a server that is reachable from the internet the text is public, and search engines may index it. Keep such a server on a private network (see below) unless you may publish the books.
+
+GM-only and setting chapters stay hidden until the reader accepts a warning. This prevents spoilers. It does not keep anyone out. The uploaded PDF and what a campaign changed or added are not part of the library.
+
+The library allows 240 requests a minute for each client address, separately for searching and for reading. Behind a proxy, name it in `PROXY_ADDRESSES` (see [Reverse proxy](#reverse-proxy)), or all readers share that limit.
+
 ## HTTPS or plain HTTP
 
 Hireling serves plain HTTP. Use HTTPS for anything but a trial.

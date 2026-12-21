@@ -2,13 +2,12 @@
 import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
-import LicenceNotice from "../../components/LicenceNotice.vue";
-import RuleMarks from "../RuleMarks.vue";
-import RuleRows from "../RuleRows.vue";
+import BackButton from "../../components/BackButton.vue";
+import RuleArticle from "../RuleArticle.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
 import { gmPeek, useGmPeek } from "../gmPeek";
-import { bookLink, cachedRule, connections, noteLookedUp, paragraphs, rulePath, rulesApi, type RuleView } from "../rules";
+import { bookLink, cachedRule, noteLookedUp, rulePath, rulesApi, type RuleView } from "../rules";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
@@ -62,31 +61,6 @@ watch([entry, seatKey], ([now, key]) => {
   if (now && key && !warned) noteLookedUp(key, now.id, now.title, now);
 });
 
-// Without words of its own, a section's summary only names the sections listed below it.
-const body = computed(() => {
-  const found = entry.value;
-  if (!found) return [];
-  return paragraphs(found.text || (found.sections.length ? "" : found.summary));
-});
-const flat = (text: string) => text.replace(/\s+/g, " ").trim();
-/** The short answer, unless the text below opens with the same words. */
-const summary = computed(() => {
-  const found = entry.value;
-  if (!found?.text) return "";
-  const short = flat(found.summary).replace(/…$/, "");
-  return flat(found.text).startsWith(short) ? "" : found.summary;
-});
-const original = computed(() => {
-  const before = entry.value?.original;
-  return before ? { title: before.title, text: paragraphs(before.text || before.summary) } : null;
-});
-const connected = computed(() => (entry.value ? connections(entry.value) : []));
-
-function back() {
-  if (router.options.history.state["back"]) router.back();
-  else void router.push("/rules");
-}
-
 async function toggle() {
   const now = entry.value;
   if (!now) return;
@@ -119,16 +93,7 @@ async function toggle() {
       <s class="head-title">{{ entry.title }}</s>
     </template>
     <template #back>
-      <button
-        type="button"
-        class="iconlink back-btn"
-        @click="back"
-      >
-        <AppIcon
-          name="back"
-          :size="24"
-        /><span class="sr">Back</span>
-      </button>
+      <BackButton home="/rules" />
     </template>
 
     <p
@@ -160,81 +125,11 @@ async function toggle() {
       </p>
     </template>
 
-    <article
+    <RuleArticle
       v-if="entry"
-      class="rule-entry"
+      :entry="entry"
+      :attribution="definition?.system.attribution"
     >
-      <RuleMarks
-        v-if="entry.off"
-        :entry="entry"
-      />
-      <p
-        v-if="entry.partOf"
-        class="crumb"
-      >
-        <span class="sub">Part of</span>
-        <RouterLink :to="rulePath(entry.partOf.id)">
-          {{ entry.partOf.title }}<AppIcon
-            name="go"
-            :size="14"
-          />
-        </RouterLink>
-      </p>
-      <p
-        v-if="summary"
-        class="prose summary"
-        :class="{ off: entry.off }"
-      >
-        {{ summary }}
-      </p>
-      <p
-        v-for="(part, index) in body"
-        :key="index"
-        class="prose"
-        :class="{ off: entry.off }"
-      >
-        {{ part }}
-      </p>
-      <RuleMarks
-        v-if="!entry.off"
-        :entry="entry"
-      />
-      <details
-        v-if="original"
-        class="original"
-      >
-        <summary>Show the book's text</summary>
-        <h2>{{ original.title }}</h2>
-        <p
-          v-for="(part, index) in original.text"
-          :key="index"
-          class="prose"
-        >
-          {{ part }}
-        </p>
-      </details>
-      <section
-        v-if="entry.sections.length"
-        data-part="sections"
-        class="section"
-        aria-labelledby="sections"
-      >
-        <h2 id="sections">
-          Sections
-        </h2>
-        <RuleRows :items="entry.sections" />
-      </section>
-      <section
-        v-if="connected.length"
-        data-part="connected"
-        class="section"
-        aria-labelledby="connected"
-      >
-        <h2 id="connected">
-          Connected
-        </h2>
-        <RuleRows :items="connected" />
-      </section>
       <a
         v-if="entry.page !== undefined && entry.book !== false"
         class="btn line"
@@ -244,8 +139,7 @@ async function toggle() {
       >
         <AppIcon name="book" />Open book page {{ entry.page }}
       </a>
-      <LicenceNotice :text="definition?.system.attribution" />
-    </article>
+    </RuleArticle>
 
     <template
       v-if="may && entry"
@@ -280,60 +174,6 @@ async function toggle() {
 </template>
 
 <style>
-.back-btn {
-  padding: 0;
-  background: none;
-  border: 0;
-}
-.rule-entry {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.rule-entry .section {
-  padding-top: var(--space-2);
-}
-.prose {
-  max-width: 60ch;
-  font: 400 1.1875rem/1.6 var(--font-serif);
-  white-space: pre-line;
-}
-.prose.summary {
-  font-weight: 700;
-}
-.prose.off {
-  color: var(--soot);
-}
-/* A rule's name is read in full: no other line on the screen repeats it. */
-.screen:has(.rule-entry) .screen-titles .head-title {
-  display: block;
-  -webkit-line-clamp: none;
-  line-clamp: none;
-}
-.crumb {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
-}
-.crumb a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 3rem;
-  min-width: 3rem;
-}
-.original summary {
-  min-height: 3rem;
-  padding: var(--space-3) 0;
-  cursor: pointer;
-}
-.original .prose {
-  margin-top: var(--space-2);
-}
 .rule-actions {
   display: flex;
   flex-wrap: wrap;

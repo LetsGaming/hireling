@@ -3,6 +3,8 @@ import { nextTick } from "vue";
 import { createRouter, createWebHistory, type RouterHistory } from "vue-router";
 import { adminApi } from "./admin/api";
 import { safeNext } from "./admin/next";
+import BookRuleView from "./library/BookRuleView.vue";
+import BookView from "./library/BookView.vue";
 import { closeGmPeek } from "./table/gmPeek";
 import AddView from "./table/views/AddView.vue";
 import AdventureSceneView from "./table/views/AdventureSceneView.vue";
@@ -42,6 +44,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
     routes: [
       { path: "/", name: "home", component: StartView, meta: { screen: "start", title: "Start" } },
+      { path: "/books/:system", component: BookView, meta: { screen: "book", title: "Rulebook" } },
+      { path: "/books/:system/:id", component: BookRuleView, meta: { screen: "book-rule", title: "Rule" } },
       { path: "/join", component: JoinView, meta: { screen: "join", title: "Join a table" } },
       { path: "/claim", component: ClaimView, meta: { screen: "claim", title: "Choose your character" } },
       { path: "/add", component: AddView, meta: { screen: "add", title: "Add my sheet" } },

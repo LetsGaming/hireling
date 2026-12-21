@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
+import GmSeal from "../components/GmSeal.vue";
 import { rulePath } from "./rules";
 
-const { items } = defineProps<{ items: { id: string; title: string; hint?: string }[] }>();
+const { items, link = rulePath } = defineProps<{
+  items: { id: string; title: string; hint?: string; audience?: string }[];
+  link?: (id: string) => string;
+}>();
 </script>
 
 <template>
@@ -12,8 +16,9 @@ const { items } = defineProps<{ items: { id: string; title: string; hint?: strin
       v-for="item in items"
       :key="item.id"
     >
-      <RouterLink :to="rulePath(item.id)">
+      <RouterLink :to="link(item.id)">
         <span class="rule-title">{{ item.title }}</span>
+        <GmSeal v-if="item.audience === 'gm'" />
         <span class="rule-hint">{{ item.hint }}<AppIcon
           name="go"
           :size="16"

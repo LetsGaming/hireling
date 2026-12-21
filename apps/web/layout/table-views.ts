@@ -52,6 +52,11 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   },
   "start a campaign": { url: "/campaigns/new", scenario: unjoined },
   "start on a new server": { url: "/", scenario: { seat: "unjoined", fresh: true } },
+  "library, a book": { url: "/books/demo", scenario: unjoined },
+  "library, found": { url: "/books/demo?q=daze", scenario: unjoined },
+  "library, nothing found": { url: "/books/demo?q=grapnel", scenario: unjoined },
+  "library, an entry": { url: "/books/demo/daze", scenario: unjoined },
+  "library, the warning": { url: "/books/demo/hidden", scenario: unjoined },
   "start after joining without a seat": { url: "/", scenario: choosing },
   "start a campaign, a password too short": {
     url: "/campaigns/new?invite=K7M2Q9XDAB",

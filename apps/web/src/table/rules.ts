@@ -21,6 +21,8 @@ export interface RuleHit {
   unavailable?: true;
   changed?: true;
   added?: true;
+  /** Sent to the GM only, and by the library once its warning is accepted. */
+  audience?: Audience;
   /** The setting book or rule variant it comes from, or that rewords it. */
   source?: { kind: "setting" | "variant"; name: string; page: number };
 }
@@ -30,8 +32,6 @@ type EdgeType = "reference" | "triggers" | "prerequisite" | "modifies";
 export interface RuleView extends RuleHit {
   text?: string;
   original?: RuleText;
-  /** Sent to the GM only. */
-  audience?: Audience;
   /** Whether there is a book to open this entry's page in. */
   book?: boolean;
   partOf?: { id: string; title: string };
