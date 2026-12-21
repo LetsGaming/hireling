@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from .layout import Block, Box, Item, content_lines, matches, order, page_flow
-from .pdf import Document, Line, PageContent, PlacedImage, read_page
+from .pdf import BBox, Document, Line, PageContent, PlacedImage, read_page
 from .profile import Chapter, Profile
 from .tables import SCORES, Table, extract_tables, table_text
 
@@ -194,6 +194,31 @@ def merge_twins(entries: list[Entry]) -> list[Entry]:
     return [entry for entry in entries if entry.id not in gone]
 
 
+def _whole_page(opened: list[Entry], read: dict[int, Entry]) -> Entry | None:
+    """The one heading of a page under which everything printed on it stands."""
+    ids = {entry.id for entry in opened}
+    roots = [entry for entry in opened if entry.parent not in ids]
+    if len(roots) != 1 or any(entry.id not in ids for entry in read.values()):
+        return None
+    return roots[0]
+
+
+def _nearest(bbox: BBox, flow: list[Item], read: dict[int, Entry], headings: set[int]) -> Entry | None:
+    """The entry whose text overlaps the picture or lies closest above or below it, in its column."""
+    # A heading owns what follows it, so one that starts under the picture says nothing about it.
+    items = [item for item in flow if not (id(item) in headings and item.bbox[1] >= bbox[3])]
+    column = [item for item in items if item.bbox[0] < bbox[2] and item.bbox[2] > bbox[0]]
+
+    def distance(item: Item) -> tuple[float, float]:
+        height = min(item.bbox[3], bbox[3]) - max(item.bbox[1], bbox[1])
+        width = min(item.bbox[2], bbox[2]) - max(item.bbox[0], bbox[0])
+        # Among those that overlap it, the one with the most beside the picture.
+        return max(-height, 0), -max(height, 0) * max(width, 0)
+
+    found = min(column or items or flow, key=distance, default=None)
+    return read[id(found)] if found else None
+
+
 class _Segmenter:
     def __init__(
         self, document: Document, profile: Profile, read_tables: "TableReader", pictures: "Pictures"
@@ -239,9 +264,13 @@ class _Segmenter:
             blocks = [Block(table.bbox, table) for table in tables]
             flow = page_flow(pages[number], self.profile.layout, blocks)
             start = self.current
+            known = len(self.entries)
             read: dict[int, Entry] = {}
+            headings: set[int] = set()
             for item in flow:
                 if isinstance(item, Line):
+                    if self._level(item)[0]:
+                        headings.add(id(item))
                     read[id(item)] = self._line(item)
                     continue
                 self.heading = None
@@ -249,30 +278,45 @@ class _Segmenter:
                     read[id(item)] = self._box(item)
                 else:
                     read[id(item)] = self._table(item.payload)
-            self._place_pictures(number, flow, read, start)
+            opened = [entry for entry in self.entries[known:] if entry.kind != "chapter"]
+            self._place_pictures(number, flow, read, headings, _whole_page(opened, read), start)
         self._place_tables()
 
     def _place_pictures(
-        self, number: int, flow: list[Item], read: dict[int, Entry], start: Entry | None
+        self,
+        number: int,
+        flow: list[Item],
+        read: dict[int, Entry],
+        headings: set[int],
+        whole: Entry | None,
+        start: Entry | None,
     ) -> None:
-        """A picture goes to the entry that is open where it stands in the reading order."""
+        """A picture goes to the one section of the page, or else to the text nearest to it."""
         for image in self.pictures.get(number, []):
-            # Ordered apart from the text, so that a picture never moves or hides a line.
-            block = Block(image.bbox, image)
-            placed = order([*flow, block], self.profile.layout.min_gutter)
-            at = next(index for index, item in enumerate(placed) if item is block)
-            before, after = placed[:at], placed[at + 1 :]
-            following = read[id(after[0])] if after else None
-            if before:
-                entry = read[id(before[-1])]
-            # Above the heading that opens the page, it belongs to what the heading starts.
-            elif after and isinstance(after[0], Line) and self._level(after[0])[0]:
-                entry = following
-            else:
-                entry = start or following
-            if entry := entry or self.current:
+            entry = self._opening(number, image, flow, read, headings) or whole
+            entry = entry or _nearest(image.bbox, flow, read, headings) or start or self.current
+            if entry:
                 entry.pictures.append((number, image))
                 entry.page_end = max(entry.page_end, number)
+
+    def _opening(
+        self,
+        number: int,
+        image: PlacedImage,
+        flow: list[Item],
+        read: dict[int, Entry],
+        headings: set[int],
+    ) -> Entry | None:
+        """The chapter itself, for a picture that stands before the first heading of its first page."""
+        if number != self.chapter.pages[0]:
+            return None
+        # Ordered apart from the text, so that a picture never moves or hides a line.
+        block = Block(image.bbox, image)
+        placed = order([*flow, block], self.profile.layout.min_gutter)
+        before = placed[: next(index for index, item in enumerate(placed) if item is block)]
+        if any(id(item) in headings for item in before):
+            return None
+        return next((read[id(item)] for item in flow if read[id(item)].kind == "chapter"), None)
 
     def _table(self, table: Table) -> Entry:
         entry = self._open_current()

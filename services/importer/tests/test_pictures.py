@@ -209,3 +209,45 @@ def test_a_picture_the_library_cannot_decode_costs_only_that_picture(book, tmp_p
     target.mkdir()
     draft = build_draft(book, _profile(), pictures=target)
     assert [picture.number for picture in draft.pictures] == [1, 2]
+
+
+def _pictured_entries(tmp_path, draw, **over):
+    path = tmp_path / "placed.pdf"
+    with pymupdf.open() as made:
+        draw(made.new_page(width=600, height=800))
+        made.save(path)
+    with open_pdf(path) as document:
+        profile = _profile(**over)
+        entries = segment(document, profile, pictures=find_pictures(document, profile))
+    return {entry.title: len(entry.pictures) for entry in entries}
+
+
+def _section(page, x: float, y: float, title: str, size: int = 16, lines: int = 6) -> None:
+    page.insert_text((x, y), title, fontname="hebo", fontsize=size)
+    for row in range(lines):
+        page.insert_text((x, y + 24 + 14 * row), f"Plain words of {title} here.", fontsize=10)
+
+
+def test_a_picture_goes_to_the_text_nearest_in_its_column(tmp_path) -> None:
+    def draw(page) -> None:
+        _section(page, 40, 60, "Lanterns", lines=30)
+        _picture(page, (340, 60, 520, 260), 10)
+        _section(page, 340, 300, "Ropes", lines=20)
+        # Above its heading in the column, but right under text of the entry before.
+        _section(page, 340, 600, "Boats")
+
+    held = _pictured_entries(tmp_path, draw)
+    assert held == {"Lanterns": 0, "Ropes": 1, "Boats": 0}
+
+
+def test_a_page_of_one_section_gives_it_every_picture(tmp_path) -> None:
+    def draw(page) -> None:
+        _section(page, 40, 60, "Lanterns", lines=4)
+        _section(page, 40, 200, "Wicks", size=13, lines=20)
+        _picture(page, (320, 260, 520, 460), 10)
+
+    levels = [
+        {"font": "Helvetica-Bold", "size": 16, "level": 1},
+        {"font": "Helvetica-Bold", "size": 13, "level": 2},
+    ]
+    assert _pictured_entries(tmp_path, draw, headings=levels) == {"Lanterns": 1, "Wicks": 0}
