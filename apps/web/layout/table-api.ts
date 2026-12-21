@@ -41,7 +41,11 @@ export interface TableScenario {
   running?: boolean;
   /** Declarations of the player's that have no result yet. */
   openTest?: boolean;
+  /** Milliseconds before REST answers and before the socket sends its first view, as on a slow network. */
+  delay?: { rest?: number; socket?: number };
 }
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
 const WORDS = "A keeper of the causeway lamps who has a great deal to say about each one of them and will not stop.";
@@ -249,7 +253,7 @@ export const DRAFT = {
   pools: { vigour: { value: 0, max: 8 }, "own-2": { value: 2, max: 2, label: "Favours owed by the ferry families" } },
 };
 
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false, draft = false, goal }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false, draft = false, goal, delay }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { manages: true, mine: "seat-gm" }
@@ -274,7 +278,8 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
         : {},
   );
   await serveByNetworkName(page);
-  await page.route("**/api/**", (route) => {
+  await page.route("**/api/**", async (route) => {
+    if (delay?.rest) await sleep(delay.rest);
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/admin/state") return route.fulfill({ json: { hasAdmin: true, signedIn: false } });
     if (path === "/api/systems") return route.fulfill({ json: fresh ? [] : [{ id: "demo", name: "Demo system", attribution: NOTICE }] });
@@ -322,17 +327,24 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     return route.fulfill({ status: 403, json: { error: "wrong-pin" } });
   });
   let connections = 0;
-  let current: { socket: { send(data: string): void }; view: SessionView } | undefined;
+  let dropped = false;
+  let current: { socket: { send(data: string): void; close(): Promise<void> | void }; view: SessionView } | undefined;
   /** A change made by someone else arrives: a new view with `change` applied. */
   const push = (change: (view: SessionView) => void) => {
     if (!current) throw new Error("no connection yet");
     change(current.view);
     current.socket.send(JSON.stringify({ type: "view", revision: 2, view: current.view }));
   };
+  /** The connection is lost now and does not come back. */
+  const drop = () => {
+    if (!current) throw new Error("no connection yet");
+    dropped = true;
+    void current.socket.close();
+  };
   await page.routeWebSocket(/\/api\/table\/socket$/, (socket) => {
     connections += 1;
     if (seat === "unjoined" || seat === "none") return void socket.close({ code: 4401 });
-    if (offline && connections > 1) return void socket.close();
+    if (dropped || (offline && connections > 1)) return void socket.close();
     let position = 0;
     socket.onMessage((data) => {
       const message = JSON.parse(String(data)) as { type: string; id?: string; command?: Command };
@@ -367,9 +379,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     }
     for (let n = 1; n <= more; n++) mine?.conditions?.push({ instance: `more${n}`, text: `Condition number ${n}` });
     if (goal) withGoal(shown, goal, seat === "gm" ? "gm" : "player");
-    current = { socket, view: shown };
-    socket.send(JSON.stringify({ type: "view", revision: 1, view: shown }));
-    if (offline) setTimeout(() => void socket.close(), 200);
+    const first = () => {
+      current = { socket, view: shown };
+      socket.send(JSON.stringify({ type: "view", revision: 1, view: shown }));
+      if (offline) setTimeout(() => void socket.close(), 200);
+    };
+    if (delay?.socket) setTimeout(first, delay.socket);
+    else first();
   });
-  return { push };
+  return { push, drop };
 }

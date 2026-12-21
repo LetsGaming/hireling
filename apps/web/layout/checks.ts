@@ -8,6 +8,9 @@ export const SIZES = [
   { name: "320px with 200% text", width: 320, height: 640, text: 32 },
 ];
 
+/** A phone with its bars: what a player's sheet has to fit. */
+export const PHONE = { name: "390x750", width: 390, height: 750, text: 16 };
+
 /** Sets the browser's default font size, so em and rem media queries react as they do for a user. */
 export async function open(page: Page, url: string, size: Omit<(typeof SIZES)[number], "name">) {
   await page.setViewportSize({ width: size.width, height: size.height });

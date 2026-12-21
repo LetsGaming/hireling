@@ -1,0 +1,166 @@
+import { expect, type Page, test } from "@playwright/test";
+import { type Scenario, mockAdminApi } from "./admin-api.ts";
+import { open, PHONE } from "./checks.ts";
+import { expectSteadyLoad, expectStill, watchShifts } from "./still.ts";
+import { mockTableApi, type TableScenario } from "./table-api.ts";
+
+const LAPTOP = { name: "laptop", width: 1366, height: 768, text: 16 };
+/** Web vitals call 0.1 good; screens whose space is reserved shift next to nothing. */
+const LIMIT = 0.02;
+const SLOW = { rest: 400, socket: 800 };
+
+const synced = (page: Page) => page.getByText("Synced", { exact: true });
+
+interface Load {
+  url: string;
+  table?: TableScenario;
+  admin?: Scenario;
+  sizes?: (typeof PHONE)[];
+  /** On the screen once its data is there. */
+  ready: (page: Page) => ReturnType<Page["locator"]>;
+}
+
+const LOADS: Record<string, Load> = {
+  "start with several campaigns": {
+    url: "/",
+    table: { several: true },
+    sizes: [PHONE, LAPTOP],
+    ready: (page) => page.getByRole("button", { name: /^Remove Ferry/ }),
+  },
+  "choose a character": {
+    url: "/claim",
+    table: { seat: "none" },
+    ready: (page) => page.getByRole("radio").first(),
+  },
+  "player sheet": { url: "/play", table: {}, ready: synced },
+  "GM table": { url: "/gm", table: { seat: "gm" }, sizes: [PHONE, LAPTOP], ready: synced },
+  party: { url: "/party", table: {}, ready: synced },
+  journal: { url: "/journal", table: {}, ready: (page) => page.getByText("Share or delete").first() },
+  rules: { url: "/rules", table: {}, ready: (page) => page.getByRole("link", { name: /Spent/ }).first() },
+  "rule entry": { url: "/rules/daze", table: {}, ready: (page) => page.getByRole("heading", { name: /^Daze above/ }) },
+  "admin checklist": { url: "/admin", admin: {}, ready: (page) => page.getByRole("link").first() },
+  "campaign page": {
+    url: "/admin/campaigns/c1",
+    admin: {},
+    ready: (page) => page.getByRole("button", { name: "Delete this campaign" }),
+  },
+  "admin import": { url: "/admin/import", admin: {}, ready: (page) => page.getByRole("button", { name: "Delete import" }).first() },
+  "admin review": { url: "/admin/imports/j1/review", admin: {}, ready: (page) => page.locator(".entry-row").first() },
+};
+
+for (const [name, load] of Object.entries(LOADS)) {
+  for (const size of load.sizes ?? [PHONE]) {
+    test(`${name} holds still while it loads, ${size.name}`, async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "only Chromium reports layout shifts");
+      await watchShifts(page);
+      if (load.admin) await mockAdminApi(page, { ...load.admin, delay: SLOW.rest });
+      else await mockTableApi(page, { ...load.table, delay: SLOW });
+      await open(page, load.url, size);
+      await expect(load.ready(page)).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await expectSteadyLoad(page, LIMIT);
+    });
+  }
+}
+
+const sheetControls = (page: Page) => ({
+  "pool step": page.locator(".pool .step-btn"),
+  "condition": page.locator(".sheet-strip .chip"),
+  "remove condition": page.locator(".sheet-strip .chip-remove"),
+  "add condition": page.getByRole("button", { name: "Add condition" }),
+  "dock action": page.locator(".dock-action .btn"),
+  "navigation": page.locator(".bottom-nav a"),
+});
+
+const rosterControls = (page: Page) => ({
+  "enemy tick": page.locator(".npc .tick"),
+  "enemy name": page.locator(".npc .npc-name"),
+  "enemy step": page.locator(".npc .step-btn"),
+  "tab": page.getByRole("tab"),
+});
+
+test(`going offline moves nothing on the player sheet, ${PHONE.name}`, async ({ page }) => {
+  const table = await mockTableApi(page);
+  await open(page, "/play", PHONE);
+  await expect(synced(page)).toBeVisible();
+  await expectStill(page, sheetControls(page), async () => {
+    table.drop();
+    await expect(page.getByText("Offline. No reminders until you are back.", { exact: true })).toBeVisible();
+  });
+});
+
+for (const size of [PHONE, LAPTOP]) {
+  test(`going offline moves nothing on the GM table, ${size.name}`, async ({ page }) => {
+    const table = await mockTableApi(page, { seat: "gm" });
+    await open(page, "/gm", size);
+    await expect(synced(page)).toBeVisible();
+    await expectStill(page, rosterControls(page), async () => {
+      table.drop();
+      await expect(page.getByText("Changes need a connection.")).toBeVisible();
+    });
+  });
+}
+
+test(`a condition from someone else moves nothing on the player sheet, ${PHONE.name}`, async ({ page }) => {
+  const table = await mockTableApi(page);
+  await open(page, "/play", PHONE);
+  await expect(synced(page)).toBeVisible();
+  const { "condition": _chips, ...controls } = sheetControls(page);
+  await expectStill(page, { ...controls, "condition": page.locator(".sheet-strip .chip").filter({ hasText: /Shaken|Soaked/ }) }, async () => {
+    table.push((view) => view.characters[0]?.conditions?.push({ instance: "new", text: "Blinded by the lamp" }));
+    await expect(page.getByText("Blinded by the lamp").first()).toBeAttached();
+  });
+});
+
+for (const size of [PHONE, LAPTOP]) {
+  test(`selecting enemies moves nothing on the GM table, ${size.name}`, async ({ page }) => {
+    await mockTableApi(page, { seat: "gm", npcs: 3 });
+    await open(page, "/gm", size);
+    await expect(synced(page)).toBeVisible();
+    const controls = { ...rosterControls(page), "zones": page.locator(".zones") };
+    await expectStill(page, controls, async () => {
+      // Dispatched, so that the test itself never scrolls.
+      for (const name of ["Wight 2", "Toll keeper"]) await page.getByRole("checkbox", { name }).dispatchEvent("click");
+      await expect(page.getByRole("button", { name: /^Log 1 damage on 2/ })).toBeAttached();
+    });
+  });
+}
+
+/** The form's fields and buttons, without what the error itself adds. */
+const formControls = (page: Page) => ({
+  "field": page.locator(".screen-main input"),
+  "button": page.locator(".screen-main button, .screen-foot button"),
+});
+
+test(`a name already taken moves nothing in the new sheet, ${PHONE.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "none" });
+  await open(page, "/add?step=about", PHONE);
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("Osk Ferrow");
+  await expectStill(page, formControls(page), async () => {
+    await name.blur();
+    await expect(page.getByText(/already called/)).toBeVisible();
+  });
+});
+
+test(`a missing name moves nothing in the new sheet, ${PHONE.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "none" });
+  await open(page, "/add?step=about", PHONE);
+  await expect(page.getByLabel("Name", { exact: true })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await expectStill(page, formControls(page), async () => {
+    await page.getByRole("button", { name: /^Next/ }).dispatchEvent("click");
+    await expect(page.getByText("Give the character a name.")).toBeVisible();
+  });
+});
+
+test(`a wrong PIN moves nothing in the form, ${PHONE.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "none" });
+  await open(page, "/claim?step=pin&c=osk", PHONE);
+  await page.getByLabel("Your name").fill("Ana");
+  await page.getByLabel("PIN", { exact: true }).fill("000000");
+  await expectStill(page, formControls(page), async () => {
+    await page.getByRole("button", { name: "Take this character" }).dispatchEvent("click");
+    await expect(page.getByRole("alert")).toBeVisible();
+  });
+});
