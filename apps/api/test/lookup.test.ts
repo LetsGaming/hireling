@@ -220,3 +220,14 @@ test("too much below an entry is listed, not printed", () => {
   const long = [entry("top", { page: 1 }), entry("s", { parent: "top", page: 1, text: "x".repeat(30001) })];
   expect(ruleView(long, "top", false)?.parts).toEqual([]);
 });
+
+test("sections that name each other as parent do not hold the server up", () => {
+  const ring = [
+    entry("a", { parent: "b", page: 1 }),
+    entry("b", { parent: "a", page: 1 }),
+    entry("c", { parent: "a", page: 2 }),
+  ];
+  expect(ruleView(ring, "c", false)?.path.map((step) => step.id)).toEqual(["b", "a"]);
+  expect(ruleView(ring, "a", false)?.parts.length).toBeLessThanOrEqual(40);
+  expect(contents(ring, false).sections).toEqual([]);
+});
