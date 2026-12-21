@@ -24,6 +24,7 @@ def one(entries, title):
 
 def test_one_entry_per_heading(entries) -> None:
     assert [entry.title for entry in entries if entry.chapter == 1] == [
+        "Rules",
         "DAZE",
         "STEADY BREATH",
         "BREATHER",
@@ -210,7 +211,7 @@ def test_the_outline_of_a_figure_is_no_box(tmp_path) -> None:
         page.insert_image(pymupdf.Rect(250, 300, 560, 760), pixmap=_figure(), keep_proportion=False)
         _words(page, 340, 320, 3)
 
-    (entry,) = _made(tmp_path, draw)
+    _, entry = _made(tmp_path, draw)
     assert not entry.sidebars
 
 
@@ -222,7 +223,7 @@ def test_a_bold_line_on_the_top_edge_of_a_box_is_its_title(tmp_path) -> None:
         page.draw_rect(pymupdf.Rect(50, 303, 290, 400), color=None, fill=(0.9, 0.9, 0.9))
         _words(page, 60, 320, 4, "Inside the box it stands")
 
-    (entry,) = _made(tmp_path, draw)
+    _, entry = _made(tmp_path, draw)
     assert "Tallies" not in entry.text
     assert entry.sidebars[0].startswith("Tallies\n")
 
@@ -236,7 +237,7 @@ def test_a_row_of_headings_over_a_shaded_grid_is_no_title(tmp_path) -> None:
         page.draw_rect(pymupdf.Rect(50, 303, 290, 400), color=None, fill=(0.9, 0.9, 0.9))
         _words(page, 60, 320, 4, "Inside the box it stands")
 
-    (entry,) = _made(tmp_path, draw)
+    _, entry = _made(tmp_path, draw)
     assert "Oil" not in entry.sidebars[0]
 
 
@@ -258,7 +259,7 @@ def test_a_quote_and_its_author_are_one_blockquote(tmp_path) -> None:
         page.insert_text((60, 320), "A boxed saying.", fontname="heit", fontsize=10)
         _author(page, 150, 333, "\u2014 Another")
 
-    (entry,) = _made(tmp_path, draw)
+    _, entry = _made(tmp_path, draw)
     found = entry_markdown(entry)
     assert "> No lamp burns for ever, said the warden.\n> \u2014 Someone" in found
     assert "> A boxed saying.\n> \u2014 Another" in found
@@ -276,7 +277,7 @@ def test_a_short_bold_line_over_text_is_a_heading_inside_the_entry(tmp_path) -> 
         page.insert_text((50, 250), "Fuel: oil", fontname="hebo", fontsize=10)
         _words(page, 50, 280, 2)
 
-    (entry,) = _made(tmp_path, draw)
+    _, entry = _made(tmp_path, draw)
     found = entry_markdown(entry).split("\n\n")
     assert found[0] == "### Suggested Wicks"
     assert [block for block in found if block.startswith("#")] == ["### Suggested Wicks"]
@@ -295,7 +296,7 @@ def test_a_small_grid_in_a_box_is_a_table(tmp_path) -> None:
                 page.insert_text((x, y), cell, fontsize=10)
         _words(page, 60, 280, 3, "After the grid it goes on")
 
-    (entry,) = _made(tmp_path, draw)
+    _, entry = _made(tmp_path, draw)
     assert "| WICK | Oil | Wax | Fat |\n| --- | --- | --- | --- |\n| HOURS | 4 | 2 | 1 |" in (
         entry_markdown(entry)
     )
@@ -313,3 +314,25 @@ def test_a_title_in_capitals_is_spelt_as_the_prose_spells_it() -> None:
     assert words.titled("THE LAMP & THE OIL-WICK 2D6") == "The Lamp & the Oil-Wick 2D6"
     assert words.titled("Stealth Score") == "Stealth Score"
     assert words.titled("A") == "A"
+
+
+def test_a_chapter_is_the_parent_of_its_top_sections_though_it_opens_with_a_heading(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 3)
+        page.insert_text((50, 200), "Ropes", fontname="hebo", fontsize=16)
+        _words(page, 50, 230, 3)
+
+    chapter, *sections = _made(tmp_path, draw)
+    assert (chapter.id, chapter.kind, chapter.title, chapter.page, chapter.parent) == (
+        "chapter-1",
+        "chapter",
+        "Rules",
+        1,
+        None,
+    )
+    assert [(entry.title, entry.parent) for entry in sections] == [
+        ("Lanterns", "chapter-1"),
+        ("Ropes", "chapter-1"),
+    ]
+    assert not chapter.text

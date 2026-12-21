@@ -219,7 +219,7 @@ def _pictured_entries(tmp_path, draw, **over):
     with open_pdf(path) as document:
         profile = _profile(**over)
         entries = segment(document, profile, pictures=find_pictures(document, profile))
-    return {entry.title: len(entry.pictures) for entry in entries}
+    return {entry.title: len(entry.pictures) for entry in entries if entry.kind != "chapter"}
 
 
 def _section(page, x: float, y: float, title: str, size: int = 16, lines: int = 6) -> None:

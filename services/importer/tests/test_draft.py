@@ -219,7 +219,7 @@ def test_entries_of_the_setting_chapter_say_so(book, profile) -> None:
     draft = build_draft(BOOK, profile)
     entries = draft.definition["ruleEntries"]
     marked = [entry for entry in entries if entry.get("setting")]
-    assert {entry["title"] for entry in marked} == {"The Saltmarsh", "Tollgate"}
+    assert {entry["title"] for entry in marked} == {"Lands", "The Saltmarsh", "Tollgate"}
     assert all(entry["audience"] == "player" and entry["page"] == 9 for entry in marked)
     assert not any(entry.get("setting") for entry in entries if entry.get("page") != 9)
 

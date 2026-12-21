@@ -63,7 +63,8 @@ def _rule_nodes(
         Node(e.id, e.title, e.audience, _entry_text(e), (e.page, e.page_end), e.bookmarked, setting=e.setting)
         for e in entries
     ]
-    titles = {slug(node.title) for node in nodes}
+    # A chapter with no words of its own explains no term.
+    titles = {slug(node.title) for node in nodes if node.text or not node.id.startswith("chapter-")}
     ids = Ids()
     for term in glossary:
         # A term explained only in the index or keyword list needs an entry of its own.
@@ -79,7 +80,8 @@ def _rule_nodes(
 def _explain(records: list[Found], nodes: list[Node]) -> None:
     """Points keywords, items and abilities at the section of their name, where the book has one."""
     by_title: dict[str, str] = {}
-    for node in sorted(nodes, key=lambda n: n.setting):
+    # A section of a name explains it better than the chapter of that name.
+    for node in sorted(nodes, key=lambda n: (n.setting, n.id.startswith("chapter-"))):
         if node.audience == "player":
             by_title.setdefault(slug(node.title), node.id)
     for item in records:

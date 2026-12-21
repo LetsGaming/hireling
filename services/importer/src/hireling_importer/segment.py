@@ -338,6 +338,10 @@ class _Segmenter:
         for chapter in self.profile.chapters:
             self._chapter(chapter, pages)
         self.entries = merge_twins(self.entries)
+        # After the twins: a chapter with one section of its own name keeps both.
+        for entry in self.entries:
+            if entry.parent is None and entry.kind != "chapter":
+                entry.parent = f"chapter-{entry.chapter}"
         return self.entries
 
     def _figures(self, pages: dict[int, PageContent]) -> dict[int, list[BBox]]:
@@ -355,6 +359,18 @@ class _Segmenter:
         # Nothing carries over between chapters, so one audience never receives another's text.
         self.chapter = chapter
         self.current: Entry | None = None
+        self.opening = Entry(
+            id=f"chapter-{chapter.number}",
+            title=chapter.title,
+            chapter=chapter.number,
+            audience=chapter.audience,
+            page=chapter.pages[0],
+            page_end=chapter.pages[0],
+            level=1,
+            kind="chapter",
+            setting=chapter.setting,
+        )
+        first = len(self.entries)
         self.stack: list[Entry] = []
         self.heading: tuple[Line, int] | None = None
         self.prose = self._new_prose()
@@ -387,6 +403,9 @@ class _Segmenter:
             opened = [entry for entry in self.entries[known:] if entry.kind != "chapter"]
             self._place_pictures(number, flow, read, headings, _whole_page(opened, read), start)
         self._place_tables()
+        held = self.opening
+        if len(self.entries) > first or held.paragraphs or held.tables or held.sidebars or held.boxes:
+            self.entries.insert(first, held)
         for entry in self.entries:
             if entry.chapter == chapter.number and entry.kind != "sidebar":
                 entry.headings |= headings_of(entry.paragraphs, self.prose)
@@ -403,10 +422,11 @@ class _Segmenter:
         """A picture goes to the one section of the page, or else to the text nearest to it."""
         for image in self.pictures.get(number, []):
             entry = self._opening(number, image, flow, read, headings) or whole
-            entry = entry or _nearest(image.bbox, flow, read, headings) or start or self.current
-            if entry:
-                entry.pictures.append((number, image))
-                entry.page_end = max(entry.page_end, number)
+            entry = (
+                entry or _nearest(image.bbox, flow, read, headings) or start or self.current or self.opening
+            )
+            entry.pictures.append((number, image))
+            entry.page_end = max(entry.page_end, number)
 
     def _opening(
         self,
@@ -425,7 +445,7 @@ class _Segmenter:
         before = placed[: next(index for index, item in enumerate(placed) if item is block)]
         if any(id(item) in headings for item in before):
             return None
-        return next((read[id(item)] for item in flow if read[id(item)].kind == "chapter"), None)
+        return self.opening
 
     def _said(self, quote: Quote) -> list[str]:
         """The quote as one paragraph and its author as the next."""
@@ -495,18 +515,7 @@ class _Segmenter:
     def _open_current(self) -> Entry:
         """Content before the first heading of a chapter belongs to the chapter itself."""
         if self.current is None:
-            self.current = Entry(
-                id=f"chapter-{self.chapter.number}",
-                title=self.chapter.title,
-                chapter=self.chapter.number,
-                audience=self.chapter.audience,
-                page=self.number,
-                page_end=self.number,
-                level=1,
-                kind="chapter",
-                setting=self.chapter.setting,
-            )
-            self.entries.append(self.current)
+            self.current = self.opening
         return self.current
 
     def _touch(self, entry: Entry) -> None:
