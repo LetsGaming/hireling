@@ -277,14 +277,19 @@ def _nearest(bbox: BBox, flow: list[Item], read: dict[int, Entry], headings: set
 
 class _Segmenter:
     def __init__(
-        self, document: Document, profile: Profile, read_tables: "TableReader", pictures: "Pictures"
+        self,
+        document: Document,
+        profile: Profile,
+        read_tables: "TableReader",
+        pictures: "Pictures",
+        words: Words,
     ) -> None:
         self.read_tables = read_tables
         self.pictures = pictures
         self.document = document
         self.profile = profile
         self.entries: list[Entry] = []
-        self.words = Words()
+        self.words = words
         self.bookmarks: dict[int, dict[str, int]] = {}
         for level, title, page in document.get_toc():
             # A trailing remark in brackets is part of the bookmark, not of the printed heading.
@@ -557,6 +562,10 @@ def segment(
     profile: Profile,
     read_tables: TableReader = extract_tables,
     pictures: Pictures | None = None,
+    words: Words | None = None,
 ) -> list[Entry]:
-    """Entries of every chapter in the profile, in reading order. Pages are 1-based PDF pages."""
-    return _Segmenter(document, profile, read_tables, pictures or {}).run()
+    """Entries of every chapter in the profile, in reading order. Pages are 1-based PDF pages.
+
+    `words` learns every word of the chapters, for whoever reads more of the same book.
+    """
+    return _Segmenter(document, profile, read_tables, pictures or {}, words or Words()).run()

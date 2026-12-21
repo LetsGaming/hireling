@@ -16,7 +16,7 @@ from .markdown import entry_markdown, plain_markdown
 from .pdf import image_file, open_pdf
 from .pictures import find_pictures
 from .profile import Chapter, Profile
-from .segment import Entry, segment
+from .segment import Entry, Words, segment
 from .tables import table_text
 from .templates import Terms, abilities, described_items, presets, statblocks
 from .validate import LISTS, validate_definition
@@ -338,9 +338,10 @@ def build_draft(
     _check_book(document, profile)
     progress("sections")
     placed = find_pictures(document, profile) if pictures else None
-    entries = segment(document, profile, pictures=placed)
+    words = Words()
+    entries = segment(document, profile, pictures=placed, words=words)
     progress("glossary")
-    glossary = build_glossary(document, profile)
+    glossary = build_glossary(document, profile, words)
     gm_only, setting_only = _restricted(glossary, _rule_nodes(entries, [], set(), set()), profile)
     nodes = _rule_nodes(entries, glossary, gm_only, setting_only)
 
