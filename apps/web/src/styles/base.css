@@ -476,6 +476,16 @@ input.tick:disabled {
 .setting > span {
   min-width: 0;
 }
+/* Enlarged text: the words take the line and the box the next, so that no word is split. */
+@media (max-width: 19em) {
+  .setting {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .setting > span {
+    flex-basis: 100%;
+  }
+}
 
 /* Drawn from the tokens: the browser's own empty bar can look full on a light ground. */
 progress {

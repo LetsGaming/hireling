@@ -67,3 +67,10 @@ const wrong = useId();
     </label>
   </div>
 </template>
+
+<style>
+/* The answer to a wrong PIN takes two lines on a phone, and both are kept. */
+.pin-field .problem-line {
+  min-height: 2lh;
+}
+</style>

@@ -184,6 +184,16 @@ html:has(.screen-head.sticky) {
 :where(.screen-head:has(> .iconlink)) .screen-titles {
   flex-basis: min(7rem, 35vw);
 }
+/* A narrow phone: the margins around Back and the tools are the title's, so that its words stay whole. */
+@media (width < 22em) {
+  .screen-head:has(> .iconlink) {
+    column-gap: var(--space-1);
+    padding-right: var(--space-2);
+  }
+  .screen-head:has(> .iconlink) .head-tools {
+    gap: var(--space-1);
+  }
+}
 /* Enlarged text: the title gets its own row under Back and the tools, so no word is split. */
 @media (max-width: 17em) {
   .screen-titles {
