@@ -33,6 +33,7 @@ const {
   home = false,
   longTitle = false,
   quietSubtitle = false,
+  pending = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -48,6 +49,8 @@ const {
   longTitle?: boolean;
   /** The subtitle repeats what is known anyway, so enlarged text may do without it. */
   quietSubtitle?: boolean;
+  /** The screen's own data is still on its way. */
+  pending?: boolean;
 }>();
 
 const store = useSession();
@@ -85,8 +88,12 @@ const coveredSubtitle = computed(() => {
   return campaign ? `${campaign}. ${ended}` : ended;
 });
 
+/** The table itself has not arrived yet. */
+const waiting = computed(() => !peek.value && !unseated.value && (!store.view || !store.definition));
+
 const items = computed<NavItem[]>(() => [
-  store.view?.me.kind === "gm"
+  // Before the first view only the address says whose phone this is.
+  (store.view ? store.view.me.kind === "gm" : current === "table")
     ? { id: "table", label: "Table", href: "/gm", icon: "table" }
     : { id: "sheet", label: "Sheet", href: "/play", icon: "sheet" },
   { id: "rules", label: "Rules", href: "/rules", icon: "book" },
@@ -203,6 +210,7 @@ watch(
     :modal="!peek && (store.reading || (!covered && Boolean($slots['overlay'])))"
     :sticky-head="inHead"
     :long-title="longTitle"
+    :loaded="!waiting && !pending"
     skip-label="Go to the open panel"
     @focusin="focusMoved($event.target)"
     @focusout="focusMoved($event.relatedTarget)"
@@ -244,7 +252,7 @@ watch(
           :size="16"
         />{{ status.word }}</span>
         <ChangeStrip v-if="inHead && atTable" />
-        <HeaderTools v-if="store.view && atTable" />
+        <HeaderTools v-if="atTable" />
       </span>
     </template>
 
@@ -288,7 +296,27 @@ watch(
       </aside>
     </template>
 
-    <DroppedNote />
+    <template #wait>
+      <DroppedNote v-if="waiting" />
+      <p
+        v-if="waiting"
+        class="table-notice sub"
+        role="status"
+      >
+        <template v-if="store.stale">
+          The copy of the table on this phone is too old to show to anyone. It needs a connection.
+        </template>
+        <template v-else>
+          {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Loading the table." }}
+        </template>
+      </p>
+      <slot
+        v-else
+        name="wait"
+      />
+    </template>
+
+    <DroppedNote v-if="!waiting" />
     <div
       v-if="unseated"
       class="table-notice"
@@ -316,23 +344,11 @@ watch(
         Join with a room code
       </RouterLink>
     </div>
-    <p
-      v-else-if="!peek && (!store.view || !store.definition)"
-      class="table-notice sub"
-      role="status"
-    >
-      <template v-if="store.stale">
-        The copy of the table on this phone is too old to show to anyone. It needs a connection.
-      </template>
-      <template v-else>
-        {{ store.status === "offline" ? "No copy of this table on this phone yet. It needs a connection." : "Loading the table." }}
-      </template>
-    </p>
     <SessionChoices
-      v-else-if="covered"
+      v-else-if="!waiting && covered"
       on-home
     />
-    <slot v-else />
+    <slot v-else-if="!waiting" />
 
     <template
       v-if="!peek && (store.reading || (!covered && $slots['overlay']) || store.reminding || slip || asking)"
@@ -402,7 +418,7 @@ watch(
       </ScreenDock>
     </template>
     <template
-      v-if="current && store.view && atTable"
+      v-if="current && atTable"
       #nav
     >
       <BottomNav

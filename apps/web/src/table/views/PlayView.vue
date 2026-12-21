@@ -245,7 +245,7 @@ const party = computed(() =>
       </div>
       <p
         v-if="!store.online"
-        class="sub"
+        class="sr"
       >
         {{ store.definition?.testCategories.length ? "Tests and conditions need a connection." : "Changing conditions needs a connection." }}
       </p>
@@ -347,6 +347,7 @@ const party = computed(() =>
     line-clamp: 4;
   }
 }
+/* One line at one height: conditions that do not fit are scrolled to sideways. */
 .sheet-strip {
   display: flex;
   align-items: stretch;
@@ -376,21 +377,15 @@ const party = computed(() =>
   min-width: 0;
   line-height: 1.3;
 }
-/* Once there are chips, the button that adds one is a narrow column: its mark over its word. */
-.sheet-strip .chips .chip.add.holds {
+/* A narrow column at the end of the line, the same with and without chips or a connection. */
+.sheet-strip .chips .chip.add {
   flex-direction: column;
   justify-content: center;
   gap: 0;
+  width: 3.5rem;
   padding: 0 2px;
   line-height: 1.1;
   text-align: center;
-}
-.sheet-strip .chip.more {
-  justify-content: center;
-  padding: 0 6px;
-}
-.sheet-strip .chip.add:disabled {
-  padding: 0 12px;
 }
 .known-slot {
   flex: 0 0 4.75rem;
@@ -417,9 +412,6 @@ const party = computed(() =>
   .known-slot {
     flex-basis: 2.75rem;
   }
-  .known-slot:empty {
-    display: none;
-  }
   .known {
     display: flex;
     flex-direction: column;
@@ -444,45 +436,15 @@ const party = computed(() =>
   .sheet-strip .chip-read .icon {
     display: none;
   }
-  /* "+2" leaves the names more room than "2 more". */
-  .sheet-strip .chip.more .plus {
-    display: inline;
-  }
-  .sheet-strip .chip.more .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   .sheet-strip .chip-remove {
     width: 2.75rem;
-  }
-}
-/* A tall screen has room for a second row of chips. */
-@media (min-width: 19em) and (min-height: 46em) {
-  .sheet-strip {
-    height: calc(6rem + 3 * var(--space-2) + 1px);
-  }
-  .sheet-strip .chips.strip .fit {
-    flex-wrap: wrap;
-    align-content: flex-start;
-  }
-  /* One row, like a chip: it does not stretch over both. */
-  .known-slot {
-    align-self: flex-start;
-    height: 3rem;
-  }
-  .sheet-strip .chip {
-    height: 3rem;
-    min-width: 3rem;
   }
 }
 /* Enlarged text: two rows of one height, so that still nothing moves. The chips have a row of their own. */
 @media (max-width: 19em) {
   .sheet-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 3.5rem;
+    grid-template-columns: minmax(0, 1fr) 3.5rem;
     grid-template-rows: repeat(2, 2.75rem);
     height: calc(5.5rem + 3 * var(--space-2) + 1px);
   }
@@ -492,26 +454,15 @@ const party = computed(() =>
   .sheet-strip .chips .fit {
     grid-area: 1 / 1 / 2 / -1;
   }
-  .sheet-strip .chip.add {
+  .sheet-strip .chips .chip.add {
     grid-area: 2 / 1;
-    justify-content: center;
-    padding: 0 4px;
+    width: auto;
     min-width: 0;
-    line-height: 1.15;
     overflow-wrap: normal;
     word-break: keep-all;
   }
-  /* A number alone would read as a count of something unnamed: each keeps its word, below the number. */
-  .sheet-strip .chip.more {
-    grid-area: 2 / 2;
-    flex-direction: column;
-    justify-content: center;
-    min-width: var(--touch-min);
-    padding: 0 2px;
-    line-height: 1.1;
-  }
   .known-slot {
-    grid-area: 2 / 3;
+    grid-area: 2 / 2;
     align-self: stretch;
     height: auto;
   }

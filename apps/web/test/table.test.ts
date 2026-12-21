@@ -156,7 +156,7 @@ describe("the sheet", () => {
     await arrive(playerView());
     await offline();
     expect(button(app, "Resolve dice: one more").element.disabled).toBe(true);
-    expect(button(app, /Adding a condition/).element.disabled).toBe(true);
+    expect(button(app, "Add condition").element.disabled).toBe(true);
     expect(button(app, "Hurt: Vigour by one").element.disabled).toBe(false);
     await button(app, "Hurt: Vigour by one").trigger("click");
     expect(app.get(".dock").text()).toContain("Offline. 1 change waiting.");

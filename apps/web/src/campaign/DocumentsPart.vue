@@ -22,6 +22,7 @@ const KINDS: Record<ReferenceKind, { noun: string; readers: string; gone: string
 };
 
 const { campaign } = defineProps<{ campaign: string }>();
+const emit = defineEmits<{ read: [] }>();
 const explain = useExplain();
 /** Undefined while that is not known. */
 const documents = ref<ReferenceDocument[]>();
@@ -59,6 +60,7 @@ async function load() {
   } catch (error) {
     problem.value = explain(error);
   }
+  emit("read");
 }
 
 function choose(event: Event) {

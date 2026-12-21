@@ -17,7 +17,7 @@ const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
 const { campaign } = defineProps<{ campaign: string }>();
 /** Whether one is stored now. */
-const emit = defineEmits<{ stored: [has: boolean] }>();
+const emit = defineEmits<{ stored: [has: boolean]; read: [] }>();
 const explain = useExplain();
 /** Null when there is none, undefined while that is not known. */
 const counts = ref<AdventureCounts | null>();
@@ -48,6 +48,7 @@ async function load() {
   } catch (error) {
     problem.value = explain(error);
   }
+  emit("read");
 }
 
 function choose(event: Event) {

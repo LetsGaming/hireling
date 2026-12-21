@@ -178,8 +178,8 @@ for (const size of [
     table.push((view) => view.facts.push({ id: "new", text: "The bell is hollow." }));
     await expect(page.getByRole("button", { name: /What you know/ })).toBeVisible();
     expect(await hurt.boundingBox()).toEqual(before);
-    // What does not fit is counted, and opens with everything else.
-    await page.getByRole("button", { name: /more conditions/ }).click();
+    // What does not fit is scrolled to sideways, and opens with everything else.
+    await page.getByRole("button", { name: "Condition number 5", exact: true }).click();
     await expect(page.locator(".over .chip").filter({ hasText: "Condition number 5" })).toBeVisible();
     await page.keyboard.press("Escape");
     expect(await hurt.boundingBox()).toEqual(before);
@@ -207,11 +207,13 @@ for (const size of SIZES) {
   });
 }
 
-test("two conditions both show on a tall phone", async ({ page }) => {
+test("conditions stay in one line on a tall phone", async ({ page }) => {
   await mockTableApi(page);
   await open(page, "/play", { width: 390, height: 844, text: 16 });
-  await expect(page.locator(".sheet-strip .fit .chip:visible")).toHaveCount(2);
-  await expect(page.getByRole("button", { name: /more conditions/ })).toHaveCount(0);
+  const chips = page.locator(".sheet-strip .fit .chip");
+  await expect(chips).toHaveCount(2);
+  const tops = await chips.evaluateAll((all) => all.map((chip) => Math.round(chip.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
 });
 
 test("the damage is sent without scrolling the panel of a short phone", async ({ page }) => {

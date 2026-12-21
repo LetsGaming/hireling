@@ -24,7 +24,7 @@ const store = useSession();
       />Add enemies
     </RouterLink>
     <button
-      v-if="store.definition?.testCategories.length"
+      v-if="!store.definition || store.definition.testCategories.length"
       type="button"
       class="btn line"
       :disabled="!store.online || !store.view?.characters.length"
@@ -38,7 +38,7 @@ const store = useSession();
     <slot />
     <p
       v-if="store.definition?.testCategories.length && (!store.online || !store.view?.characters.length)"
-      class="sub why"
+      :class="store.online ? 'sub why' : 'sr'"
     >
       {{ store.online ? "Nobody has a character to test yet." : "Declaring a test needs a connection." }}
     </p>

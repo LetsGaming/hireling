@@ -17,6 +17,8 @@ const STATES: Record<ImportSummary["status"], { word: string; icon: IconName }> 
 };
 
 const { profiles } = defineProps<{ profiles: Profile[] }>();
+/** The list, or the word that it could not be read, is there. */
+const emit = defineEmits<{ read: [] }>();
 const explain = useExplain();
 const imports = ref<ImportSummary[]>([]);
 const problem = ref("");
@@ -35,6 +37,7 @@ async function load() {
   } catch (error) {
     problem.value = explain(error);
   }
+  emit("read");
 }
 
 const root = ref<HTMLElement>();

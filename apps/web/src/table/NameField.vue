@@ -25,13 +25,16 @@ const wrong = useId();
         :aria-describedby="problem ? wrong : undefined"
       >
     </label>
-    <p
-      v-if="problem"
-      :id="wrong"
-      class="field-problem"
-      role="alert"
-    >
-      {{ problem }}
-    </p>
+    <!-- Its line is kept, so that a problem moves nothing below. -->
+    <div class="problem-line">
+      <p
+        v-if="problem"
+        :id="wrong"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem }}
+      </p>
+    </div>
   </div>
 </template>

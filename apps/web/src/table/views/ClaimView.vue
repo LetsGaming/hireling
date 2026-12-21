@@ -52,7 +52,8 @@ async function refuse(field: Field, text: string) {
   await nextTick();
   const input = content.value?.querySelector<HTMLElement>(`[data-field="${field}"]`);
   input?.focus({ preventScroll: true });
-  input?.scrollIntoView({ block: "center" });
+  // Only as far as needed: a field already in sight stays under the finger.
+  input?.scrollIntoView({ block: "nearest" });
 }
 watch([player, pin, password], () => (wrong.value = null));
 

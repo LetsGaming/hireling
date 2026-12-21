@@ -31,6 +31,8 @@ const problem = ref<{ id: string; text: string } | null>(null);
 const busy = ref(false);
 /** The list is the one kept from before: the server did not give one. */
 const stale = ref(false);
+/** Nothing to tap is drawn before all of it is known, so that none of it is pushed away. */
+const loaded = ref(false);
 
 async function load() {
   const [found, systems, remembered] = await Promise.all([
@@ -45,6 +47,7 @@ async function load() {
   campaigns.value = remembered;
   cached.value = !found && systems === null && Boolean(localStorage.getItem(keyOf("hireling.cache")));
   empty.value = !found && !remembered.length && systems?.length === 0;
+  loaded.value = true;
 }
 onMounted(load);
 
@@ -153,7 +156,16 @@ async function remove(id: string) {
   <AppScreen
     title="Hireling"
     :subtitle="empty ? 'Nothing is set up yet' : undefined"
+    :loaded="loaded"
   >
+    <template #wait>
+      <p
+        class="sub start-wait"
+        role="status"
+      >
+        Loading.
+      </p>
+    </template>
     <div class="start">
       <p
         v-if="lost"
@@ -273,6 +285,9 @@ async function remove(id: string) {
 </template>
 
 <style>
+.start-wait {
+  padding-block: var(--space-4);
+}
 .start {
   display: flex;
   flex-direction: column;

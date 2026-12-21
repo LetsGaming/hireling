@@ -105,8 +105,8 @@ test(`a condition from someone else moves nothing on the player sheet, ${PHONE.n
   const table = await mockTableApi(page);
   await open(page, "/play", PHONE);
   await expect(synced(page)).toBeVisible();
-  const { "condition": _chips, ...controls } = sheetControls(page);
-  await expectStill(page, { ...controls, "condition": page.locator(".sheet-strip .chip").filter({ hasText: /Shaken|Soaked/ }) }, async () => {
+  const controls = { ...sheetControls(page), "condition": page.locator(".sheet-strip .chip").filter({ hasText: /Shaken|Soaked/ }) };
+  await expectStill(page, controls, async () => {
     table.push((view) => view.characters[0]?.conditions?.push({ instance: "new", text: "Blinded by the lamp" }));
     await expect(page.getByText("Blinded by the lamp").first()).toBeAttached();
   });

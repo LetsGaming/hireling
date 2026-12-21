@@ -231,7 +231,7 @@ const status = computed(() => {
     />
     <p
       v-if="!store.online && (settable || !store.view?.hasGm)"
-      class="sub"
+      class="sr"
     >
       Changing this needs a connection.
     </p>

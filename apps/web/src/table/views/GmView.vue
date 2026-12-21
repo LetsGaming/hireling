@@ -277,7 +277,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           </button>
           <span
             v-if="!store.online"
-            class="sub"
+            class="sr"
           >Changes need a connection.</span>
           <GmSeal label="Numbers: GM only" />
         </div>

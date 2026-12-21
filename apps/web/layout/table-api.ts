@@ -296,7 +296,8 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/draft") {
       const sent = route.request().method() === "PUT" ? (route.request().postDataJSON() as object) : null;
-      if (sent) return route.fulfill({ json: { ...(draft ? DRAFT : { ...DRAFT, name: "" }), ...sent } });
+      // As the server does, a new draft holds only what was sent.
+      if (sent) return route.fulfill({ json: { ...(draft ? DRAFT : { name: "" }), ...sent } });
       return draft ? route.fulfill({ json: DRAFT }) : route.fulfill({ status: 404, json: { error: "not-found" } });
     }
     if (path === "/api/table/characters/wren/preview") {

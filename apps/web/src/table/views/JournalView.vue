@@ -16,7 +16,7 @@ const store = useSession();
 const others = computed(() => noteReaders(store.view));
 /** No PIN keeps the next holder of this seat away from what is written here. */
 const unguarded = computed(
-  () => store.view?.me.kind !== "gm" && store.lobby?.characters.find((c) => c.mine)?.pin === false,
+  () => Boolean(store.view) && store.view?.me.kind !== "gm" && store.lobby?.characters.find((c) => c.mine)?.pin === false,
 );
 const route = useRoute();
 /** Kept while the screen is left, so that a half written note is still there on return. */
@@ -89,7 +89,16 @@ function leave(event: FocusEvent) {
     current="journal"
     :anchor-bottom="false"
     wide
+    :pending="!read && !problem && store.online"
   >
+    <template #wait>
+      <p
+        class="table-notice sub"
+        role="status"
+      >
+        Loading the journal.
+      </p>
+    </template>
     <div class="journal-columns">
       <div class="journal-find">
         <div

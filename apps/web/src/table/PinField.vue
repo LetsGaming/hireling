@@ -38,14 +38,17 @@ const wrong = useId();
         aria-hidden="true"
       >{{ hint }}</span>
     </label>
-    <p
-      v-if="problem"
-      :id="wrong"
-      class="field-problem"
-      role="alert"
-    >
-      {{ problem }}
-    </p>
+    <!-- Its line is kept, so that a problem moves nothing below. -->
+    <div class="problem-line">
+      <p
+        v-if="problem"
+        :id="wrong"
+        class="field-problem"
+        role="alert"
+      >
+        {{ problem }}
+      </p>
+    </div>
     <details
       v-if="why"
       class="details"

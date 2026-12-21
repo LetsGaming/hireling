@@ -12,6 +12,7 @@ const {
   modal = false,
   stickyHead = false,
   longTitle = false,
+  loaded = true,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -28,6 +29,8 @@ const {
   stickyHead?: boolean;
   /** A long name gets the header's full width, under Back and the tools. */
   longTitle?: boolean;
+  /** False while the screen waits for its data: the `wait` slot stands in for the content. */
+  loaded?: boolean;
 }>();
 
 // The heading is the name of the page. The app's own name keeps the title the address gave.
@@ -81,12 +84,9 @@ function toPanel() {
             <span class="head-title">{{ title }}</span>
           </slot>
         </h1>
-        <p
-          v-if="subtitle || $slots.meta"
-          class="sub screen-sub"
-        >
+        <!-- Always there, so that a subtitle arriving late takes no new room. -->
+        <p class="sub screen-sub">
           <span
-            v-if="subtitle"
             class="screen-subtitle"
           >{{ subtitle }}</span>
           <slot name="meta" />
@@ -95,7 +95,15 @@ function toPanel() {
       <slot name="status" />
     </header>
     <slot name="notice" />
+    <div
+      v-if="!loaded"
+      class="screen-wait"
+    >
+      <slot name="wait" />
+    </div>
+    <!-- Hidden until then, not moved: what the header takes meanwhile shifts nothing on the screen. -->
     <main
+      v-show="loaded"
       class="screen-main"
       :inert="modal"
     >
@@ -153,6 +161,10 @@ function toPanel() {
   padding: 10px var(--space-4) var(--space-2);
   border-bottom: 3px double var(--rule);
 }
+/* A title that grows by a line moves neither Back nor the tools. */
+.screen-head > :not(.screen-titles) {
+  align-self: flex-start;
+}
 .screen-head.sticky {
   position: sticky;
   top: 0;
@@ -207,6 +219,7 @@ html:has(.screen-head.sticky) {
   }
 }
 .screen-sub {
+  min-height: 1lh;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -225,6 +238,16 @@ html:has(.screen-head.sticky) {
 /* One width for every status word, so that a change of status never wraps the header anew. */
 .screen-sub > .tag {
   flex: 0 0 6.5rem;
+}
+/* No box of its own, and what it says stands at the foot, where the header's growth does not reach it. */
+.screen-wait {
+  display: contents;
+}
+.screen-wait > * {
+  margin-inline: var(--space-4);
+}
+.screen-wait > :first-child {
+  margin-top: auto;
 }
 .screen-main {
   /* Keeps the raised pool name links below the dock and the panel. */

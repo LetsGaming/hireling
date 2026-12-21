@@ -551,6 +551,7 @@ onMounted(load);
     :subtitle="fileName ?? undefined"
     wide
     sign-out
+    :loaded="Boolean(entries || problem)"
     :before-sign-out="mayLeave"
   >
     <ProblemNote
@@ -567,9 +568,6 @@ onMounted(load);
         Try again
       </button>
     </ProblemNote>
-    <p v-if="!entries && !problem">
-      Loading.
-    </p>
     <template v-if="entries && saved">
       <p>
         {{ saved.name }} is saved with {{ plural(counts.accepted, "entry", "entries") }}.

@@ -13,6 +13,8 @@ const {
   subtitle = undefined,
   wide = false,
   signOut = false,
+  loaded = true,
+  longTitle = false,
   beforeSignOut = undefined,
   back = { to: "/admin", label: "Back to the checklist" },
 } = defineProps<{
@@ -24,6 +26,10 @@ const {
   subtitle?: string | undefined;
   wide?: boolean;
   signOut?: boolean;
+  /** The title is a name that arrives with the data: it has its own row from the start, long or short. */
+  longTitle?: boolean;
+  /** False while the screen waits for its data. */
+  loaded?: boolean;
 }>();
 /** Above this the name needs the header's full width. */
 const LONG_NAME = 24;
@@ -81,7 +87,8 @@ async function leave() {
     :subtitle="subtitle"
     :anchor-bottom="false"
     :wide="wide"
-    :long-title="title.length > LONG_NAME"
+    :loaded="loaded"
+    :long-title="longTitle || title.length > LONG_NAME"
   >
     <template
       v-if="back"
@@ -153,6 +160,14 @@ async function leave() {
           </button>
         </span>
       </span>
+    </template>
+    <template #wait>
+      <p
+        class="admin"
+        role="status"
+      >
+        Loading.
+      </p>
     </template>
     <div class="admin">
       <ProblemNote v-if="failed">

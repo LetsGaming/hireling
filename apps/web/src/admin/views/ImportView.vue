@@ -22,6 +22,8 @@ const router = useRouter();
 const explain = useExplain();
 const profiles = ref<Profile[] | null>(null);
 const profile = ref("");
+/** The earlier imports and the form arrive together, or one would push the other. */
+const importsRead = ref(false);
 const file = ref<File | null>(null);
 const problem = ref("");
 /** What is wrong with a choice, said at the field it was made in. */
@@ -108,6 +110,7 @@ onUnmounted(cancel);
 <template>
   <AdminScreen
     title="Add a rulebook"
+    :loaded="importsRead && Boolean(profiles || problem)"
     sign-out
   >
     <ProblemNote v-if="!profiles && problem">
@@ -120,17 +123,11 @@ onUnmounted(cancel);
         Try again
       </button>
     </ProblemNote>
-    <p
-      v-else-if="!profiles"
-      role="status"
-    >
-      Loading.
-    </p>
-    <p v-else-if="!profiles.length">
+    <p v-else-if="profiles && !profiles.length">
       The importer has no book profile. Add one below.
     </p>
     <form
-      v-else
+      v-else-if="profiles"
       class="form"
       novalidate
       @submit.prevent="submit"
@@ -239,6 +236,7 @@ onUnmounted(cancel);
     <EarlierImports
       v-if="!sending"
       :profiles="profiles ?? []"
+      @read="importsRead = true"
     />
     <BookProfiles
       v-if="profiles && !sending"

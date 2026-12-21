@@ -64,7 +64,7 @@ function place({ id, name, chosen }: { id: string | null; name: string; chosen: 
     </div>
     <p
       v-if="!store.online"
-      class="sub"
+      class="sr"
     >
       Moving needs a connection.
     </p>

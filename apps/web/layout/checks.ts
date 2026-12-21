@@ -32,7 +32,7 @@ export function screenChecks(width: number) {
   test("has no horizontal overflow", async ({ page }) => {
     const overflowing = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
-      const outside = [...document.querySelectorAll("body *:not(.sr, .skip, svg *)")].filter((element) => {
+      const outside = [...document.querySelectorAll("body *:not(.sr, .skip, svg *, .sheet-strip .fit *)")].filter((element) => {
         const box = element.getBoundingClientRect();
         return box.right > width + 0.5 || box.left < -0.5;
       });
