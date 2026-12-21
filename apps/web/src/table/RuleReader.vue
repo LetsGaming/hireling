@@ -152,7 +152,8 @@ function go(id: string) {
   margin-bottom: calc(-1 * var(--space-2));
 }
 .reader-sheet {
-  width: min(30rem, 100vw);
+  /* Of the page, not of the window: a scrollbar takes its share of the window. */
+  width: min(30rem, 100%);
   max-width: none;
   height: 100dvh;
   max-height: none;
