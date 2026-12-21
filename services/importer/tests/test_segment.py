@@ -168,6 +168,35 @@ def test_the_hanging_lines_of_a_numbered_step_stay_in_it() -> None:
     assert paragraphs == ["1:\tLight the lamp. Hold it high. Higher.", "2:\tWalk."]
 
 
+def test_a_sentence_cut_by_a_list_under_its_column_goes_on_in_the_next_column() -> None:
+    from hireling_importer.pdf import Line, Span
+    from hireling_importer.segment import Prose, Words
+
+    def line(top: float, left: float, text: str) -> Line:
+        return Line(
+            (Span(text, "Body", 9, 0, (left, top, left + 200, top + 10), 1),),
+            (left, top, left + 200, top + 10),
+        )
+
+    prose, paragraphs = Prose([], Words()), []
+    for item in (
+        line(0, 0, "The wardens take in those who came back. When the time is right, the"),
+        line(40, 0, "Cost 58"),
+        line(80, 0, "Vow (p.12), Keys (p.14)"),
+        line(0, 300, "most patient among them learn the keys."),
+        line(10, 300, "They keep them."),
+        line(40, 300, "A new paragraph."),
+    ):
+        prose.add(paragraphs, item)
+    assert paragraphs == [
+        "The wardens take in those who came back. When the time is right, the most patient among them "
+        "learn the keys. They keep them.",
+        "Cost 58",
+        "Vow (p.12), Keys (p.14)",
+        "A new paragraph.",
+    ]
+
+
 def _made(tmp_path, draw, **over):
     path = tmp_path / "boxed.pdf"
     with pymupdf.open() as made:

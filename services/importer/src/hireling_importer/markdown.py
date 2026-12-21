@@ -3,7 +3,7 @@
 import re
 from collections.abc import Sequence
 
-from .segment import Entry
+from .segment import Entry, cut_from
 from .tables import Table
 
 _BULLET = "- "
@@ -33,29 +33,6 @@ def _line(text: str) -> str:
     return _NUMBER.sub(r"\1\\\2", text)
 
 
-# As far back as a cut sentence is looked for: a card or a list between two columns is a few lines long.
-_REACH = 12
-# A line of prose is at least this long; a shorter one is a label or a cell.
-_MIN_PROSE = 40
-_FINISHED = ".!?:;)]\u201d\u2019\"'"
-
-
-def _cut(line: str) -> bool:
-    """Whether a line is prose that stops in the middle of a sentence."""
-    return len(line) >= _MIN_PROSE and (line[-1].islower() or line[-1] in ",-")
-
-
-def _cut_from(lines: list[str], apart: set[str] | frozenset[str]) -> int | None:
-    """The line a continuation belongs to: the one before it, or past finished lines the one that was cut."""
-    last = len(lines) - 1
-    if lines[last] not in apart and lines[last][-1] not in _FINISHED:
-        return last
-    for at in range(last - 1, max(last - _REACH, -1), -1):
-        if lines[at] not in apart and _cut(lines[at]):
-            return at
-    return None if lines[last] in apart else last
-
-
 def _sentences(text: str, apart: set[str] | frozenset[str]) -> list[str]:
     """The lines of a text, with each that starts in lowercase joined to the one it was cut from.
 
@@ -66,7 +43,7 @@ def _sentences(text: str, apart: set[str] | frozenset[str]) -> list[str]:
         if not line.strip():
             continue
         goes_on = lines and line[0].islower() and _GOES_ON.match(line) and line not in apart
-        if goes_on and (at := _cut_from(lines, apart)) is not None:
+        if goes_on and (at := cut_from(lines, apart)) is not None:
             gap = "" if lines[at][-1] == "-" and lines[at][-2:-1].isalpha() else " "
             lines[at] = f"{lines[at]}{gap}{line}"
         else:

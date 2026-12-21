@@ -153,6 +153,29 @@ def headings_of(paragraphs: Sequence[str], prose: "Prose") -> set[str]:
     }
 
 
+# As far back as a cut sentence is looked for: a card or a list between two columns is a few lines long.
+_CUT_REACH = 12
+# A line of prose is at least this long; a shorter one is a label or a cell.
+_MIN_PROSE = 40
+_FINISHED = ".!?:;)]\u201d\u2019\"'"
+
+
+def _cut(line: str) -> bool:
+    """Whether a line is prose that stops in the middle of a sentence."""
+    return len(line) >= _MIN_PROSE and (line[-1].islower() or line[-1] in ",-")
+
+
+def cut_from(lines: list[str], apart: set[str] | frozenset[str]) -> int | None:
+    """The line a continuation belongs to: the one before it, or past finished lines the one that was cut."""
+    last = len(lines) - 1
+    if lines[last] not in apart and lines[last][-1] not in _FINISHED:
+        return last
+    for at in range(last - 1, max(last - _CUT_REACH, -1), -1):
+        if lines[at] not in apart and _cut(lines[at]):
+            return at
+    return None if lines[last] in apart else last
+
+
 class Prose:
     def __init__(
         self,
@@ -170,6 +193,8 @@ class Prose:
         """The paragraphs that are one bold line."""
         self.leads: set[str] = set()
         """The paragraphs of several lines, all of them bold."""
+        self.resumed: int | None = None
+        """The earlier paragraph that the lines now read go on with, while there is one."""
 
     def add(self, paragraphs: list[str], line: Line) -> None:
         text = line.text
@@ -193,10 +218,15 @@ class Prose:
             or (open_bold and not bold and _heads(paragraphs[-1]))
         ):
             paragraphs.append(text)
+            self.resumed = None
             if bold:
                 self.bold.add(text)
         else:
-            paragraphs[-1] = self.words.join(paragraphs[-1], text)
+            # In a new column a sentence can go on that a card or a list under the last column interrupted.
+            if line.bbox[1] < previous.bbox[1] and text[:1].islower():
+                self.resumed = cut_from(paragraphs, self.bold | self.leads)
+            at = len(paragraphs) - 1 if self.resumed is None else self.resumed
+            paragraphs[at] = self.words.join(paragraphs[at], text)
             if open_bold and bold:
                 self.leads.add(paragraphs[-1])
 
