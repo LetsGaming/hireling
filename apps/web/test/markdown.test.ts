@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { plainText } from "@hireling/shared";
 import { describe, expect, it } from "vitest";
+import type { ReviewEntry } from "../src/admin/entries";
+import { prose, search } from "../src/admin/links";
 import { renderRule } from "../src/table/markdown";
 import { lead } from "../src/table/rules";
 
@@ -46,4 +48,11 @@ describe("rule text", () => {
     expect(plainText(text).split("\n").filter(Boolean)).toEqual(["Effect: a *marked* word", "One", "A B|C", "1 2"]);
     expect(lead("**Effect:** gain a die.\n\nMore.")).toBe("Effect: gain a die.");
   });
+});
+
+it("shows and searches a rule's words in the import review, without their marks", () => {
+  const entry = { list: "ruleEntries", id: "vow", body: { title: "Vow", text: "**Effect:** 1986\\. Gain a die." } };
+  const entries = [entry as unknown as ReviewEntry];
+  expect(prose(entries[0] as ReviewEntry)).toEqual(["Effect: 1986. Gain a die."]);
+  expect(search(entries, "effect: 1986.")[0]?.snippet).toBe("Effect: 1986. Gain a die.");
 });

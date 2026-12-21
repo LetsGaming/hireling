@@ -1,3 +1,4 @@
+import { plainText } from "@hireling/shared";
 import { entryTitle, type ReviewEntry, type ReviewStatus } from "./entries";
 
 // Everything here reads bodies only, so a GM-only entry that was not opened is never found, named or counted
@@ -8,7 +9,11 @@ const field = (entry: ReviewEntry, key: string) => {
   return typeof value === "string" ? value : "";
 };
 
-export const prose = (entry: ReviewEntry) => [field(entry, "summary"), field(entry, "text")].filter(Boolean);
+/** An entry's words to read and to search: a rule's text without the marks it is written with. */
+export const prose = (entry: ReviewEntry) => {
+  const text = field(entry, "text");
+  return [field(entry, "summary"), entry.list === "ruleEntries" ? plainText(text) : text].filter(Boolean);
+};
 
 export interface Hit {
   index: number;
