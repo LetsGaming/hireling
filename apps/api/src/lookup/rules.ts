@@ -169,15 +169,24 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
 /** What a link between two entries is worth. A plain mention is the measure the others stand above. */
 const WORTH = { typed: 4, mutual: 3, sameSection: 2, early: 2, perMention: 1, mostMentions: 3, perDoubling: 0.5 };
 
-/** How often a text names a title, and how early: 1 at its start, towards 0 at its end. */
+/** As far into a text as names are looked for: one entry can hold hundreds of links, and anyone may open it. */
+const MAX_READ = 8000;
+const WORD_BEFORE = /[\p{L}\p{N}]$/u;
+const WORD_AFTER = /^s?(?![\p{L}\p{N}])/u;
+
+/** How often a text names a title, up to what counts, and how early: 1 at its start, towards 0 at its end. */
 function named(text: string, title: string): { count: number; early: number } {
   // A bracketed remark, such as a cost, is not part of how a text names an entry.
   // Anyone may have written the title: the pattern must not be able to run over a stretch of it twice.
   const name = fold(title).trim().replace(/\([^()]*\)$/, "").trimEnd();
-  if (!name) return { count: 0, early: 0 };
-  const whole = new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?(?![\\p{L}\\p{N}])`, "gu");
-  const found = [...text.matchAll(whole)];
-  return { count: found.length, early: found[0] ? 1 - found[0].index / text.length : 0 };
+  let count = 0;
+  let early = 0;
+  for (let at = name ? text.indexOf(name) : -1; at >= 0 && count < WORTH.mostMentions; at = text.indexOf(name, at + 1)) {
+    const end = at + name.length;
+    if (WORD_BEFORE.test(text.slice(Math.max(0, at - 2), at)) || !WORD_AFTER.test(text.slice(end, end + 3))) continue;
+    if (count++ === 0) early = 1 - at / text.length;
+  }
+  return { count, early };
 }
 
 /**
@@ -190,7 +199,7 @@ function ranked(entry: LayeredEntry, visible: Map<string, LayeredEntry>, links: 
   for (const other of visible.values()) {
     for (const to of new Set(other.edges.map((edge) => edge.to))) pointed.set(to, (pointed.get(to) ?? 0) + 1);
   }
-  const text = fold(plainText(entry.text ?? entry.summary));
+  const text = fold(plainText((entry.text ?? entry.summary).slice(0, MAX_READ)));
   const byEntry = new Map<string, { title: string; own: RuleView["connected"] }>();
   for (const link of links) {
     const held = byEntry.get(link.id);
@@ -204,7 +213,7 @@ function ranked(entry: LayeredEntry, visible: Map<string, LayeredEntry>, links: 
       (own.some(({ direction }) => direction === "to") && own.some(({ direction }) => direction === "from")
         ? WORTH.mutual
         : 0) +
-      Math.min(count, WORTH.mostMentions) * WORTH.perMention +
+      count * WORTH.perMention +
       early * WORTH.early +
       (entry.parent !== undefined && visible.get(id)?.parent === entry.parent ? WORTH.sameSection : 0) -
       Math.log2(1 + (pointed.get(id) ?? 0)) * WORTH.perDoubling;

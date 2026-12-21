@@ -131,3 +131,15 @@ test("what nearly everything links to sinks, ties go by title, and hidden entrie
   const hidden = ["g1", "g2", "g3"].map((id) => entry(id, { audience: "gm", edges: [link("a"), link("here")] }));
   expect(connectedOf([...book, ...crowd, ...hidden])).toEqual(["a", "b", "common"]);
 });
+
+test("ranks hundreds of connections of a long entry without holding the server up", () => {
+  const ids = Array.from({ length: 600 }, (_, at) => `rule${at}`);
+  const book = [
+    entry("here", { text: "rule1 and more words. ".repeat(20_000), edges: ids.map((id) => link(id)) }),
+    ...ids.map((id) => entry(id, { edges: [link("here")] })),
+  ];
+  const start = performance.now();
+  for (let view = 0; view < 5; view++) expect(connectedOf(book)).toHaveLength(600);
+  expect(performance.now() - start).toBeLessThan(1500);
+  expect(connectedOf(book)[0]).toBe("rule1");
+});
