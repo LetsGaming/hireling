@@ -55,6 +55,14 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "library, a book": { url: "/books/demo", scenario: unjoined },
   "library, found": { url: "/books/demo?q=daze", scenario: unjoined },
   "library, nothing found": { url: "/books/demo?q=grapnel", scenario: unjoined },
+  "library, a chapter opened": {
+    url: "/books/demo",
+    scenario: unjoined,
+    act: async (page) => {
+      await page.locator(".rule-contents summary").first().click();
+      await expect(page.getByRole("link", { name: /^Start of the chapter/ })).toBeVisible();
+    },
+  },
   "library, an entry": { url: "/books/demo/daze", scenario: unjoined },
   "library, the warning": { url: "/books/demo/hidden", scenario: unjoined },
   "start after joining without a seat": { url: "/", scenario: choosing },

@@ -143,6 +143,7 @@ async function toggle() {
     <RuleReader
       v-if="entry"
       :contents="contents"
+      :awaited="!offline"
       :book="definition?.system.name"
       :current="entry.id"
       :outline="pageOutline(entry)"

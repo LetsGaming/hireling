@@ -15,8 +15,12 @@ const {
   picture = picturePath,
   current = "",
   outline = [],
+  awaited = true,
 } = defineProps<{
+  /** Null until they are read. */
   contents: Contents | null;
+  /** False where no contents will come, as without a connection: no room is kept for their button. */
+  awaited?: boolean;
   /** The book's name, above its contents. */
   book?: string | undefined;
   link?: ((id: string) => string) | undefined;
@@ -65,10 +69,12 @@ function go(id: string) {
     </nav>
 
     <div class="reader-page">
+      <!-- There before the contents are, so that their arrival moves nothing. -->
       <button
-        v-if="contents"
+        v-if="contents || awaited"
         type="button"
         class="btn line reader-open"
+        :disabled="!contents"
         @click="show"
       >
         <AppIcon name="menu" />Contents

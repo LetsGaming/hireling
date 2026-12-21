@@ -178,7 +178,11 @@ const recent = computed(() => {
       </section>
     </template>
 
-    <LicenceNotice :text="definition?.system.attribution" />
+    <!-- After the contents, which it stands under: put there first, it would be pushed down by them. -->
+    <LicenceNotice
+      v-if="contents || offline || asked()"
+      :text="definition?.system.attribution"
+    />
 
     <template
       v-if="may && !missing && !offline"

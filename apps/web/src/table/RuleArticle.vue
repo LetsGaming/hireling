@@ -410,7 +410,13 @@ const alt = (title: string, at: number) => `Picture ${at + 1} from the book for 
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+  min-width: 2.75rem;
   color: var(--soot);
+}
+/* A link in a line of text: the line keeps its height, the place to tap reaches past the word. */
+.prose a[data-rule] {
+  margin: 0 -8px;
+  padding: 10px 8px;
 }
 
 /* The text runs around a portrait where the page is wide enough for both. */
@@ -657,27 +663,31 @@ const alt = (title: string, at: number) => `Picture ${at + 1} from the book for 
   cursor: pointer;
 }
 .rule-pager {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
   margin-top: var(--space-6);
   border-top: 3px double var(--rule);
+  /* A name keeps its words whole; with large text the two stand one above the other. */
+  overflow-wrap: break-word;
 }
 .rule-pager a {
+  flex: 1 1 9rem;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
   min-height: 4.5rem;
   padding: var(--space-3) 0;
   text-decoration: none;
 }
 .rule-pager .pager-next {
-  grid-column: 2;
   align-items: flex-end;
-  padding-left: var(--space-4);
-  border-left: 1px solid var(--rule);
+  margin-left: auto;
   text-align: right;
 }
 .rule-pager .pager-name {
+  max-width: 100%;
   font: 700 1.125rem/1.3 var(--font-serif);
   text-decoration: underline;
   text-underline-offset: 3px;

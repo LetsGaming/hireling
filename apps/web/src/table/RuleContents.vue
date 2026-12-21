@@ -167,10 +167,15 @@ const mark = (id: string) => (id === current ? "page" : undefined);
 <style>
 .rule-contents {
   min-width: 0;
-  overflow-wrap: anywhere;
+  /* Not "anywhere": a name keeps its words whole and the row wraps instead. */
+  overflow-wrap: break-word;
+}
+.rule-contents .gm-seal {
+  flex: none;
 }
 .rule-contents summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--touch-min);
@@ -183,7 +188,7 @@ const mark = (id: string) => (id === current ? "page" : undefined);
   display: none;
 }
 .rule-contents .chapter-name {
-  flex: 1 1 0;
+  flex: 1 1 8rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -200,6 +205,7 @@ const mark = (id: string) => (id === current ? "page" : undefined);
 }
 .rule-contents a {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);

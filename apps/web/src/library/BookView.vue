@@ -155,7 +155,11 @@ function again() {
           big
         />
       </section>
-      <LicenceNotice :text="book?.attribution" />
+      <!-- After the contents, which it stands under: put there first, it would be pushed down by them. -->
+      <LicenceNotice
+        v-if="contents || trouble || asked()"
+        :text="book?.attribution"
+      />
     </template>
 
     <template
