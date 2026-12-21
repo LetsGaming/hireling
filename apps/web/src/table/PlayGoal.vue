@@ -11,7 +11,7 @@ const { character } = defineProps<{ character: CharacterView }>();
 const store = useSession();
 const id = useId();
 
-/** A die with more sides than this has the number typed instead of tapped. */
+/** More rows than this have their number typed instead of tapped. */
 const MOST_BUTTONS = 20;
 
 const goal = computed(() => store.definition?.goal);
@@ -19,18 +19,26 @@ const label = computed(() => goal.value?.label ?? "");
 const premade = computed(() => character.origin === "imported");
 const current = computed(() => character.goal);
 const allowed = computed(() => premade.value && character.goalAllowed);
-/** Ticked options of the goal block beside the current goal. */
+/** Ticked options of the goal block, which are not what was set for this session. */
 const others = computed(() =>
   choiceBlocks(character)
     .filter(({ part }) => isGoalBlock(store.definition, part))
     .flatMap(({ choices }) => choices.filter((c) => c.kept && c.text !== current.value?.text).map((c) => c.text)),
 );
 
-const tabled = computed(() => {
+/** The numbers that the table for this card value has a row for. */
+const numbers = computed(() => {
   const field = goal.value?.field;
   const held = [field ? (character.fields[field] ?? []) : []].flat();
-  return Boolean(store.definition?.goalTables?.some(({ value }) => held.some((word) => sameWords(word, value))));
+  const table = store.definition?.goalTables?.find(({ value }) => held.some((word) => sameWords(word, value)));
+  const die = goal.value?.die ?? 0;
+  return (table?.rows ?? [])
+    .map((row) => row.roll)
+    .filter((side) => side <= die)
+    .sort((a, b) => a - b);
 });
+const tabled = computed(() => numbers.value.length > 0);
+const tapped = computed(() => numbers.value.length <= MOST_BUTTONS);
 
 const changing = ref(false);
 const settable = computed(() => !premade.value && !current.value?.achieved);
@@ -41,6 +49,14 @@ watch(
 );
 const roll = ref<string | number>("");
 const typed = ref("");
+const missing = ref("");
+watch(roll, () => (missing.value = ""));
+
+function useNumber() {
+  const side = Number(roll.value);
+  if (numbers.value.includes(side)) set({ roll: side });
+  else missing.value = `The table has no row for ${side}. Roll again.`;
+}
 
 function set(what: { roll: number } | { text: string }) {
   const sent = store.send(
@@ -85,13 +101,6 @@ const status = computed(() => {
       {{ premade ? "None picked yet." : "None for this session yet." }}
     </p>
     <p
-      v-for="text in others"
-      :key="text"
-      class="written"
-    >
-      {{ text }}
-    </p>
-    <p
       v-if="status"
       class="sub"
     >
@@ -115,16 +124,17 @@ const status = computed(() => {
       </legend>
       <template v-if="tabled && goal">
         <p :id="`${id}-roll`">
-          Roll a d{{ goal.die }}, then {{ goal.die > MOST_BUTTONS ? "enter" : "tap" }} the number.
+          Roll a d{{ goal.die }}, then {{ tapped ? "tap" : "enter" }} the number.
+          {{ numbers.length < goal.die ? "Roll again if the table does not have it." : "" }}
         </p>
         <div
-          v-if="goal.die <= MOST_BUTTONS"
+          v-if="tapped"
           class="goal-die"
           role="group"
           :aria-labelledby="`${id}-roll`"
         >
           <button
-            v-for="side in goal.die"
+            v-for="side in numbers"
             :key="side"
             type="button"
             class="btn line"
@@ -137,7 +147,7 @@ const status = computed(() => {
         <form
           v-else
           class="goal-form"
-          @submit.prevent="set({ roll: Number(roll) })"
+          @submit.prevent="useNumber"
         >
           <input
             v-model="roll"
@@ -155,6 +165,12 @@ const status = computed(() => {
           >
             Use this number
           </button>
+          <p
+            class="field-problem goal-missing"
+            role="status"
+          >
+            {{ missing }}
+          </p>
         </form>
       </template>
       <form
@@ -195,6 +211,20 @@ const status = computed(() => {
       Change your {{ label }}
     </button>
 
+    <div
+      v-if="others.length"
+      class="goal-sheet"
+    >
+      <h3>Ticked on your sheet</h3>
+      <p
+        v-for="text in others"
+        :key="text"
+        class="written"
+      >
+        {{ text }}
+      </p>
+    </div>
+
     <GoalActions
       v-if="!store.view?.hasGm"
       :character="character"
@@ -216,6 +246,22 @@ const status = computed(() => {
   min-width: 0;
   margin-block: var(--space-2);
   overflow-wrap: anywhere;
+}
+.goal-sheet {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--space-2);
+}
+.goal-sheet h3 {
+  margin: 0;
+  color: var(--soot);
+  font: var(--text-heading);
+}
+.goal-missing {
+  flex-basis: 100%;
+  margin: 0;
+}
+.goal-missing:empty {
+  display: none;
 }
 .goal-set {
   display: flex;

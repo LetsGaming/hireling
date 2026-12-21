@@ -63,6 +63,13 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: choosing,
     act: (page) => page.locator(".card:not(.choice-card) input[type=radio]").first().check(),
   },
+  "choose a character, one of your own begun": {
+    url: "/claim",
+    scenario: { seat: "none", draft: true },
+    act: async (page) => {
+      await page.getByRole("radio", { name: /^Continue adding/ }).check();
+    },
+  },
   "a pre-made character, before taking it": {
     url: "/claim?step=preview&c=wren",
     scenario: choosing,

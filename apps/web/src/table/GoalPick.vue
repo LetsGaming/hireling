@@ -34,8 +34,9 @@ const busy = computed(() => store.waiting > 0);
 
 const state = computed(() => {
   if (!locked.value) return `Pick one. It stays until it is achieved.`;
-  const allows = store.view?.hasGm ? "The GM can allow" : "You can allow on your sheet";
-  return character.goal?.achieved ? `Achieved. ${allows} a new one.` : `Picked until achieved. ${allows} a change.`;
+  const allows = (what: string) =>
+    store.view?.hasGm ? `The GM can allow ${what}.` : `You can allow ${what} on your sheet.`;
+  return character.goal?.achieved ? `Achieved. ${allows("a new one")}` : `Picked until achieved. ${allows("a change")}`;
 });
 
 function choose(text: string) {

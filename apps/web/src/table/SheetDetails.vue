@@ -275,7 +275,8 @@ const any = computed(
       </div>
     </template>
   </component>
-  <p v-else-if="open">
+  <!-- With the card shown elsewhere there is something to read, and the rest may only be hidden. -->
+  <p v-else-if="open && !noCard">
     Nothing is written on this sheet yet.
   </p>
 </template>

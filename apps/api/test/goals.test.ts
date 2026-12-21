@@ -214,7 +214,7 @@ test("a sheet of one's own sets a goal by number or words until it is achieved",
   expect(reasonOf(() => play(osk, set({})))).toBe("invalid");
   expect(reasonOf(() => play(osk, set({ roll: 1, text: "both" })))).toBe("invalid");
   expect(reasonOf(() => play(osk, set({ roll: 7 })))).toBe("out-of-bounds");
-  expect(reasonOf(() => play(osk, set({ roll: 3 })))).toBe("not-found");
+  expect(reasonOf(() => play(osk, set({ roll: 3 })))).toBe("invalid");
   play(osk, set({ roll: 1 }));
   expect(seen(state, osk, "osk")?.goal).toEqual({ text: "Keep a lamp burning until dawn.", source: "roll" });
   play(osk, set({ roll: 2 }));
@@ -229,7 +229,7 @@ test("a sheet of one's own sets a goal by number or words until it is achieved",
 
 test("the table is chosen by the card value, and there may be none", () => {
   const { play } = game(premade(), entered({ fields: { calling: "Ferrier" } }));
-  expect(reasonOf(() => play(osk, { type: "goal.set", character: "osk", roll: 1 }))).toBe("not-found");
+  expect(reasonOf(() => play(osk, { type: "goal.set", character: "osk", roll: 1 }))).toBe("invalid");
   play(osk, { type: "character.field", character: "osk", field: "calling", value: " warden " });
   play(osk, { type: "goal.set", character: "osk", roll: 1 });
 });

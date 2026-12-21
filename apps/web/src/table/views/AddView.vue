@@ -10,7 +10,7 @@ import UnlockLink from "../../campaign/UnlockLink.vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
 import ScreenDock from "../../components/ScreenDock.vue";
-import { added, draftBase, draftKey, type DraftStore, draftStore, withoutRules } from "../add/draft";
+import { added, draftBase, draftKey, type DraftStore, draftStore, leaveAt, stepLeft, withoutRules } from "../add/draft";
 import { reasonOf, tableApi, words } from "../api";
 import BackgroundStep from "../build/BackgroundStep.vue";
 import CardStep from "../build/CardStep.vue";
@@ -100,6 +100,15 @@ const step = computed(() => steps.value[at.value]);
 const next = computed(() => steps.value[at.value + 1]);
 /** Coming back to a draft asks what to do with it. */
 const offer = computed(() => !loading.value && !step.value && Boolean(name.value));
+
+watch([step, name], () => {
+  if (step.value && name.value) leaveAt(campaignId.value, step.value.id);
+});
+
+function goOn() {
+  const left = stepLeft(campaignId.value);
+  go(steps.value.some((s) => s.id === left) ? left : "about");
+}
 
 /** Without a draft there is nothing to offer, and without a name no step but the first. */
 watch(
@@ -616,7 +625,7 @@ const state = computed(() => {
           type="button"
           class="btn primary"
           :disabled="busy"
-          @click="go('about')"
+          @click="goOn"
         >
           Continue
         </button>

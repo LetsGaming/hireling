@@ -13,6 +13,8 @@ const held = computed(() => Boolean(character.goal) || (character.goalHidden ?? 
 const open = computed(() =>
   character.goal ? !character.goal.achieved : character.goalHidden === "set",
 );
+const imported = computed(() => character.origin === "imported");
+const allowable = computed(() => imported.value && held.value && !character.goalAllowed);
 /** The pool a goal pays, where this character does not hold it yet. */
 const lacking = computed(() => {
   const id = store.definition?.goal?.pool;
@@ -27,23 +29,26 @@ const send = (type: "goal.achieve" | "goal.allow", done: string) =>
 
 <template>
   <div
+    v-if="open || allowable"
     class="goal-actions"
+    :class="{ pair: imported }"
     role="group"
     :aria-label="`${label} of ${character.name}`"
   >
     <button
+      v-if="open"
       type="button"
       class="btn line"
-      :disabled="!store.online || store.waiting > 0 || !open || Boolean(lacking)"
+      :disabled="!store.online || store.waiting > 0 || Boolean(lacking)"
       @click="send('goal.achieve', `${label} achieved`)"
     >
       Achieved
     </button>
     <button
-      v-if="character.origin === 'imported'"
+      v-if="allowable"
       type="button"
-      class="btn line"
-      :disabled="!store.online || store.waiting > 0 || !held || character.goalAllowed"
+      class="btn line allow"
+      :disabled="!store.online || store.waiting > 0"
       @click="send('goal.allow', `New ${label} allowed`)"
     >
       Allow a new one
@@ -59,15 +64,18 @@ const send = (type: "goal.achieve" | "goal.allow", done: string) =>
 
 <style>
 .goal-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: var(--space-2);
 }
-.goal-actions > * {
-  flex: 1 1 8rem;
+/* Side by side, each button keeps its own half, so that neither moves under a finger when the other goes. */
+.goal-actions.pair {
+  grid-template-columns: repeat(auto-fill, minmax(max(8rem, 40%), 1fr));
+}
+.goal-actions .allow {
+  grid-column: -2;
 }
 .goal-actions > p {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   margin: 0;
 }
 </style>

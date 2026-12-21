@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { CharacterPreview, Lobby, PublicDefinition } from "@hireling/shared";
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { adminApi, ApiError } from "../../admin/api";
-import { added } from "../add/draft";
+import { added, draftBase, type DraftStore, draftStore } from "../add/draft";
 import ProblemNote from "../../admin/ProblemNote.vue";
 import AppIcon from "../../components/AppIcon.vue";
 import AppScreen from "../../components/AppScreen.vue";
@@ -114,8 +114,24 @@ const stateOf = (item: Lobby["characters"][number]) => {
   return item.pin ? "PIN needed" : "Free";
 };
 
+const draft = shallowRef<DraftStore>();
+const addOwn = computed(() => {
+  const name = draft.value?.state.draft.name;
+  return name ? `Continue adding ${name}` : "Add my sheet";
+});
+watch(
+  () => lobby.value?.campaign.id,
+  async (campaign) => {
+    if (!campaign) return;
+    const found = draftStore(draftBase(), campaign);
+    // Where the draft cannot be read, the list offers a new sheet and the next screen says why.
+    await found.load().catch(() => undefined);
+    draft.value = found;
+  },
+);
+
 const chosen = computed(() => {
-  if (picked.value === NEW) return "Add my sheet";
+  if (picked.value === NEW) return addOwn.value;
   const found = lobby.value?.characters.find((c) => c.id === picked.value);
   if (!found) return "Pick a character first";
   if (found.mine) return `Open ${found.name}`;
@@ -345,7 +361,7 @@ const subtitle = computed(() => {
                   :checked="picked === NEW"
                   @change="picked = NEW"
                 >
-                <AppIcon name="plus" />Add my sheet
+                <AppIcon name="plus" />{{ addOwn }}
               </label>
             </li>
           </ul>

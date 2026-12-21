@@ -67,6 +67,9 @@ function withGoal(shown: SessionView, state: NonNullable<TableScenario["goal"]>,
     }
     mine.goalsAchieved = ["Find the keeper."];
   }
+  if (state === "set") {
+    mine.background?.push({ heading: "Vows", text: WORDS, choose: 1, most: 1, choices: [{ text: WORDS, kept: true }] });
+  }
   if (state === "picked") mine.goal = { text: "Light the beacon before the thaw.", source: "sheet" };
   if (state === "set") mine.goal = { text: WORDS, source: "roll" };
   if (state === "hidden") mine.goalHidden = "set";

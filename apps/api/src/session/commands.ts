@@ -513,7 +513,7 @@ export function resolve(
         command.roll === undefined
           ? command.text?.trim()
           : rolled(character, definition, goal, command.roll);
-      if (text === undefined) return fail("not-found");
+      if (text === undefined) return fail("invalid");
       const source = command.roll === undefined ? "typed" : "roll";
       return [{ type: "goal-set", character: command.character, text, source }];
     }

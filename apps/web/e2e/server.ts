@@ -41,7 +41,14 @@ const premade = {
   matches: [],
   warnings: [],
 };
-const importer = { sheets: async () => ({ characters: [premade] }) } as unknown as Importer;
+// The campaign page asks for every list of layouts, so each has an answer.
+const none = async () => [];
+const importer = {
+  sheets: async () => ({ characters: [premade] }),
+  sheetProfiles: none,
+  adventureProfiles: none,
+  referenceProfiles: none,
+} as unknown as Importer;
 const imports = { importer, dataDir: tmpdir() };
 const app = await buildApp({ db, secureCookies: false, imports, trustedProxies: ["127.0.0.1", "::1"] });
 // Every spec runs on one machine. A request that claims no address gets a fresh one, so that the limit
