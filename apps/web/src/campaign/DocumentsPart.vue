@@ -9,6 +9,7 @@ import { plural } from "../admin/entries";
 import { NOT_MANAGING, useExplain } from "../admin/explain";
 import { focusOn } from "../admin/focus";
 import { size } from "../admin/format";
+import { atMost } from "./patience";
 import UnlockLink from "./UnlockLink.vue";
 
 const hintId1 = useId();
@@ -28,6 +29,8 @@ const explain = useExplain();
 const documents = ref<ReferenceDocument[]>();
 const profiles = ref<ReferenceProfile[]>([]);
 const profile = ref("");
+/** False while the importer has not answered. */
+const answered = ref(false);
 const name = ref("");
 const file = ref<File | null>(null);
 const problem = ref("");
@@ -56,7 +59,19 @@ async function load() {
   try {
     // What is stored is listed and can be deleted even while the importer, which has the profiles, is down.
     documents.value = await adminApi.documents(campaign);
-    profiles.value = await adminApi.referenceProfiles();
+    const listed = adminApi.referenceProfiles().then(
+      (found) => {
+        answered.value = true;
+        profiles.value = found;
+        // A form opened meanwhile gets its first choice.
+        if (asking.value && !profile.value) profile.value = offered.value[0]?.id ?? "";
+      },
+      (error: unknown) => {
+        answered.value = true;
+        problem.value = explain(error);
+      },
+    );
+    await atMost(listed);
   } catch (error) {
     problem.value = explain(error);
   }
@@ -250,7 +265,7 @@ onUnmounted(cancel);
           The new file takes the place of {{ asking.document.name }}.
         </p>
         <p v-if="!offered.length">
-          The importer has no profile for this. Add one to the importer, then reload this page.
+          {{ answered ? "The importer has no profile for this. Add one to the importer, then reload this page." : "Waiting for the importer." }}
         </p>
         <label class="field">
           Document profile

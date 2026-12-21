@@ -35,7 +35,9 @@ let warnedCalls: [path: string, campaign: string][] = [];
 let mounted: VueWrapper | undefined;
 type Answer = { status?: number; body?: unknown };
 /** A function where the answer changes with what was sent before. */
-let replies: Record<string, Answer | (() => Answer)>;
+let replies: Record<string, Answer | (() => Answer | Promise<Answer>)>;
+/** For a server that hangs. */
+const never = () => new Promise<Answer>(() => {});
 
 beforeEach(() => {
   vi.resetModules();
@@ -57,7 +59,7 @@ beforeEach(() => {
     if (stated) warnedCalls.push([path, stated]);
     const found = replies[`${method} ${path}`];
     if (!found) throw new Error(`no reply for ${method} ${path}`);
-    const reply = typeof found === "function" ? found() : found;
+    const reply = await (typeof found === "function" ? found() : found);
     const status = reply.status ?? (reply.body === undefined ? 204 : 200);
     return new Response(status === 204 ? null : JSON.stringify(reply.body), { status });
   });
@@ -3160,6 +3162,39 @@ describe("the sheet's place", () => {
     await arrive(zoned("z1"));
     expect(app.find(".zone-choice").exists()).toBe(false);
     expect(app.get(".place-line").text()).toContain("Gate");
+  });
+});
+
+describe("what waits for the server", () => {
+  test("keeps the notes on the journal when the connection comes back and the record is read again", async () => {
+    replies["GET /api/table/journal"] = never;
+    const { app } = await open("/journal");
+    await arrive(playerView());
+    await offline();
+    expect(app.get(".journal-columns").isVisible()).toBe(true);
+    window.dispatchEvent(new Event("online"));
+    await arrive(playerView());
+    expect(app.get(".journal-columns").isVisible()).toBe(true);
+    expect(app.text()).not.toContain("Loading the journal.");
+  });
+
+  test("shows the start screen after two seconds without an answer", async () => {
+    vi.useFakeTimers();
+    try {
+      replies["GET /api/table"] = never;
+      replies["GET /api/table/campaigns"] = never;
+      replies["GET /api/systems"] = never;
+      localStorage.setItem("hireling.campaigns", JSON.stringify([{ id: "c1", name: "The causeway", seat: "player" }]));
+      const { app } = await open("/");
+      expect(app.get(".screen-main").isVisible()).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      await flushPromises();
+      expect(app.get(".screen-main").isVisible()).toBe(true);
+      expect(app.text()).toContain("The causeway");
+      expect(app.find('a[href="/join"]').exists()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -92,7 +92,8 @@ async function load() {
 onMounted(load);
 // Only what is shown can be scrolled to or take the focus.
 const stopWaiting = watch(loaded, async (now) => {
-  if (!now) return;
+  // A load that failed shows nothing to scroll to yet; "Try again" may still.
+  if (!now || !campaign.value) return;
   stopWaiting();
   await nextTick();
   if (route.hash) document.querySelector(route.hash)?.scrollIntoView();

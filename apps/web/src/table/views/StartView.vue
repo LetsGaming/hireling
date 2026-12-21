@@ -14,6 +14,8 @@ import { keyOf, unsentIn } from "../kept";
 
 const OFFLINE = "Removing a campaign needs a connection.";
 const NO_SWITCH = "Switching campaigns needs a connection.";
+/** A server that has not answered by then holds back only what comes from it. */
+const PATIENCE_MS = 2000;
 
 const route = useRoute();
 const router = useRouter();
@@ -33,8 +35,18 @@ const busy = ref(false);
 const stale = ref(false);
 /** Nothing to tap is drawn before all of it is known, so that none of it is pushed away. */
 const loaded = ref(false);
+/** Drawn without the server's answer: what this phone knows, and room for the way back to the table. */
+const late = ref(false);
+
+const holdsCopy = () => Boolean(localStorage.getItem(keyOf("hireling.cache")));
 
 async function load() {
+  const patience = setTimeout(() => {
+    if (loaded.value) return;
+    campaigns.value = lastListed();
+    cached.value = holdsCopy();
+    late.value = loaded.value = true;
+  }, PATIENCE_MS);
   const [found, systems, remembered] = await Promise.all([
     tableApi.lobby().catch(() => null),
     tableApi.systems().catch(() => null),
@@ -43,9 +55,11 @@ async function load() {
       () => ((stale.value = true), lastListed()),
     ),
   ]);
+  clearTimeout(patience);
+  late.value = false;
   lobby.value = found;
   campaigns.value = remembered;
-  cached.value = !found && systems === null && Boolean(localStorage.getItem(keyOf("hireling.cache")));
+  cached.value = !found && systems === null && holdsCopy();
   empty.value = !found && !remembered.length && systems?.length === 0;
   loaded.value = true;
 }
@@ -195,6 +209,16 @@ async function remove(id: string) {
           v-bind="resume"
           next
         />
+        <ChoiceLink
+          v-else-if="late && campaigns.length"
+          class="resume-later"
+          to="/"
+          label="Continue"
+          hint="Asking the server"
+          next
+          aria-hidden="true"
+          inert
+        />
         <section
           v-if="campaigns.length"
           class="campaigns"
@@ -285,6 +309,10 @@ async function remove(id: string) {
 </template>
 
 <style>
+/* Holds the place of the way back to the table, whose answer is still on its way. */
+.resume-later {
+  visibility: hidden;
+}
 .start-wait {
   padding-block: var(--space-4);
 }

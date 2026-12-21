@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watchEffect } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { useDraft } from "../build/drafts";
@@ -29,6 +29,12 @@ const writing = ref(false);
 const query = ref("");
 
 const { lines, problem, read, load } = useJournal();
+const waiting = computed(() => !read.value && !problem.value && store.online);
+/** What was shown once stays: a connection that comes back reads the record again. */
+const shown = ref(false);
+watchEffect(() => {
+  if (store.view && !waiting.value) shown.value = true;
+});
 const number = computed(() => store.view?.session.number ?? 1);
 /** Newest first: what was just written is at the top. */
 const current = computed(() => lines.value.filter((line) => line.session === number.value).reverse());
@@ -89,7 +95,7 @@ function leave(event: FocusEvent) {
     current="journal"
     :anchor-bottom="false"
     wide
-    :pending="!read && !problem && store.online"
+    :pending="waiting && !shown"
   >
     <template #wait>
       <p
