@@ -130,6 +130,8 @@ test("the first enemy is in the first screen of a short phone", async ({ page })
 test("a roster row is one line on a laptop", async ({ page }) => {
   await mockTableApi(page, { seat: "gm" });
   await open(page, "/gm", LAPTOP);
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const heights = await page.locator(".npc").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
   expect(Math.max(...heights)).toBeLessThanOrEqual(50);
 });
