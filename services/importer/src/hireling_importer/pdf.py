@@ -143,13 +143,25 @@ def _codestream(data: bytes) -> bytes:
     return b""
 
 
+def _palettes_fit(boxes: bytes) -> bool:
+    """A palette turns one component into as many channels as it lists, whatever the size marker says."""
+    at = boxes.find(b"pclr")
+    # Every match is judged, so that none can stand in for another.
+    while at >= 0:
+        # The box holds the number of entries in two bytes, then the number of channels.
+        channels = boxes[at + 6 : at + 7]
+        if not channels or channels[0] > _MAX_COMPONENTS:
+            return False
+        at = boxes.find(b"pclr", at + 4)
+    return True
+
+
 def _jpx_fits(data: bytes) -> bool:
     """Whether the size the codestream itself declares is within the limit."""
     stream = _codestream(data)
     if not stream.startswith(_CODESTREAM) or len(stream) < 42:
         return False
-    # A palette box turns each component into as many channels as it lists, so the size says nothing.
-    if b"pclr" in data[: len(data) - len(stream)]:
+    if not _palettes_fit(data[: len(data) - len(stream)]):
         return False
     # Marker segment: length, capabilities, width, height, two offsets, four tile values, components.
     width, height = int.from_bytes(stream[8:12]), int.from_bytes(stream[12:16])

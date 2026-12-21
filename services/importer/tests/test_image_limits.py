@@ -104,14 +104,21 @@ def test_a_jpeg_2000_picture_is_judged_by_the_size_in_its_data(boxed: bool) -> N
     assert not _jpx_fits(jpx(100, 100, boxed=boxed)[:20])
 
 
-def test_a_jp2_with_a_palette_is_refused() -> None:
-    """A palette turns one component into as many channels as it likes, whatever the size marker says."""
+def with_palette(channels: int) -> bytes:
     plain = jpx(4000, 4000, components=1, boxed=True)
     at = plain.index(b"jp2c") - 4
-    palette = (8).to_bytes(4) + b"pclr"
-    header = (len(palette) + 8).to_bytes(4) + b"jp2h" + palette
-    assert _jpx_fits(plain)
-    assert not _jpx_fits(plain[:at] + header + plain[at:])
+    palette = (15).to_bytes(4) + b"pclr" + (256).to_bytes(2) + channels.to_bytes(1) + bytes(4)
+    return plain[:at] + (len(palette) + 8).to_bytes(4) + b"jp2h" + palette + plain[at:]
+
+
+def test_a_palette_may_not_add_more_channels_than_a_picture_has() -> None:
+    """A palette turns one component into as many channels as it lists, whatever the size marker says."""
+    assert _jpx_fits(with_palette(3))
+    assert not _jpx_fits(with_palette(24))
+    # A second, harmless looking one does not cover for it.
+    assert not _jpx_fits(with_palette(3).replace(b"jp2c", b"pclr\x01\x00\x18jp2c", 1))
+    cut = with_palette(3)
+    assert not _jpx_fits(cut[: cut.index(b"pclr") + 4] + cut[cut.index(b"jp2c") - 4 :])
 
 
 def test_a_jpeg_2000_object_without_data_is_refused(tmp_path) -> None:
