@@ -35,6 +35,21 @@ class Quote:
     authors: tuple[Line, ...]
 
 
+# A row of a small grid: at least this many cells, each no longer than this.
+_MIN_CELLS = 3
+_LONGEST_CELL = 12
+# Rows further apart than this many line heights are not one grid.
+_ROW_GAP = 2
+
+
+@dataclass(frozen=True)
+class Grid:
+    """Rows of short cells in columns, drawn as graphics, which no table reader finds."""
+
+    bbox: BBox
+    rows: tuple[tuple[Line, ...], ...]
+
+
 @dataclass(frozen=True)
 class Box:
     bbox: BBox
@@ -43,6 +58,8 @@ class Box:
     """Lines set on the top edge, just outside the frame."""
     quotes: tuple[Quote, ...] = ()
     """Those among the items, which hold each quote's lines in a row."""
+    grids: tuple[Grid, ...] = ()
+    """Likewise the small grids, row by row."""
 
 
 @dataclass(frozen=True)
@@ -53,7 +70,7 @@ class Block:
     payload: object
 
 
-Item = Line | Box | Block | Quote
+Item = Line | Box | Block | Quote | Grid
 
 
 def matches(line: Line, style: Style) -> bool:
@@ -137,6 +154,52 @@ def _quotes(lines: Sequence[Line]) -> list[Quote]:
                 found.append(Quote((left, top, right, bottom), tuple(said), (author,)))
                 break
     return found
+
+
+def _is_row(cells: Sequence[Line]) -> bool:
+    return len(cells) >= _MIN_CELLS and all(len(cell.text) <= _LONGEST_CELL for cell in cells)
+
+
+def _continues(above: Sequence[Line], row: Sequence[Line]) -> bool:
+    height = row[0].bbox[3] - row[0].bbox[1]
+    return (
+        len(above) == len(row)
+        and row[0].bbox[1] - above[0].bbox[3] <= _ROW_GAP * height
+        and all(_overlaps(*pair) for pair in zip(above, row, strict=True))
+    )
+
+
+def _grids(lines: Sequence[Line]) -> list[Grid]:
+    rows: list[list[Line]] = []
+    for line in sorted(lines, key=lambda line: (_centre(line.bbox)[1], line.bbox[0])):
+        height = line.bbox[3] - line.bbox[1]
+        if rows and abs(_centre(line.bbox)[1] - _centre(rows[-1][-1].bbox)[1]) < height / 2:
+            rows[-1].append(line)
+        else:
+            rows.append([line])
+    runs: list[list[tuple[Line, ...]]] = [[]]
+    for found in rows:
+        row = tuple(sorted(found, key=lambda line: line.bbox[0]))
+        if _is_row(row) and (not runs[-1] or _continues(runs[-1][-1], row)):
+            runs[-1].append(row)
+        else:
+            runs.append([row] if _is_row(row) else [])
+    grids = []
+    for run in runs:
+        if len(run) >= 2:
+            cells = [cell for row in run for cell in row]
+            left, top = (min(cell.bbox[i] for cell in cells) for i in (0, 1))
+            right, bottom = (max(cell.bbox[i] for cell in cells) for i in (2, 3))
+            grids.append(Grid((left, top, right, bottom), tuple(run)))
+    return grids
+
+
+def _lines_of(item: Item) -> Sequence[Line]:
+    if isinstance(item, Quote):
+        return (*item.lines, *item.authors)
+    if isinstance(item, Grid):
+        return [cell for row in item.rows for cell in row]
+    return (item,)
 
 
 def _with_quotes(lines: Sequence[Line]) -> tuple[list[Item], list[Quote]]:
@@ -310,11 +373,10 @@ def page_flow(
         # Several names on one edge are the headings of a grid, not the title of a box.
         above = above if len(above) == 1 else []
         lines = [line for line in lines if line not in inside and line not in above]
-        within, quotes = _with_quotes(inside)
-        items = [
-            line
-            for item in order(within, config.min_gutter)
-            for line in ((*item.lines, *item.authors) if isinstance(item, Quote) else (item,))
-        ]
-        boxes.append(Box(frame, tuple(items), tuple(above), tuple(quotes)))
+        # Before the columns are told apart: the cells of a grid look like columns of their own.
+        grids = _grids(inside)
+        cells = {cell for grid in grids for cell in _lines_of(grid)}
+        within, quotes = _with_quotes([line for line in inside if line not in cells])
+        items = [line for item in order([*within, *grids], config.min_gutter) for line in _lines_of(item)]
+        boxes.append(Box(frame, tuple(items), tuple(above), tuple(quotes), tuple(grids)))
     return order([*_with_quotes(lines)[0], *boxes, *blocks], config.min_gutter)

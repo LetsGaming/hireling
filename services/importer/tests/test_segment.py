@@ -283,3 +283,20 @@ def test_a_short_bold_line_over_text_is_a_heading_inside_the_entry(tmp_path) -> 
     assert "**Fuel:** oil" in found
     assert entry.paragraphs[0] == "Suggested Wicks"
     assert summaries([entry], load_profile("synthetic"))[entry.id].startswith("Plain words")
+
+
+def test_a_small_grid_in_a_box_is_a_table(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 4)
+        page.draw_rect(pymupdf.Rect(50, 200, 300, 330), color=None, fill=(0.9, 0.9, 0.9))
+        for y, cells in ((220, ("WICK", "Oil", "Wax", "Fat")), (240, ("HOURS", "4", "2", "1"))):
+            for x, cell in zip((60, 130, 180, 230), cells, strict=True):
+                page.insert_text((x, y), cell, fontsize=10)
+        _words(page, 60, 280, 3, "After the grid it goes on")
+
+    (entry,) = _made(tmp_path, draw)
+    assert "| WICK | Oil | Wax | Fat |\n| --- | --- | --- | --- |\n| HOURS | 4 | 2 | 1 |" in (
+        entry_markdown(entry)
+    )
+    assert entry.sidebars[0].startswith("WICK | Oil | Wax | Fat\nHOURS | 4 | 2 | 1\n")

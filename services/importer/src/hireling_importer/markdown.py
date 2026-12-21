@@ -51,11 +51,20 @@ def plain_markdown(
     text: str,
     quotes: set[str] | frozenset[str] = frozenset(),
     headings: set[str] | frozenset[str] = frozenset(),
+    rows: set[str] | frozenset[str] = frozenset(),
 ) -> str:
     """Lines of plain book text, one paragraph or list item each."""
     blocks: list[str] = []
     listed = ""
-    for line in _sentences(text, quotes | headings):
+    for line in _sentences(text, quotes | headings | rows):
+        if line in rows:
+            cells = line.split(" | ")
+            if listed == "row":
+                blocks[-1] += f"\n{_row(cells)}"
+            else:
+                blocks.append(f"{_row(cells)}\n{_row(['---'] * len(cells))}")
+            listed = "row"
+            continue
         if line in headings:
             kind, block = "", f"### {_inline(line.strip())}"
         elif line in quotes:
@@ -89,8 +98,9 @@ def _table(table: Table) -> list[str]:
 
 
 def entry_markdown(entry: Entry) -> str:
-    blocks = [plain_markdown("\n".join(entry.paragraphs), entry.quotes, entry.headings)]
+    marks = entry.quotes, entry.headings, entry.rows
+    blocks = [plain_markdown("\n".join(entry.paragraphs), *marks)]
     for table in entry.tables:
         blocks += _table(table)
-    blocks += (plain_markdown(sidebar, entry.quotes, entry.headings) for sidebar in entry.sidebars)
+    blocks += (plain_markdown(sidebar, *marks) for sidebar in entry.sidebars)
     return "\n\n".join(block for block in blocks if block)

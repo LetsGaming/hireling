@@ -111,7 +111,7 @@ def _first_paragraph(entry: Entry, labels: tuple[str, ...]) -> str:
     prose = [
         p
         for p in entry.paragraphs
-        if not (p in entry.quotes or p in entry.headings or (labels and p.startswith(labels)))
+        if not (p in entry.quotes | entry.headings | entry.rows or (labels and p.startswith(labels)))
     ]
     if prose:
         return prose[0]

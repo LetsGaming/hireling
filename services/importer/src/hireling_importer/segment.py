@@ -56,6 +56,8 @@ class Entry:
     """The paragraphs and boxed lines that are a quote or say whose it is."""
     headings: set[str] = field(default_factory=set)
     """The paragraphs and boxed lines that head the text below them, inside the entry."""
+    rows: set[str] = field(default_factory=set)
+    """The boxed lines that are rows of a small grid, their cells divided by bars."""
     tables: list[Table] = field(default_factory=list)
     sidebars: list[str] = field(default_factory=list)
     """Boxed text that has no title of its own."""
@@ -507,13 +509,21 @@ class _Segmenter:
         starts = {quote.lines[0]: quote for quote in box.quotes}
         quoted = {line for quote in box.quotes for line in (*quote.lines, *quote.authors)}
         said: list[str] = []
+        grids = {grid.rows[0][0]: grid for grid in box.grids}
+        cells = {cell for grid in box.grids for row in grid.rows for cell in row}
+        rows: list[str] = []
         for line in box.items:
-            if quote := starts.get(line):
+            if grid := grids.get(line):
+                paragraphs += (found := [" | ".join(cell.text for cell in row) for row in grid.rows])
+                rows += found
+                prose.previous = None
+            elif quote := starts.get(line):
                 paragraphs += (found := self._said(quote))
                 said += found
                 prose.previous = None
-            elif line not in title and line not in quoted:
+            elif line not in title and line not in quoted | cells:
                 prose.add(paragraphs, line)
+        title = [line for line in title if line not in cells]
         if not title:
             entry = self._open_current()
             entry.sidebars.append("\n".join(paragraphs))
@@ -530,6 +540,7 @@ class _Segmenter:
             marks = self.bookmarks.get(self.number, {})
             entry.bookmarked = any(mark.startswith(normalise(name)) for mark in marks)
         entry.quotes.update(said)
+        entry.rows.update(rows)
         entry.headings |= headings_of(paragraphs, prose)
         self._touch(entry)
         return entry
