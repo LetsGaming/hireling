@@ -32,6 +32,8 @@ const draft: ImportDraft = {
     { list_name: "ruleEntries", id: "saving-throw-rule", confidence: "high", page: 1 },
   ],
   missing_goal_values: [],
+  pictures: [],
+  public_images: false,
 };
 
 let db: Db;
@@ -62,6 +64,7 @@ const makeImporter = (): Importer => ({
   draft: async () => draft,
   remove: async (id) => void removed.push(id),
   playerEditionWithoutSetting: async () => false,
+  picture: async () => false,
   playerEdition: async (_id, target) => {
     await writeFile(target, "%PDF-1.7 players");
     return true;

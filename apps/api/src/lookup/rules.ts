@@ -59,6 +59,8 @@ export interface RuleView extends RuleHit {
   sections: { id: string; title: string }[];
   /** What this entry points to, and what points to it, by edge type, the likeliest wanted first. */
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];
+  /** The book's pictures in this entry, where the reader may have them. */
+  pictures?: { id: string; width: number; height: number }[];
 }
 
 const MAX_HITS = 30;

@@ -57,6 +57,8 @@ const draftOf = (definition: SystemDefinition): ImportDraft => ({
     (definition[list] ?? []).map(({ id }) => ({ list_name: list, id, confidence: "high" as const })),
   ),
   missing_goal_values: [],
+  pictures: [],
+  public_images: false,
 });
 
 const job: ImportJob = { id: "j1", profile: "synthetic", status: "done", steps: [] };
@@ -84,6 +86,7 @@ const importer: Importer = {
     await writeFile(target, "%PDF-1.7 players");
     return true;
   },
+  picture: async () => false,
   playerEditionWithoutSetting: async (_id, target) => {
     if (brings.withoutSetting) await writeFile(target, "%PDF-1.7 closed");
     return brings.withoutSetting;

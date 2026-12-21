@@ -23,6 +23,7 @@ import {
   searchRules,
 } from "../lookup/rules.js";
 import { type ReferenceDocument, SETTING_ID, withDocuments } from "../lookup/documents.js";
+import { campaignPicture, campaignPictures } from "../lookup/pictures.js";
 import { everInSetting, playerBook } from "../lookup/setting.js";
 import type { JournalEntry } from "../session/journal.js";
 
@@ -110,6 +111,13 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
     const marked = await everInSetting(db, device.campaignId);
     return { gm, closed: true, entries: entries.filter((entry) => !entry.setting && !marked.has(entry.id)) };
   }
+
+  /**
+   * Whether the book's pictures in an entry go to this reader. A campaign's rewrite can open a GM
+   * entry to players, but not what the book shows in it; an entry it added is not the book's.
+   */
+  const picturesShown = (entry: LayeredEntry, gm: boolean): boolean =>
+    !entry.added && (gm || (entry.original ?? entry).audience === "player");
 
   /** Whether the entry exists and a player could not read it. */
   async function keptFromPlayers(device: Device, id: string): Promise<boolean> {
@@ -440,7 +448,20 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const view: RuleView = editor ? { ...found, audience: "player" } : found;
       const book = await playerBook(db, device.campaignId, device.seatId);
       // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
-      return { ...view, book: view.audience !== "gm" && book !== null };
+      const held = entries.find((entry) => entry.id === id);
+      const pictures = held && picturesShown(held, gm) ? await campaignPictures(db, device.campaignId, id) : [];
+      return { ...view, pictures, book: view.audience !== "gm" && book !== null };
+    },
+
+    /** Where the file of a picture is, for a reader who may see its entry. Otherwise there is none. */
+    async picture(device: Device, id: string, warned = false): Promise<{ job: string }> {
+      const found = await campaignPicture(db, device.campaignId, id);
+      if (found) {
+        const { gm, entries } = await readableRules(device, warned);
+        const held = entries.find((entry) => entry.id === found.entry);
+        if (held && picturesShown(held, gm) && ruleView(entries, found.entry, gm)) return { job: found.job };
+      }
+      throw new TableError("not-found");
     },
 
     /**

@@ -7,9 +7,10 @@ import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { Db } from "../db/db.js";
+import { PICTURE_FILE, pictureFile, pictureParams, sendPicture } from "../lookup/pictures.js";
 import { playerBook } from "../lookup/setting.js";
 import { abandoned } from "../table/upload.js";
-import { type Importer, ImporterError, ProfileRejectedError } from "./client.js";
+import { type ImportDraft, type Importer, ImporterError, ProfileRejectedError } from "./client.js";
 import { createReviewStore, isListName, type ListName, SeedRefusedError, UnknownEntryError } from "./review.js";
 
 const MAX_BYTES = 150 * 1024 * 1024;
@@ -218,7 +219,8 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
   app.delete<{ Params: { id: string } }>("/api/admin/imports/:id", async (request, reply) => {
     const row = await removeBook(db, request.params.id);
     // Our files first: with the row gone, nothing else could ever find them.
-    for (const file of [row.path, row.player_path, row.player_path_no_setting]) {
+    const pictures = row.pictures.map((picture) => pictureFile(dataDir, request.params.id, picture));
+    for (const file of [row.path, row.player_path, row.player_path_no_setting, ...pictures]) {
       if (file) await rm(file, { force: true });
     }
     // The importer may be down, or have forgotten the job; its copy is not the record.
@@ -231,9 +233,12 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
   /** An upload cut off by a restart leaves a book no row names, and nothing could delete it. */
   app.addHook("onReady", async () => {
     const kept = new Set((await db.query<{ id: string }>("SELECT id::text AS id FROM import_jobs")).rows.map((row) => row.id));
+    const listed = await db.query<{ id: string }>("SELECT id::text AS id FROM book_pictures");
+    const pictures = new Set(listed.rows.map((row) => row.id));
     for (const file of await readdir(dataDir).catch(() => [])) {
       const id = /^([0-9a-f-]{36})(\.players(-without-setting)?)?\.pdf$/.exec(file)?.[1];
-      if (id && !kept.has(id)) await rm(join(dataDir, file), { force: true });
+      const picture = PICTURE_FILE.exec(file)?.[2];
+      if ((id && !kept.has(id)) || (picture && !pictures.has(picture))) await rm(join(dataDir, file), { force: true });
     }
   });
 
@@ -309,7 +314,9 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
           row.player_path,
           closable ? without : null,
         ]);
-        await review.load(row.id, await importer.draft(row.importer_job_id));
+        const draft = await importer.draft(row.importer_job_id);
+        await review.load(row.id, draft);
+        await takePictures(row, draft);
       }
       await db.query("UPDATE import_jobs SET status = $2, error = $3, steps = $4 WHERE id = $1", [
         row.id,
@@ -320,6 +327,47 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
       Object.assign(row, { status: job.status, error: job.error ?? null, steps: job.steps });
     }
   }
+
+  /** A second try after a failure starts over, so that no picture is stored twice. */
+  async function takePictures(row: JobRow, draft: ImportDraft): Promise<void> {
+    const old = await db.query<{ id: string }>("DELETE FROM book_pictures WHERE job_id = $1 RETURNING id::text AS id", [row.id]);
+    for (const { id } of old.rows) await rm(pictureFile(dataDir, row.id, id), { force: true });
+    await db.query("UPDATE import_jobs SET public_images = $2 WHERE id = $1", [row.id, draft.public_images === true]);
+    for (const { number, entry, page, width, height } of draft.pictures ?? []) {
+      // Our own id: the file name never holds anything the importer or the book said.
+      const id = crypto.randomUUID();
+      if (!(await importer.picture(row.importer_job_id, number, pictureFile(dataDir, row.id, id)))) continue;
+      await db.query(
+        `INSERT INTO book_pictures (id, job_id, entry, number, page, width, height)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, row.id, entry, number, page, width, height],
+      );
+    }
+  }
+
+  const onePicture = { schema: { params: pictureParams } };
+  type OnePicture = { Params: { id: string; picture: string } };
+
+  app.get<OnePicture>("/api/admin/imports/:id/pictures/:picture", onePicture, async (request, reply) => {
+    const { id, picture } = request.params;
+    const { rows } = await db.query<{ job: string }>(
+      "SELECT job_id::text AS job FROM book_pictures WHERE id = $1 AND job_id::text = $2",
+      [picture, id],
+    );
+    if (!rows[0]) throw new UnknownEntryError(picture);
+    return sendPicture(reply, dataDir, rows[0].job, picture);
+  });
+
+  app.delete<OnePicture>("/api/admin/imports/:id/pictures/:picture", onePicture, async (request, reply) => {
+    const { id, picture } = request.params;
+    const { rows } = await db.query<{ job: string }>(
+      "DELETE FROM book_pictures WHERE id = $1 AND job_id::text = $2 RETURNING job_id::text AS job",
+      [picture, id],
+    );
+    if (!rows[0]) throw new UnknownEntryError(picture);
+    await rm(pictureFile(dataDir, rows[0].job, picture), { force: true });
+    return reply.code(204).send();
+  });
 
   app.get<{ Params: { id: string } }>("/api/admin/imports/:id", async (request) => {
     const row = await jobRow(request.params.id);
@@ -498,6 +546,8 @@ interface RemovedImport {
   path: string;
   player_path: string | null;
   player_path_no_setting: string | null;
+  /** Ids of its pictures, whose rows go with it. */
+  pictures: string[];
 }
 
 class BookInUseError extends Error {
@@ -526,6 +576,7 @@ function removeBook(db: Db, id: string): Promise<RemovedImport> {
       );
       if (used.rows.length > 0) throw new BookInUseError(used.rows.map((row) => row.name));
     }
+    const held = await tx.query<{ id: string }>("SELECT id::text AS id FROM book_pictures WHERE job_id::text = $1", [id]);
     const { rows } = await tx.query<RemovedImport & { system_id: string | null }>(
       `DELETE FROM import_jobs WHERE id::text = $1
        RETURNING importer_job_id, path, player_path, player_path_no_setting, system->>'id' AS system_id`,
@@ -549,7 +600,7 @@ function removeBook(db: Db, id: string): Promise<RemovedImport> {
          AND NOT EXISTS (SELECT 1 FROM import_jobs WHERE system->>'id' = $1)`,
       [row.system_id],
     );
-    return row;
+    return { ...row, pictures: held.rows.map((picture) => picture.id) };
   });
 }
 

@@ -27,6 +27,8 @@ export interface Importer {
   playerEdition(id: string, target: string): Promise<boolean>;
   /** The same copy without the setting chapter too. False when there is none. */
   playerEditionWithoutSetting(id: string, target: string): Promise<boolean>;
+  /** Saves one of the draft's pictures. False when the importer has none of this number. */
+  picture(id: string, number: number, target: string): Promise<boolean>;
 }
 
 export class ImporterError extends Error {
@@ -115,5 +117,6 @@ export function httpImporter(baseUrl: string): Importer {
     playerEdition: (id, target) => download(`/jobs/${encodeURIComponent(id)}/player-edition`, target),
     playerEditionWithoutSetting: (id, target) =>
       download(`/jobs/${encodeURIComponent(id)}/player-edition-without-setting`, target),
+    picture: (id, number, target) => download(`/jobs/${encodeURIComponent(id)}/pictures/${number}`, target),
   };
 }

@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/db.js";
 import { unstorable } from "../input.js";
 import { createSystemStore } from "../systems/store.js";
+import { libraryPicture, libraryPictures, pictureParams, sendPicture } from "./pictures.js";
 import { type RuleEntry, type RuleView, ruleView, searchRules } from "./rules.js";
 
 /** Above what search as you type sends. */
@@ -20,6 +21,7 @@ interface Query {
 
 /** One book's latest definition, with the entries already worked out from it. */
 interface Held {
+  version: number;
   stamp: string;
   entries: RuleEntry[];
   views: Map<string, RuleView>;
@@ -27,9 +29,10 @@ interface Held {
 
 /**
  * Reading a rulebook without a campaign, open to whoever reaches the server. It reads the stored
- * definitions alone: nothing a campaign changed or added, and no uploaded file.
+ * definitions alone: nothing a campaign changed or added, and of the uploaded files only the
+ * pictures of a book whose licence allows it.
  */
-export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
+export function registerLibraryRoutes(app: FastifyInstance, db: Db, dataDir?: string): void {
   const systems = createSystemStore(db);
   /**
    * The latest definition of each book, so that typing does not load the whole of it every time.
@@ -53,7 +56,7 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
     if (kept?.stamp === latest.stamp) return kept;
     const definition = await systems.load(system, Number(latest.version));
     if (!definition) return null;
-    const held: Held = { stamp: latest.stamp, entries: definition.ruleEntries, views: new Map() };
+    const held: Held = { version: Number(latest.version), stamp: latest.stamp, entries: definition.ruleEntries, views: new Map() };
     cache.set(system, held);
     return held;
   }
@@ -94,7 +97,24 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
     async (request, reply) => {
       const held = await heldOf(request.params.system);
       const found = held && viewOf(held, request.params.id, request.query.warned === "1");
-      return found ? { ...found, book: false } : notFound(reply);
+      if (!found) return notFound(reply);
+      // Asked each time: a removed picture must not live on in the kept view.
+      const pictures = await libraryPictures(db, request.params.system, held.version, found.id);
+      return { ...found, pictures, book: false };
+    },
+  );
+
+  app.get<{ Params: { system: string; picture: string }; Querystring: Query }>(
+    "/api/library/:system/pictures/:picture",
+    { config: LIMIT, schema: { querystring, params: pictureParams } },
+    async (request, reply) => {
+      const { system, picture } = request.params;
+      const held = await heldOf(system);
+      if (!held || !dataDir) return notFound(reply);
+      const found = await libraryPicture(db, system, held.version, picture);
+      // The entry decides, by the same filter as its text.
+      if (!found || !viewOf(held, found.entry, request.query.warned === "1")) return notFound(reply);
+      return sendPicture(reply, dataDir, found.job, picture);
     },
   );
 }
