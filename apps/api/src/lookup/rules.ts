@@ -141,7 +141,12 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
       .slice(0, MAX_ROOTS)
       .map((entry) => hit(entry, gm));
   }
-  const holds = (text: string) => words.every((word) => fold(text).includes(word));
+  // Each word once and the text folded once: anyone who reaches the server chooses the query.
+  const wanted = [...new Set(words)];
+  const holds = (text: string) => {
+    const folded = fold(text);
+    return wanted.every((word) => folded.includes(word));
+  };
   return visibleTo(entries, gm)
     .filter((entry) => holds(`${entry.title} ${entry.summary} ${entry.text ?? ""}`))
     .map((entry) => ({ entry, rank: rankOf(fold(entry.title), words) }))

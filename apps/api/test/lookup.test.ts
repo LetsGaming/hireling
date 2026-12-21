@@ -19,6 +19,7 @@ const entries = [
 test("finds every word anywhere in an entry, titles first, and hides GM entries from players", () => {
   expect(searchRules(entries, "SOAKED", false).map((h) => h.id)).toEqual(["soaked", "drying"]);
   expect(searchRules(entries, "soaked ends", false).map((h) => h.id)).toEqual(["drying"]);
+  expect(searchRules(entries, "soaked ends soaked", false).map((h) => h.id)).toEqual(["drying"]);
   expect(searchRules(entries, "soaked", true).map((h) => h.id)).toEqual(["soaked", "secret", "drying"]);
 });
 
