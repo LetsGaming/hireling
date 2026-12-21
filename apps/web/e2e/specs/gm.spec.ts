@@ -126,6 +126,8 @@ test("one hit on several enemies is one change to undo, and players see listed n
 test("the second pool's plus changes the second pool", async ({ browser }) => {
   const { gm } = await table(browser);
   await send(gm.page, enemy("Mage", { extra: [{ id: "spell-slots", max: 3 }] }));
+  // A second pool is behind the name.
+  await row(gm.page, "Mage").locator(".npc-expand").click();
   await row(gm.page, "Mage").getByRole("button", { name: "Mage: one more" }).click();
   await expect(row(gm.page, "Mage")).toContainText("1/3", { timeout: 3000 });
 });
@@ -234,7 +236,6 @@ test("a phone without the GM seat reads GM material only after the warning", asy
 // Last: it frees the character the other tests use.
 test("the GM sees that a player left the phone", async ({ browser }) => {
   const { gm, wren } = await table(browser);
-  await gm.page.getByRole("tab", { name: "Tools" }).click();
   await gm.page.getByRole("heading", { name: "Join code" }).click();
   const list = gm.page.locator("section[aria-labelledby=table] li", { hasText: "Wren" });
   await expect(list).toBeVisible();

@@ -127,6 +127,33 @@ test("the first enemy is in the first screen of a short phone", async ({ page })
   }
 });
 
+test("a phone shows more than three enemies above the dock", async ({ page }) => {
+  await mockTableApi(page, { seat: "gm", npcs: 12 });
+  await open(page, "/gm", { width: 390, height: 750, text: 16 });
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const dock = (await page.locator(".dock").boundingBox())?.y ?? 0;
+  const bottoms = await page.locator(".npc").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().bottom));
+  expect(bottoms.filter((bottom) => bottom <= dock + 0.5).length).toBeGreaterThan(3);
+});
+
+test("a laptop shows the three columns side by side, without tabs", async ({ page }) => {
+  await mockTableApi(page, { seat: "gm", npcs: 12 });
+  await open(page, "/gm", LAPTOP);
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  const none = { x: 0, y: 0, width: 0, height: 0 };
+  const box = async (selector: string) => (await page.locator(selector).boundingBox()) ?? none;
+  const [enemies, characters, tools] = [await box("#panel-enemies"), await box("#panel-characters"), await box("#panel-tools")];
+  expect(enemies.width).toBeGreaterThan(characters.width);
+  expect(characters.x).toBeGreaterThanOrEqual(enemies.x + enemies.width);
+  expect(tools.x).toBeGreaterThanOrEqual(characters.x + characters.width);
+  // Each scrolls on its own: the page itself does not.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+  const [bar, list] = [await box(".hit-bar"), await box(".npcs > ul")];
+  expect(list.y + list.height).toBeLessThanOrEqual(bar.y + 0.5);
+});
+
 test("a roster row is one line on a laptop", async ({ page }) => {
   await mockTableApi(page, { seat: "gm" });
   await open(page, "/gm", LAPTOP);

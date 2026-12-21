@@ -72,11 +72,12 @@ const sheetControls = (page: Page) => ({
   "navigation": page.locator(".bottom-nav a"),
 });
 
-const rosterControls = (page: Page) => ({
+const rosterControls = (page: Page, size: typeof PHONE) => ({
   "enemy tick": page.locator(".npc .tick"),
   "enemy name": page.locator(".npc .npc-name"),
   "enemy step": page.locator(".npc .step-btn"),
-  "tab": page.getByRole("tab"),
+  // A laptop has the three columns side by side and no tabs.
+  ...(size === LAPTOP ? {} : { "tab": page.getByRole("tab") }),
 });
 
 test(`going offline moves nothing on the player sheet, ${PHONE.name}`, async ({ page }) => {
@@ -94,7 +95,7 @@ for (const size of [PHONE, LAPTOP]) {
     const table = await mockTableApi(page, { seat: "gm" });
     await open(page, "/gm", size);
     await expect(synced(page)).toBeVisible();
-    await expectStill(page, rosterControls(page), async () => {
+    await expectStill(page, rosterControls(page, size), async () => {
       table.drop();
       await expect(page.getByText("Changes need a connection.")).toBeVisible();
     });
@@ -117,12 +118,31 @@ for (const size of [PHONE, LAPTOP]) {
     await mockTableApi(page, { seat: "gm", npcs: 3 });
     await open(page, "/gm", size);
     await expect(synced(page)).toBeVisible();
-    const controls = { ...rosterControls(page), "zones": page.locator(".zones") };
+    const controls = { ...rosterControls(page, size), "zones": page.locator(".zones") };
     await expectStill(page, controls, async () => {
       // Dispatched, so that the test itself never scrolls.
       for (const name of ["Wight 2", "Toll keeper"]) await page.getByRole("checkbox", { name }).dispatchEvent("click");
       await expect(page.getByRole("button", { name: /^Log 1 damage on 2/ })).toBeAttached();
     });
+  });
+}
+
+for (const size of [PHONE, LAPTOP]) {
+  test(`the damage bar covers no enemy, ${size.name}`, async ({ page }) => {
+    await mockTableApi(page, { seat: "gm", npcs: 12 });
+    await open(page, "/gm", size);
+    await expect(synced(page)).toBeVisible();
+    const rows = page.locator(".npc");
+    await rows.first().locator(".tick").check();
+    const bar = page.locator(".hit-bar");
+    await expect(bar).toBeVisible();
+    // As far down as the list goes, the last row ends above the bar.
+    await rows.last().evaluate((row) => {
+      row.scrollIntoView({ block: "center" });
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
+    const [last, top] = await Promise.all([rows.last().boundingBox(), bar.boundingBox()]);
+    expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual((top?.y ?? 0) + 0.5);
   });
 }
 

@@ -13,7 +13,12 @@ const unjoined = { seat: "unjoined" } as const;
 const choosing = { seat: "none" } as const;
 const gm = { seat: "gm" } as const;
 const synced = (page: Page) => expect(page.getByText("Synced", { exact: true })).toBeVisible();
-const tab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
+/** A laptop has the three parts side by side and no tabs. */
+const tab = async (page: Page, name: "Characters" | "Tools") => {
+  await page.locator(`#panel-${name.toLowerCase()}`).waitFor({ state: "attached" });
+  const tabs = page.getByRole("tab", { name });
+  if (await tabs.count()) await tabs.click();
+};
 const fold = (page: Page, name: string) => page.getByRole("heading", { name }).click();
 const reveal = async (page: Page) => {
   await tab(page, "Tools");

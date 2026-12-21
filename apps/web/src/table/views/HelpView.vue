@@ -209,7 +209,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
         <li>Ctrl+Z, or Command+Z, undoes the last change.</li>
         <template v-if="gm">
           <li v-if="device.keys">
-            D declares a test, A adds enemies, 1 to 3 change the tab.
+            D declares a test, A adds enemies, 1 to 3 change the tab where the table has tabs.
           </li>
           <li>With enemies ticked, 1 to 5 set the amount and Enter logs it.</li>
         </template>

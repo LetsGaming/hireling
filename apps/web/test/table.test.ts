@@ -102,6 +102,14 @@ const previewOfWren = {
   items: [{ id: "boat-hook", label: "Boat hook" }],
   pools: { vigour: { max: 8 } },
 };
+/** What acts on an enemy beyond its line waits behind its name. */
+const openRow = (app: VueWrapper, label: string) =>
+  app
+    .findAll(".npc")
+    .find((row) => row.find(".npc-name").text() === label)
+    ?.get("button.npc-expand")
+    .trigger("click");
+
 const button = (app: VueWrapper, name: string | RegExp) => {
   const found = app
     .findAll("button")
@@ -286,6 +294,7 @@ describe("the GM view", () => {
     const view = gmView();
     (view.npcs[1] as SessionView["npcs"][number]).pools = {};
     await arrive(view);
+    await openRow(app, "Wight 2");
     await button(app, "Edit Wight 2").trigger("click");
     await app.get("input[name=npc-rename]").setValue("Warden");
     await app.get(".npc-edit-form").trigger("submit");
@@ -2274,6 +2283,7 @@ describe("saved names", () => {
   test("the GM saves an enemy from the Edit panel under the name of its group", async () => {
     replies["POST /api/table/assets"] = { status: 201, body: { id: "a1" } };
     const { app } = await asGm("/gm");
+    await openRow(app, "Wight 2");
     await button(app, "Edit Wight 2").trigger("click");
     await button(app, "Save to use again").trigger("click");
     await flushPromises();
@@ -2507,6 +2517,7 @@ describe("an adventure", () => {
   const withGroup = async () => {
     const { app } = await open("/gm");
     await arrive({ ...atTable(), npcs: [untracked("Marsh wight 1"), untracked("Marsh wight 2"), untracked("Ferry hand")] });
+    await openRow(app, "Marsh wight 1");
     await button(app, "Edit Marsh wight 1").trigger("click");
     return app;
   };
@@ -3305,9 +3316,11 @@ describe("the enemy rows", () => {
 
   test("say in words whether players see an enemy, and what a press does", async () => {
     const { app } = await asGm();
+    await openRow(app, "Toll keeper");
+    expect(button(app, "Players see it: Toll keeper. Hide it").text()).toBe("Players see it");
+    await openRow(app, "Wight 2");
     const hidden = button(app, "Hidden from players: Wight 2. Show it");
     expect(hidden.text()).toBe("Hidden");
-    expect(button(app, "Players see it: Toll keeper. Hide it").text()).toBe("Players see it");
     await hidden.trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.list", npc: "w2", listed: true });
   });
@@ -3329,6 +3342,7 @@ describe("the enemy rows", () => {
   test("say what a count counts, and mark the row that just changed", async () => {
     const { app } = await asGm();
     const row = () => app.findAll(".npc").find((npc) => npc.text().includes("Wight 2"));
+    await openRow(app, "Wight 2");
     expect(row()?.find(".value-word").text()).toBe("lost");
     // Also where an enemy has one tracker only: a number alone does not say of what.
     expect(row()?.find(".npc-pool-name").text()).toBe("Vigour");
@@ -3432,6 +3446,7 @@ describe("the enemy editor", () => {
     replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive(gmView());
+    await openRow(app, "Wight 2");
     await button(app, "Edit Wight 2").trigger("click");
     return app;
   };
@@ -3685,6 +3700,7 @@ describe("what one tap and one key do", () => {
 
   test("an enemy's condition is removed by its cross alone", async () => {
     const { app } = await asGm();
+    await openRow(app, "Wight 2");
     const chip = app.get(".npc:nth-of-type(2) .chip.linked");
     await chip.get(".chip-read").trigger("click");
     expect(commands()).toHaveLength(0);
@@ -3699,6 +3715,7 @@ describe("what one tap and one key do", () => {
   test("an enemy that is down says so and is stood up by name", async () => {
     const { app } = await asGm();
     expect(app.get(".npc .npc-state").text()).toBe("Down");
+    await openRow(app, "Wight 1");
     await button(app, "Stand up: Wight 1").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "w1", down: false });
   });
