@@ -1,6 +1,6 @@
 import type { SystemDefinition } from "@hireling/shared";
 import { expect, test } from "vitest";
-import { layered, ruleView, searchRules } from "../src/lookup/rules.js";
+import { contents, layered, ruleView, searchRules } from "../src/lookup/rules.js";
 
 const entry = (id: string, over: Partial<SystemDefinition["ruleEntries"][number]> = {}) => ({
   id,
@@ -165,4 +165,58 @@ test("a second spelling of a name leaves the first places to other entries", () 
     ...ids.map((id, at) => entry(id, { title: titles[at] ?? id })),
   ];
   expect(connectedOf(book)).toEqual(["a1", "b", "c", "d", "e", "a2"]);
+});
+
+const book = [
+  entry("one", { title: "One", page: 1 }),
+  entry("one-a", { title: "One A", parent: "one", page: 1, text: "Names Two.", edges: [{ type: "reference", to: "two" }] }),
+  entry("one-a-i", { title: "One A i", parent: "one-a", page: 2 }),
+  entry("one-b", { title: "One B", parent: "one", page: 3, audience: "gm" }),
+  entry("one-c", { title: "One C", parent: "one", page: 3 }),
+  entry("two", { title: "Two", page: 4 }),
+  entry("under-secret", { title: "Under secret", parent: "one-b", page: 3 }),
+  entry("zeal", { title: "Zeal" }),
+  entry("ardour", { title: "Ardour" }),
+];
+
+test("the contents are the book as a tree, with loose terms by name and nothing hidden", () => {
+  const shape = (nodes: ReturnType<typeof contents>["sections"]): unknown[] =>
+    nodes.map((node) => (node.children.length ? [node.id, shape(node.children)] : node.id));
+  const player = contents(book, false);
+  expect(shape(player.sections)).toEqual([["one", [["one-a", ["one-a-i"]], "one-c"]], "two", "under-secret"]);
+  expect(player.terms.map((node) => node.id)).toEqual(["ardour", "zeal"]);
+  expect(JSON.stringify(player)).not.toContain("one-b");
+  const gm = contents(book, true);
+  expect(shape(gm.sections)).toEqual([["one", [["one-a", ["one-a-i"]], ["one-b", ["under-secret"]], "one-c"]], "two"]);
+  expect(gm.sections[0]?.children[1]).toMatchObject({ audience: "gm" });
+});
+
+test("an entry knows its path and its neighbours, and steps over what the viewer may not see", () => {
+  expect(ruleView(book, "one-a-i", false)).toMatchObject({
+    path: [{ id: "one", title: "One" }, { id: "one-a", title: "One A" }],
+    previous: { id: "one-a" },
+    next: { id: "one-c" },
+  });
+  expect(ruleView(book, "one-a", false)).toMatchObject({ previous: { id: "one" }, next: { id: "one-c" } });
+  expect(ruleView(book, "one-a", true)?.next).toEqual({ id: "one-b", title: "One B" });
+  expect(ruleView(book, "one-c", false)?.next).toEqual({ id: "two", title: "Two" });
+  const term = ruleView(book, "zeal", false);
+  expect(term?.path).toEqual([]);
+  expect(term).not.toHaveProperty("previous");
+  expect(term).not.toHaveProperty("next");
+});
+
+test("an entry carries the sections below it and what each text names", () => {
+  const view = ruleView(book, "one", false);
+  expect(view?.parts.map(({ id, depth }) => [id, depth])).toEqual([["one-a", 1], ["one-a-i", 2], ["one-c", 1]]);
+  expect(view?.parts[0]).toMatchObject({ text: "Names Two.", mentions: [{ id: "two", title: "Two" }] });
+  expect(ruleView(book, "one-a", false)?.mentions).toEqual([{ id: "two", title: "Two" }]);
+});
+
+test("too much below an entry is listed, not printed", () => {
+  const many = [entry("top", { page: 1 }), ...Array.from({ length: 41 }, (_, at) => entry(`s${at}`, { parent: "top", page: 1 }))];
+  expect(ruleView(many, "top", false)).toMatchObject({ parts: [] });
+  expect(ruleView(many, "top", false)?.sections).toHaveLength(41);
+  const long = [entry("top", { page: 1 }), entry("s", { parent: "top", page: 1, text: "x".repeat(30001) })];
+  expect(ruleView(long, "top", false)?.parts).toEqual([]);
 });

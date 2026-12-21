@@ -38,12 +38,20 @@ const OF_LIBRARY = `book_pictures p
   JOIN seeds s ON s.job_id = p.job_id AND s.system_id = $1 AND s.version = $2
   JOIN import_jobs j ON j.id = p.job_id AND j.public_images`;
 
-async function listed(db: Db, from: string, params: unknown[]): Promise<Picture[]> {
-  const { rows } = await db.query<Picture>(
-    `SELECT p.id, p.width, p.height FROM ${from} WHERE p.entry = $${params.length} ORDER BY p.number`,
-    params,
+/** The pictures of several entries in one question, by entry. */
+async function listedBy(db: Db, from: string, params: unknown[], entries: string[]): Promise<Map<string, Picture[]>> {
+  const found = new Map<string, Picture[]>();
+  if (!entries.length) return found;
+  const { rows } = await db.query<Picture & { entry: string }>(
+    `SELECT p.id, p.width, p.height, p.entry FROM ${from} WHERE p.entry = ANY($${params.length + 1}::text[]) ORDER BY p.number`,
+    [...params, entries],
   );
-  return rows;
+  for (const { entry, ...picture } of rows) {
+    const held = found.get(entry);
+    if (held) held.push(picture);
+    else found.set(entry, [picture]);
+  }
+  return found;
 }
 
 async function placed(db: Db, from: string, params: unknown[]): Promise<Placed | null> {
@@ -54,10 +62,11 @@ async function placed(db: Db, from: string, params: unknown[]): Promise<Placed |
   return rows[0] ?? null;
 }
 
-export const campaignPictures = (db: Db, campaign: string, entry: string) => listed(db, OF_CAMPAIGN, [campaign, entry]);
 export const campaignPicture = (db: Db, campaign: string, id: string) => placed(db, OF_CAMPAIGN, [campaign, id]);
-export const libraryPictures = (db: Db, system: string, version: number, entry: string) =>
-  listed(db, OF_LIBRARY, [system, version, entry]);
+export const campaignPicturesBy = (db: Db, campaign: string, entries: string[]) =>
+  listedBy(db, OF_CAMPAIGN, [campaign], entries);
+export const libraryPicturesBy = (db: Db, system: string, version: number, entries: string[]) =>
+  listedBy(db, OF_LIBRARY, [system, version], entries);
 export const libraryPicture = (db: Db, system: string, version: number, id: string) =>
   placed(db, OF_LIBRARY, [system, version, id]);
 

@@ -125,3 +125,26 @@ test("limits how often one address may ask", async () => {
   for (let asked = 0; asked <= 240; asked += 1) last = (await get("emberdeep/rules?q=lantern")).statusCode;
   expect(last).toBe(429);
 });
+
+test("lists the book as a tree, with hidden parts only after the warning", async () => {
+  type Node = { id: string; audience?: string; children: Node[] };
+  const tree = (await get("emberdeep/contents")).json() as { sections: Node[]; terms: Node[] };
+  const open = tree.sections.find((node) => node.id === "open-rule");
+  expect(open?.children).toEqual([]);
+  expect(tree.terms.map((node) => node.id)).toContain("drying");
+  expect(JSON.stringify(tree)).not.toContain("SECRET");
+
+  const all = (await get("emberdeep/contents?warned=1")).json() as { sections: Node[]; terms: Node[] };
+  const whole = all.sections.find((node) => node.id === "open-rule");
+  expect(whole?.children.map((node) => [node.id, node.audience])).toEqual([["gm-child", "gm"], ["fen-child", undefined]]);
+  expect((await get("nowhere/contents")).statusCode).toBe(404);
+});
+
+test("an entry brings the sections below it, and none the reader may not see", async () => {
+  const closed = (await get("emberdeep/rules/open-rule")).json();
+  expect(closed).toMatchObject({ parts: [], path: [], mentions: [{ id: "drying", title: "Drying off" }] });
+  const open = (await get("emberdeep/rules/open-rule?warned=1")).json();
+  expect(open.parts.map((part: { id: string }) => part.id)).toEqual(["gm-child", "fen-child"]);
+  expect(open.parts[0]).toMatchObject({ depth: 1, pictures: [] });
+  expect((await get("emberdeep/rules/gm-child?warned=1")).json().path).toEqual([{ id: "open-rule", title: "Open rule" }]);
+});

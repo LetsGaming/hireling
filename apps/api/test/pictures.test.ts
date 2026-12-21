@@ -21,8 +21,10 @@ fragment.ruleEntries = [
   rule("lantern"),
   rule("cellar", { audience: "gm" }),
   rule("fens", { setting: true }),
+  rule("wick", { parent: "lantern" }),
+  rule("soot", { parent: "lantern", audience: "gm" }),
 ];
-const PICTURED = ["lantern", "cellar", "fens"];
+const PICTURED = ["lantern", "cellar", "fens", "wick", "soot"];
 const LISTS = ["attributes", "skills", "pools", "conditions", "testCategories", "keywords", "abilities", "entityTypes", "entities", "cardFields", "ruleEntries"];
 
 const draft = (open: boolean): ImportDraft => ({
@@ -192,5 +194,21 @@ test("at start, clears picture files that no stored picture names, and keeps the
   await app.ready();
   const files = await readdir(dataDir);
   expect(files).not.toContain(stray);
-  expect(files.filter((file) => file.endsWith(".picture.jpg"))).toHaveLength(3);
+  expect(files.filter((file) => file.endsWith(".picture.jpg"))).toHaveLength(PICTURED.length);
+});
+
+test("the sections printed inside an entry bring their own pictures, and a hidden one brings nothing", async () => {
+  const book = await saved();
+  const mine = await campaign(book.system);
+  const lantern = (await get("/api/table/rules/lantern", mine.cookie)).json();
+  expect(lantern.parts).toEqual([expect.objectContaining({ id: "wick", pictures: [expect.objectContaining({ id: book.of["wick"] })] })]);
+  expect(JSON.stringify(lantern)).not.toContain(book.of["soot"]);
+  const tree = (await get("/api/table/contents", mine.cookie)).json();
+  expect(tree.sections.find((node: { id: string }) => node.id === "lantern").children.map((node: { id: string }) => node.id)).toEqual(["wick"]);
+  expect((await get("/api/table/contents")).statusCode).toBe(401);
+
+  publicImages = true;
+  const open = await saved();
+  const read = (await library(open.system, "rules/lantern?warned=1")).json();
+  expect(read.parts.map((part: { id: string; pictures: unknown[] }) => [part.id, part.pictures.length])).toEqual([["wick", 1], ["soot", 1]]);
 });

@@ -2,8 +2,8 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/db.js";
 import { unstorable } from "../input.js";
 import { createSystemStore } from "../systems/store.js";
-import { libraryPicture, libraryPictures, pictureParams, sendPicture } from "./pictures.js";
-import { type RuleEntry, type RuleView, ruleView, searchRules } from "./rules.js";
+import { libraryPicture, libraryPicturesBy, pictureParams, sendPicture } from "./pictures.js";
+import { type Contents, contents, type RuleEntry, type RuleView, ruleView, searchRules } from "./rules.js";
 
 /** Above what search as you type sends. */
 const LIMIT = { rateLimit: { max: 240, timeWindow: "1 minute" } };
@@ -25,6 +25,7 @@ interface Held {
   stamp: string;
   entries: RuleEntry[];
   views: Map<string, RuleView>;
+  contents: Map<boolean, Contents>;
 }
 
 /**
@@ -56,7 +57,7 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, dataDir?: st
     if (kept?.stamp === latest.stamp) return kept;
     const definition = await systems.load(system, Number(latest.version));
     if (!definition) return null;
-    const held: Held = { version: Number(latest.version), stamp: latest.stamp, entries: definition.ruleEntries, views: new Map() };
+    const held: Held = { version: Number(latest.version), stamp: latest.stamp, entries: definition.ruleEntries, views: new Map(), contents: new Map() };
     cache.set(system, held);
     return held;
   }
@@ -91,6 +92,19 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, dataDir?: st
     },
   );
 
+  app.get<{ Params: { system: string }; Querystring: Query }>(
+    "/api/library/:system/contents",
+    { config: LIMIT, schema: { querystring } },
+    async (request, reply) => {
+      const held = await heldOf(request.params.system);
+      if (!held) return notFound(reply);
+      const warned = request.query.warned === "1";
+      let tree = held.contents.get(warned);
+      if (!tree) held.contents.set(warned, (tree = contents(shownOf(held.entries, warned), warned)));
+      return tree;
+    },
+  );
+
   app.get<{ Params: { system: string; id: string }; Querystring: Query }>(
     "/api/library/:system/rules/:id",
     { config: LIMIT, schema: { querystring } },
@@ -99,8 +113,10 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, dataDir?: st
       const found = held && viewOf(held, request.params.id, request.query.warned === "1");
       if (!found) return notFound(reply);
       // Asked each time: a removed picture must not live on in the kept view.
-      const pictures = await libraryPictures(db, request.params.system, held.version, found.id);
-      return { ...found, pictures, book: false };
+      const ids = [found.id, ...found.parts.map((part) => part.id)];
+      const pictures = await libraryPicturesBy(db, request.params.system, held.version, ids);
+      const parts = found.parts.map((part) => ({ ...part, pictures: pictures.get(part.id) ?? [] }));
+      return { ...found, parts, pictures: pictures.get(found.id) ?? [], book: false };
     },
   );
 
