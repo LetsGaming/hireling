@@ -223,3 +223,16 @@ def test_a_bold_line_on_the_top_edge_of_a_box_is_its_title(tmp_path) -> None:
     (entry,) = _made(tmp_path, draw)
     assert "Tallies" not in entry.text
     assert entry.sidebars[0].startswith("Tallies\n")
+
+
+def test_a_row_of_headings_over_a_shaded_grid_is_no_title(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 8)
+        for column, word in enumerate(("Oil", "Wick")):
+            page.insert_text((70 + 90 * column, 300), word, fontname="hebo", fontsize=10)
+        page.draw_rect(pymupdf.Rect(50, 303, 290, 400), color=None, fill=(0.9, 0.9, 0.9))
+        _words(page, 60, 320, 4, "Inside the box it stands")
+
+    (entry,) = _made(tmp_path, draw)
+    assert "Oil" not in entry.sidebars[0]

@@ -232,6 +232,8 @@ def page_flow(
     for frame in _find_frames(page, lines, config, art):
         inside = [line for line in lines if _covers_centre(frame, line.bbox)]
         above = [line for line in lines if titles and _on_top_edge(line, frame) and titles(line)]
+        # Several names on one edge are the headings of a grid, not the title of a box.
+        above = above if len(above) == 1 else []
         lines = [line for line in lines if line not in inside and line not in above]
         boxes.append(Box(frame, tuple(order(inside, config.min_gutter)), tuple(above)))
     return order([*lines, *boxes, *blocks], config.min_gutter)
