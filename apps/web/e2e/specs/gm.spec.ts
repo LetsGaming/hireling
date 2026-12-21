@@ -114,7 +114,7 @@ test("one hit on several enemies is one change to undo, and players see listed n
   await send(gm.page, enemy("Seen", { listed: true }), enemy("Unseen"));
   await tick(gm.page, "Seen").check();
   await tick(gm.page, "Unseen").check();
-  await gm.page.getByRole("button", { name: "Log 1 damage on 2" }).click();
+  await gm.page.getByRole("button", { name: "Hurt 1 on 2" }).click();
   for (const label of ["Seen", "Unseen"]) await expect(row(gm.page, label)).toContainText("1/8");
   await gm.page.getByRole("button", { name: "Undo" }).click();
   for (const label of ["Seen", "Unseen"]) await expect(row(gm.page, label)).toContainText("0/8");
@@ -136,7 +136,7 @@ test("damage fills the harm pool, not the first one", async ({ browser }) => {
   const { gm } = await table(browser);
   await send(gm.page, enemy("Swap", { pool: { id: "spell-slots", max: 4 }, extra: [{ id: "hit-points", max: 8 }] }));
   await tick(gm.page, "Swap").check();
-  await gm.page.getByRole("button", { name: "Log 1 damage on 1" }).click();
+  await gm.page.getByRole("button", { name: "Hurt 1 on 1" }).click();
   await expect(row(gm.page, "Swap")).toContainText("1/8", { timeout: 3000 });
 });
 
@@ -167,7 +167,7 @@ test("Undo pressed early takes back the whole bulk hit", async ({ browser }) => 
   });
   await gm.page.reload();
   for (let i = 1; i <= 6; i++) await tick(gm.page, `Pack ${i}`).check();
-  await gm.page.getByRole("button", { name: "Log 1 damage on 6" }).click();
+  await gm.page.getByRole("button", { name: "Hurt 1 on 6" }).click();
   await gm.page.getByRole("button", { name: "Undo" }).click();
   await gm.page.waitForTimeout(3000);
   await expect(gm.page.locator("li.npc .count").filter({ hasText: "0/8" })).toHaveCount(6, { timeout: 1000 });

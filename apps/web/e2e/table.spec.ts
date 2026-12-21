@@ -184,16 +184,16 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await gm.page.getByRole("button", { name: "3", exact: true }).click();
   // In the built app, the styles of the screen must win over the base button.
   expect(await contrast(gm.page, ".num-btn[aria-pressed='true']")).toBeGreaterThan(4.5);
-  await gm.page.getByRole("button", { name: "Log 3 damage on 1" }).click();
+  await gm.page.getByRole("button", { name: "Hurt 3 on 1" }).click();
   await expect(gm.page.locator(".npc")).toContainText("3/9");
 
   await osk.page.getByRole("link", { name: "Party" }).click();
   await expect(osk.page.getByText("In the scene: Toll keeper.")).toBeVisible();
   await expect(osk.page.getByText("Nothing logged yet.")).toBeVisible();
-  await osk.page.getByRole("button", { name: "Log damage" }).click();
+  await osk.page.getByRole("button", { name: "Hurt", exact: true }).click();
   await osk.page.getByRole("radio", { name: "Toll keeper" }).check();
   await osk.page.getByRole("button", { name: "2", exact: true }).click();
-  await osk.page.getByRole("button", { name: "Log 2 damage" }).click();
+  await osk.page.getByRole("button", { name: "Hurt 2" }).click();
   await expect(osk.page.locator(".hit-total")).toHaveText(/Toll keeper\s*2/);
   await expect(gm.page.locator(".npc")).toContainText("5/9");
 

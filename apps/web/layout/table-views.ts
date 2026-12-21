@@ -185,7 +185,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   },
   "no seat": { url: "/play", scenario: unjoined },
   party: { url: "/party", act: synced },
-  "party with the damage panel": { url: "/party", act: (page) => click(page, "Log damage") },
+  "party with the damage panel": { url: "/party", act: (page) => click(page, "Hurt") },
   "sheet with the condition list": { url: "/play", scenario: { more: 5 }, act: (page) => click(page, /^Soaked through/) },
   "GM table with the QR code": {
     url: `${NETWORK}/gm`,

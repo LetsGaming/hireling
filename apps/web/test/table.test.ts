@@ -317,7 +317,7 @@ describe("the GM view", () => {
   test("logs damage on several, one command each, as one undo", async () => {
     const { app } = await asGm();
     for (const box of app.findAll(".npc input[type=checkbox]").slice(1)) await box.setValue(true);
-    await button(app, /^Log 1 damage on 2/).trigger("click");
+    await button(app, /^Hurt 1 on 2/).trigger("click");
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
@@ -348,7 +348,7 @@ describe("the GM view", () => {
     const box = app.findAll(".npc input[type=checkbox]")[1];
     await box?.setValue(true);
     await box?.trigger("keydown", { key: "4" });
-    expect(app.get(".hit-bar").text()).toContain("Log 4 damage on 1");
+    expect(app.get(".hit-bar").text()).toContain("Hurt 4 on 1");
     expect(app.get(".hit-bar").text()).toContain("1 to 5 set the amount");
     await box?.trigger("keydown", { key: "Enter" });
     expect(commands()[0]?.command).toMatchObject({ type: "damage.log", npc: "w2", amount: 4 });
@@ -560,10 +560,10 @@ describe("the damage log", () => {
     expect(app.get(".dealt").text()).toContain("Damage you dealt");
     expect(app.get(".dealt").text()).toContain("Toll keeper");
     expect(app.get(".dealt").text()).toContain("4");
-    await button(app, "Log damage").trigger("click");
+    await button(app, "Hurt").trigger("click");
     await app.get(".over input[value=keeper]").trigger("change");
     await button(app, "3").trigger("click");
-    await button(app, "Log 3 damage").trigger("click");
+    await button(app, "Hurt 3").trigger("click");
     expect(commands()[0]?.command).toEqual({
       type: "damage.log",
       against: "Toll keeper",
@@ -578,21 +578,21 @@ describe("the damage log", () => {
     const { app } = await open("/party");
     await arrive({ ...playerView(), hasGm: false });
     expect(app.get(".dealt").text()).toContain("Damage the party dealt");
-    await button(app, "Log damage").trigger("click");
+    await button(app, "Hurt").trigger("click");
     await app.get(".over input[name=other]").setValue("Bandit");
     await app.get(".over input[type=number]").setValue(7);
-    await button(app, "Log 7 damage").trigger("click");
+    await button(app, "Hurt 7").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "damage.log", against: "Bandit", pool: "vigour", amount: 7 });
   });
 
   test("still takes a typed name when others are listed", async () => {
     const { app } = await open("/party");
     await arrive(withNpc());
-    await button(app, "Log damage").trigger("click");
+    await button(app, "Hurt").trigger("click");
     expect(app.find(".over input[name=other]").exists()).toBe(false);
     await app.get(".over input[value='']").trigger("change");
     await app.get(".over input[name=other]").setValue("Bandit");
-    await button(app, "Log 1 damage").trigger("click");
+    await button(app, "Hurt 1").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "damage.log", against: "Bandit", pool: "vigour", amount: 1 });
   });
 
@@ -600,7 +600,7 @@ describe("the damage log", () => {
     const { app } = await open("/party");
     await arrive(withNpc());
     await offline();
-    expect(button(app, "Log damage").element.disabled).toBe(true);
+    expect(button(app, "Hurt").element.disabled).toBe(true);
   });
 });
 
@@ -1416,7 +1416,7 @@ describe("navigation", () => {
     const { app, router } = await open("/party");
     await arrive(gmView());
     expect(router.currentRoute.value.path).toBe("/party");
-    expect(app.text()).not.toContain("Log damage");
+    expect(app.text()).not.toContain("Hurt");
     await router.push("/journal");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/journal");
@@ -3538,19 +3538,19 @@ describe("why a button cannot be pressed", () => {
     return app;
   };
 
-  test("is written beside Log damage, which keeps its name", async () => {
+  test("is written beside Hurt, which keeps its name", async () => {
     const { app } = await open("/party");
     await arrive(playerView());
     await offline();
-    expect(button(app, "Log damage").element.disabled).toBe(true);
-    expect(app.get(".dock").text()).toContain("Logging damage needs a connection.");
+    expect(button(app, "Hurt").element.disabled).toBe(true);
+    expect(app.get(".dock").text()).toContain("Hurting needs a connection.");
   });
 
   test("is written in the damage panel while nobody is named", async () => {
     const { app } = await open("/party");
     await arrive(playerView());
-    await button(app, "Log damage").trigger("click");
-    expect(app.get(".damage-foot").text()).toContain("Pick or type who was hit.");
+    await button(app, "Hurt").trigger("click");
+    expect(app.get(".damage-foot").text()).toContain("Pick or type who was hurt.");
   });
 
   test("is written beside the GM's Declare a test", async () => {

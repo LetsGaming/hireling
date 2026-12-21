@@ -113,7 +113,7 @@ function list(npc: NpcView) {
   store.send({ type: "npc.list", npc: npc.id, listed }, { done, short: done });
 }
 
-/** While something is selected, 1 to 5 set the amount and Enter logs it, from anywhere in the roster. */
+/** While something is selected, 1 to 5 set the amount and Enter hurts them, from anywhere in the roster. */
 function keys(event: KeyboardEvent) {
   const target = event.target as HTMLInputElement;
   if (!chosen.value.length || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -404,7 +404,7 @@ onUnmounted(() => {
         @keydown="docked && keys($event)"
       >
         <p v-if="chosen.length">
-          <b>{{ chosen.length }} selected.</b> One attack, logged on each.
+          <b>{{ chosen.length }} selected.</b> One attack on each of them.
         </p>
         <p v-else>
           Tick enemies to hurt several at once.
@@ -422,7 +422,7 @@ onUnmounted(() => {
           :disabled="!store.online || !harm || !hit || !chosen.length"
           @click="damage"
         >
-          {{ chosen.length ? `Log ${hit} damage on ${chosen.length}` : "Log damage" }}
+          {{ chosen.length ? `Hurt ${hit} on ${chosen.length}` : "Hurt" }}
         </button>
         <button
           type="button"
@@ -444,7 +444,7 @@ onUnmounted(() => {
           />{{ chosen.length ? `Condition on ${chosen.length}` : "Condition" }}
         </button>
         <p class="sub keys">
-          While something is selected: 1 to 5 set the amount, Enter logs it. Ctrl+Z undoes.
+          While something is selected: 1 to 5 set the amount, Enter hurts them. Ctrl+Z undoes.
         </p>
       </div>
     </Teleport>

@@ -122,7 +122,7 @@ for (const size of [PHONE, LAPTOP]) {
     await expectStill(page, controls, async () => {
       // Dispatched, so that the test itself never scrolls.
       for (const name of ["Wight 2", "Toll keeper"]) await page.getByRole("checkbox", { name }).dispatchEvent("click");
-      await expect(page.getByRole("button", { name: /^Log 1 damage on 2/ })).toBeAttached();
+      await expect(page.getByRole("button", { name: /^Hurt 1 on 2/ })).toBeAttached();
     });
   });
 }

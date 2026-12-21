@@ -77,7 +77,7 @@ test("the GM's keys set the amount and log it from the roster", async ({ page })
   await page.goto("/gm");
   await page.getByRole("checkbox", { name: "Wight 2" }).check();
   await page.keyboard.press("3");
-  await expect(page.getByRole("button", { name: "Log 3 damage on 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hurt 3 on 1" })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
 });
@@ -87,7 +87,7 @@ for (const size of [LAPTOP, { name: "360px", width: 360, height: 640, text: 16 }
     await mockTableApi(page, { seat: "gm", npcs: 12 });
     await open(page, "/gm", size);
     await page.getByRole("checkbox", { name: "Select Extra 1", exact: true }).check();
-    await expect(page.getByRole("button", { name: /^Log 1 damage/ })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: /^Hurt 1/ })).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -97,7 +97,7 @@ for (const size of [LAPTOP, { name: "390x844", width: 390, height: 844, text: 16
     await open(page, "/gm", size);
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
     await page.getByRole("checkbox", { name: "Wight 2" }).check();
-    for (const name of [/^Log 1 damage/, /^Heal 1/, /^Condition on 1/]) {
+    for (const name of [/^Hurt 1/, /^Heal 1/, /^Condition on 1/]) {
       const button = page.getByRole("button", { name });
       await expect
         .poll(() =>
@@ -180,7 +180,7 @@ test("the party pool stays put when the damage panel opens", async ({ page }) =>
   await open(page, "/party", { width: 390, height: 844, text: 16 });
   const step = page.getByRole("button", { name: "Resolve dice: one more" });
   const before = await step.boundingBox();
-  await page.getByRole("button", { name: "Log damage" }).click();
+  await page.getByRole("button", { name: "Hurt", exact: true }).click();
   await expect(page.locator(".over")).toBeVisible();
   expect(await step.boundingBox()).toEqual(before);
 });
@@ -271,9 +271,9 @@ test("conditions stay in one line on a tall phone", async ({ page }) => {
 test("the damage is sent without scrolling the panel of a short phone", async ({ page }) => {
   await mockTableApi(page);
   await open(page, "/party", { width: 360, height: 640, text: 16 });
-  await page.getByRole("button", { name: "Log damage" }).click();
+  await page.getByRole("button", { name: "Hurt", exact: true }).click();
   await page.getByRole("radio", { name: "Someone else" }).check();
-  await expect(page.getByRole("button", { name: /^Log 1 damage/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: /^Hurt 1/ })).toBeInViewport({ ratio: 1 });
 });
 
 const REMINDER = {

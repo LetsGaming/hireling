@@ -211,7 +211,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
           <li v-if="device.keys">
             D declares a test, A adds enemies, 1 to 3 change the tab where the table has tabs.
           </li>
-          <li>With enemies ticked, 1 to 5 set the amount and Enter logs it.</li>
+          <li>With enemies ticked, 1 to 5 set the amount and Enter hurts them.</li>
         </template>
       </ul>
     </section>
