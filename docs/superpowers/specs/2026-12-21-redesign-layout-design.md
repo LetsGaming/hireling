@@ -4,7 +4,7 @@
 
 Screens move while they load and while people use them, and there is too little room during play. Common actions already take one or two taps, so the work is stability, space and clarity, not tap count.
 
-This is the first of two steps. Step 2 gives the app one new default look ("paper at the table": ink on paper, thin rules, dense, quiet, colour only where something changes). Step 1 changes behaviour and placement only and uses the existing styling.
+This is the first of two steps. Step 2 gives the app one new default look ("paper at the table": ink on paper, thin rules, dense, quiet). The colour code of the design system ("Colour is a code") stays in full: every role keeps its colour, shape and word. Step 1 changes behaviour and placement only and uses the existing styling.
 
 ## Goals
 
