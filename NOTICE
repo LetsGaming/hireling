@@ -13,5 +13,5 @@ https://creativecommons.org/licenses/by/4.0/legalcode.
 Changes: only parts of the document are included. They were extracted by program, rearranged, shortened
 (tables are left out) and reformatted.
 
-The web app ships the fonts Source Serif 4 and Source Sans 3 by Adobe, packaged by Fontsource, under the
+The web app ships the fonts Source Serif 4 and Source Sans 3, packaged by Fontsource, under the
 SIL Open Font License, Version 1.1. The web image holds each licence text in /usr/share/nginx/html/licenses.
