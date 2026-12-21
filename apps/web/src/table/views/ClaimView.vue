@@ -436,7 +436,7 @@ const subtitle = computed(() => {
             aria-labelledby="claim-you"
           >
             <h2 id="claim-you">
-              Your name and PIN
+              Name and PIN
             </h2>
             <PlayerName
               v-model="player"

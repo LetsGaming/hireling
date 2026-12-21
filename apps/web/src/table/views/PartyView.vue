@@ -276,11 +276,12 @@ const subtitle = computed(() => {
           class="section"
           aria-labelledby="invite-title"
         >
-          <h2 id="invite-title">
-            Invite someone
-          </h2>
           <details class="details invite">
-            <summary>Room code and QR</summary>
+            <summary>
+              <h2 id="invite-title">
+                Invite someone
+              </h2>
+            </summary>
             <p class="sub">
               They join with room code {{ store.lobby.campaign.roomCode }}.
             </p>
@@ -374,6 +375,10 @@ const subtitle = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+.invite summary h2 {
+  display: inline;
+  margin: 0;
 }
 .party-pool {
   padding-top: var(--space-3);
