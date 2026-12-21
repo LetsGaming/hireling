@@ -81,6 +81,7 @@ A **style** is `{ font, size, color }`. `color` is optional. The size may differ
 | `id`, `name` | Required. |
 | `test` | `true` hides the profile from the upload form. |
 | `attribution` | Licence notice that goes into the definition. |
+| `public_images` | `true` only when the book's licence allows its pictures to be shown to anyone. Without it, they are shown inside a campaign that uses the book, and to the admin. |
 | `page_offset` | PDF page minus printed page. |
 | `player_pages` | Page ranges outside the chapters that the player edition may show. |
 

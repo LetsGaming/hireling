@@ -6,8 +6,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .layout import Block, Box, content_lines, matches, page_flow
-from .pdf import Document, Line, PageContent, read_page
+from .layout import Block, Box, Item, content_lines, matches, order, page_flow
+from .pdf import Document, Line, PageContent, PlacedImage, read_page
 from .profile import Chapter, Profile
 from .tables import SCORES, Table, extract_tables, table_text
 
@@ -40,6 +40,8 @@ class Entry:
     """Boxed text that has no title of its own."""
     boxes: list[tuple[Line, ...]] = field(default_factory=list)
     """The positioned lines of every box of this entry, for templates that read a card by position."""
+    pictures: list[tuple[int, PlacedImage]] = field(default_factory=list)
+    """Each with the PDF page it lies on."""
 
     @property
     def text(self) -> str:
@@ -188,12 +190,16 @@ def merge_twins(entries: list[Entry]) -> list[Entry]:
         twin.parent, twin.level = parent.parent, parent.level
         twin.bookmarked = twin.bookmarked or parent.bookmarked
         twin.page = min(twin.page, parent.page)
+        twin.pictures = parent.pictures + twin.pictures
     return [entry for entry in entries if entry.id not in gone]
 
 
 class _Segmenter:
-    def __init__(self, document: Document, profile: Profile, read_tables: "TableReader") -> None:
+    def __init__(
+        self, document: Document, profile: Profile, read_tables: "TableReader", pictures: "Pictures"
+    ) -> None:
         self.read_tables = read_tables
+        self.pictures = pictures
         self.document = document
         self.profile = profile
         self.entries: list[Entry] = []
@@ -231,18 +237,44 @@ class _Segmenter:
             self.number = number
             tables = self.read_tables(self.document, number, self.profile)
             blocks = [Block(table.bbox, table) for table in tables]
-            for item in page_flow(pages[number], self.profile.layout, blocks):
+            flow = page_flow(pages[number], self.profile.layout, blocks)
+            start = self.current
+            read: dict[int, Entry] = {}
+            for item in flow:
                 if isinstance(item, Line):
-                    self._line(item)
+                    read[id(item)] = self._line(item)
                     continue
                 self.heading = None
                 if isinstance(item, Box):
-                    self._box(item)
+                    read[id(item)] = self._box(item)
                 else:
-                    self._table(item.payload)
+                    read[id(item)] = self._table(item.payload)
+            self._place_pictures(number, flow, read, start)
         self._place_tables()
 
-    def _table(self, table: Table) -> None:
+    def _place_pictures(
+        self, number: int, flow: list[Item], read: dict[int, Entry], start: Entry | None
+    ) -> None:
+        """A picture goes to the entry that is open where it stands in the reading order."""
+        for image in self.pictures.get(number, []):
+            # Ordered apart from the text, so that a picture never moves or hides a line.
+            block = Block(image.bbox, image)
+            placed = order([*flow, block], self.profile.layout.min_gutter)
+            at = next(index for index, item in enumerate(placed) if item is block)
+            before, after = placed[:at], placed[at + 1 :]
+            following = read[id(after[0])] if after else None
+            if before:
+                entry = read[id(before[-1])]
+            # Above the heading that opens the page, it belongs to what the heading starts.
+            elif after and isinstance(after[0], Line) and self._level(after[0])[0]:
+                entry = following
+            else:
+                entry = start or following
+            if entry := entry or self.current:
+                entry.pictures.append((number, image))
+                entry.page_end = max(entry.page_end, number)
+
+    def _table(self, table: Table) -> Entry:
         entry = self._open_current()
         if table.kind == SCORES:
             entry.paragraphs.extend(table_text(table).splitlines())
@@ -251,6 +283,7 @@ class _Segmenter:
         else:
             # A section may follow its table, so the owner is chosen when the chapter is read.
             self.tables.append((table, entry))
+        return entry
 
     def _place_tables(self) -> None:
         own = [entry for entry in self.entries if entry.chapter == self.chapter.number]
@@ -311,14 +344,14 @@ class _Segmenter:
     def _touch(self, entry: Entry) -> None:
         entry.page_end = max(entry.page_end, self.number)
 
-    def _line(self, line: Line) -> None:
+    def _line(self, line: Line) -> Entry:
         level, marked = self._level(line)
         if not level:
             self.heading = None
             entry = self._open_current()
             self.prose.add(entry.paragraphs, line)
             self._touch(entry)
-            return
+            return entry
         if self.heading and continues_heading(self.heading, line, level):
             self.current.title = self.words.join(self.current.title, line.text)
             marks = self.bookmarks.get(self.number, {})
@@ -332,8 +365,9 @@ class _Segmenter:
             self.stack.append(self.current)
             self.prose.previous = None
         self.heading = (line, level)
+        return self.current
 
-    def _box(self, box: Box) -> None:
+    def _box(self, box: Box) -> Entry:
         styles = self.profile.box_headings
         title = [line for line in box.items if any(matches(line, style) for style in styles)]
         prose = self._new_prose()
@@ -357,11 +391,20 @@ class _Segmenter:
             marks = self.bookmarks.get(self.number, {})
             entry.bookmarked = any(mark.startswith(normalise(name)) for mark in marks)
         self._touch(entry)
+        return entry
 
 
 TableReader = Callable[[Document, int, Profile], list[Table]]
 
 
-def segment(document: Document, profile: Profile, read_tables: TableReader = extract_tables) -> list[Entry]:
+Pictures = dict[int, list[PlacedImage]]
+
+
+def segment(
+    document: Document,
+    profile: Profile,
+    read_tables: TableReader = extract_tables,
+    pictures: Pictures | None = None,
+) -> list[Entry]:
     """Entries of every chapter in the profile, in reading order. Pages are 1-based PDF pages."""
-    return _Segmenter(document, profile, read_tables).run()
+    return _Segmenter(document, profile, read_tables, pictures or {}).run()

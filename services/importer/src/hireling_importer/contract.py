@@ -50,11 +50,25 @@ class EntryReport(Contract):
     )
 
 
+class Picture(Contract):
+    """A picture of the book, fetched as a JPEG by its number from the job."""
+
+    number: int
+    entry: str = Field(description="The rule entry it stands in.")
+    page: int = Field(description="1-based PDF page.")
+    width: int
+    height: int
+
+
 class Draft(Contract):
     definition: dict[str, Any] = Field(description="A system definition, see definition.schema.json.")
     entries: list[EntryReport]
     missing_goal_values: list[str] = Field(
         [], description="Values of the goal's card field that the book has a table for and none was found."
+    )
+    pictures: list[Picture] = []
+    public_images: bool = Field(
+        False, description="Whether the licence lets the pictures be shown outside a campaign."
     )
 
 

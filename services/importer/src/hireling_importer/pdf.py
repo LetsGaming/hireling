@@ -1,6 +1,6 @@
 """Positioned text and graphics of a PDF page. All PyMuPDF access goes through this module."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -111,10 +111,47 @@ def open_pdf_bytes(data: bytes) -> Document:
 
 # A small file can claim any size for a picture, and decoding it allocates that much memory.
 _MAX_PIXELS = 40_000_000
+_JPEG_QUALITY = 80
 
 
 class OversizedImage(ValueError):
     pass
+
+
+# JPEG 2000 keeps its size inside the data, whatever the object says.
+_JPX = ("/JPXDecode", "[/JPXDecode]", "[ /JPXDecode ]")
+_JP2_SIGNATURE = b"\x00\x00\x00\x0cjP  "
+# The start of a codestream, followed by its size marker.
+_CODESTREAM = b"\xff\x4f\xff\x51"
+_MAX_COMPONENTS = 4
+
+
+def _codestream(data: bytes) -> bytes:
+    """The codestream of JPEG 2000 data, which may be wrapped in the boxes of a JP2 file."""
+    if not data.startswith(_JP2_SIGNATURE):
+        return data
+    at = 0
+    while at + 8 <= len(data):
+        length, kind, header = int.from_bytes(data[at : at + 4]), data[at + 4 : at + 8], 8
+        if length == 1:
+            length, header = int.from_bytes(data[at + 8 : at + 16]), 16
+        if kind == b"jp2c":
+            return data[at + header :]
+        if length < header:
+            break
+        at += length
+    return b""
+
+
+def _jpx_fits(data: bytes) -> bool:
+    """Whether the size the codestream itself declares is within the limit."""
+    stream = _codestream(data)
+    if not stream.startswith(_CODESTREAM) or len(stream) < 42:
+        return False
+    # Marker segment: length, capabilities, width, height, two offsets, four tile values, components.
+    width, height = int.from_bytes(stream[8:12]), int.from_bytes(stream[12:16])
+    components = int.from_bytes(stream[40:42])
+    return 0 < width * height <= _MAX_PIXELS and 0 < components <= _MAX_COMPONENTS
 
 
 # Compressions whose pixel size is the one the object declares.
@@ -151,18 +188,17 @@ def _declared(document: Document, xref: int, key: str) -> int | None:
 
 def _check_size(document: Document, xref: int) -> None:
     """Reads the declared size without decoding anything. What cannot be read is refused."""
-    # JPEG 2000, for one, carries its real size inside the data, whatever the object says.
-    if not _filters_are_known(document, xref):
+    if document.xref_get_key(xref, "Filter")[1] in _JPX:
+        if not _jpx_fits(document.xref_stream_raw(xref)):
+            raise OversizedImage(f"object {xref}")
+    elif not _filters_are_known(document, xref):
         raise OversizedImage(f"object {xref}")
     width, height = (_declared(document, xref, key) for key in ("Width", "Height"))
     if width is None or height is None or width * height > _MAX_PIXELS:
         raise OversizedImage(f"object {xref}")
 
 
-def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
-    """Each picture of a page as its object number and where it lies."""
-    # Locating the pictures decodes them, so one oversized picture rules out the whole page.
-    page = document[number - 1]
+def _holds_oversized(document: Document) -> bool:
     # Every picture of the file, not only those the page lists: they can be drawn indirectly.
     try:
         for xref in range(1, document.xref_length()):
@@ -171,17 +207,43 @@ def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
             if kind == "xref" or value == "/Image":
                 _check_size(document, xref)
     except OversizedImage:
-        return []
+        return True
+    return False
+
+
+@dataclass(frozen=True)
+class PlacedImage:
+    xref: int
+    bbox: BBox
+    digest: bytes
+    """Equal for equal pictures, also where the file holds them twice."""
+
+
+def _placed(document: Document, number: int) -> list[PlacedImage]:
     # Pictures written straight into a page are decoded as soon as the page is read, so no check can
     # come first. The memory limit of the importer's container is what bounds those.
-    if any(info["width"] * info["height"] > _MAX_PIXELS for info in page.get_image_info()):
+    if any(info["width"] * info["height"] > _MAX_PIXELS for info in document[number - 1].get_image_info()):
         return []
-    infos = document[number - 1].get_image_info(xrefs=True)
-    return [(info["xref"], tuple(info["bbox"])) for info in infos if info["xref"]]
+    infos = document[number - 1].get_image_info(xrefs=True, hashes=True)
+    return [PlacedImage(info["xref"], tuple(info["bbox"]), info["digest"]) for info in infos if info["xref"]]
 
 
-def image_png(document: Document, xref: int, max_side: int, max_bytes: int) -> bytes:
-    """A picture with its transparency, scaled down until it fits both limits."""
+def book_images(document: Document, numbers: Iterable[int]) -> dict[int, list[PlacedImage]]:
+    """The pictures of each of these pages. The file is checked once, not once for each page."""
+    # Locating the pictures decodes them, so one oversized picture rules out all of them.
+    if _holds_oversized(document):
+        return {}
+    return {number: _placed(document, number) for number in numbers}
+
+
+def page_images(document: Document, number: int) -> list[tuple[int, BBox]]:
+    """Each picture of a page as its object number and where it lies."""
+    found = book_images(document, [number]).get(number, [])
+    return [(image.xref, image.bbox) for image in found]
+
+
+def _decoded(document: Document, xref: int) -> pymupdf.Pixmap:
+    """A picture in RGB with its transparency."""
     _check_size(document, xref)
     kind, value = document.xref_get_key(xref, "SMask")
     if kind == "xref":
@@ -189,16 +251,51 @@ def image_png(document: Document, xref: int, max_side: int, max_bytes: int) -> b
     picture = pymupdf.Pixmap(document, xref)
     if picture.colorspace is None or picture.colorspace.n != 3:
         picture = pymupdf.Pixmap(pymupdf.csRGB, picture)
-    if kind == "xref":
+    # JPEG 2000 can carry its transparency itself.
+    if kind == "xref" and not picture.alpha:
         mask = pymupdf.Pixmap(document, int(value.split()[0]))
-        if (mask.width, mask.height) == (picture.width, picture.height):
-            picture = pymupdf.Pixmap(picture, mask)
+        # A mask of another size is stretched over the picture: without it the clear parts turn black.
+        if (mask.width, mask.height) != (picture.width, picture.height):
+            mask = pymupdf.Pixmap(mask, picture.width, picture.height, None)
+        picture = pymupdf.Pixmap(picture, mask)
+    return picture
+
+
+def _fitted(
+    picture: pymupdf.Pixmap, max_side: int, max_bytes: int, encode: Callable[[pymupdf.Pixmap], bytes]
+) -> tuple[bytes, int, int]:
+    """Scaled down until it fits both limits, with the size it ended at."""
     side = max_side
     while True:
         scale = min(1, side / max(picture.width, picture.height))
         width, height = max(1, int(picture.width * scale)), max(1, int(picture.height * scale))
         scaled = picture if scale == 1 else pymupdf.Pixmap(picture, width, height, None)
-        png = scaled.tobytes("png")
-        if len(png) <= max_bytes or side <= 32:
-            return png
+        data = encode(scaled)
+        if len(data) <= max_bytes or side <= 32:
+            return data, width, height
         side = int(side * 0.8)
+
+
+def image_png(document: Document, xref: int, max_side: int, max_bytes: int) -> bytes:
+    """A picture with its transparency, scaled down until it fits both limits."""
+    picture = _decoded(document, xref)
+    return _fitted(picture, max_side, max_bytes, lambda p: p.tobytes("png"))[0]
+
+
+def _on_white(picture: pymupdf.Pixmap) -> pymupdf.Pixmap:
+    """The picture as it lies on paper."""
+    with pymupdf.open() as sheet:
+        page = sheet.new_page(width=picture.width, height=picture.height)
+        page.insert_image(page.rect, pixmap=picture)
+        return page.get_pixmap(alpha=False)
+
+
+def image_file(document: Document, xref: int, max_side: int, max_bytes: int) -> tuple[bytes, int, int]:
+    """A picture as a JPEG to show, its clear parts white, with its size."""
+    picture = _decoded(document, xref)
+
+    def encode(scaled: pymupdf.Pixmap) -> bytes:
+        flat = _on_white(scaled) if scaled.alpha else scaled
+        return flat.tobytes("jpeg", jpg_quality=_JPEG_QUALITY)
+
+    return _fitted(picture, max_side, max_bytes, encode)

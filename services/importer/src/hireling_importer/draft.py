@@ -6,13 +6,14 @@ from pathlib import Path
 
 from pymupdf import Document
 
-from .contract import Confidence, Draft, EntryReport
+from .contract import Confidence, Draft, EntryReport, Picture
 from .found import Found, Ids, display_name, doubts, slug
 from .glossary import Term, build_glossary
 from .goals import goal_tables
 from .graph import Mentions, Node, link, summaries
 from .markdown import entry_markdown, plain_markdown
-from .pdf import open_pdf
+from .pdf import image_file, open_pdf
+from .pictures import find_pictures
 from .profile import Chapter, Profile
 from .segment import Entry, segment
 from .tables import table_text
@@ -296,12 +297,44 @@ def _check_readable(document: Document) -> None:
     raise NoText
 
 
-def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda step: None) -> Draft:
+# A side that stays sharp across a phone or a reading column, and a size that keeps a book's pictures
+# at a few megabytes together.
+_PICTURE_SIDE = 900
+_PICTURE_BYTES = 200_000
+
+
+def picture_name(number: int) -> str:
+    return f"picture-{number}.jpg"
+
+
+def _write_pictures(document: Document, entries: list[Entry], directory: Path) -> list[Picture]:
+    found: list[Picture] = []
+    for entry in entries:
+        for page, image in entry.pictures:
+            try:
+                data, width, height = image_file(document, image.xref, _PICTURE_SIDE, _PICTURE_BYTES)
+            except (ValueError, RuntimeError):
+                # One picture that cannot be read costs that picture, not the book.
+                continue
+            number = len(found) + 1
+            (directory / picture_name(number)).write_bytes(data)
+            found.append(Picture(number=number, entry=entry.id, page=page, width=width, height=height))
+    return found
+
+
+def build_draft(
+    path: Path | str,
+    profile: Profile,
+    progress: Progress = lambda step: None,
+    pictures: Path | None = None,
+) -> Draft:
+    """With `pictures`, a directory, the book's pictures are written there and listed in the draft."""
     document = open_pdf(path)
     _check_readable(document)
     _check_book(document, profile)
     progress("sections")
-    entries = segment(document, profile)
+    placed = find_pictures(document, profile) if pictures else None
+    entries = segment(document, profile, pictures=placed)
     progress("glossary")
     glossary = build_glossary(document, profile)
     gm_only, setting_only = _restricted(glossary, _rule_nodes(entries, [], set(), set()), profile)
@@ -371,4 +404,10 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
         EntryReport(list_name=f.list_name, id=f.id, confidence=f.confidence, reason=f.reason, page=f.page)
         for f in found
     ]
-    return Draft(definition=definition, entries=reports, missing_goal_values=goals.missing)
+    return Draft(
+        definition=definition,
+        entries=reports,
+        missing_goal_values=goals.missing,
+        pictures=_write_pictures(document, entries, pictures) if pictures else [],
+        public_images=profile.public_images,
+    )

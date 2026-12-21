@@ -1,7 +1,7 @@
 import pymupdf
 import pytest
 
-from hireling_importer.pdf import OversizedImage, image_png, open_pdf, page_images
+from hireling_importer.pdf import OversizedImage, _jpx_fits, image_png, open_pdf, page_images
 
 
 def book_with_a_huge_declared_image(tmp_path, key: str) -> str:
@@ -84,3 +84,21 @@ def test_an_oversized_picture_anywhere_in_the_file_rules_out_every_picture(tmp_p
         book.save(path)
     with open_pdf(path) as book:
         assert page_images(book, 1) == []
+
+
+def jpx(width: int, height: int, components: int = 3, boxed: bool = False) -> bytes:
+    """The start of JPEG 2000 data, as far as its size."""
+    fields = [(47, 2), (0, 2), (width, 4), (height, 4), *[(0, 4)] * 6, (components, 2)]
+    stream = b"\xff\x4f\xff\x51" + b"".join(value.to_bytes(size) for value, size in fields)
+    if not boxed:
+        return stream
+    signature = b"\x00\x00\x00\x0cjP  \r\n\x87\n"
+    return signature + (len(stream) + 8).to_bytes(4) + b"jp2c" + stream
+
+
+@pytest.mark.parametrize("boxed", [False, True])
+def test_a_jpeg_2000_picture_is_judged_by_the_size_in_its_data(boxed: bool) -> None:
+    assert _jpx_fits(jpx(1700, 2133, boxed=boxed))
+    assert not _jpx_fits(jpx(100_000, 100_000, boxed=boxed))
+    assert not _jpx_fits(jpx(100, 100, components=200, boxed=boxed))
+    assert not _jpx_fits(jpx(100, 100, boxed=boxed)[:20])

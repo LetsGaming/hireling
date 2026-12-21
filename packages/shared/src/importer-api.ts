@@ -110,6 +110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{job_id}/pictures/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Picture */
+        get: operations["read_picture_jobs__job_id__pictures__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{job_id}/player-edition": {
         parameters: {
             query?: never;
@@ -495,6 +512,17 @@ export interface components {
              * @default []
              */
             missing_goal_values: string[];
+            /**
+             * Pictures
+             * @default []
+             */
+            pictures: components["schemas"]["Picture"][];
+            /**
+             * Public Images
+             * @description Whether the licence lets the pictures be shown outside a campaign.
+             * @default false
+             */
+            public_images: boolean;
         };
         /**
          * EntryReport
@@ -572,6 +600,28 @@ export interface components {
             label: string;
             /** Suggestions */
             suggestions: components["schemas"]["Suggestion"][];
+        };
+        /**
+         * Picture
+         * @description A picture of the book, fetched as a JPEG by its number from the job.
+         */
+        Picture: {
+            /**
+             * Entry
+             * @description The rule entry it stands in.
+             */
+            entry: string;
+            /** Height */
+            height: number;
+            /** Number */
+            number: number;
+            /**
+             * Page
+             * @description 1-based PDF page.
+             */
+            page: number;
+            /** Width */
+            width: number;
         };
         /** PoolValue */
         PoolValue: {
@@ -902,6 +952,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description No such job. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_picture_jobs__job_id__pictures__number__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
                 };
             };
             /** @description No such job. */
