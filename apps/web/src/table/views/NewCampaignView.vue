@@ -47,7 +47,8 @@ async function load() {
     const [list, admin] = await Promise.all([tableApi.systems(), adminApi.state()]);
     signedIn.value = admin.signedIn;
     systems.value = list;
-    system.value = list[0]?.id ?? "";
+    // A book's own page asks for that book.
+    system.value = (list.find((item) => item.id === route.query["system"]) ?? list[0])?.id ?? "";
   } catch (error) {
     problem.value = words(error);
   }

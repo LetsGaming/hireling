@@ -16,6 +16,7 @@ const OFFLINE = "Removing a campaign needs a connection.";
 const NO_SWITCH = "Switching campaigns needs a connection.";
 /** A server that has not answered by then holds back only what comes from it. */
 const PATIENCE_MS = 2000;
+const BOOKS = "hireling.books";
 
 const route = useRoute();
 const router = useRouter();
@@ -25,6 +26,8 @@ const lobby = ref<Lobby | null>(null);
 const cached = ref(false);
 /** A server without a single rulebook has nothing to join or start yet. */
 const empty = ref(false);
+/** The rulebooks anyone may read. */
+const books = ref<{ id: string; name: string }[]>([]);
 /** Every campaign this phone has joined. */
 const campaigns = ref<RememberedCampaign[]>([]);
 /** The campaign about to be removed from this phone. */
@@ -40,10 +43,20 @@ const late = ref(false);
 
 const holdsCopy = () => Boolean(localStorage.getItem(keyOf("hireling.cache")));
 
+/** The books listed the last time, so that a slow server does not push the screen down later. */
+function lastBooks(): { id: string; name: string }[] {
+  try {
+    return JSON.parse(localStorage.getItem(BOOKS) ?? "[]") as { id: string; name: string }[];
+  } catch {
+    return [];
+  }
+}
+
 async function load() {
   const patience = setTimeout(() => {
     if (loaded.value) return;
     campaigns.value = lastListed();
+    books.value = lastBooks();
     cached.value = holdsCopy();
     late.value = loaded.value = true;
   }, PATIENCE_MS);
@@ -58,6 +71,8 @@ async function load() {
   clearTimeout(patience);
   late.value = false;
   lobby.value = found;
+  books.value = systems?.map(({ id, name }) => ({ id, name })) ?? lastBooks();
+  if (systems) localStorage.setItem(BOOKS, JSON.stringify(books.value));
   campaigns.value = remembered;
   cached.value = !found && systems === null && holdsCopy();
   empty.value = !found && !remembered.length && systems?.length === 0;
@@ -204,6 +219,22 @@ async function remove(id: string) {
       </template>
       <template v-else>
         <p>Hireling tracks your character, reminds you of your abilities and looks up rules. It never rolls dice.</p>
+        <section
+          v-if="books.length"
+          class="books"
+          aria-labelledby="books-title"
+        >
+          <h2 id="books-title">
+            Rulebooks
+          </h2>
+          <ChoiceLink
+            v-for="book in books"
+            :key="book.id"
+            :to="`/books/${encodeURIComponent(book.id)}`"
+            :label="book.name"
+            hint="Search and read it, without a campaign"
+          />
+        </section>
         <ChoiceLink
           v-if="resume"
           v-bind="resume"

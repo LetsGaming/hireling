@@ -292,6 +292,15 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       ];
       return route.fulfill({ json: several ? remembered : [] });
     }
+    // The library is read without a seat.
+    if (path.startsWith("/api/library/")) {
+      const [, id] = path.split("/rules");
+      if (id === "/hidden") return route.fulfill({ status: 404, json: { error: "Not found." } });
+      const { title, summary, text, page, partOf, sections, connected } = ENTRY;
+      if (id) return route.fulfill({ json: { id: "daze", title, summary, text, page, partOf, sections, connected, book: false } });
+      const q = new URL(route.request().url()).searchParams.get("q");
+      return route.fulfill({ json: q === "grapnel" ? [] : HITS.map(({ id, title, summary, page }) => ({ id, title, summary, page })) });
+    }
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
     if (path === "/api/table") return route.fulfill({ json: table });
     if (path === "/api/table/draft") {
