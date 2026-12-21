@@ -535,6 +535,42 @@ describe("goals read from a book", () => {
     expect((await seeded(base))?.["goal"]).toBeUndefined();
   });
 
+  test.each([
+    ["the reviewer leaves out its pool", "pools", "spell-slots"],
+    ["the reviewer leaves out its card field", "cardFields", "calling"],
+  ])("is left out with its tables when %s", async (_name, list, id) => {
+    // Nothing else may name the pool, or the save is refused for that instead.
+    const changed = withGoals();
+    changed.definition = {
+      ...changed.definition,
+      entityTypes: (fragment.entityTypes as { pools: string[] }[]).map((type) => ({
+        ...type,
+        pools: type.pools.filter((pool) => pool !== "spell-slots"),
+      })),
+      abilities: [],
+    };
+    importer.draft = async () => changed;
+    const base = await imported();
+    await call("POST", `${base}/entries/${list}/${id}/status`, { status: "skipped" });
+    const body = await seeded(base);
+    expect(body).toBeDefined();
+    expect(body?.["goal"]).toBeUndefined();
+    expect(body?.["goalTables"]).toBeUndefined();
+  });
+
+  test("is left out with its tables when its pool is the GM's", async () => {
+    const changed = withGoals();
+    const pools = structuredClone(fragment.pools) as { id: string; scope: string; role: string }[];
+    const pool = pools.find(({ id }) => id === "spell-slots");
+    Object.assign(pool ?? {}, { scope: "gm", role: "gm" });
+    changed.definition = { ...changed.definition, pools };
+    importer.draft = async () => changed;
+    const body = await seeded(await imported());
+    expect(body).toBeDefined();
+    expect(body?.["goal"]).toBeUndefined();
+    expect(body?.["goalTables"]).toBeUndefined();
+  });
+
   test("the goal kind follows a second import, and an edited table keeps its rows", async () => {
     importer.draft = async () => withGoals();
     const first = await imported();

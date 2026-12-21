@@ -65,12 +65,13 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const gm = viewer.kind === "gm";
   const entries: JournalEntry[] = [];
   // What is hidden from the GM now stays hidden in the lines from before it was.
-  const now = replay(events.map((event) => event.payload as SessionEvent));
   const { goal } = may;
   const unread = new Set(
-    Object.entries(now.characters)
-      .filter(([, character]) => goal && character.seat !== viewer.seat && hiddenFromGm(character, goal))
-      .map(([id]) => id),
+    goal
+      ? Object.entries(replay(events.map((event) => event.payload as SessionEvent)).characters)
+          .filter(([, character]) => character.seat !== viewer.seat && hiddenFromGm(character, goal))
+          .map(([id]) => id)
+      : [],
   );
   for (const recorded of events) {
     const { id, at, actor, payload } = recorded;

@@ -367,8 +367,16 @@ function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
     return rest;
   };
   const abilities = new Set(definition.abilities.map(({ id }) => id));
+  const { goal, goalTables, ...rest } = definition;
+  // A goal needs a pool the players have and the card field that picks its table.
+  const goalFits =
+    !goal ||
+    (definition.pools.some((pool) => pool.id === goal.pool && pool.scope !== "gm") &&
+      definition.cardFields.some((field) => field.id === goal.field));
   return {
-    ...definition,
+    ...rest,
+    ...(goalFits && goal ? { goal } : {}),
+    ...(goalFits && goalTables ? { goalTables } : {}),
     entities: definition.entities.map((entity) =>
       entity.abilities ? { ...entity, abilities: entity.abilities.filter((id) => abilities.has(id)) } : entity,
     ),

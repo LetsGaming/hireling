@@ -30,7 +30,10 @@ def test_goal_references_are_checked() -> None:
         (lambda d: d["goal"].update(field="nothing"), "goal: unknown cardFields id"),
         (lambda d: d["pools"][1].update(scope="gm"), "goal: pool spell-slots is the GM's"),
         (lambda d: d["goalTables"][0]["rows"][1].update(roll=1), "goal table warden-vows: number 1 twice"),
-        (lambda d: d["goalTables"][0]["rows"][1].update(roll=7), "goal table warden-vows: number 7 is above the die"),
+        (
+            lambda d: d["goalTables"][0]["rows"][1].update(roll=7),
+            "goal table warden-vows: number 7 is above the die",
+        ),
         (
             lambda d: d["goalTables"].append({**d["goalTables"][0], "id": "more-vows", "value": " warden"}),
             "goal table more-vows: same card value as warden-vows",

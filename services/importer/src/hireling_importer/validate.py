@@ -116,7 +116,7 @@ def _goal_faults(definition: dict) -> Iterator[str]:
     for table in definition.get("goalTables", []):
         where = f"goal table {table['id']}"
         first = values.setdefault(table["value"].strip().lower(), table["id"])
-        if first is not table["id"]:
+        if first != table["id"]:
             yield f"{where}: same card value as {first}"
         rolls: set[int] = set()
         for row in table["rows"]:
