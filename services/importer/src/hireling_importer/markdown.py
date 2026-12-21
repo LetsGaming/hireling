@@ -33,13 +33,13 @@ def _line(text: str) -> str:
     return _NUMBER.sub(r"\1\\\2", text)
 
 
-def _sentences(text: str) -> list[str]:
+def _sentences(text: str, apart: set[str] | frozenset[str]) -> list[str]:
     """The lines of a text, with each that starts in lowercase joined to the one it was cut from."""
     lines: list[str] = []
     for line in text.split("\n"):
         if not line.strip():
             continue
-        if lines and line[0].islower() and _GOES_ON.match(line):
+        if lines and line[0].islower() and _GOES_ON.match(line) and not {line, lines[-1]} & apart:
             gap = "" if lines[-1][-1] == "-" and lines[-1][-2:-1].isalpha() else " "
             lines[-1] = f"{lines[-1]}{gap}{line}"
         else:
@@ -47,18 +47,21 @@ def _sentences(text: str) -> list[str]:
     return lines
 
 
-def plain_markdown(text: str) -> str:
+def plain_markdown(text: str, quotes: set[str] | frozenset[str] = frozenset()) -> str:
     """Lines of plain book text, one paragraph or list item each."""
     blocks: list[str] = []
     listed = ""
-    for line in _sentences(text):
-        if line.startswith(_BULLET):
+    for line in _sentences(text, quotes):
+        if line in quotes:
+            kind, block = "quote", f"> {_line(line)}"
+        elif line.startswith(_BULLET):
             kind, block = "bullet", f"{_BULLET}{_line(line[len(_BULLET) :])}"
         elif step := _STEP.match(line):
             kind, block = "step", f"{step[0]}{_line(line[step.end() :])}"
         else:
             kind, block = "", _line(line)
-        if kind and kind == listed:
+        # A quote takes only its author with it, so that two quotes in a row stay two.
+        if kind and kind == listed and (kind != "quote" or line.startswith(("\u2014", "\u2013"))):
             blocks[-1] += f"\n{block}"
         else:
             blocks.append(block)
@@ -80,8 +83,8 @@ def _table(table: Table) -> list[str]:
 
 
 def entry_markdown(entry: Entry) -> str:
-    blocks = [plain_markdown("\n".join(entry.paragraphs))]
+    blocks = [plain_markdown("\n".join(entry.paragraphs), entry.quotes)]
     for table in entry.tables:
         blocks += _table(table)
-    blocks += map(plain_markdown, entry.sidebars)
+    blocks += (plain_markdown(sidebar, entry.quotes) for sidebar in entry.sidebars)
     return "\n\n".join(block for block in blocks if block)

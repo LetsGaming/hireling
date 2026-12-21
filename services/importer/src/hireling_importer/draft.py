@@ -95,7 +95,10 @@ def _cuts(text: str) -> tuple[str | None, str | None]:
         return None, None
     last = text.rsplit("\n", 1)[-1]
     # A list item or a table row, or a figure or a name, may end without a full stop.
-    open_end = "|" in last or last.lstrip().startswith(("•", "-", "*")) or last[-1].isdigit()
+    # So may the author under a quote.
+    open_end = (
+        "|" in last or last.lstrip().startswith(("•", "-", "*", "\u2014", "\u2013")) or last[-1].isdigit()
+    )
     return (
         "the text starts in the middle of a sentence" if text[0].islower() else None,
         None if open_end or last[-1] in '.!?:;)]”"’…' else "the text stops in the middle of a sentence",

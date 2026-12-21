@@ -3,6 +3,8 @@ import re
 import pymupdf
 import pytest
 
+from hireling_importer.graph import summaries
+from hireling_importer.markdown import entry_markdown
 from hireling_importer.pdf import open_pdf
 from hireling_importer.profile import Profile, load_profile
 from hireling_importer.segment import Entry, merge_twins, segment, table_owner
@@ -236,3 +238,28 @@ def test_a_row_of_headings_over_a_shaded_grid_is_no_title(tmp_path) -> None:
 
     (entry,) = _made(tmp_path, draw)
     assert "Oil" not in entry.sidebars[0]
+
+
+def _author(page, x: float, y: float, text: str) -> None:
+    # Only an embedded font can draw the long dash.
+    writer = pymupdf.TextWriter(page.rect)
+    writer.append((x, y), text, font=pymupdf.Font("helv"), fontsize=10)
+    writer.write_text(page)
+
+
+def test_a_quote_and_its_author_are_one_blockquote(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        page.insert_text((60, 90), "No lamp burns for ever,", fontname="heit", fontsize=10)
+        page.insert_text((60, 103), "said the warden.", fontname="heit", fontsize=10)
+        _author(page, 150, 116, "\u2014 Someone")
+        _words(page, 50, 160, 4)
+        page.draw_rect(pymupdf.Rect(50, 300, 290, 420), color=None, fill=(0.9, 0.9, 0.9))
+        page.insert_text((60, 320), "A boxed saying.", fontname="heit", fontsize=10)
+        _author(page, 150, 333, "\u2014 Another")
+
+    (entry,) = _made(tmp_path, draw)
+    found = entry_markdown(entry)
+    assert "> No lamp burns for ever, said the warden.\n> \u2014 Someone" in found
+    assert "> A boxed saying.\n> \u2014 Another" in found
+    assert not summaries([entry], load_profile("synthetic"))[entry.id].startswith("No lamp")

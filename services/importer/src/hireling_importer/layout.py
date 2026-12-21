@@ -1,5 +1,6 @@
 """Reading order of a page: columns, full-width elements, boxed sidebars and tables."""
 
+import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
@@ -18,12 +19,30 @@ _SPARSE = 0.15
 _SAME = 0.8
 
 
+# What an author's name starts with under a quote: an em or an en dash.
+_BEFORE_AUTHOR = ("\u2014", "\u2013")
+# The share of its height a line may stand off the next one of the same quote.
+_QUOTE_GAP = 0.6
+
+
+@dataclass(frozen=True)
+class Quote:
+    """Lines in italics with the line that says whose they are."""
+
+    bbox: BBox
+    """Of the italic lines, which is where the quote stands."""
+    lines: tuple[Line, ...]
+    authors: tuple[Line, ...]
+
+
 @dataclass(frozen=True)
 class Box:
     bbox: BBox
     items: tuple[Line, ...]
     title: tuple[Line, ...] = ()
     """Lines set on the top edge, just outside the frame."""
+    quotes: tuple[Quote, ...] = ()
+    """Those among the items, which hold each quote's lines in a row."""
 
 
 @dataclass(frozen=True)
@@ -34,7 +53,7 @@ class Block:
     payload: object
 
 
-Item = Line | Box | Block
+Item = Line | Box | Block | Quote
 
 
 def matches(line: Line, style: Style) -> bool:
@@ -68,6 +87,62 @@ def _covers_centre(outer: BBox, inner: BBox) -> bool:
 def is_bold(line: Line) -> bool:
     """Told from the names of the fonts, which is where PyMuPDF has it for embedded fonts."""
     return all("bold" in span.font.casefold() for span in line.spans if span.text.strip())
+
+
+def is_italic(line: Line) -> bool:
+    """Told from the names of the fonts: most of the letters are in an italic or an oblique face."""
+    slanted = sum(len(s.text.strip()) for s in line.spans if re.search("italic|oblique", s.font, re.I))
+    return 2 * slanted > sum(len(s.text.strip()) for s in line.spans)
+
+
+def _overlaps(first: Line, second: Line) -> bool:
+    return first.bbox[0] < second.bbox[2] and first.bbox[2] > second.bbox[0]
+
+
+def _above(lines: Sequence[Line], below: Line, gap: float) -> list[Line]:
+    """The italic lines that the line may stand under, the lowest first."""
+    height = below.bbox[3] - below.bbox[1]
+    near = [
+        line
+        for line in lines
+        if is_italic(line)
+        and _centre(line.bbox)[1] < _centre(below.bbox)[1] - height / 2
+        and -height < below.bbox[1] - line.bbox[3] <= gap * height
+    ]
+    return sorted(near, key=lambda line: -line.bbox[1])
+
+
+def _said_by(lines: Sequence[Line], last: Line) -> list[Line]:
+    """A line and the italic lines that run on into it."""
+    said = [last]
+    while line := next(
+        (line for line in _above(lines, said[0], _QUOTE_GAP) if _overlaps(line, said[0])), None
+    ):
+        said.insert(0, line)
+    return said
+
+
+def _quotes(lines: Sequence[Line]) -> list[Quote]:
+    """Found by where the lines stand: an author can be read a column away from the quote."""
+    found = []
+    for author in lines:
+        if not author.text.startswith(_BEFORE_AUTHOR):
+            continue
+        for last in _above(lines, author, 1):
+            said = _said_by(lines, last)
+            left, top = (min(line.bbox[i] for line in said) for i in (0, 1))
+            right, bottom = (max(line.bbox[i] for line in said) for i in (2, 3))
+            # A short quote can end before its author starts, but not much before: then it is another column.
+            if left < author.bbox[2] and right > author.bbox[0] - (author.bbox[2] - author.bbox[0]):
+                found.append(Quote((left, top, right, bottom), tuple(said), (author,)))
+                break
+    return found
+
+
+def _with_quotes(lines: Sequence[Line]) -> tuple[list[Item], list[Quote]]:
+    quotes = _quotes(lines)
+    taken = {line for quote in quotes for line in (*quote.lines, *quote.authors)}
+    return [*(line for line in lines if line not in taken), *quotes], quotes
 
 
 def _coincides(first: BBox, second: BBox) -> bool:
@@ -235,5 +310,11 @@ def page_flow(
         # Several names on one edge are the headings of a grid, not the title of a box.
         above = above if len(above) == 1 else []
         lines = [line for line in lines if line not in inside and line not in above]
-        boxes.append(Box(frame, tuple(order(inside, config.min_gutter)), tuple(above)))
-    return order([*lines, *boxes, *blocks], config.min_gutter)
+        within, quotes = _with_quotes(inside)
+        items = [
+            line
+            for item in order(within, config.min_gutter)
+            for line in ((*item.lines, *item.authors) if isinstance(item, Quote) else (item,))
+        ]
+        boxes.append(Box(frame, tuple(items), tuple(above), tuple(quotes)))
+    return order([*_with_quotes(lines)[0], *boxes, *blocks], config.min_gutter)

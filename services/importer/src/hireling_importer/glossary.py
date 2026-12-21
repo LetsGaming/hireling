@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
-from .layout import Box, matches, page_flow
+from .layout import Box, Item, Quote, matches, page_flow
 from .pdf import Document, Line, read_page
 from .profile import PageRange, Profile
 
@@ -38,10 +38,16 @@ def _page_numbers(text: str, offset: int) -> list[int]:
     return pages
 
 
+def _within(item: Item) -> tuple[Line, ...]:
+    if isinstance(item, Box):
+        return item.items
+    return (*item.lines, *item.authors) if isinstance(item, Quote) else (item,)
+
+
 def _lines(document: Document, profile: Profile, pages: PageRange) -> Iterator[Line]:
     for number in range(pages[0], min(pages[1], document.page_count) + 1):
         for item in page_flow(read_page(document, number), profile.layout):
-            for line in item.items if isinstance(item, Box) else (item,):
+            for line in _within(item):
                 if not any(matches(line, heading) for heading in profile.headings):
                     yield line
 

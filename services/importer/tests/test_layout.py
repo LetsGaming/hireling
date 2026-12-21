@@ -1,5 +1,6 @@
 from hireling_importer.layout import Box, order, page_flow
 from hireling_importer.pdf import Line, PageContent, Span, read_page
+from hireling_importer.profile import Layout
 
 
 def line(x0: float, y: float, x1: float, text: str) -> Line:
@@ -73,3 +74,25 @@ def test_gaps_between_table_cells_do_not_split_a_column() -> None:
     assert result[:40] == [f"l{n}" for n in range(40)]
     assert result.index("r0") > 39 and result.index("c3") < result.index("v3")
     assert [t for t in result[40:] if t[0] in "cv"] == [f"{kind}{n}" for n in range(4) for kind in "cv"]
+
+
+def quoted(x0: float, y: float, x1: float, text: str) -> Line:
+    bbox = (x0, y, x1, y + 10)
+    return Line((Span(text, "Body-Italic", 9, 0, bbox, 1),), bbox)
+
+
+def test_an_author_under_an_italic_line_stays_with_it_across_the_columns() -> None:
+    top = quoted(100, 60, 500, "a saying")
+    author = line(400, 72, 500, "\u2014 someone")
+    left = [line(40, 100 + 12 * n, 280, f"l{n}") for n in range(4)]
+    right = [line(320, 100 + 12 * n, 560, f"r{n}") for n in range(4)]
+    page = PageContent(1, 609, 765, (top, *left, author, *right), ())
+    flow = page_flow(page, Layout(bottom=750, right=600))
+    assert [item.text for item in (*flow[0].lines, *flow[0].authors)] == ["a saying", "\u2014 someone"]
+    assert texts(flow[1:]) == [f"l{n}" for n in range(4)] + [f"r{n}" for n in range(4)]
+
+
+def test_a_dash_under_upright_text_is_no_author() -> None:
+    lines = (line(40, 100, 280, "plain"), line(40, 112, 280, "\u2014 and more"))
+    page = PageContent(1, 609, 765, lines, ())
+    assert texts(page_flow(page, Layout(bottom=750, right=600))) == ["plain", "\u2014 and more"]

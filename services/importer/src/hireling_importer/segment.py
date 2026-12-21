@@ -4,12 +4,14 @@ import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from functools import reduce
 from typing import Literal
 
 from .layout import (
     Block,
     Box,
     Item,
+    Quote,
     content_lines,
     holds_sparse_frame,
     is_bold,
@@ -46,6 +48,8 @@ class Entry:
     setting: bool = False
     bookmarked: bool = False
     paragraphs: list[str] = field(default_factory=list)
+    quotes: set[str] = field(default_factory=set)
+    """The paragraphs and boxed lines that are a quote or say whose it is."""
     tables: list[Table] = field(default_factory=list)
     sidebars: list[str] = field(default_factory=list)
     """Boxed text that has no title of its own."""
@@ -300,6 +304,8 @@ class _Segmenter:
                 self.heading = None
                 if isinstance(item, Box):
                     read[id(item)] = self._box(item)
+                elif isinstance(item, Quote):
+                    read[id(item)] = self._quote(item)
                 else:
                     read[id(item)] = self._table(item.payload)
             opened = [entry for entry in self.entries[known:] if entry.kind != "chapter"]
@@ -341,6 +347,21 @@ class _Segmenter:
         if any(id(item) in headings for item in before):
             return None
         return next((read[id(item)] for item in flow if read[id(item)].kind == "chapter"), None)
+
+    def _said(self, quote: Quote) -> list[str]:
+        """The quote as one paragraph and its author as the next."""
+        return [
+            reduce(self.words.join, (line.text for line in part)) for part in (quote.lines, quote.authors)
+        ]
+
+    def _quote(self, quote: Quote) -> Entry:
+        entry = self._open_current()
+        said = self._said(quote)
+        entry.paragraphs += said
+        entry.quotes.update(said)
+        self.prose.previous = None
+        self._touch(entry)
+        return entry
 
     def _table(self, table: Table) -> Entry:
         entry = self._open_current()
@@ -440,8 +461,15 @@ class _Segmenter:
         title = [line for line in (*box.title, *box.items) if any(matches(line, s) for s in styles)]
         prose = self._new_prose()
         paragraphs = [line.text for line in box.title if line not in title]
+        starts = {quote.lines[0]: quote for quote in box.quotes}
+        quoted = {line for quote in box.quotes for line in (*quote.lines, *quote.authors)}
+        said: list[str] = []
         for line in box.items:
-            if line not in title:
+            if quote := starts.get(line):
+                paragraphs += (found := self._said(quote))
+                said += found
+                prose.previous = None
+            elif line not in title and line not in quoted:
                 prose.add(paragraphs, line)
         if not title:
             entry = self._open_current()
@@ -458,6 +486,7 @@ class _Segmenter:
             entry.boxes.append(box.items)
             marks = self.bookmarks.get(self.number, {})
             entry.bookmarked = any(mark.startswith(normalise(name)) for mark in marks)
+        entry.quotes.update(said)
         self._touch(entry)
         return entry
 
