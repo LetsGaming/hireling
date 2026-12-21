@@ -228,7 +228,7 @@ function remove(zone: ZoneView) {
     </p>
     <p
       v-if="!store.online"
-      class="sub"
+      class="sr"
     >
       Changing zones needs a connection.
     </p>

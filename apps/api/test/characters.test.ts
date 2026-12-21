@@ -2,11 +2,11 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
 import type { Db } from "../src/db/db.js";
-import type { Importer, SheetImport } from "../src/imports/client.js";
+import { type Importer, ImporterError, type SheetImport } from "../src/imports/client.js";
 import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
 import { definition } from "./session-fixtures.js";
@@ -89,6 +89,17 @@ test("refuses what is not a PDF, and a file over the limit, in the words used ev
   expect([wrong.statusCode, wrong.json().error]).toEqual([415, "The file is not a PDF."]);
   const large = await upload(id, admin, `%PDF-${"x".repeat(50 * 1024 * 1024)}`);
   expect([large.statusCode, large.json().error]).toEqual([413, "The file is too large. The limit is 50 MB."]);
+});
+
+test("an importer that does not answer is told apart from a file it cannot read", async () => {
+  const { id } = await campaign();
+  const sheets = vi.spyOn(importer, "sheets");
+  sheets.mockRejectedValueOnce(new ImporterError(0));
+  const unreached = await upload(id);
+  expect([unreached.statusCode, unreached.json().error]).toEqual([502, new ImporterError(0).message]);
+  sheets.mockRejectedValueOnce(new ImporterError(422));
+  const unread = await upload(id);
+  expect([unread.statusCode, unread.json().error]).toEqual([422, "The sheets could not be read with this layout."]);
 });
 
 test("adds the chosen characters once, with resolved names and their portrait as a file", async () => {

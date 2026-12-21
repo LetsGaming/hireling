@@ -11,6 +11,9 @@ import { adopt } from "./table/kept";
 import { followUpdates } from "./update";
 
 startDevice();
+// Every face at once: one first asked for when the data arrives swaps in later and re-wraps what is shown.
+const FACES = ["400 1em Alegreya", "700 1em Alegreya", "400 1em 'Alegreya Sans'", "500 1em 'Alegreya Sans'", "700 1em 'Alegreya Sans'"];
+for (const face of FACES) void document.fonts?.load(face);
 void restoreUnsent().finally(() => {
   adopt();
   createApp(App).use(createAppRouter()).mount("#app");

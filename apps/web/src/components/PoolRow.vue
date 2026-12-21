@@ -85,6 +85,11 @@ function pick(event: MouseEvent) {
           >/{{ max }}</span>
         </span>
         {{ " " }}<span class="pool-word">{{ word }}</span>
+        <!-- Said, not shown: the header says offline, and a longer line would move the steps. -->
+        <span
+          v-if="locked"
+          class="sr"
+        >, needs a connection</span>
       </p>
     </div>
     <div class="pool-step">
@@ -111,19 +116,21 @@ function pick(event: MouseEvent) {
       <template v-else>
         <button
           type="button"
-          class="step-btn square"
+          class="step-btn worded"
           :disabled="atMin"
+          :aria-label="`Spend ${label}: one less${of}`"
           @click="emit('step', -1)"
         >
-          <AppIcon name="minus" /><span class="sr">{{ `${label}: one less${of}` }}</span>
+          <AppIcon name="minus" />Spend
         </button>
         <button
           type="button"
-          class="step-btn square"
+          class="step-btn worded"
           :disabled="atMax"
+          :aria-label="`Gain ${label}: one more${of}`"
           @click="emit('step', 1)"
         >
-          <AppIcon name="plus" /><span class="sr">{{ `${label}: one more${of}` }}</span>
+          <AppIcon name="plus" />Gain
         </button>
       </template>
     </div>
@@ -267,9 +274,6 @@ a.pool-title {
   border-radius: var(--radius-control);
   font-weight: 700;
 }
-.step-btn.square {
-  min-width: 3rem;
-}
 .step-btn:hover:not(:disabled) {
   filter: brightness(1.12);
 }
@@ -402,9 +406,39 @@ a.pool-title {
   .pool-step {
     gap: var(--space-1);
   }
-  .pool .step-btn:not(.square) {
+  .pool .step-btn {
     min-width: 4rem;
     padding: 0 var(--space-1);
+  }
+}
+/* The word says it: a narrower phone keeps the room for the boxes instead of the sign. */
+@media (max-width: 23em) {
+  .step-btn.worded .icon {
+    display: none;
+  }
+}
+/* On one's own sheet the steps stand beside name and boxes, where the width lets a pool stay two lines. */
+@media (max-height: 60em) and (min-width: 23em) {
+  .sheet-pools .pool {
+    grid-template-areas:
+      "info step"
+      "track step"
+      "note note";
+  }
+  .sheet-pools .pool-info {
+    align-self: end;
+  }
+  .sheet-pools .pool-step {
+    align-self: center;
+    gap: var(--space-1);
+  }
+  /* The boxes' tap area reaches up into the line of text, which takes no taps. */
+  .sheet-pools .pool > .track {
+    margin-top: calc(-1 * var(--space-2));
+  }
+  /* A linked name does: below it the boxes keep their own room. */
+  .sheet-pools .pool:has(a.pool-title) > .track {
+    margin-top: 0;
   }
 }
 @media (forced-colors: active) {

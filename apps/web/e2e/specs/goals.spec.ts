@@ -51,13 +51,14 @@ test("a pre-made picks a goal once, and the GM marks it achieved", async ({ brow
   await player.getByRole("button", { name: "Pick it" }).click();
   await expect(player.getByRole("radio", { name: "Guard the ferry crossing." })).toBeDisabled();
   await player.getByRole("link", { name: "Continue to the sheet" }).click();
-  await expect(player.locator(".play-goal")).toContainText("Name the drowned.");
+  await expect(player.locator(".goal-line")).toContainText("Name the drowned.");
   await expect(pool(player)).toHaveText("0");
 
   await gm.page.goto("/gm");
   await gm.page.getByRole("tab", { name: "Characters" }).click();
   await gm.page.getByRole("button", { name: /Sedge/ }).click();
   await gm.page.getByRole("button", { name: "Achieved" }).click();
+  await player.locator(".goal-line").click();
   await expect(player.locator(".play-goal")).toContainText("Achieved. The GM can allow a new one.");
   await expect(pool(player)).toHaveText("1");
 
@@ -84,8 +85,10 @@ test("a sheet of one's own rolls a goal and marks it achieved where no GM plays"
   await page.getByRole("button", { name: "Spell Slots: one less" }).click();
   await expect(pool(page)).toHaveText("2");
 
+  await page.locator(".goal-line").click();
   await page.getByRole("group", { name: /Roll a d6/ }).getByRole("button", { name: "1", exact: true }).click();
-  await expect(page.locator(".play-goal")).toContainText("Keep a lamp burning until dawn.");
+  await expect(page.locator(".goal-line")).toContainText("Keep a lamp burning until dawn.");
+  await page.locator(".goal-line").click();
   await page.getByRole("button", { name: "Achieved" }).click();
   await expect(page.locator(".play-goal")).toContainText("A new one can be set next session.");
   await expect(pool(page)).toHaveText("3");

@@ -51,6 +51,7 @@ export async function registerCharacterRoutes(app: FastifyInstance, options: Cha
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof NotFound) return reply.code(404).send({ error: "Not found." });
     if (error instanceof ImporterError) {
+      if (error.status === 0) return reply.code(502).send({ error: error.message });
       return reply.code(422).send({ error: "The sheets could not be read with this layout." });
     }
     throw error;

@@ -96,6 +96,31 @@ const brief = computed(() => {
 .gm-character h3 {
   margin: 0;
 }
+/* The boxes are never split: where the steps do not fit beside them, the steps go below. */
+.gm-character .pool {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+}
+.gm-character .pool > .pool-info,
+.gm-character .pool > .pool-note {
+  flex: 1 1 100%;
+}
+.gm-character .pool > .track {
+  flex: 1 0 auto;
+}
+/* The boxes first, as on a sheet, though the steps come before them for the keyboard. */
+.gm-character .pool-step {
+  order: 1;
+}
+.gm-character .pool-step {
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.gm-character .pool .step-btn {
+  min-width: 4rem;
+  padding: 0 var(--space-1);
+}
 .gm-open {
   display: flex;
   flex-wrap: wrap;

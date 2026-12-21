@@ -14,7 +14,6 @@ test("a GM on a laptop sees a character's pools without scrolling", async ({ as 
   const page = await as("gm");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/gm");
-  await page.getByRole("tab", { name: "Characters" }).click();
   const character = page.locator(".gm-character").first();
   // Its line says where harm stands, and on a wide screen the card is already open under it.
   await expect(character.locator(".gm-open")).toContainText(/\d+\/\d+/);

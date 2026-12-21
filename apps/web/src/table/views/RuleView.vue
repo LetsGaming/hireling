@@ -12,9 +12,6 @@ import { bookLink, cachedRule, connections, noteLookedUp, paragraphs, rulePath, 
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
-/** Above this the name needs the header's full width. */
-const LONG_NAME = 24;
-
 const store = useSession();
 const peek = useGmPeek();
 const definition = computed(() => (peek.value ? peek.value.definition : store.definition));
@@ -111,8 +108,9 @@ async function toggle() {
     :subtitle="definition?.system.name"
     quiet-subtitle
     current="rules"
+    :pending="!entry && !problem && !offline"
     :anchor-bottom="false"
-    :long-title="(entry?.title.length ?? 0) > LONG_NAME"
+    long-title
   >
     <template
       v-if="entry?.off"
@@ -153,13 +151,14 @@ async function toggle() {
         Search the rules
       </RouterLink>
     </div>
-    <p
-      v-else-if="!entry && !offline"
-      class="table-notice sub"
-      role="status"
-    >
-      Loading the rule.
-    </p>
+    <template #wait>
+      <p
+        class="table-notice sub"
+        role="status"
+      >
+        Loading the rule.
+      </p>
+    </template>
 
     <article
       v-if="entry"
@@ -254,7 +253,7 @@ async function toggle() {
     >
       <p
         v-if="offline"
-        class="sub"
+        class="sr"
       >
         Changing rules needs a connection.
       </p>

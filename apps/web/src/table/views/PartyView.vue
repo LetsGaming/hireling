@@ -289,13 +289,13 @@ const subtitle = computed(() => {
     >
       <div class="party-actions">
         <button
-          v-if="canLog"
+          v-if="canLog || !store.definition"
           type="button"
           class="btn primary"
-          :disabled="!store.online"
+          :disabled="!store.online || !store.view"
           @click="logging = true"
         >
-          Log damage
+          Hurt
         </button>
         <button
           type="button"
@@ -307,12 +307,12 @@ const subtitle = computed(() => {
         </button>
         <p
           v-if="canLog && !store.online"
-          class="sub why"
+          class="sr"
         >
-          Logging damage needs a connection.
+          Hurting needs a connection.
         </p>
         <p
-          v-if="!mine"
+          v-if="store.view && !mine"
           class="sub why"
         >
           This phone holds no character, so there is nothing of yours to share.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Target } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ConditionChips from "../ConditionChips.vue";
@@ -8,11 +8,12 @@ import ConditionPanel from "../ConditionPanel.vue";
 import DeclarePanel from "../DeclarePanel.vue";
 import PlayGoal from "../PlayGoal.vue";
 import PoolBlock from "../PoolBlock.vue";
+import PlayLine from "../PlayLine.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
 import { useSession } from "../session";
-import { choiceBlocks, openChoices, poolItems, tagline } from "../sheet";
+import { choiceBlocks, goalToPick, picksGoal, poolItems, tagline } from "../sheet";
 import { testName } from "../tests";
 
 const store = useSession();
@@ -33,8 +34,41 @@ const openLabel = computed(() => {
   return `Open test: ${testName(store.definition, first.test, first.skill, first.skillName, first.name)}${other ? `, ${other}` : ""}`;
 });
 
-const choosing = computed(() => choiceBlocks(character.value).length > 0);
-const toChoose = computed(() => openChoices(store.definition, character.value));
+/** Options still to be picked. A goal to pick is said by the goal line. */
+const toChoose = computed(
+  () =>
+    choiceBlocks(character.value).filter(
+      ({ part, choices }) =>
+        !picksGoal(store.definition, character.value, part) &&
+        choices.filter((c) => c.kept).length < (part.choose ?? 0),
+    ).length,
+);
+
+const goal = computed(() => (store.definition?.goal ? store.definition.goal.label : undefined));
+const goalWords = computed(() => {
+  const held = character.value?.goal;
+  if (held) {
+    const words = held.achieved ? `Achieved: ${held.text}` : held.text;
+    return goalToPick(store.definition, character.value) ? `New one allowed. ${words}` : words;
+  }
+  return character.value?.origin === "imported" ? "None picked yet" : "None for this session yet";
+});
+/** A pre-made with no goal yet goes straight to where one is picked. */
+const pickGoal = computed(() => !character.value?.goal && goalToPick(store.definition, character.value));
+
+const zones = computed(() => store.view?.zones ?? []);
+const place = computed(() => zones.value.find((zone) => zone.characters.includes(character.value?.id ?? "")));
+
+/** Which of the lines under the pools is open. */
+const line = ref<"goal" | "place">();
+watch(
+  () => character.value?.id,
+  () => (line.value = undefined),
+);
+// Only the picker is about places: an open goal keeps what is being typed into it.
+watch([() => place.value?.id, () => zones.value.length > 0], () => {
+  if (line.value === "place") line.value = undefined;
+});
 
 const own = computed(() =>
   store.definition && character.value
@@ -45,15 +79,6 @@ const own = computed(() =>
       })
     : [],
 );
-const gear = computed(() => {
-  const count = (list: unknown[] | undefined, one: string, many: string) =>
-    list?.length ? [`${list.length} ${list.length === 1 ? one : many}`] : [];
-  const parts = [
-    ...count(character.value?.abilities, "ability", "abilities"),
-    ...count(character.value?.items, "item", "items"),
-  ];
-  return parts.length ? `On this sheet: ${parts.join(" and ")}.` : "";
-});
 const party = computed(() =>
   store.definition && store.view
     ? poolItems(store.definition, store.view.sharedPools, {
@@ -73,7 +98,6 @@ const party = computed(() =>
     quiet-subtitle
     current="sheet"
     home
-    anchor-bottom
   >
     <template
       v-if="character"
@@ -140,7 +164,7 @@ const party = computed(() =>
           Set the pools
         </RouterLink>
       </p>
-      <div>
+      <div class="sheet-pools">
         <PoolBlock
           :rows="own"
           :target="target"
@@ -151,57 +175,30 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
-      <!-- Keyed, so that what was typed for one character is not offered for another. -->
-      <PlayGoal
-        v-if="store.definition?.goal"
-        :key="character.id"
-        :character="character"
-      />
-      <RouterLink
-        v-if="choosing"
-        class="btn line choices-entry"
-        to="/choices"
-      >
-        Choices
-        <span
-          v-if="toChoose"
-          class="tag tone-ink"
-        ><AppIcon
-          name="dot"
-          :size="16"
-        />{{ toChoose }} still open</span>
-        <AppIcon
-          v-else
-          name="go"
-          :size="16"
+      <!-- Below the pools: a line that appears or goes moves none of them. -->
+      <div class="play-lines">
+        <PlayLine
+          v-if="goal"
+          class="goal-line"
+          :label="goal"
+          :words="goalWords"
+          :to="pickGoal ? '/choices' : undefined"
+          @open="line = 'goal'"
         />
-      </RouterLink>
-      <!-- Below the pools, which must not move when the scene gets zones. -->
-      <ZoneChoice
-        v-if="store.view?.zones?.length"
-        :character="character.id"
-        legend="Where are you?"
-      />
-      <p
-        v-if="gear"
-        class="sub"
-      >
-        {{ gear }}
-        <RouterLink
-          class="link"
-          to="/character"
-        >
-          See them
-        </RouterLink>
-      </p>
-      <p>
-        <RouterLink
-          class="link"
-          to="/edit"
-        >
-          Change the sheet
-        </RouterLink>
-      </p>
+        <PlayLine
+          v-if="toChoose"
+          label="Open"
+          :words="`Choices: ${toChoose} still open`"
+          to="/choices"
+        />
+        <PlayLine
+          v-if="zones.length"
+          class="place-line"
+          label="Place"
+          :words="place?.name ?? 'No place picked'"
+          @open="line = 'place'"
+        />
+      </div>
     </template>
     <p
       v-else
@@ -245,20 +242,44 @@ const party = computed(() =>
       </div>
       <p
         v-if="!store.online"
-        class="sub"
+        class="sr"
       >
         {{ store.definition?.testCategories.length ? "Tests and conditions need a connection." : "Changing conditions needs a connection." }}
       </p>
     </template>
 
     <template
-      v-if="adding || listing || declaring"
+      v-if="adding || listing || declaring || line"
       #overlay
     >
       <DeclarePanel
         v-if="declaring"
         @close="declaring = false"
       />
+      <SidePanel
+        v-else-if="line === 'goal' && goal && character"
+        :title="goal"
+        close-label="Close"
+        @close="line = undefined"
+      >
+        <!-- Keyed, so that what was typed for one character is not offered for another. -->
+        <PlayGoal
+          :key="character.id"
+          :character="character"
+          @changed="line = undefined"
+        />
+      </SidePanel>
+      <SidePanel
+        v-else-if="line === 'place' && character"
+        title="Your place"
+        close-label="Close"
+        @close="line = undefined"
+      >
+        <ZoneChoice
+          :character="character.id"
+          legend="Where are you?"
+        />
+      </SidePanel>
       <SidePanel
         v-else-if="!adding"
         title="Conditions"
@@ -282,10 +303,6 @@ const party = computed(() =>
 </template>
 
 <style>
-.choices-entry {
-  flex-wrap: wrap;
-  margin-block: var(--space-2);
-}
 .sheet-actions > .open-entry {
   flex-basis: 100%;
   overflow-wrap: anywhere;
@@ -304,6 +321,10 @@ const party = computed(() =>
 .sheet-actions > * {
   flex: 1 1 8rem;
   text-align: center;
+}
+/* The dock has its own edge: the last line needs no room of its own above it. */
+.play-lines {
+  margin-bottom: calc(-1 * var(--space-3));
 }
 .title-link {
   position: relative;
@@ -347,6 +368,7 @@ const party = computed(() =>
     line-clamp: 4;
   }
 }
+/* One line at one height: conditions that do not fit are scrolled to sideways. */
 .sheet-strip {
   display: flex;
   align-items: stretch;
@@ -373,24 +395,34 @@ const party = computed(() =>
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
   min-width: 0;
   line-height: 1.3;
 }
-/* Once there are chips, the button that adds one is a narrow column: its mark over its word. */
-.sheet-strip .chips .chip.add.holds {
+/* The narrowest phones: one line, and a narrower Add, so that a word stays whole. */
+@media (min-width: 19.01em) and (max-width: 22em) {
+  .sheet-strip,
+  .sheet-strip .chips {
+    gap: var(--space-1);
+  }
+  .sheet-strip .chip-text {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .sheet-strip .chips .chip.add {
+    width: 2.75rem;
+  }
+}
+/* A narrow column at the end of the line, the same with and without chips or a connection. */
+.sheet-strip .chips .chip.add {
   flex-direction: column;
   justify-content: center;
   gap: 0;
+  width: 3.5rem;
   padding: 0 2px;
   line-height: 1.1;
   text-align: center;
-}
-.sheet-strip .chip.more {
-  justify-content: center;
-  padding: 0 6px;
-}
-.sheet-strip .chip.add:disabled {
-  padding: 0 12px;
 }
 .known-slot {
   flex: 0 0 4.75rem;
@@ -413,12 +445,9 @@ const party = computed(() =>
   display: none;
 }
 /* A small phone gives the width to the condition names: the facts are a mark with their count. */
-@media (min-width: 19.01em) and (max-width: 24em) {
+@media (min-width: 19.01em) and (max-width: 26em) {
   .known-slot {
     flex-basis: 2.75rem;
-  }
-  .known-slot:empty {
-    display: none;
   }
   .known {
     display: flex;
@@ -444,45 +473,15 @@ const party = computed(() =>
   .sheet-strip .chip-read .icon {
     display: none;
   }
-  /* "+2" leaves the names more room than "2 more". */
-  .sheet-strip .chip.more .plus {
-    display: inline;
-  }
-  .sheet-strip .chip.more .word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   .sheet-strip .chip-remove {
     width: 2.75rem;
-  }
-}
-/* A tall screen has room for a second row of chips. */
-@media (min-width: 19em) and (min-height: 46em) {
-  .sheet-strip {
-    height: calc(6rem + 3 * var(--space-2) + 1px);
-  }
-  .sheet-strip .chips.strip .fit {
-    flex-wrap: wrap;
-    align-content: flex-start;
-  }
-  /* One row, like a chip: it does not stretch over both. */
-  .known-slot {
-    align-self: flex-start;
-    height: 3rem;
-  }
-  .sheet-strip .chip {
-    height: 3rem;
-    min-width: 3rem;
   }
 }
 /* Enlarged text: two rows of one height, so that still nothing moves. The chips have a row of their own. */
 @media (max-width: 19em) {
   .sheet-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 3.5rem;
+    grid-template-columns: minmax(0, 1fr) 2.75rem 3.5rem;
     grid-template-rows: repeat(2, 2.75rem);
     height: calc(5.5rem + 3 * var(--space-2) + 1px);
   }
@@ -492,23 +491,16 @@ const party = computed(() =>
   .sheet-strip .chips .fit {
     grid-area: 1 / 1 / 2 / -1;
   }
-  .sheet-strip .chip.add {
+  .sheet-strip .chips .chip.all {
+    grid-area: 2 / 2;
+    width: auto;
+  }
+  .sheet-strip .chips .chip.add {
     grid-area: 2 / 1;
-    justify-content: center;
-    padding: 0 4px;
+    width: auto;
     min-width: 0;
-    line-height: 1.15;
     overflow-wrap: normal;
     word-break: keep-all;
-  }
-  /* A number alone would read as a count of something unnamed: each keeps its word, below the number. */
-  .sheet-strip .chip.more {
-    grid-area: 2 / 2;
-    flex-direction: column;
-    justify-content: center;
-    min-width: var(--touch-min);
-    padding: 0 2px;
-    line-height: 1.1;
   }
   .known-slot {
     grid-area: 2 / 3;

@@ -114,7 +114,7 @@ test("one hit on several enemies is one change to undo, and players see listed n
   await send(gm.page, enemy("Seen", { listed: true }), enemy("Unseen"));
   await tick(gm.page, "Seen").check();
   await tick(gm.page, "Unseen").check();
-  await gm.page.getByRole("button", { name: "Log 1 damage on 2" }).click();
+  await gm.page.getByRole("button", { name: "Hurt 1 on 2" }).click();
   for (const label of ["Seen", "Unseen"]) await expect(row(gm.page, label)).toContainText("1/8");
   await gm.page.getByRole("button", { name: "Undo" }).click();
   for (const label of ["Seen", "Unseen"]) await expect(row(gm.page, label)).toContainText("0/8");
@@ -126,6 +126,8 @@ test("one hit on several enemies is one change to undo, and players see listed n
 test("the second pool's plus changes the second pool", async ({ browser }) => {
   const { gm } = await table(browser);
   await send(gm.page, enemy("Mage", { extra: [{ id: "spell-slots", max: 3 }] }));
+  // A second pool is behind the name.
+  await row(gm.page, "Mage").locator(".npc-expand").click();
   await row(gm.page, "Mage").getByRole("button", { name: "Mage: one more" }).click();
   await expect(row(gm.page, "Mage")).toContainText("1/3", { timeout: 3000 });
 });
@@ -134,7 +136,7 @@ test("damage fills the harm pool, not the first one", async ({ browser }) => {
   const { gm } = await table(browser);
   await send(gm.page, enemy("Swap", { pool: { id: "spell-slots", max: 4 }, extra: [{ id: "hit-points", max: 8 }] }));
   await tick(gm.page, "Swap").check();
-  await gm.page.getByRole("button", { name: "Log 1 damage on 1" }).click();
+  await gm.page.getByRole("button", { name: "Hurt 1 on 1" }).click();
   await expect(row(gm.page, "Swap")).toContainText("1/8", { timeout: 3000 });
 });
 
@@ -165,7 +167,7 @@ test("Undo pressed early takes back the whole bulk hit", async ({ browser }) => 
   });
   await gm.page.reload();
   for (let i = 1; i <= 6; i++) await tick(gm.page, `Pack ${i}`).check();
-  await gm.page.getByRole("button", { name: "Log 1 damage on 6" }).click();
+  await gm.page.getByRole("button", { name: "Hurt 1 on 6" }).click();
   await gm.page.getByRole("button", { name: "Undo" }).click();
   await gm.page.waitForTimeout(3000);
   await expect(gm.page.locator("li.npc .count").filter({ hasText: "0/8" })).toHaveCount(6, { timeout: 1000 });
@@ -234,7 +236,6 @@ test("a phone without the GM seat reads GM material only after the warning", asy
 // Last: it frees the character the other tests use.
 test("the GM sees that a player left the phone", async ({ browser }) => {
   const { gm, wren } = await table(browser);
-  await gm.page.getByRole("tab", { name: "Tools" }).click();
   await gm.page.getByRole("heading", { name: "Join code" }).click();
   const list = gm.page.locator("section[aria-labelledby=table] li", { hasText: "Wren" });
   await expect(list).toBeVisible();

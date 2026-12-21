@@ -41,7 +41,7 @@ function log() {
 <template>
   <SidePanel
     class="damage-panel"
-    title="Log damage"
+    title="Hurt"
     @close="emit('close')"
   >
     <form
@@ -114,13 +114,13 @@ function log() {
           class="btn primary"
           :disabled="!store.online || !against || !pool || !amount"
         >
-          Log {{ amount }} damage
+          Hurt {{ amount }}
         </button>
         <p
           v-if="!store.online || !against"
           class="sub"
         >
-          {{ store.online ? "Pick or type who was hit." : "Logging damage needs a connection." }}
+          {{ store.online ? "Pick or type who was hurt." : "Hurting needs a connection." }}
         </p>
       </div>
     </form>

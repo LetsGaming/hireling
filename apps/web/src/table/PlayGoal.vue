@@ -9,6 +9,8 @@ import { choiceBlocks, goalToPick, isGoalBlock, sameWords } from "./sheet";
 /** One's own goal: read it, and for a sheet of one's own making say what it is this session. */
 const { character } = defineProps<{ character: CharacterView }>();
 const store = useSession();
+/** The goal was changed here: what opened this can close again. */
+const emit = defineEmits<{ changed: [] }>();
 const id = useId();
 
 /** More rows than this have their number typed instead of tapped. */
@@ -45,7 +47,10 @@ const settable = computed(() => !premade.value && !current.value?.achieved);
 const open = computed(() => settable.value && (!current.value || changing.value));
 watch(
   () => current.value?.text,
-  () => (changing.value = false),
+  () => {
+    changing.value = false;
+    emit("changed");
+  },
 );
 const roll = ref<string | number>("");
 const typed = ref("");
@@ -81,13 +86,7 @@ const status = computed(() => {
 </script>
 
 <template>
-  <section
-    class="play-goal"
-    :aria-labelledby="id"
-  >
-    <h2 :id="id">
-      {{ label }}
-    </h2>
+  <div class="play-goal">
     <p
       v-if="current"
       class="written goal-text"
@@ -231,11 +230,11 @@ const status = computed(() => {
     />
     <p
       v-if="!store.online && (settable || !store.view?.hasGm)"
-      class="sub"
+      class="sr"
     >
       Changing this needs a connection.
     </p>
-  </section>
+  </div>
 </template>
 
 <style>
@@ -244,7 +243,6 @@ const status = computed(() => {
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  margin-block: var(--space-2);
   overflow-wrap: anywhere;
 }
 .goal-sheet {

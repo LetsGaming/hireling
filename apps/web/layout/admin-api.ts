@@ -20,6 +20,8 @@ export interface Scenario {
   fresh?: boolean;
   /** The campaign is from before GM passwords. */
   noPassword?: boolean;
+  /** Milliseconds before REST answers, as on a slow network. */
+  delay?: number;
 }
 
 const FILE_NAME = "a-rulebook-with-a-very-long-file-name-that-does-not-fit-on-a-phone.pdf";
@@ -67,9 +69,10 @@ function entries() {
 
 /** Answers the API as the server would, so the real app can be laid out without one. */
 export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
-  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false, adventure = false, noPassword = false } = scenario;
+  const { hasAdmin = true, signedIn = true, job = "done", playerEdition = true, stuck = false, down = false, saves = false, fresh = false, adventure = false, noPassword = false, delay = 0 } = scenario;
   await serveByNetworkName(page);
-  await page.route("**/api/**", (route) => {
+  await page.route("**/api/**", async (route) => {
+    if (delay) await new Promise((done) => setTimeout(done, delay));
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/admin/", "");
     const reply = (json: unknown, status = 200) => route.fulfill({ status, json });

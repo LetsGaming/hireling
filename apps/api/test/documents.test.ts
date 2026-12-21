@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
 import type { Db } from "../src/db/db.js";
-import type { Importer } from "../src/imports/client.js";
+import { type Importer, ImporterError } from "../src/imports/client.js";
 import type { ReferenceDocument, ReferenceSection } from "../src/lookup/documents.js";
 import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
@@ -57,9 +57,12 @@ let app: FastifyInstance;
 let db: Db;
 let dataDir: string;
 let admin: string;
+/** The status the importer fails with, while set. */
+let failing: number | undefined;
 
 beforeEach(async () => {
   brings = setting;
+  failing = undefined;
   db = await testDb();
   dataDir = await mkdtemp(join(tmpdir(), "hireling-documents-"));
   const adventure = {
@@ -79,7 +82,10 @@ beforeEach(async () => {
   };
   const importer = {
     adventure: async () => adventure,
-    reference: async () => ({ kind: brings.kind, sections: brings.sections }),
+    reference: async () => {
+      if (failing !== undefined) throw new ImporterError(failing);
+      return { kind: brings.kind, sections: brings.sections };
+    },
     referenceProfiles: async () => [],
   } as unknown as Importer;
   app = await buildApp({ db, imports: { importer, dataDir } });
@@ -155,6 +161,17 @@ test("a document is uploaded, replaced and deleted, and every answer holds count
   expect((await call("DELETE", `/api/admin/campaigns/${other.id}/documents/${made.json().id}`)).statusCode).toBe(404);
   expect((await call("DELETE", document)).statusCode).toBe(204);
   expect((await get(base, admin)).json()).toEqual([]);
+});
+
+test("an importer that does not answer is told apart from a file it cannot read", async () => {
+  const { id } = await table();
+  const base = `/api/admin/campaigns/${id}/documents`;
+  failing = 0;
+  const unreached = await form(base, "POST");
+  expect([unreached.statusCode, unreached.json().error]).toEqual([502, new ImporterError(0).message]);
+  failing = 422;
+  const unread = await form(base, "POST");
+  expect([unread.statusCode, unread.json().error]).toEqual([422, "The document could not be read with this profile."]);
 });
 
 test("no player route tells anything of a setting book, and none changes a document", async () => {

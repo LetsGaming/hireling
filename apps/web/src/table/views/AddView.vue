@@ -668,6 +668,11 @@ const state = computed(() => {
 .name-note {
   min-height: 2lh;
 }
+/* One size for the hint and the warning, so that either takes the same room. */
+.name-note {
+  font-size: 1rem;
+  line-height: 1.35;
+}
 .add .step-fields {
   padding-top: 0;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ShareAudience } from "@hireling/shared";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watchEffect } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import { useDraft } from "../build/drafts";
@@ -16,7 +16,7 @@ const store = useSession();
 const others = computed(() => noteReaders(store.view));
 /** No PIN keeps the next holder of this seat away from what is written here. */
 const unguarded = computed(
-  () => store.view?.me.kind !== "gm" && store.lobby?.characters.find((c) => c.mine)?.pin === false,
+  () => Boolean(store.view) && store.view?.me.kind !== "gm" && store.lobby?.characters.find((c) => c.mine)?.pin === false,
 );
 const route = useRoute();
 /** Kept while the screen is left, so that a half written note is still there on return. */
@@ -29,6 +29,12 @@ const writing = ref(false);
 const query = ref("");
 
 const { lines, problem, read, load } = useJournal();
+const waiting = computed(() => !read.value && !problem.value && store.online);
+/** What was shown once stays: a connection that comes back reads the record again. */
+const shown = ref(false);
+watchEffect(() => {
+  if (store.view && !waiting.value) shown.value = true;
+});
 const number = computed(() => store.view?.session.number ?? 1);
 /** Newest first: what was just written is at the top. */
 const current = computed(() => lines.value.filter((line) => line.session === number.value).reverse());
@@ -89,7 +95,16 @@ function leave(event: FocusEvent) {
     current="journal"
     :anchor-bottom="false"
     wide
+    :pending="waiting && !shown"
   >
+    <template #wait>
+      <p
+        class="table-notice sub"
+        role="status"
+      >
+        Loading the journal.
+      </p>
+    </template>
     <div class="journal-columns">
       <div class="journal-find">
         <div

@@ -5,11 +5,14 @@ import AppIcon from "../../components/AppIcon.vue";
 import { MAX_BOXES } from "../../components/boxes";
 import AmountPicker from "../AmountPicker.vue";
 import NpcEditor from "./NpcEditor.vue";
+import NpcTrack from "./NpcTrack.vue";
 import ConditionChips from "../ConditionChips.vue";
 import { jumpTo } from "../focus";
 import { useMedia } from "../media";
 import { deltaFor } from "../pools";
 import { useSession } from "../session";
+import { conditionName } from "../sheet";
+import { COLUMNS, DOCKED } from "./screen";
 
 const emit = defineEmits<{ condition: [targets: Target[]]; ticked: [count: number] }>();
 const store = useSession();
@@ -22,10 +25,18 @@ const editing = ref("");
 const hit = ref(1);
 const picker = useTemplateRef<InstanceType<typeof AmountPicker>>("picker");
 
-/** A phone shows one line for each enemy; its name opens the rest. */
+/** One line for each enemy; its name opens the rest. */
 const narrow = useMedia("(max-width: 40em)");
+const columns = useMedia(COLUMNS);
+const docked = useMedia(DOCKED);
 const expanded = ref("");
-const whole = (npc: NpcView) => !narrow.value || expanded.value === npc.id;
+const isOpen = (npc: NpcView) => expanded.value === npc.id;
+/** Boxes on a closed line only where they fit beside the name. */
+const MOST_ON_A_LINE = 8;
+const boxed = (npc: NpcView, max: number) =>
+  max <= MAX_BOXES && (isOpen(npc) || (!narrow.value && max <= MOST_ON_A_LINE));
+const conditionNames = (npc: NpcView) =>
+  (npc.conditions ?? []).map((held) => conditionName(store.definition, held)).join(", ");
 const expand = (id: string) => (expanded.value = expanded.value === id ? "" : id);
 
 const chosen = computed(() => npcs.value.filter((npc) => selected.value.includes(npc.id)));
@@ -36,8 +47,11 @@ const harm = computed(() => store.definition?.pools.find((p) => p.scope === "ent
 const harmOf = (npc: NpcView) => (harm.value ? npc.pools?.[harm.value.id] : undefined);
 /** The pool a closed line counts: the harm pool, else the first. */
 const linePool = (npc: NpcView) => (harmOf(npc) ? harm.value?.id : Object.keys(npc.pools ?? {})[0]);
+/** The counted pool first, so that opening a row adds below the line. */
 const poolsShown = (npc: NpcView) =>
-  Object.entries(npc.pools ?? {}).filter(([id]) => whole(npc) || id === linePool(npc));
+  Object.entries(npc.pools ?? {})
+    .filter(([id]) => isOpen(npc) || id === linePool(npc))
+    .sort(([a]) => (a === linePool(npc) ? -1 : 1));
 const poolOf = (id: string) => store.definition?.pools.find((p) => p.id === id);
 const poolLabel = (id: string) => poolOf(id)?.label ?? id;
 /** A harm pool counts damage, so more is worse and the buttons say so, as on a character. */
@@ -100,7 +114,7 @@ function list(npc: NpcView) {
   store.send({ type: "npc.list", npc: npc.id, listed }, { done, short: done });
 }
 
-/** While something is selected, 1 to 5 set the amount and Enter logs it, from anywhere in the roster. */
+/** While something is selected, 1 to 5 set the amount and Enter hurts them, from anywhere in the roster. */
 function keys(event: KeyboardEvent) {
   const target = event.target as HTMLInputElement;
   if (!chosen.value.length || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -117,30 +131,26 @@ const rootStyle = document.documentElement.style;
 
 const footOf = () => root.value?.closest(".screen")?.querySelector<HTMLElement>(":scope > .screen-foot");
 
-/** Sticks the bar above the foot and tells the page how much room focus needs below. Returns the foot's share. */
-function fit(): number {
+/** Sticks the bar above the foot and tells the page how much room focus needs below. */
+function fit(): void {
   const foot = footOf();
-  if (!foot) return 0;
+  if (!foot) return;
   const style = getComputedStyle(foot);
   // A short screen tucks part of a sticky foot below the edge, or lets it scroll with the page.
   const height = style.position === "sticky" ? foot.offsetHeight + (parseFloat(style.bottom) || 0) : 0;
   root.value?.style.setProperty("--foot", `${height}px`);
-  if (bar.value) rootStyle.setProperty("--hit-room", `${height + bar.value.offsetHeight}px`);
-  return height;
+  // In the dock the bar is part of the foot already.
+  if (bar.value) rootStyle.setProperty("--hit-room", `${height + (docked.value ? 0 : bar.value.offsetHeight)}px`);
 }
 
 let resized: ResizeObserver | undefined;
-/** A sticky bar cannot rise above its list, so a list low on the screen is scrolled up to clear the foot. */
 watch(
   bar,
   (now, before) => {
     if (before) resized?.unobserve(before);
     if (!now) return;
     resized?.observe(now);
-    const height = fit();
-    if (getComputedStyle(now).position !== "sticky") return;
-    const over = now.getBoundingClientRect().bottom - (window.innerHeight - height);
-    if (over > 0) window.scrollBy(0, over);
+    fit();
   },
   { flush: "post" },
 );
@@ -179,7 +189,7 @@ onUnmounted(() => {
         class="npc role-harm"
         :class="{
           down: npc.down,
-          open: narrow && expanded === npc.id,
+          open: isOpen(npc),
           changed: Object.keys(npc.pools ?? {}).some((id) => store.last?.pools.includes(`${npc.id}:${id}`)),
         }"
       >
@@ -190,26 +200,12 @@ onUnmounted(() => {
             class="tick"
             :value="npc.id"
           >
-          <span class="sr">{{ narrow ? `Select ${npc.label}` : "Select " }}</span>
-          <span
-            v-if="!narrow"
-            class="npc-title"
-          >
-            <span class="npc-name">{{ npc.label }}</span>
-            <span
-              v-if="npc.down"
-              class="tag npc-state"
-            ><AppIcon
-              name="down"
-              :size="16"
-            />Down</span>
-          </span>
+          <span class="sr">{{ `Select ${npc.label}` }}</span>
         </label>
         <button
-          v-if="narrow"
           type="button"
           class="npc-expand"
-          :aria-expanded="expanded === npc.id"
+          :aria-expanded="isOpen(npc)"
           @click="expand(npc.id)"
         >
           <AppIcon
@@ -233,15 +229,29 @@ onUnmounted(() => {
             ><AppIcon
               name="down"
               :size="16"
-            /><span class="sr">, down</span></span>
+            /><span class="sr">, </span><span :class="narrow ? 'sr' : 'npc-state'">{{ narrow ? "down" : "Down" }}</span></span>
             <span
               v-if="npc.conditions?.length"
-              class="npc-mark"
+              class="npc-mark npc-held"
             ><AppIcon
               name="warn"
               :size="16"
-            />{{ npc.conditions.length }}<span class="sr">{{ npc.conditions.length === 1 ? " condition" : " conditions" }}</span></span>
+            /><template v-if="narrow">{{ npc.conditions.length }}<span class="sr">{{ npc.conditions.length === 1 ? " condition" : " conditions" }}</span></template><span
+              v-else
+              class="npc-held-names"
+            >{{ conditionNames(npc) }}</span></span>
           </span>
+        </button>
+        <!-- In the line, so that the suggestion arriving moves no row. -->
+        <button
+          v-if="npc.suggestDown && !npc.down"
+          type="button"
+          class="chip npc-suggest"
+          :aria-label="`Mark down: ${npc.label}`"
+          :disabled="!store.online"
+          @click="down(npc, true)"
+        >
+          Down?
         </button>
         <div
           v-for="[id, pool] in poolsShown(npc)"
@@ -249,33 +259,18 @@ onUnmounted(() => {
           class="npc-pool"
         >
           <span class="npc-boxes">
-            <!-- For pointing only: the steps beside it do the same from a keyboard. -->
-            <button
-              v-if="whole(npc) && pool.max <= MAX_BOXES"
-              type="button"
-              class="track"
-              tabindex="-1"
+            <NpcTrack
+              v-if="(!isOpen(npc) || id !== linePool(npc)) && boxed(npc, pool.max)"
+              :value="pool.value"
+              :max="pool.max"
+              :name="`Correct ${poolLabel(id)} on ${npc.label}`"
               :disabled="!store.online"
-              @click="correct(npc, id, $event)"
-            >
-              <span
-                class="boxes"
-                aria-hidden="true"
-              >
-                <span
-                  v-for="n in pool.max"
-                  :key="n"
-                  class="box"
-                  :class="{ on: n <= pool.value }"
-                  :data-box="n"
-                />
-              </span>
-              <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
-            </button>
+              @correct="correct(npc, id, $event)"
+            />
             <span class="count">{{ pool.value }}/{{ pool.max }}</span>
             <!-- One over the other, so that naming the pool keeps the row one line. -->
             <span
-              v-if="whole(npc)"
+              v-if="isOpen(npc) && id !== linePool(npc)"
               class="count-words"
             >
               <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
@@ -311,6 +306,25 @@ onUnmounted(() => {
             </button>
           </span>
         </div>
+        <!-- Of the line's own pool: its boxes and its name, below the line so that the line stays. -->
+        <div
+          v-for="[id, pool] in isOpen(npc) ? poolsShown(npc).slice(0, 1) : []"
+          :key="`below ${id}`"
+          class="npc-below"
+        >
+          <NpcTrack
+            v-if="boxed(npc, pool.max)"
+            :value="pool.value"
+            :max="pool.max"
+            :name="`Correct ${poolLabel(id)} on ${npc.label}`"
+            :disabled="!store.online"
+            @correct="correct(npc, id, $event)"
+          />
+          <span class="count-words">
+            <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
+            <span class="npc-pool-name">{{ poolLabel(id) }}</span>
+          </span>
+        </div>
         <p
           v-if="!Object.keys(npc.pools ?? {}).length && damageOn(npc.label)"
           class="sub npc-damage"
@@ -318,7 +332,7 @@ onUnmounted(() => {
           Damage: {{ damageOn(npc.label) }}
         </p>
         <div
-          v-if="whole(npc)"
+          v-if="isOpen(npc)"
           class="npc-acts"
         >
           <!-- The words say how it is now; the rest of the name says what a press does. -->
@@ -345,9 +359,8 @@ onUnmounted(() => {
             Edit<span class="sr">{{ ` ${npc.label}` }}</span>
           </button>
         </div>
-        <!-- A third line only where something is set. -->
         <div
-          v-if="whole(npc) ? npc.down || npc.suggestDown || npc.conditions?.length : npc.suggestDown && !npc.down"
+          v-if="isOpen(npc) && (npc.down || npc.conditions?.length)"
           class="npc-more"
         >
           <button
@@ -359,20 +372,8 @@ onUnmounted(() => {
           >
             Stand up<span class="sr">{{ `: ${npc.label}` }}</span>
           </button>
-          <button
-            v-else-if="npc.suggestDown"
-            type="button"
-            class="chip"
-            :disabled="!store.online"
-            @click="down(npc, true)"
-          >
-            <AppIcon
-              name="down"
-              :size="16"
-            />Mark down<span class="sr">{{ `: ${npc.label}` }}</span>
-          </button>
           <ConditionChips
-            v-if="whole(npc) && npc.conditions?.length"
+            v-if="npc.conditions?.length"
             no-add
             :conditions="npc.conditions"
             :target="{ kind: 'npc', id: npc.id }"
@@ -380,7 +381,7 @@ onUnmounted(() => {
           />
         </div>
         <NpcEditor
-          v-if="editing === npc.id && whole(npc)"
+          v-if="editing === npc.id && isOpen(npc)"
           :npc="npc"
           @done="editing = ''"
         />
@@ -388,56 +389,71 @@ onUnmounted(() => {
     </ul>
 
     <a
-      v-if="npcs.length > 8"
+      v-if="npcs.length > 8 && !columns"
       class="link"
       href="#enemies"
       @click.prevent="jumpTo('enemies')"
     >Back to the top of the enemies</a>
 
-    <div
-      v-if="chosen.length"
-      ref="bar"
-      class="hit-bar"
+    <!-- Always there, so that ticking a row brings nothing over the list. -->
+    <Teleport
+      to="#gm-foot-hit"
+      defer
+      :disabled="!docked"
     >
-      <p><b>{{ chosen.length }} selected.</b> One attack, logged on each.</p>
-      <AmountPicker
-        ref="picker"
-        v-model="hit"
-        keys
-        label="Damage to each"
-      />
-      <button
-        type="button"
-        class="btn primary"
-        aria-keyshortcuts="Enter"
-        :disabled="!store.online || !harm || !hit"
-        @click="damage"
+      <div
+        v-if="npcs.length"
+        ref="bar"
+        class="hit-bar"
+        :class="{ docked, idle: !chosen.length }"
+        @keydown="docked && keys($event)"
       >
-        Log {{ hit }} damage on {{ chosen.length }}
-      </button>
-      <button
-        type="button"
-        class="btn line"
-        :disabled="!store.online || !hit"
-        @click="heal"
-      >
-        Heal {{ hit }} on {{ chosen.length }}
-      </button>
-      <button
-        type="button"
-        class="btn line"
-        :disabled="!store.online"
-        @click="emit('condition', chosen.map((npc) => ({ kind: 'npc', id: npc.id })))"
-      >
-        <AppIcon
-          name="plus"
-          :size="18"
-        />Condition on {{ chosen.length }}
-      </button>
-      <p class="sub keys">
-        While something is selected: 1 to 5 set the amount, Enter logs it. Ctrl+Z undoes.
-      </p>
-    </div>
+        <!-- One line in both states, so that ticking a row moves nothing. -->
+        <p class="hit-line">
+          <template v-if="chosen.length">
+            <b>{{ chosen.length }} selected.</b>{{ " " }}
+            <span class="sub keys">Keys: 1 to 5 set the amount, Enter hurts, Ctrl+Z undoes.</span>
+          </template>
+          <template v-else>
+            Tick enemies to hurt several at once.
+          </template>
+        </p>
+        <AmountPicker
+          ref="picker"
+          v-model="hit"
+          keys
+          label="Damage to each"
+        />
+        <button
+          type="button"
+          class="btn primary"
+          aria-keyshortcuts="Enter"
+          :disabled="!store.online || !harm || !hit || !chosen.length"
+          @click="damage"
+        >
+          {{ chosen.length ? `Hurt ${hit} on ${chosen.length}` : "Hurt" }}
+        </button>
+        <button
+          type="button"
+          class="btn line"
+          :disabled="!store.online || !hit || !chosen.length"
+          @click="heal"
+        >
+          {{ chosen.length ? `Heal ${hit} on ${chosen.length}` : "Heal" }}
+        </button>
+        <button
+          type="button"
+          class="btn line"
+          :disabled="!store.online || !chosen.length"
+          @click="emit('condition', chosen.map((npc) => ({ kind: 'npc', id: npc.id })))"
+        >
+          <AppIcon
+            name="plus"
+            :size="18"
+          />{{ chosen.length ? `Condition on ${chosen.length}` : "Condition" }}
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -446,6 +462,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  container-type: inline-size;
 }
 .npc {
   --pool-box: 1.25rem;
@@ -457,20 +474,74 @@ onUnmounted(() => {
 }
 .npc .pick {
   display: flex;
-  flex: 1 1 8rem;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+  flex: none;
+  justify-content: center;
+  min-width: 3rem;
   min-height: 3rem;
-  overflow-wrap: anywhere;
+}
+.npc-expand {
+  display: flex;
+  flex: 1 1 3rem;
+  align-items: center;
+  gap: var(--space-1);
+  /* Its longest word is the narrowest it gets, so the row wraps before a word is split. */
+  max-width: 100%;
+  min-height: 3rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+.npc-expand > .npc-chevron {
+  flex: none;
+}
+.npc-expand[aria-expanded="true"] > .npc-chevron {
+  transform: rotate(90deg);
 }
 /* The word for its state goes below the name where both do not fit, and is never split. */
 .npc-title {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   column-gap: var(--space-2);
   min-width: 0;
+}
+.npc-name {
+  max-width: 100%;
+}
+.npc-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--soot);
+  font-weight: 700;
+}
+.npc-state {
+  white-space: nowrap;
+}
+/* What is set takes what the name leaves. */
+.npc-held {
+  min-width: 2rem;
+  overflow: hidden;
+}
+.npc-held-names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+/* A short word, so that it takes little of the name's room. */
+.npc .chip.npc-suggest {
+  flex: none;
+  justify-content: center;
+  padding: 0;
+}
+.npc-below .count-words {
+  max-width: 8rem;
 }
 .npc .chip {
   min-height: 3rem;
@@ -496,14 +567,6 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-2);
 }
-.npc-acts .edit {
-  margin-left: auto;
-}
-.npc-state {
-  color: var(--soot);
-  font-weight: 700;
-  white-space: nowrap;
-}
 .npc.changed {
   background: var(--paper-sunken);
 }
@@ -511,46 +574,78 @@ onUnmounted(() => {
   color: var(--soot);
   font-size: 1rem;
 }
-/* Shared columns: name, pool, actions, what is set. The name takes what the rest leaves. */
 @media (min-width: 40.01em) {
-  .npcs > ul {
-    display: grid;
-    grid-template-columns: minmax(9rem, 1fr) auto auto auto;
-    column-gap: var(--space-2);
-  }
   .npc {
     --pool-box: 1.125rem;
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
   }
   .npc .step-btn {
     min-width: 3.75rem;
     padding-inline: var(--space-1);
   }
-  .npc > .pick {
-    grid-column: 1;
-    gap: var(--space-1);
-  }
-  .npc > .npc-pool,
-  .npc > .npc-damage {
-    grid-column: 2;
-  }
-  .npc > .npc-acts {
-    grid-column: 3;
-  }
-  .npc > .npc-more {
-    grid-column: 4;
-  }
-  .npc > .npc-edit {
-    grid-column: 1 / -1;
-  }
-  .npc-pool {
-    justify-self: end;
-  }
   .npc .chip {
     padding-inline: var(--space-2);
   }
+  /* What a row opens goes below its line. */
+  .npc-pool ~ .npc-pool,
+  .npc-acts,
+  .npc-edit {
+    flex: 1 1 100%;
+  }
+  .npc-title {
+    flex-wrap: nowrap;
+  }
+  .npc-held {
+    flex: 1 1 0;
+  }
+  /* No width of its own, so that the words never push the pool off the line. */
+  .npc-held-names {
+    flex: 1;
+    width: 0;
+  }
+}
+/* A full enemy's boxes make room for what stands beside its name: the suggestion, or "Down". */
+@container (max-width: 34rem) {
+  .npc:not(.open):is(.down, :has(.npc-suggest)) .npc-pool .track {
+    display: none;
+  }
+}
+/* A narrow column keeps the count and drops the boxes of a closed line. */
+@container (max-width: 28rem) {
+  .npc:not(.open) .npc-pool .track {
+    display: none;
+  }
+}
+/*
+ * An opened enemy: its line stays as it was, with the steps where they are. What opens stands below,
+ * from the edge of the name.
+ */
+.npc.open {
+  --indent: calc(3rem + var(--space-2));
+  padding-bottom: var(--space-1);
+}
+.npc.open .npc-below,
+.npc.open .npc-pool ~ .npc-pool,
+.npc.open .npc-acts,
+.npc.open .npc-more {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-left: var(--indent);
+}
+.npc-below {
+  column-gap: var(--space-2);
+}
+.npc.open .npc-acts,
+.npc.open .npc-more {
+  margin-top: var(--space-1);
+}
+.npc.open .npc-pool ~ .npc-pool .npc-boxes {
+  flex-wrap: wrap;
+}
+.npc .count {
+  min-width: 3ch;
+  text-align: right;
 }
 .npc.down .npc-name {
   color: var(--soot);
@@ -590,51 +685,23 @@ onUnmounted(() => {
   min-width: 0;
   max-width: 100%;
 }
-/* A phone: one line each, and the rest below once the name is tapped. */
 @media (max-width: 40em) {
-  .npc .pick {
-    flex: none;
-    justify-content: center;
-    min-width: 3rem;
+  .npc {
+    column-gap: var(--space-1);
   }
-  .npc-expand {
-    display: flex;
-    flex: 1 1 6rem;
-    align-items: center;
-    gap: var(--space-1);
-    min-width: min(6rem, 100%);
-    min-height: 3rem;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    overflow-wrap: anywhere;
-  }
-  .npc-expand > .npc-chevron {
-    flex: none;
-  }
-  .npc-expand[aria-expanded="true"] > .npc-chevron {
-    transform: rotate(90deg);
-  }
-  .npc-mark {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    color: var(--soot);
-    font-weight: 700;
-  }
-  .npc.open .npc-pool,
-  .npc.open .npc-acts {
-    flex: 1 1 100%;
+  .npc.open {
+    --indent: calc(3rem + var(--space-1));
   }
   .npc .npc-steps {
     gap: var(--space-1);
   }
   .npc .step-btn {
+    gap: 2px;
     min-width: 3.5rem;
-    padding: 0 var(--space-1);
+    padding: 0 2px;
+  }
+  .npc-expand {
+    gap: 2px;
   }
   .npc-acts {
     gap: var(--space-1);
@@ -650,12 +717,15 @@ onUnmounted(() => {
   .npc-expand {
     flex-basis: calc(100% - 4rem);
   }
+  .npc.open {
+    --indent: 0px;
+  }
   .npc-boxes {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
 }
-.npc-pool .track {
+.npc .track {
   flex: 0 1 auto;
   min-height: 3rem;
   min-width: 3rem;
@@ -681,10 +751,43 @@ onUnmounted(() => {
 .hit-bar > .amounts {
   flex: 1 1 100%;
 }
+.hit-line .keys {
+  font-size: 0.875rem;
+}
 .hit-bar > .btn {
   flex: 1 1 auto;
   min-height: 3rem;
   padding-inline: var(--space-3);
+}
+/* In the dock: two rows of targets. It takes its room even while nothing is ticked, so the dock never grows. */
+.hit-bar.docked {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hit-bar.docked.idle {
+  visibility: hidden;
+}
+.hit-bar.docked > p {
+  display: none;
+}
+.hit-bar.docked > .btn {
+  flex: 1 1 5.5rem;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  line-height: 1.15;
+}
+.hit-bar.docked > .btn .icon {
+  display: none;
+}
+.hit-bar.docked .field-problem {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  padding: var(--space-1);
+  background: var(--paper-raised);
 }
 /* A short screen or enlarged text would be all bar, so there it stays in the page. */
 @media (min-height: 34em) {

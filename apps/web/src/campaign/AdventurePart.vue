@@ -8,6 +8,7 @@ import { type AdventureCounts, adminApi, ApiError, fileRefused, MAX_BOOK_BYTES, 
 import { NOT_MANAGING, useExplain } from "../admin/explain";
 import { focusOn } from "../admin/focus";
 import { size } from "../admin/format";
+import { atMost } from "./patience";
 import UnlockLink from "./UnlockLink.vue";
 
 const hintId1 = useId();
@@ -17,12 +18,14 @@ const TOO_LARGE = "The file is too large. The limit is 150 MB.";
 
 const { campaign } = defineProps<{ campaign: string }>();
 /** Whether one is stored now. */
-const emit = defineEmits<{ stored: [has: boolean] }>();
+const emit = defineEmits<{ stored: [has: boolean]; read: [] }>();
 const explain = useExplain();
 /** Null when there is none, undefined while that is not known. */
 const counts = ref<AdventureCounts | null>();
 const profiles = ref<Profile[]>([]);
 const profile = ref("");
+/** False while the importer has not answered. */
+const answered = ref(false);
 const file = ref<File | null>(null);
 const problem = ref("");
 const notice = ref("");
@@ -43,11 +46,22 @@ async function load() {
   try {
     // What is stored is shown and can be deleted even while the importer, which has the profiles, is down.
     counts.value = (await adminApi.adventure(campaign)) ?? null;
-    profiles.value = await adminApi.adventureProfiles();
-    profile.value = profiles.value[0]?.id ?? "";
+    const listed = adminApi.adventureProfiles().then(
+      (found) => {
+        answered.value = true;
+        profiles.value = found;
+        profile.value = found[0]?.id ?? "";
+      },
+      (error: unknown) => {
+        answered.value = true;
+        problem.value = explain(error);
+      },
+    );
+    await atMost(listed);
   } catch (error) {
     problem.value = explain(error);
   }
+  emit("read");
 }
 
 function choose(event: Event) {
@@ -175,7 +189,12 @@ onUnmounted(cancel);
 
     <template v-if="counts !== undefined">
       <div v-if="(counts === null || asking === 'replace') && !profiles.length">
-        <p>The importer has no adventure profile. Add one to the importer, then reload this page.</p>
+        <p v-if="answered">
+          The importer has no adventure profile. Add one to the importer, then reload this page.
+        </p>
+        <p v-else>
+          Waiting for the importer.
+        </p>
         <button
           v-if="counts"
           type="button"

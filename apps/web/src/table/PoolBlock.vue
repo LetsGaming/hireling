@@ -24,9 +24,7 @@ function follow(event: MouseEvent) {
   event.preventDefault();
   void router.push(link.getAttribute("href") ?? "/rules");
 }
-const shown = computed(() =>
-  rows.map((row) => ({ ...row, who, ...(row.locked ? { valueWord: `${row.valueWord}, needs a connection` } : {}) })),
-);
+const shown = computed(() => rows.map((row) => ({ ...row, who })));
 const row = (id: string) => rows.find((r) => r.id === id);
 
 function step(id: string, delta: number) {

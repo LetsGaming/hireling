@@ -115,8 +115,11 @@ function left(event: FocusEvent) {
         :id="list"
         class="menu-list"
       >
-        <li class="menu-note">
-          {{ store.view?.me.kind === "gm" ? "You are the GM" : "You are a player" }}
+        <li
+          v-if="store.view"
+          class="menu-note"
+        >
+          {{ store.view.me.kind === "gm" ? "You are the GM" : "You are a player" }}
         </li>
         <!-- A short screen tucks the navigation below the edge: its places are here as well. -->
         <li

@@ -33,6 +33,12 @@ const explain = useExplain();
 const router = useRouter();
 const route = useRoute();
 const campaign = ref<CampaignDetail | null>(null);
+/** These parts read for themselves, and what stands below them would move as they arrive. */
+const adventureRead = ref(false);
+const documentsRead = ref(false);
+const loaded = computed(
+  () => missing.value || Boolean(problem.value) || Boolean(campaign.value && adventureRead.value && documentsRead.value),
+);
 const missing = ref(false);
 const problem = ref("");
 const notice = ref("");
@@ -78,15 +84,19 @@ async function load() {
   problem.value = "";
   try {
     campaign.value = await adminApi.campaign(id);
-    await nextTick();
-    if (route.hash) document.querySelector(route.hash)?.scrollIntoView();
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) missing.value = true;
     else problem.value = explain(error);
   }
 }
 onMounted(load);
-onMounted(async () => {
+// Only what is shown can be scrolled to or take the focus.
+const stopWaiting = watch(loaded, async (now) => {
+  // A load that failed shows nothing to scroll to yet; "Try again" may still.
+  if (!now || !campaign.value) return;
+  stopWaiting();
+  await nextTick();
+  if (route.hash) document.querySelector(route.hash)?.scrollIntoView();
   if (!added.name) return;
   notice.value = `${added.name} is added. A player can pick it.`;
   added.name = "";
@@ -297,6 +307,8 @@ async function remove() {
     wide
     :back="admin ? { to: '/admin', label: 'Back to the checklist' } : { to: '/claim', label: 'Back to the characters' }"
     :sign-out="admin"
+    :loaded="loaded"
+    long-title
   >
     <p
       class="notice"
@@ -325,9 +337,6 @@ async function remove() {
         Try again
       </button>
     </ProblemNote>
-    <p v-if="!campaign && !missing && !problem">
-      Loading.
-    </p>
     <nav
       v-if="campaign"
       class="checklist"
@@ -376,6 +385,7 @@ async function remove() {
       <AdventurePart
         :campaign="id"
         @stored="campaign && (campaign.adventure = $event)"
+        @read="adventureRead = true"
       />
 
       <section
@@ -621,7 +631,10 @@ async function remove() {
         </button>
       </section>
 
-      <DocumentsPart :campaign="id" />
+      <DocumentsPart
+        :campaign="id"
+        @read="documentsRead = true"
+      />
 
       <section
         id="rulebook"

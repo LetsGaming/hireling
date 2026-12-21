@@ -35,7 +35,9 @@ let warnedCalls: [path: string, campaign: string][] = [];
 let mounted: VueWrapper | undefined;
 type Answer = { status?: number; body?: unknown };
 /** A function where the answer changes with what was sent before. */
-let replies: Record<string, Answer | (() => Answer)>;
+let replies: Record<string, Answer | (() => Answer | Promise<Answer>)>;
+/** For a server that hangs. */
+const never = () => new Promise<Answer>(() => {});
 
 beforeEach(() => {
   vi.resetModules();
@@ -57,7 +59,7 @@ beforeEach(() => {
     if (stated) warnedCalls.push([path, stated]);
     const found = replies[`${method} ${path}`];
     if (!found) throw new Error(`no reply for ${method} ${path}`);
-    const reply = typeof found === "function" ? found() : found;
+    const reply = await (typeof found === "function" ? found() : found);
     const status = reply.status ?? (reply.body === undefined ? 204 : 200);
     return new Response(status === 204 ? null : JSON.stringify(reply.body), { status });
   });
@@ -100,6 +102,14 @@ const previewOfWren = {
   items: [{ id: "boat-hook", label: "Boat hook" }],
   pools: { vigour: { max: 8 } },
 };
+/** What acts on an enemy beyond its line waits behind its name. */
+const openRow = (app: VueWrapper, label: string) =>
+  app
+    .findAll(".npc")
+    .find((row) => row.find(".npc-name").text() === label)
+    ?.get("button.npc-expand")
+    .trigger("click");
+
 const button = (app: VueWrapper, name: string | RegExp) => {
   const found = app
     .findAll("button")
@@ -155,8 +165,8 @@ describe("the sheet", () => {
     const { app } = await open("/play");
     await arrive(playerView());
     await offline();
-    expect(button(app, "Resolve dice: one more").element.disabled).toBe(true);
-    expect(button(app, /Adding a condition/).element.disabled).toBe(true);
+    expect(button(app, "Gain Resolve dice: one more").element.disabled).toBe(true);
+    expect(button(app, "Add condition").element.disabled).toBe(true);
     expect(button(app, "Hurt: Vigour by one").element.disabled).toBe(false);
     await button(app, "Hurt: Vigour by one").trigger("click");
     expect(app.get(".dock").text()).toContain("Offline. 1 change waiting.");
@@ -166,7 +176,7 @@ describe("the sheet", () => {
   test("shows a refused change with Retry and Discard", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
-    await button(app, "Spark: one less").trigger("click");
+    await button(app, "Spend Spark: one less").trigger("click");
     socket().receive({ type: "refused", id: commands()[0]?.id, reason: "out-of-bounds" });
     await flushPromises();
     expect(app.get(".dock").text()).toContain("Spark −1 not sent:");
@@ -284,6 +294,7 @@ describe("the GM view", () => {
     const view = gmView();
     (view.npcs[1] as SessionView["npcs"][number]).pools = {};
     await arrive(view);
+    await openRow(app, "Wight 2");
     await button(app, "Edit Wight 2").trigger("click");
     await app.get("input[name=npc-rename]").setValue("Warden");
     await app.get(".npc-edit-form").trigger("submit");
@@ -306,7 +317,7 @@ describe("the GM view", () => {
   test("logs damage on several, one command each, as one undo", async () => {
     const { app } = await asGm();
     for (const box of app.findAll(".npc input[type=checkbox]").slice(1)) await box.setValue(true);
-    await button(app, /^Log 1 damage on 2/).trigger("click");
+    await button(app, /^Hurt 1 on 2/).trigger("click");
     socket().receive({ type: "ack", id: commands()[0]?.id, events: ["e1"] });
     socket().receive({ type: "ack", id: commands()[1]?.id, events: ["e2"] });
     await flushPromises();
@@ -337,7 +348,7 @@ describe("the GM view", () => {
     const box = app.findAll(".npc input[type=checkbox]")[1];
     await box?.setValue(true);
     await box?.trigger("keydown", { key: "4" });
-    expect(app.get(".hit-bar").text()).toContain("Log 4 damage on 1");
+    expect(app.get(".hit-bar").text()).toContain("Hurt 4 on 1");
     expect(app.get(".hit-bar").text()).toContain("1 to 5 set the amount");
     await box?.trigger("keydown", { key: "Enter" });
     expect(commands()[0]?.command).toMatchObject({ type: "damage.log", npc: "w2", amount: 4 });
@@ -549,10 +560,10 @@ describe("the damage log", () => {
     expect(app.get(".dealt").text()).toContain("Damage you dealt");
     expect(app.get(".dealt").text()).toContain("Toll keeper");
     expect(app.get(".dealt").text()).toContain("4");
-    await button(app, "Log damage").trigger("click");
+    await button(app, "Hurt").trigger("click");
     await app.get(".over input[value=keeper]").trigger("change");
     await button(app, "3").trigger("click");
-    await button(app, "Log 3 damage").trigger("click");
+    await button(app, "Hurt 3").trigger("click");
     expect(commands()[0]?.command).toEqual({
       type: "damage.log",
       against: "Toll keeper",
@@ -567,21 +578,21 @@ describe("the damage log", () => {
     const { app } = await open("/party");
     await arrive({ ...playerView(), hasGm: false });
     expect(app.get(".dealt").text()).toContain("Damage the party dealt");
-    await button(app, "Log damage").trigger("click");
+    await button(app, "Hurt").trigger("click");
     await app.get(".over input[name=other]").setValue("Bandit");
     await app.get(".over input[type=number]").setValue(7);
-    await button(app, "Log 7 damage").trigger("click");
+    await button(app, "Hurt 7").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "damage.log", against: "Bandit", pool: "vigour", amount: 7 });
   });
 
   test("still takes a typed name when others are listed", async () => {
     const { app } = await open("/party");
     await arrive(withNpc());
-    await button(app, "Log damage").trigger("click");
+    await button(app, "Hurt").trigger("click");
     expect(app.find(".over input[name=other]").exists()).toBe(false);
     await app.get(".over input[value='']").trigger("change");
     await app.get(".over input[name=other]").setValue("Bandit");
-    await button(app, "Log 1 damage").trigger("click");
+    await button(app, "Hurt 1").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "damage.log", against: "Bandit", pool: "vigour", amount: 1 });
   });
 
@@ -589,7 +600,7 @@ describe("the damage log", () => {
     const { app } = await open("/party");
     await arrive(withNpc());
     await offline();
-    expect(button(app, "Log damage").element.disabled).toBe(true);
+    expect(button(app, "Hurt").element.disabled).toBe(true);
   });
 });
 
@@ -1405,7 +1416,7 @@ describe("navigation", () => {
     const { app, router } = await open("/party");
     await arrive(gmView());
     expect(router.currentRoute.value.path).toBe("/party");
-    expect(app.text()).not.toContain("Log damage");
+    expect(app.text()).not.toContain("Hurt");
     await router.push("/journal");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/journal");
@@ -2272,6 +2283,7 @@ describe("saved names", () => {
   test("the GM saves an enemy from the Edit panel under the name of its group", async () => {
     replies["POST /api/table/assets"] = { status: 201, body: { id: "a1" } };
     const { app } = await asGm("/gm");
+    await openRow(app, "Wight 2");
     await button(app, "Edit Wight 2").trigger("click");
     await button(app, "Save to use again").trigger("click");
     await flushPromises();
@@ -2505,6 +2517,7 @@ describe("an adventure", () => {
   const withGroup = async () => {
     const { app } = await open("/gm");
     await arrive({ ...atTable(), npcs: [untracked("Marsh wight 1"), untracked("Marsh wight 2"), untracked("Ferry hand")] });
+    await openRow(app, "Marsh wight 1");
     await button(app, "Edit Marsh wight 1").trigger("click");
     return app;
   };
@@ -2805,7 +2818,10 @@ describe("choices", () => {
     expect(entry.text()).toContain("Choices");
     expect(entry.text()).toContain("1 still open");
     await arrive(withBlocks([aims(true)]));
-    expect(app.get('a[href="/choices"]').text()).not.toContain("still open");
+    // Nothing left to pick: the way there is on Skills and gear.
+    expect(app.find('a[href="/choices"]').exists()).toBe(false);
+    await router.push("/character");
+    await flushPromises();
     await app.get('a[href="/choices"]').trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/choices");
@@ -2874,6 +2890,11 @@ describe("choices", () => {
 });
 
 describe("goals", () => {
+  /** What the sheet says of the goal opens what can be done with it. */
+  const openGoal = async (app: VueWrapper) => {
+    await app.get(".goal-line").trigger("click");
+    await flushPromises();
+  };
   /** A phone sends the next change once the one before is answered. */
   const answered = async () => {
     socket().receive({ type: "ack", id: commands().at(-1)?.id as string, events: ["e1"] });
@@ -2910,19 +2931,25 @@ describe("goals", () => {
   test("of a sheet of one's own are set by the number rolled or typed, until achieved", async () => {
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered" }));
+    expect(app.get(".goal-line").text()).toContain("None for this session yet");
+    await openGoal(app);
     expect(app.findAll(".goal-die button").map((b) => b.text())).toEqual(["2"]);
     expect(app.get(".goal-set").text()).toContain("Roll again");
     await button(app, "2").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "goal.set", character: "wren", roll: 2 });
     await answered();
     await arrive(sheetOf({ origin: "entered", goal: { text: "Keep watch.", source: "roll" } }));
-    expect(app.get(".play-goal").text()).toContain("Keep watch.");
+    // Set: the panel closes, and the line says it.
+    expect(app.find(".play-goal").exists()).toBe(false);
+    expect(app.get(".goal-line").text()).toContain("Keep watch.");
+    await openGoal(app);
     expect(app.find(".goal-die").exists()).toBe(false);
     await button(app, "Change your Vow").trigger("click");
     await app.get(".goal-set input").setValue("Mend the net.");
     await app.get(".goal-set form").trigger("submit");
     expect(commands()[1]?.command).toEqual({ type: "goal.set", character: "wren", text: "Mend the net." });
     await arrive(sheetOf({ origin: "entered", goal: { text: "Keep watch.", source: "roll", achieved: true } }));
+    expect(app.get(".goal-line").text()).toContain("Achieved: Keep watch.");
     expect(app.find(".goal-set").exists()).toBe(false);
     expect(app.get(".play-goal").text()).toContain("next session");
     expect(app.find(".goal-actions").exists()).toBe(false);
@@ -2935,6 +2962,7 @@ describe("goals", () => {
     };
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered" }));
+    await openGoal(app);
     await app.get('input[type="number"]').setValue("2");
     await app.get(".goal-set form").trigger("submit");
     expect(commands()).toEqual([]);
@@ -2948,6 +2976,7 @@ describe("goals", () => {
     const ticked = { ...vows, choices: [{ text: "Light the beacon.", kept: true }] };
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered", background: [ticked], goal: { text: "Keep watch.", source: "roll" } }));
+    await openGoal(app);
     expect(app.get(".goal-sheet h3").text()).toBe("Ticked on your sheet");
     expect(app.get(".goal-sheet").text()).toContain("Light the beacon.");
     expect(app.get(".goal-sheet").text()).not.toContain("Keep watch.");
@@ -2962,9 +2991,14 @@ describe("goals", () => {
       return table;
     };
     const { app } = await open("/play");
+    await arrive(view({ goal: { ...goal, achieved: true } }));
+    await openGoal(app);
     await arrive(view({}));
+    // A goal that goes closes the panel; with none to set, the line has nothing more.
+    await openGoal(app);
     expect(app.find(".goal-actions").exists()).toBe(false);
     await arrive(view({ goal }));
+    await openGoal(app);
     expect(names(app)).toEqual(["Achieved", "Allow a new one"]);
     await arrive(view({ goal: { ...goal, achieved: true } }));
     expect(names(app)).toEqual(["Allow a new one"]);
@@ -2992,6 +3026,7 @@ describe("goals", () => {
   test("are only typed where the card value has no table", async () => {
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered", fields: {} }));
+    await openGoal(app);
     expect(app.find(".goal-die").exists()).toBe(false);
     expect(app.find(".goal-set input").exists()).toBe(true);
   });
@@ -3001,6 +3036,7 @@ describe("goals", () => {
     view.hasGm = false;
     const { app } = await open("/play");
     await arrive(view);
+    await openGoal(app);
     await button(app, "Achieved").trigger("click");
     await answered();
     await button(app, "Allow a new one").trigger("click");
@@ -3051,9 +3087,48 @@ describe("goals", () => {
   test("can be left as they are when changing them", async () => {
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered", goal: { text: "Keep watch.", source: "roll" } }));
+    await openGoal(app);
     await button(app, "Change your Vow").trigger("click");
     await button(app, "Keep my Vow").trigger("click");
     expect(app.find(".goal-set").exists()).toBe(false);
+  });
+
+  test("send a pre-made with none picked from the line to the picking, and count it once", async () => {
+    const { app, router } = await open("/play");
+    await arrive(sheetOf({ origin: "imported", background: [vows] }));
+    expect(app.get(".goal-line").attributes("href")).toBe("/choices");
+    expect(app.findAll('a[href="/choices"]')).toHaveLength(1);
+    await app.get(".goal-line").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/choices");
+  });
+
+  test("say on the line that a new one may be picked", async () => {
+    const goal = { text: "Light the beacon.", source: "sheet" } as const;
+    const { app } = await open("/play");
+    await arrive(sheetOf({ origin: "imported", background: [vows], goal }));
+    expect(app.get(".goal-line").text()).not.toContain("New one allowed");
+    await arrive(sheetOf({ origin: "imported", background: [vows], goal, goalAllowed: true }));
+    expect(app.get(".goal-line").text()).toContain("New one allowed. Light the beacon.");
+    await arrive(sheetOf({ origin: "imported", background: [vows], goal: { ...goal, achieved: true }, goalAllowed: true }));
+    expect(app.get(".goal-line").text()).toContain("New one allowed. Achieved: Light the beacon.");
+    await openGoal(app);
+    expect(app.get('.play-goal a[href="/choices"]').text()).toBe("Pick your Vow");
+  });
+
+  test("keep what is typed while the scene's places change", async () => {
+    const zoned = (at: string[]) => {
+      const view = sheetOf({ origin: "entered" });
+      view.zones = [{ id: "z1", name: "Gate", characters: at }];
+      return view;
+    };
+    const { app } = await open("/play");
+    await arrive(zoned([]));
+    await openGoal(app);
+    await app.get(".goal-set input:not([type])").setValue("Mend the net.");
+    await arrive(zoned(["wren"]));
+    await arrive(sheetOf({ origin: "entered" }));
+    expect((app.get(".goal-set input:not([type])").element as HTMLInputElement).value).toBe("Mend the net.");
   });
 
   test("offer no pick on the sheet once every option is achieved", async () => {
@@ -3102,6 +3177,75 @@ describe("goals", () => {
         },
       ],
     });
+  });
+});
+
+describe("the sheet's place", () => {
+  const zoned = (at: string | null) => {
+    const view = playerView();
+    view.zones = [
+      { id: "z1", name: "Gate", characters: at === "z1" ? ["wren"] : [] },
+      { id: "z2", name: "Loft", characters: at === "z2" ? ["wren"] : [] },
+    ];
+    return view;
+  };
+
+  test("is one line that opens the picker, which closes once the place is set", async () => {
+    const { app } = await open("/play");
+    await arrive(zoned(null));
+    expect(app.get(".place-line").text()).toContain("No place picked");
+    expect(app.get(".place-line .play-line-label").text()).toBe("Place");
+    expect(app.find(".zone-choice").exists()).toBe(false);
+    await app.get(".place-line").trigger("click");
+    await button(app, "Gate").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "character.place", character: "wren", zone: "z1" });
+    await arrive(zoned("z1"));
+    expect(app.find(".zone-choice").exists()).toBe(false);
+    expect(app.get(".place-line").text()).toContain("Gate");
+  });
+
+  test("closes its picker when someone else sets the place or the places go", async () => {
+    const { app } = await open("/play");
+    await arrive(zoned(null));
+    await app.get(".place-line").trigger("click");
+    await arrive(zoned("z2"));
+    expect(app.find(".zone-choice").exists()).toBe(false);
+    await app.get(".place-line").trigger("click");
+    await arrive(playerView());
+    expect(app.find(".zone-choice").exists()).toBe(false);
+  });
+});
+
+describe("what waits for the server", () => {
+  test("keeps the notes on the journal when the connection comes back and the record is read again", async () => {
+    replies["GET /api/table/journal"] = never;
+    const { app } = await open("/journal");
+    await arrive(playerView());
+    await offline();
+    expect(app.get(".journal-columns").isVisible()).toBe(true);
+    window.dispatchEvent(new Event("online"));
+    await arrive(playerView());
+    expect(app.get(".journal-columns").isVisible()).toBe(true);
+    expect(app.text()).not.toContain("Loading the journal.");
+  });
+
+  test("shows the start screen after two seconds without an answer", async () => {
+    vi.useFakeTimers();
+    try {
+      replies["GET /api/table"] = never;
+      replies["GET /api/table/campaigns"] = never;
+      replies["GET /api/systems"] = never;
+      localStorage.setItem("hireling.campaigns", JSON.stringify([{ id: "c1", name: "The causeway", seat: "player" }]));
+      const { app } = await open("/");
+      expect(app.get(".screen-main").isVisible()).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      await flushPromises();
+      expect(app.get(".screen-main").isVisible()).toBe(true);
+      expect(app.text()).toContain("The causeway");
+      expect(app.find('a[href="/join"]').exists()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -3212,9 +3356,11 @@ describe("the enemy rows", () => {
 
   test("say in words whether players see an enemy, and what a press does", async () => {
     const { app } = await asGm();
+    await openRow(app, "Toll keeper");
+    expect(button(app, "Players see it: Toll keeper. Hide it").text()).toBe("Players see it");
+    await openRow(app, "Wight 2");
     const hidden = button(app, "Hidden from players: Wight 2. Show it");
     expect(hidden.text()).toBe("Hidden");
-    expect(button(app, "Players see it: Toll keeper. Hide it").text()).toBe("Players see it");
     await hidden.trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.list", npc: "w2", listed: true });
   });
@@ -3236,6 +3382,7 @@ describe("the enemy rows", () => {
   test("say what a count counts, and mark the row that just changed", async () => {
     const { app } = await asGm();
     const row = () => app.findAll(".npc").find((npc) => npc.text().includes("Wight 2"));
+    await openRow(app, "Wight 2");
     expect(row()?.find(".value-word").text()).toBe("lost");
     // Also where an enemy has one tracker only: a number alone does not say of what.
     expect(row()?.find(".npc-pool-name").text()).toBe("Vigour");
@@ -3339,6 +3486,7 @@ describe("the enemy editor", () => {
     replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const { app } = await open("/gm");
     await arrive(gmView());
+    await openRow(app, "Wight 2");
     await button(app, "Edit Wight 2").trigger("click");
     return app;
   };
@@ -3430,19 +3578,19 @@ describe("why a button cannot be pressed", () => {
     return app;
   };
 
-  test("is written beside Log damage, which keeps its name", async () => {
+  test("is written beside Hurt, which keeps its name", async () => {
     const { app } = await open("/party");
     await arrive(playerView());
     await offline();
-    expect(button(app, "Log damage").element.disabled).toBe(true);
-    expect(app.get(".dock").text()).toContain("Logging damage needs a connection.");
+    expect(button(app, "Hurt").element.disabled).toBe(true);
+    expect(app.get(".dock").text()).toContain("Hurting needs a connection.");
   });
 
   test("is written in the damage panel while nobody is named", async () => {
     const { app } = await open("/party");
     await arrive(playerView());
-    await button(app, "Log damage").trigger("click");
-    expect(app.get(".damage-foot").text()).toContain("Pick or type who was hit.");
+    await button(app, "Hurt").trigger("click");
+    expect(app.get(".damage-foot").text()).toContain("Pick or type who was hurt.");
   });
 
   test("is written beside the GM's Declare a test", async () => {
@@ -3592,6 +3740,7 @@ describe("what one tap and one key do", () => {
 
   test("an enemy's condition is removed by its cross alone", async () => {
     const { app } = await asGm();
+    await openRow(app, "Wight 2");
     const chip = app.get(".npc:nth-of-type(2) .chip.linked");
     await chip.get(".chip-read").trigger("click");
     expect(commands()).toHaveLength(0);
@@ -3606,6 +3755,7 @@ describe("what one tap and one key do", () => {
   test("an enemy that is down says so and is stood up by name", async () => {
     const { app } = await asGm();
     expect(app.get(".npc .npc-state").text()).toBe("Down");
+    await openRow(app, "Wight 1");
     await button(app, "Stand up: Wight 1").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "w1", down: false });
   });
