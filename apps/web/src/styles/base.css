@@ -488,8 +488,8 @@ progress::-webkit-progress-bar {
   background: var(--paper-sunken);
 }
 progress::-webkit-progress-value {
-  background: var(--lantern);
+  background: var(--ink);
 }
 progress::-moz-progress-bar {
-  background: var(--lantern);
+  background: var(--ink);
 }

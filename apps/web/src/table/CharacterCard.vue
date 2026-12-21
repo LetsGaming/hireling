@@ -134,9 +134,8 @@ const open = ref(false);
   gap: var(--space-3);
   width: 100%;
   padding: var(--space-3);
-  background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
-  border-radius: var(--radius-control);
+  border-left: 4px solid transparent;
+  border-bottom: 1px solid var(--rule);
 }
 label.card {
   cursor: pointer;
@@ -151,11 +150,10 @@ label.card {
   cursor: pointer;
 }
 .card.held {
-  border-style: dashed;
+  border-bottom-style: dashed;
 }
 .card.checked {
-  border-color: var(--lantern);
-  border-width: 3px;
+  border-left-color: var(--lantern);
 }
 .card:has(input:focus-visible) {
   outline: 3px solid var(--lantern-ink);

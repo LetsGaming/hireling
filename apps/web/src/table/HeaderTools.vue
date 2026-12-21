@@ -244,7 +244,7 @@ function left(event: FocusEvent) {
   max-height: calc(100dvh - 6rem);
   overflow-y: auto;
   background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-lift);
 }

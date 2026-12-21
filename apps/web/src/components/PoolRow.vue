@@ -198,6 +198,8 @@ function pick(event: MouseEvent) {
   min-width: 0;
 }
 .pool-name {
+  /* An h4 on a card: the browser's margin would push the value off the name's line. */
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

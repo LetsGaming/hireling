@@ -711,6 +711,9 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 .gm-head .select-all {
   margin: -0.625rem auto -0.625rem 0;
 }
+.gm-panel:first-child {
+  border-top: 0;
+}
 .gm-panel h3 {
   margin-top: var(--space-2);
 }

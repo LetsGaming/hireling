@@ -169,7 +169,7 @@ function toggle(seat: string, on: boolean) {
   text-align: center;
   line-height: 1.3;
   overflow-wrap: anywhere;
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
 }
 .segmented input:checked + span {

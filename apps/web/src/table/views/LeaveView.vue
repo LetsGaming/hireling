@@ -100,15 +100,14 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
   gap: var(--space-3);
   min-height: 4rem;
   padding: var(--space-3);
-  background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
-  border-radius: var(--radius-control);
+  border-left: 4px solid transparent;
+  border-bottom: 1px solid var(--rule);
   color: var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 .leave-choices a.safe {
-  border: 3px solid var(--lantern);
+  border-left-color: var(--lantern);
 }
 .leave-main {
   display: flex;
