@@ -50,6 +50,17 @@ def _is_backing(document: Document, image: PlacedImage, page: PageContent, profi
     return covered > _MAX_RECTANGLE_UNDER_TEXT * (x1 - x0) * (y1 - y0)
 
 
+def figures(document: Document, page: PageContent, images: list[PlacedImage], profile: Profile) -> list[BBox]:
+    """Where the cut-out figures of a page lie: pictures with clear parts that are no backing."""
+    lines = [line.bbox for line in content_lines(page, profile.layout)]
+    found = []
+    for image in images:
+        share = opaque_share_under(document, image, lines)
+        if share is not None and share <= _MAX_UNDER_TEXT:
+            found.append(image.bbox)
+    return found
+
+
 def find_pictures(document: Document, profile: Profile) -> dict[int, list[PlacedImage]]:
     """By 1-based PDF page, over the pages of the chapters."""
     numbers = sorted(

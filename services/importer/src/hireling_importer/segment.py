@@ -6,8 +6,19 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .layout import Block, Box, Item, content_lines, matches, order, page_flow
-from .pdf import BBox, Document, Line, PageContent, PlacedImage, read_page
+from .layout import (
+    Block,
+    Box,
+    Item,
+    content_lines,
+    holds_sparse_frame,
+    is_bold,
+    matches,
+    order,
+    page_flow,
+)
+from .pdf import BBox, Document, Line, PageContent, PlacedImage, book_images, read_page
+from .pictures import figures
 from .profile import Chapter, Profile
 from .tables import SCORES, Table, extract_tables, table_text
 
@@ -243,10 +254,22 @@ class _Segmenter:
                 pages[number] = read_page(self.document, number)
                 for line in content_lines(pages[number], self.profile.layout):
                     self.words.learn(line.text)
+        self.figures = self._figures(pages)
         for chapter in self.profile.chapters:
             self._chapter(chapter, pages)
         self.entries = merge_twins(self.entries)
         return self.entries
+
+    def _figures(self, pages: dict[int, PageContent]) -> dict[int, list[BBox]]:
+        # Pictures are decoded to be told apart, so only those of pages where it can matter.
+        doubtful = [n for n, page in pages.items() if holds_sparse_frame(page, self.profile.layout)]
+        images = book_images(self.document, doubtful) if doubtful else {}
+        return {n: figures(self.document, pages[n], found, self.profile) for n, found in images.items()}
+
+    def _titles_box(self, line: Line) -> bool:
+        """Whether a line on the top edge of a box may be its title: a heading stays a heading."""
+        styled = any(matches(line, style) for style in self.profile.box_headings)
+        return not self._level(line)[0] and (styled or is_bold(line))
 
     def _chapter(self, chapter: Chapter, pages: dict[int, PageContent]) -> None:
         # Nothing carries over between chapters, so one audience never receives another's text.
@@ -262,7 +285,8 @@ class _Segmenter:
             self.number = number
             tables = self.read_tables(self.document, number, self.profile)
             blocks = [Block(table.bbox, table) for table in tables]
-            flow = page_flow(pages[number], self.profile.layout, blocks)
+            art = self.figures.get(number, [])
+            flow = page_flow(pages[number], self.profile.layout, blocks, art, self._titles_box)
             start = self.current
             known = len(self.entries)
             read: dict[int, Entry] = {}
@@ -413,9 +437,9 @@ class _Segmenter:
 
     def _box(self, box: Box) -> Entry:
         styles = self.profile.box_headings
-        title = [line for line in box.items if any(matches(line, style) for style in styles)]
+        title = [line for line in (*box.title, *box.items) if any(matches(line, s) for s in styles)]
         prose = self._new_prose()
-        paragraphs: list[str] = []
+        paragraphs = [line.text for line in box.title if line not in title]
         for line in box.items:
             if line not in title:
                 prose.add(paragraphs, line)

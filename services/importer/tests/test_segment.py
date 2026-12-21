@@ -1,7 +1,10 @@
 import re
 
+import pymupdf
 import pytest
 
+from hireling_importer.pdf import open_pdf
+from hireling_importer.profile import Profile, load_profile
 from hireling_importer.segment import Entry, merge_twins, segment, table_owner
 from hireling_importer.tables import Table
 
@@ -160,3 +163,63 @@ def test_the_hanging_lines_of_a_numbered_step_stay_in_it() -> None:
     ):
         prose.add(paragraphs, item)
     assert paragraphs == ["1:\tLight the lamp. Hold it high. Higher.", "2:\tWalk."]
+
+
+def _made(tmp_path, draw, **over):
+    path = tmp_path / "boxed.pdf"
+    with pymupdf.open() as made:
+        draw(made.new_page(width=600, height=800))
+        made.save(path)
+    profile = Profile.model_validate(
+        {
+            "id": "boxed",
+            "name": "Boxed",
+            "test": True,
+            "layout": {"bottom": 780, "right": 580},
+            "headings": [{"font": "Helvetica-Bold", "size": 16, "level": 1}],
+            "bookmark_min_size": 16,
+            "chapters": [{"number": 1, "title": "Rules", "audience": "player", "pages": [1, 1]}],
+            "terms": load_profile("synthetic").terms.model_dump(),
+            **over,
+        }
+    )
+    with open_pdf(path) as document:
+        return segment(document, profile)
+
+
+def _words(page, x: float, y: float, count: int, text: str = "Plain words of the rule run on") -> None:
+    for row in range(count):
+        page.insert_text((x, y + 14 * row), text, fontsize=10)
+
+
+def _figure() -> pymupdf.Pixmap:
+    """Clear but for a narrow strip down its left side."""
+    samples = bytearray()
+    for _ in range(100):
+        for x in range(100):
+            samples += bytes((90, 40, 20, 255)) if x < 10 else bytes(4)
+    return pymupdf.Pixmap(pymupdf.csRGB, 100, 100, samples, True)
+
+
+def test_the_outline_of_a_figure_is_no_box(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 10)
+        page.insert_image(pymupdf.Rect(250, 300, 560, 760), pixmap=_figure(), keep_proportion=False)
+        _words(page, 340, 320, 3)
+
+    (entry,) = _made(tmp_path, draw)
+    assert not entry.sidebars
+
+
+def test_a_bold_line_on_the_top_edge_of_a_box_is_its_title(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 8)
+        page.insert_text((70, 300), "Tallies", fontname="hebo", fontsize=10)
+        page.draw_rect(pymupdf.Rect(50, 303, 290, 400), color=None, fill=(0.9, 0.9, 0.9))
+        _words(page, 60, 320, 4, "Inside the box it stands")
+
+    (entry,) = _made(tmp_path, draw)
+    assert "Tallies" not in entry.text
+    assert entry.sidebars[0].startswith("Tallies\n")

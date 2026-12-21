@@ -1,6 +1,6 @@
 """Reading order of a page: columns, full-width elements, boxed sidebars and tables."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 
@@ -12,12 +12,18 @@ _EDGE = 3
 _MIN_LINES_PER_COLUMN = 3
 # A narrower strip that text also runs across is a gap between the cells of a table, not a column.
 _MIN_COLUMN_WIDTH = 72
+# A box has its text all over it; a figure that happens to hold a few lines does not.
+_SPARSE = 0.15
+# How much a frame and a picture have to share of the area of both to be the outline of each other.
+_SAME = 0.8
 
 
 @dataclass(frozen=True)
 class Box:
     bbox: BBox
     items: tuple[Line, ...]
+    title: tuple[Line, ...] = ()
+    """Lines set on the top edge, just outside the frame."""
 
 
 @dataclass(frozen=True)
@@ -59,6 +65,19 @@ def _covers_centre(outer: BBox, inner: BBox) -> bool:
     return outer[0] <= x <= outer[2] and outer[1] <= y <= outer[3]
 
 
+def is_bold(line: Line) -> bool:
+    """Told from the names of the fonts, which is where PyMuPDF has it for embedded fonts."""
+    return all("bold" in span.font.casefold() for span in line.spans if span.text.strip())
+
+
+def _coincides(first: BBox, second: BBox) -> bool:
+    width = max(min(first[2], second[2]) - max(first[0], second[0]), 0)
+    height = max(min(first[3], second[3]) - max(first[1], second[1]), 0)
+    both = width * height
+    either = sum((b[2] - b[0]) * (b[3] - b[1]) for b in (first, second)) - both
+    return both >= _SAME * either
+
+
 def content_lines(page: PageContent, config: Layout) -> list[Line]:
     """The page without running furniture: page numbers, tabs, headers and footers."""
     kept = []
@@ -72,7 +91,10 @@ def content_lines(page: PageContent, config: Layout) -> list[Line]:
     return kept
 
 
-def _find_frames(page: PageContent, lines: Sequence[Line], config: Layout) -> list[BBox]:
+def _find_frames(
+    page: PageContent, lines: Sequence[Line], config: Layout, art: Sequence[BBox] = ()
+) -> list[BBox]:
+    """`art` are the figures of the page: a frame that is the outline of one is not a box."""
     limits = config.boxes
     frames: list[BBox] = []
     candidates = sorted(page.frames, key=lambda f: -(f[2] - f[0]) * (f[3] - f[1]))
@@ -82,11 +104,33 @@ def _find_frames(page: PageContent, lines: Sequence[Line], config: Layout) -> li
             continue
         if height < limits.min_height or any(_covers_centre(other, frame) for other in frames):
             continue
+        if any(_coincides(frame, figure) for figure in art):
+            continue
         touching = [line for line in lines if _covers_centre(frame, line.bbox)]
         # Text crossing the border means the shape is artwork behind a column, not a frame.
         if len(touching) >= 2 and all(_holds(frame, line.bbox) for line in touching):
             frames.append(frame)
     return frames
+
+
+def holds_sparse_frame(page: PageContent, config: Layout) -> bool:
+    """Whether some box of the page has so little text in it that it might be a figure instead."""
+    lines = content_lines(page, config)
+    for frame in _find_frames(page, lines, config):
+        under = sum(
+            (b[2] - b[0]) * (b[3] - b[1]) for b in (line.bbox for line in lines) if _covers_centre(frame, b)
+        )
+        if under < _SPARSE * (frame[2] - frame[0]) * (frame[3] - frame[1]):
+            return True
+    return False
+
+
+def _on_top_edge(line: Line, frame: BBox) -> bool:
+    y = _centre(line.bbox)[1]
+    height = line.bbox[3] - line.bbox[1]
+    return frame[1] - height <= y < frame[1] and (
+        line.bbox[0] >= frame[0] - _EDGE and line.bbox[2] <= frame[2] + _EDGE
+    )
 
 
 def _gutters(items: Sequence[Item], min_width: float) -> list[tuple[float, float]]:
@@ -168,16 +212,26 @@ def order(items: Sequence[Item], min_gutter: float) -> list[Item]:
     return ordered
 
 
-def page_flow(page: PageContent, config: Layout, blocks: Sequence[Block] = ()) -> list[Item]:
-    """Everything on the page in reading order. Text inside a block or a box stays with it."""
+def page_flow(
+    page: PageContent,
+    config: Layout,
+    blocks: Sequence[Block] = (),
+    art: Sequence[BBox] = (),
+    titles: Callable[[Line], bool] | None = None,
+) -> list[Item]:
+    """Everything on the page in reading order. Text inside a block or a box stays with it.
+
+    `titles` tells which lines may name the box whose top edge they stand on.
+    """
     lines = [
         line
         for line in content_lines(page, config)
         if not any(_covers_centre(block.bbox, line.bbox) for block in blocks)
     ]
     boxes = []
-    for frame in _find_frames(page, lines, config):
+    for frame in _find_frames(page, lines, config, art):
         inside = [line for line in lines if _covers_centre(frame, line.bbox)]
-        lines = [line for line in lines if not _covers_centre(frame, line.bbox)]
-        boxes.append(Box(frame, tuple(order(inside, config.min_gutter))))
+        above = [line for line in lines if titles and _on_top_edge(line, frame) and titles(line)]
+        lines = [line for line in lines if line not in inside and line not in above]
+        boxes.append(Box(frame, tuple(order(inside, config.min_gutter)), tuple(above)))
     return order([*lines, *boxes, *blocks], config.min_gutter)
