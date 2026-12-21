@@ -180,6 +180,10 @@ html:has(.screen-head.sticky) {
   min-width: 0;
   overflow-wrap: break-word;
 }
+/* Back takes room too: on a small phone the title gives way, so the tools stay on the first row. */
+:where(.screen-head:has(> .iconlink)) .screen-titles {
+  flex-basis: min(7rem, 35vw);
+}
 /* Enlarged text: the title gets its own row under Back and the tools, so no word is split. */
 @media (max-width: 17em) {
   .screen-titles {

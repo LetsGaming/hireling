@@ -363,3 +363,14 @@ test("a short phone is taken to what is missing before a character is played", a
   await expect(name).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
 });
+
+test("the header of Choices keeps its buttons on the first row at 320px", async ({ page }) => {
+  await mockTableApi(page);
+  await open(page, "/choices", { width: 320, height: 640, text: 16 });
+  await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+  const back = await page.getByRole("link", { name: "Back to sheet" }).boundingBox();
+  for (const name of ["Search", "Menu"]) {
+    const button = await page.getByRole("button", { name }).boundingBox();
+    expect(button?.y, name).toBeLessThan((back?.y ?? 0) + (back?.height ?? 0));
+  }
+});
