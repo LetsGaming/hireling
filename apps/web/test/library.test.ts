@@ -28,7 +28,7 @@ beforeEach(() => {
   replies = {
     "/api/systems": { body: [{ id: "demo", name: "Demo book" }, { id: "second", name: "Second book" }] },
     "/api/library/demo/rules?q=": { body: [hit] },
-    "/api/library/demo/rules?q=&warned=1": { body: [hit, { ...hit, id: "cellar", title: "Cellar" }] },
+    "/api/library/demo/rules?q=&warned=1": { body: [hit, { ...hit, id: "cellar", title: "Cellar", audience: "gm" }] },
     "/api/library/demo/rules/soaked": { body: entry },
     "/api/library/demo/rules/cellar": { status: 404, body: { error: "Not found." } },
     "/api/library/demo/rules/cellar?warned=1": { body: { ...entry, id: "cellar", title: "Cellar", audience: "gm" } },
@@ -98,6 +98,8 @@ test("GM and setting chapters are asked for only after the warning", async () =>
   await show(app).trigger("click");
   await flushPromises();
   expect(hrefs(app)).toContain("/books/demo/cellar");
+  expect(app.get('a[href="/books/demo/cellar"]').text()).toContain("GM only");
+  expect(app.get('a[href="/books/demo/drying"]').text()).not.toContain("GM only");
 
   await router.push("/books/demo/cellar");
   await flushPromises();

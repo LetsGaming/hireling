@@ -65,7 +65,9 @@ test("needs no cookie, and shows no GM or setting entry before the warning is ac
 
 test("shows GM and setting entries once the warning is accepted", async () => {
   expect(added(await get("emberdeep/rules?warned=1"))).toEqual(["open-rule", "drying", "gm-part", "fen-part"]);
-  expect(ids(await get("emberdeep/rules?q=secret&warned=1"))).toHaveLength(4);
+  const found = (await get("emberdeep/rules?q=secret&warned=1")).json() as { id: string; audience?: string }[];
+  expect(found).toHaveLength(4);
+  expect(found.filter((hit) => hit.audience === "gm").map((hit) => hit.id).sort()).toEqual(["gm-child", "gm-part"]);
   const entry = (await get("emberdeep/rules/open-rule?warned=1")).json();
   expect(entry.sections.map((s: { id: string }) => s.id)).toEqual(["gm-child", "fen-child"]);
   expect(entry.connected.map((c: { id: string }) => c.id)).toEqual(["gm-part", "fen-part", "drying"]);

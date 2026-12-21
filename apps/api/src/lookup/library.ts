@@ -63,7 +63,10 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
       const entries = await entriesOf(request.params.system);
       if (!entries) return notFound(reply);
       const warned = request.query.warned === "1";
-      return searchRules(shownOf(entries, warned), request.query.q, warned);
+      const hits = searchRules(shownOf(entries, warned), request.query.q, warned);
+      // So that the list can mark them, as the entry itself does.
+      const gmOnly = new Set(entries.filter((entry) => entry.audience === "gm").map((entry) => entry.id));
+      return hits.map((hit) => (gmOnly.has(hit.id) ? { ...hit, audience: "gm" } : hit));
     },
   );
 

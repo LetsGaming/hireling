@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from "vue-router";
+import GmSeal from "../components/GmSeal.vue";
 import RuleMarks from "./RuleMarks.vue";
 import { type RuleHit, rulePath } from "./rules";
 
@@ -29,6 +30,7 @@ const meta = (hit: RuleHit) => [hit.page === undefined ? "" : `Page ${hit.page}.
         >
           <s v-if="hit.off">{{ hit.title }}</s><template v-else>{{ hit.title }}</template>
         </RouterLink>
+        <GmSeal v-if="hit.audience === 'gm'" />
         <RuleMarks :entry="hit" />
         <span
           :id="`hit-${hit.id}`"
