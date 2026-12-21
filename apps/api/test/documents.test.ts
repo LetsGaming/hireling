@@ -2,7 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { settingId } from "../src/lookup/documents.js";
+import { settingId, withDocuments } from "../src/lookup/documents.js";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
@@ -304,4 +304,10 @@ test("a scene names the setting entries that one title leads to", async () => {
     { id: settingId(book, "Old Tollgate"), title: "Old Tollgate" },
   ]);
   expect((await get("/api/table/adventure", player)).statusCode).toBe(404);
+});
+
+test("a document's plain words are not read as marks", () => {
+  const sections = [{ title: "Founding", text: "1986. *Founded*", page: 1, level: 1 }];
+  const [variant] = withDocuments([], [{ secret: "s", kind: "variant", name: "v", sections }]);
+  expect(variant).toMatchObject({ summary: "1986. *Founded*", text: "1986\\. \\*Founded\\*" });
 });

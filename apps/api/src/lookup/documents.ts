@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { type ImporterApi, plainText } from "@hireling/shared";
+import { asMarkdown, type ImporterApi } from "@hireling/shared";
 import type { LayeredEntry, RuleEntry } from "./rules.js";
 
 export type ReferenceKind = ImporterApi["schemas"]["Reference"]["kind"];
@@ -22,7 +22,7 @@ const MAX_SUMMARY = 200;
 export const foldTitle = (title: string): string => title.replace(/\s+/g, " ").trim().toLowerCase();
 
 function summaryOf(text: string): string {
-  const first = (plainText(text).split("\n").find(Boolean) ?? "").replace(/\s+/g, " ");
+  const first = (text.split("\n")[0] ?? "").replace(/\s+/g, " ").trim();
   if (first.length <= MAX_SUMMARY) return first;
   const cut = first.slice(0, MAX_SUMMARY);
   const end = cut.lastIndexOf(" ");
@@ -76,7 +76,7 @@ export function withDocuments(entries: RuleEntry[], documents: ReferenceDocument
     title: section.title.slice(0, MAX_TITLE),
     audience,
     summary: summaryOf(section.text),
-    text: section.text,
+    text: asMarkdown(section.text),
     edges: [],
   });
 
@@ -88,7 +88,7 @@ export function withDocuments(entries: RuleEntry[], documents: ReferenceDocument
         const { title, summary, text, audience } = entry;
         // What a later variant replaces is still the book's version, if there was one.
         if (!entry.source) entry.original = { title, summary, audience, ...(text !== undefined ? { text } : {}) };
-        Object.assign(entry, { summary: summaryOf(section.text), text: section.text, source });
+        Object.assign(entry, { summary: summaryOf(section.text), text: asMarkdown(section.text), source });
       }
       if (same.length === 0) all.push({ ...added(idFor("doc-variant-", section.title, taken), section, "player"), source });
     }
