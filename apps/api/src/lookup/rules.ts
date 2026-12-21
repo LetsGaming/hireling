@@ -1,4 +1,4 @@
-import type { SystemDefinition } from "@hireling/shared";
+import { plainText, type SystemDefinition } from "@hireling/shared";
 
 export type RuleEntry = SystemDefinition["ruleEntries"][number];
 export type EdgeType = RuleEntry["edges"][number]["type"];
@@ -148,7 +148,7 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
     return wanted.every((word) => folded.includes(word));
   };
   return visibleTo(entries, gm)
-    .filter((entry) => holds(`${entry.title} ${entry.summary} ${entry.text ?? ""}`))
+    .filter((entry) => holds(`${entry.title} ${entry.summary} ${plainText(entry.text ?? "")}`))
     .map((entry) => ({ entry, rank: rankOf(fold(entry.title), words) }))
     .sort((a, b) => a.rank - b.rank || a.entry.title.localeCompare(b.entry.title))
     .slice(0, MAX_HITS)

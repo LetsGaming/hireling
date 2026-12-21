@@ -1476,7 +1476,7 @@ describe("looking up a rule", () => {
     await link(app, /^Daze/).trigger("click");
     await flushPromises();
     expect(app.get("h1").text()).toBe("Daze");
-    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual([
+    expect(app.findAll(".rule-entry > p.prose, .rule-entry > .prose > p").map((p) => p.text())).toEqual([
       "Daze in short.",
       "First paragraph.",
       "Second paragraph.",
@@ -1610,7 +1610,7 @@ describe("looking up a rule", () => {
     replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", over) };
     const { app } = await open("/rules/daze");
     await arrive(playerView());
-    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual(shown);
+    expect(app.findAll(".rule-entry > p.prose, .rule-entry > .prose > p").map((p) => p.text())).toEqual(shown);
   });
 
   test("does not pass off old results as the answer to a new question", async () => {

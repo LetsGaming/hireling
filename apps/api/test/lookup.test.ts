@@ -88,3 +88,10 @@ test("a straight apostrophe finds a curly one, and the reverse", () => {
   expect(searchRules(book, "master\u2019s", false).map((h) => h.id)).toEqual(["straight"]);
   expect(searchRules(book, "they don't stack", false).map((h) => h.id)).toEqual(["curly"]);
 });
+
+test("search reads the words of a text, not its marks", () => {
+  const marked = [entry("vow", { text: "**Keyword:** WARDEN\n\n| Name | Harm |\n| --- | --- |\n| Sling | 3 |" })];
+  expect(searchRules(marked, "keyword: warden", false).map((h) => h.id)).toEqual(["vow"]);
+  expect(searchRules(marked, "sling 3", false).map((h) => h.id)).toEqual(["vow"]);
+  expect(searchRules(marked, "**", false)).toEqual([]);
+});

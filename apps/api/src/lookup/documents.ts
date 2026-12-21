@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { ImporterApi } from "@hireling/shared";
+import { type ImporterApi, plainText } from "@hireling/shared";
 import type { LayeredEntry, RuleEntry } from "./rules.js";
 
 export type ReferenceKind = ImporterApi["schemas"]["Reference"]["kind"];
@@ -22,7 +22,7 @@ const MAX_SUMMARY = 200;
 export const foldTitle = (title: string): string => title.replace(/\s+/g, " ").trim().toLowerCase();
 
 function summaryOf(text: string): string {
-  const first = (text.split("\n")[0] ?? "").replace(/\s+/g, " ").trim();
+  const first = (plainText(text).split("\n").find(Boolean) ?? "").replace(/\s+/g, " ");
   if (first.length <= MAX_SUMMARY) return first;
   const cut = first.slice(0, MAX_SUMMARY);
   const end = cut.lastIndexOf(" ");

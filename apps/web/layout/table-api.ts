@@ -220,7 +220,14 @@ const ENTRY = {
   id: "daze",
   title: "Daze above the Poise of a creature that has walked the causeway",
   summary: WORDS,
-  text: `${WORDS}\n\n${"Supercalifragilisticexpialidocious".repeat(3)}`,
+  text: [
+    `**Effect:** ${WORDS}`,
+    "Supercalifragilisticexpialidocious".repeat(3),
+    `- ${WORDS}\n- A short one`,
+    "1.\tRoll\n2.\tAdd",
+    // Wider than a phone, so that the table has to scroll by itself.
+    "| Name of the weapon | Harm | Pierce | Reach | Traits |\n| --- | --- | --- | --- | --- |\n| Supercalifragilisticexpialidocious | 3+1d | 0 | 8/16/24 | Quiet, Reload |",
+  ].join("\n\n"),
   page: 112,
   changed: true,
   off: true,
