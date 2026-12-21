@@ -395,7 +395,9 @@ export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): Rule
   // Before the first section of a section comes the section itself; after its last, what follows the section.
   const previous = ordered ? (beside(entry, -1) ?? above) : undefined;
   let next = ordered ? beside(entry, 1) : undefined;
-  for (let at = path.length - 1; ordered && !next && at >= 0; at--) next = beside(visible.get(path[at]!.id)!, 1);
+  for (let at = above; ordered && !next && at && path.some((step) => step.id === at?.id); at = visible.get(at.parent ?? "")) {
+    next = beside(at, 1);
+  }
   return {
     ...hit(entry, gm),
     ...(gm ? { audience: entry.audience } : {}),

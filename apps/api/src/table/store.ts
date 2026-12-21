@@ -450,7 +450,6 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const view: RuleView = editor ? { ...found, audience: "player" } : found;
       const book = await playerBook(db, device.campaignId, device.seatId);
       // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
-      const held = entries.find((entry) => entry.id === id);
       const shown = entries.filter(
         (entry) => (entry.id === id || view.parts.some((part) => part.id === entry.id)) && picturesShown(entry, gm),
       );
