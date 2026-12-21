@@ -121,6 +121,17 @@ const hit = ({ id, title, summary, page, off, unavailable, changed, added, sourc
 /** Lower case, with every kind of apostrophe written straight: keyboards and books differ. */
 const fold = (text: string): string => text.toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'");
 
+/** An entry's words as search compares them, taken apart once for each entry that is held. */
+const read = new WeakMap<LayeredEntry, string>();
+function wordsOf(entry: LayeredEntry): string {
+  let words = read.get(entry);
+  if (words === undefined) {
+    words = fold(`${entry.title} ${entry.summary} ${plainText(entry.text ?? "")}`);
+    read.set(entry, words);
+  }
+  return words;
+}
+
 /** Lower comes first: the exact name, a name that begins so, a name that holds the words, the rest. */
 function rankOf(title: string, words: string[]): number {
   const asked = words.join(" ");
@@ -141,14 +152,14 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
       .slice(0, MAX_ROOTS)
       .map((entry) => hit(entry, gm));
   }
-  // Each word once and the text folded once: anyone who reaches the server chooses the query.
+  // Each word once: anyone who reaches the server chooses the query.
   const wanted = [...new Set(words)];
-  const holds = (text: string) => {
-    const folded = fold(text);
-    return wanted.every((word) => folded.includes(word));
+  const holds = (entry: LayeredEntry) => {
+    const text = wordsOf(entry);
+    return wanted.every((word) => text.includes(word));
   };
   return visibleTo(entries, gm)
-    .filter((entry) => holds(`${entry.title} ${entry.summary} ${plainText(entry.text ?? "")}`))
+    .filter(holds)
     .map((entry) => ({ entry, rank: rankOf(fold(entry.title), words) }))
     .sort((a, b) => a.rank - b.rank || a.entry.title.localeCompare(b.entry.title))
     .slice(0, MAX_HITS)
