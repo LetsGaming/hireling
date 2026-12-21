@@ -83,6 +83,7 @@ export async function registerAdventureRoutes(app: FastifyInstance, options: Adv
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof TableError) return reply.code(403).send({ error: error.reason });
     if (error instanceof ImporterError) {
+      if (error.status === 0) return reply.code(502).send({ error: error.message });
       return reply.code(422).send({ error: "The adventure could not be read with this profile." });
     }
     throw error;

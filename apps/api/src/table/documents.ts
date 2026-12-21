@@ -52,6 +52,7 @@ export async function registerDocumentRoutes(app: FastifyInstance, options: Docu
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 4 } });
   app.setErrorHandler((error, _request, reply) => {
     if (error instanceof ImporterError) {
+      if (error.status === 0) return reply.code(502).send({ error: error.message });
       return reply.code(422).send({ error: "The document could not be read with this profile." });
     }
     throw error;

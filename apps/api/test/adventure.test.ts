@@ -5,7 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { beforeEach, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
-import type { Importer } from "../src/imports/client.js";
+import { type Importer, ImporterError } from "../src/imports/client.js";
 import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
 import { definition } from "./session-fixtures.js";
@@ -37,10 +37,20 @@ const cookieOf = (response: { cookies: { name: string; value: string }[] }) =>
 const call = (method: "GET" | "POST" | "DELETE", url: string, payload?: object, cookie = admin) =>
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
+/** The status the importer fails with, while set. */
+let failing: number | undefined;
+
 beforeEach(async () => {
   db = await testDb();
   dataDir = await mkdtemp(join(tmpdir(), "hireling-adventure-"));
-  const importer = { adventure: async () => adventure, adventureProfiles: async () => [] } as unknown as Importer;
+  failing = undefined;
+  const importer = {
+    adventure: async () => {
+      if (failing !== undefined) throw new ImporterError(failing);
+      return adventure;
+    },
+    adventureProfiles: async () => [],
+  } as unknown as Importer;
   app = await buildApp({ db, imports: { importer, dataDir } });
   await createSystemStore(db).save(definition);
   const auth = createAdminAuth(db);
@@ -81,6 +91,17 @@ test("the uploader learns only counts; the GM reads it, a player is told there i
   expect((await call("DELETE", `/api/admin/campaigns/${id}/adventure`)).statusCode).toBe(204);
   expect((await call("GET", "/api/table/adventure", undefined, gm)).statusCode).toBe(404);
   expect((await call("GET", `/api/admin/campaigns/${id}`)).json()).toMatchObject({ adventure: false });
+});
+
+test("an importer that does not answer is told apart from a file it cannot read", async () => {
+  const created = await call("POST", "/api/campaigns", { name: "Demo", systemId: "emberdeep", password: "the lantern road" });
+  const { id } = created.json() as { id: string };
+  failing = 0;
+  const unreached = await upload(id, "%PDF-1.7 test");
+  expect([unreached.statusCode, unreached.json().error]).toEqual([502, new ImporterError(0).message]);
+  failing = 422;
+  const unread = await upload(id, "%PDF-1.7 test");
+  expect([unread.statusCode, unread.json().error]).toEqual([422, "The adventure could not be read with this profile."]);
 });
 
 test("the server sets a scene up in one step, once, only for the GM, and makes no fact of its text", async () => {
