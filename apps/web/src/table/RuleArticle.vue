@@ -81,6 +81,7 @@ const connected = computed(() => connections(entry));
         {{ part }}
       </p>
     </details>
+    <slot />
     <section
       v-if="entry.sections.length"
       data-part="sections"
@@ -109,7 +110,6 @@ const connected = computed(() => connections(entry));
         :link="link"
       />
     </section>
-    <slot />
     <LicenceNotice :text="attribution" />
   </article>
 </template>

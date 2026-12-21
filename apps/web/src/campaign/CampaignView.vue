@@ -467,6 +467,43 @@ async function remove() {
             Play a character
           </button>
         </div>
+        <div
+          v-if="freeing === 'gm'"
+          class="part ask"
+        >
+          <p id="free-warning">
+            Free the GM seat? Another phone holding it is signed out of this campaign. What only the GM may see stays
+            hidden. Whoever has the GM password can take the seat again.
+          </p>
+          <div class="actions">
+            <button
+              type="button"
+              class="btn destructive"
+              :disabled="busy"
+              @click="free({ gm: true }, 'The GM seat is free.')"
+            >
+              Free the GM seat
+            </button>
+            <button
+              type="button"
+              class="btn line"
+              data-keep-seat
+              aria-describedby="free-warning"
+              @click="askFree(null)"
+            >
+              Keep it
+            </button>
+          </div>
+        </div>
+        <button
+          v-if="gm?.held && freeing !== 'gm'"
+          type="button"
+          class="btn line"
+          data-free="gm"
+          @click="askFree('gm')"
+        >
+          Free the GM seat
+        </button>
       </section>
 
       <section
@@ -695,43 +732,6 @@ async function remove() {
         class="part"
       >
         <h2>Characters and players</h2>
-        <div
-          v-if="freeing === 'gm'"
-          class="part ask"
-        >
-          <p id="free-warning">
-            Free the GM seat? Another phone holding it is signed out of this campaign. What only the GM may see stays
-            hidden. Whoever has the GM password can take the seat again.
-          </p>
-          <div class="actions">
-            <button
-              type="button"
-              class="btn destructive"
-              :disabled="busy"
-              @click="free({ gm: true }, 'The GM seat is free.')"
-            >
-              Free the GM seat
-            </button>
-            <button
-              type="button"
-              class="btn line"
-              data-keep-seat
-              aria-describedby="free-warning"
-              @click="askFree(null)"
-            >
-              Keep it
-            </button>
-          </div>
-        </div>
-        <button
-          v-if="gm?.held && freeing !== 'gm'"
-          type="button"
-          class="btn line"
-          data-free="gm"
-          @click="askFree('gm')"
-        >
-          Free the GM seat
-        </button>
         <p v-if="!roster.length">
           No characters yet.
         </p>

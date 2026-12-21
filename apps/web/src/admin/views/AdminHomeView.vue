@@ -272,69 +272,77 @@ const summary = (campaign: CampaignDetail) => {
           </li>
         </ul>
       </section>
-      <ol class="todo">
-        <li
-          v-for="(step, index) in steps"
-          :key="step.title"
-          :class="{ 'is-done': step.done, 'is-next': index === next }"
-        >
-          <span
-            class="mark"
-            aria-hidden="true"
-          ><AppIcon
-            v-if="step.done"
-            name="ok"
-            :size="18"
-          /><template v-else>{{ index + 1 }}</template></span>
-          <div class="todo-body">
-            <h2>{{ step.title }}</h2>
-            <p>
-              <span
-                v-if="step.done"
-                class="sr"
-              >Done. </span>
-              <b v-else-if="index === next">Do this next.</b>
-              {{ step.text }}
-            </p>
-            <ul
-              v-if="step.lines?.length"
-              class="counts"
-            >
-              <li
-                v-for="(line, at) in step.lines"
-                :key="at"
+      <section
+        data-part="setup"
+        aria-labelledby="setup"
+      >
+        <h2 id="setup">
+          Setup
+        </h2>
+        <ol class="todo">
+          <li
+            v-for="(step, index) in steps"
+            :key="step.title"
+            :class="{ 'is-done': step.done, 'is-next': index === next }"
+          >
+            <span
+              class="mark"
+              aria-hidden="true"
+            ><AppIcon
+              v-if="step.done"
+              name="ok"
+              :size="18"
+            /><template v-else>{{ index + 1 }}</template></span>
+            <div class="todo-body">
+              <h3>{{ step.title }}</h3>
+              <p>
+                <span
+                  v-if="step.done"
+                  class="sr"
+                >Done. </span>
+                <b v-else-if="index === next">Do this next.</b>
+                {{ step.text }}
+              </p>
+              <ul
+                v-if="step.lines?.length"
+                class="counts"
               >
-                {{ line }}.
-              </li>
-            </ul>
-            <template v-if="index === next">
-              <RouterLink
-                v-for="(action, at) in step.actions"
-                :key="action.label"
-                class="btn"
-                :class="at ? 'line' : 'primary'"
-                :to="action.to"
+                <li
+                  v-for="(line, at) in step.lines"
+                  :key="at"
+                >
+                  {{ line }}.
+                </li>
+              </ul>
+              <template v-if="index === next">
+                <RouterLink
+                  v-for="(action, at) in step.actions"
+                  :key="action.label"
+                  class="btn"
+                  :class="at ? 'line' : 'primary'"
+                  :to="action.to"
+                >
+                  {{ action.label }}
+                </RouterLink>
+              </template>
+              <div
+                v-else-if="step.actions.length"
+                class="actions"
               >
-                {{ action.label }}
-              </RouterLink>
-            </template>
-            <div
-              v-else-if="step.actions.length"
-              class="actions"
-            >
-              <RouterLink
-                v-for="action in step.actions"
-                :key="action.label"
-                class="link"
-                :to="action.to"
-              >
-                {{ action.label }}
-              </RouterLink>
+                <RouterLink
+                  v-for="action in step.actions"
+                  :key="action.label"
+                  class="link"
+                  :to="action.to"
+                >
+                  {{ action.label }}
+                </RouterLink>
+              </div>
             </div>
-          </div>
-        </li>
-      </ol>
-      <p><b>A GM is optional.</b> One person alone can play with a sheet, the rules and a journal.</p>
+          </li>
+        </ol>
+        <p><b>A GM is optional.</b> One person alone can play with a sheet, the rules and a journal.</p>
+      </section>
     </template>
   </AdminScreen>
 </template>

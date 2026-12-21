@@ -269,11 +269,18 @@ const subtitle = computed(() => {
               </li>
             </ul>
           </template>
-          <details
-            v-if="store.lobby"
-            class="details invite"
-          >
-            <summary>Invite someone</summary>
+        </section>
+        <section
+          v-if="store.lobby"
+          data-part="invite"
+          class="section"
+          aria-labelledby="invite-title"
+        >
+          <h2 id="invite-title">
+            Invite someone
+          </h2>
+          <details class="details invite">
+            <summary>Room code and QR</summary>
             <p class="sub">
               They join with room code {{ store.lobby.campaign.roomCode }}.
             </p>

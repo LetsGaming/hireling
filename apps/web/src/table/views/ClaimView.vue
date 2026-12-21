@@ -431,19 +431,27 @@ const subtitle = computed(() => {
             :preview="preview"
             :definition="definition"
           />
-          <PlayerName
-            v-model="player"
-            :problem="problemOf('player')"
-          />
-          <PinField
-            v-model="pin"
-            class="claim-pin"
-            label="PIN, if you want one"
-            hint="6 characters or more."
-            why="Without a PIN, whoever takes this character later reads your private notes."
-            autocomplete="new-password"
-            :problem="problemOf('pin')"
-          />
+          <section
+            class="claim-you"
+            aria-labelledby="claim-you"
+          >
+            <h2 id="claim-you">
+              Your name and PIN
+            </h2>
+            <PlayerName
+              v-model="player"
+              :problem="problemOf('player')"
+            />
+            <PinField
+              v-model="pin"
+              class="claim-pin"
+              label="PIN, if you want one"
+              hint="6 characters or more."
+              why="Without a PIN, whoever takes this character later reads your private notes."
+              autocomplete="new-password"
+              :problem="problemOf('pin')"
+            />
+          </section>
         </template>
       </form>
 
@@ -570,6 +578,12 @@ const subtitle = computed(() => {
 </template>
 
 <style>
+.claim-you {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+}
 .claim {
   display: flex;
   flex-direction: column;

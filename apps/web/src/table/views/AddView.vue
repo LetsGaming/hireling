@@ -508,16 +508,32 @@ const state = computed(() => {
             </template>
           </CardStep>
           <template v-else-if="step.id === 'numbers'">
-            <ValuesStep
+            <section
               v-if="definition?.attributes.length"
-              :character="character"
-              kind="attribute"
-            />
-            <ValuesStep
+              class="section"
+              aria-labelledby="add-attributes"
+            >
+              <h2 id="add-attributes">
+                Attributes
+              </h2>
+              <ValuesStep
+                :character="character"
+                kind="attribute"
+              />
+            </section>
+            <section
               v-if="skillsOf(definition).length"
-              :character="character"
-              kind="skill"
-            />
+              class="section"
+              aria-labelledby="add-skills"
+            >
+              <h2 id="add-skills">
+                Skills
+              </h2>
+              <ValuesStep
+                :character="character"
+                kind="skill"
+              />
+            </section>
             <DerivedRows :character="character" />
           </template>
           <template v-else-if="step.id === 'abilities'">

@@ -161,112 +161,122 @@ async function setPin() {
     </label>
 
     <!-- The GM seat has no PIN: the campaign's GM password guards it. -->
-    <h2
+    <section
       v-if="!gm"
-      class="gap"
+      class="section"
+      aria-labelledby="pin-title"
     >
-      PIN
-    </h2>
-    <form
-      v-if="!gm"
-      class="form"
-      novalidate
-      @submit.prevent="setPin"
-    >
-      <label
-        v-if="hasPin"
-        class="field"
+      <h2 id="pin-title">
+        PIN
+      </h2>
+      <form
+        class="form"
+        novalidate
+        @submit.prevent="setPin"
       >
-        Current PIN
-        <input
-          v-model="current"
-          name="pin-current"
-          :type="shown ? 'text' : 'password'"
-          maxlength="20"
-          autocomplete="current-password"
-          v-bind="wrong('current')"
+        <label
+          v-if="hasPin"
+          class="field"
         >
-      </label>
-      <p
-        v-if="problem?.at === 'current'"
-        :id="wrongId"
-        class="field-problem"
-        role="alert"
-      >
-        {{ problem.text }}
-      </p>
-      <label class="field">
-        New PIN, {{ PIN_LENGTH }} characters or more
-        <input
-          v-model="pin"
-          name="pin-new"
-          :type="shown ? 'text' : 'password'"
-          maxlength="20"
-          autocomplete="new-password"
-          v-bind="wrong('pin')"
+          Current PIN
+          <input
+            v-model="current"
+            name="pin-current"
+            :type="shown ? 'text' : 'password'"
+            maxlength="20"
+            autocomplete="current-password"
+            v-bind="wrong('current')"
+          >
+        </label>
+        <p
+          v-if="problem?.at === 'current'"
+          :id="wrongId"
+          class="field-problem"
+          role="alert"
         >
-      </label>
-      <p
-        v-if="problem?.at === 'pin'"
-        :id="wrongId"
-        class="field-problem"
-        role="alert"
-      >
-        {{ problem.text }}
-      </p>
-      <label class="field">
-        New PIN again
-        <input
-          v-model="again"
-          name="pin-again"
-          :type="shown ? 'text' : 'password'"
-          maxlength="20"
-          autocomplete="new-password"
-          v-bind="wrong('again')"
+          {{ problem.text }}
+        </p>
+        <label class="field">
+          New PIN, {{ PIN_LENGTH }} characters or more
+          <input
+            v-model="pin"
+            name="pin-new"
+            :type="shown ? 'text' : 'password'"
+            maxlength="20"
+            autocomplete="new-password"
+            v-bind="wrong('pin')"
+          >
+        </label>
+        <p
+          v-if="problem?.at === 'pin'"
+          :id="wrongId"
+          class="field-problem"
+          role="alert"
         >
-      </label>
-      <p
-        v-if="problem?.at === 'again'"
-        :id="wrongId"
-        class="field-problem"
-        role="alert"
-      >
-        {{ problem.text }}
-      </p>
-      <label class="check">
-        <input
-          v-model="shown"
-          type="checkbox"
-          class="tick"
-        >Show PIN
-      </label>
-      <button
-        type="submit"
-        class="btn line"
-        :disabled="busy || !store.online"
-      >
-        {{ hasPin ? "Change PIN" : "Set PIN" }}
-      </button>
-      <p
-        v-if="!store.online"
-        class="sub"
-      >
-        Changing the PIN needs a connection.
-      </p>
-      <p role="status">
-        {{ message }}
-      </p>
-      <p class="sub">
-        {{ hasPin ? "A PIN is set." : "No PIN set." }} The admin can reset a forgotten one.
-      </p>
-    </form>
+          {{ problem.text }}
+        </p>
+        <label class="field">
+          New PIN again
+          <input
+            v-model="again"
+            name="pin-again"
+            :type="shown ? 'text' : 'password'"
+            maxlength="20"
+            autocomplete="new-password"
+            v-bind="wrong('again')"
+          >
+        </label>
+        <p
+          v-if="problem?.at === 'again'"
+          :id="wrongId"
+          class="field-problem"
+          role="alert"
+        >
+          {{ problem.text }}
+        </p>
+        <label class="check">
+          <input
+            v-model="shown"
+            type="checkbox"
+            class="tick"
+          >Show PIN
+        </label>
+        <button
+          type="submit"
+          class="btn line"
+          :disabled="busy || !store.online"
+        >
+          {{ hasPin ? "Change PIN" : "Set PIN" }}
+        </button>
+        <p
+          v-if="!store.online"
+          class="sub"
+        >
+          Changing the PIN needs a connection.
+        </p>
+        <p role="status">
+          {{ message }}
+        </p>
+        <p class="sub">
+          {{ hasPin ? "A PIN is set." : "No PIN set." }} The admin can reset a forgotten one.
+        </p>
+      </form>
+    </section>
 
-    <RouterLink
-      class="btn destructive leave"
-      to="/leave"
+    <section
+      class="section leave"
+      aria-labelledby="leave-title"
     >
-      Leave
-    </RouterLink>
+      <h2 id="leave-title">
+        Your seat
+      </h2>
+      <RouterLink
+        class="btn destructive"
+        to="/leave"
+      >
+        Leave
+      </RouterLink>
+    </section>
     <SourceLink />
   </TableScreen>
 </template>
