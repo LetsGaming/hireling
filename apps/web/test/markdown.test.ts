@@ -56,3 +56,9 @@ it("shows and searches a rule's words in the import review, without their marks"
   expect(prose(entries[0] as ReviewEntry)).toEqual(["Effect: 1986. Gain a die."]);
   expect(search(entries, "effect: 1986.")[0]?.snippet).toBe("Effect: 1986. Gain a die.");
 });
+
+it("marks the cells that need room to read", () => {
+  const page = drawn(`| Name | Effect |\n| --- | --- |\n| Sling | ${"A sentence of words. ".repeat(2)}|\n| Bola | ${"word ".repeat(30)}|`);
+  const cells = [...page.querySelectorAll("td")].map((cell) => cell.className);
+  expect(cells).toEqual(["", "wordy", "", "wordy long"]);
+});

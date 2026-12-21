@@ -224,6 +224,15 @@ const listed = computed(() => {
   text-align: left;
   vertical-align: top;
 }
+.table-scroll :is(th, td):first-child:not(.wordy) {
+  white-space: nowrap;
+}
+.table-scroll .wordy {
+  min-width: 10ch;
+}
+.table-scroll .wordy.long {
+  min-width: min(32ch, 75vw);
+}
 .table-scroll th {
   border-bottom-color: var(--rule-strong);
 }
