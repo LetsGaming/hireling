@@ -422,10 +422,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
               :target="{ kind: 'shared' }"
             />
           </section>
-          <div
-            id="gm-side-zones"
-            class="gm-side"
-          />
         </div>
         <div class="gm-column">
           <section
@@ -449,6 +445,11 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
               <RevealPanel :adventure="adventure" />
             </details>
           </section>
+          <!-- After revealing: the places are a long list, one choice for each character. -->
+          <div
+            id="gm-side-zones"
+            class="gm-side"
+          />
           <!-- While nobody has joined, the code is what the GM needs first. -->
           <Teleport
             :to="columns ? '#gm-side-first' : '#join-first'"
@@ -651,6 +652,17 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   gap: var(--space-4);
   min-width: 0;
 }
+/*
+ * A dock with nothing to say paints only behind its action. The rest of the foot shows the list, and
+ * a touch there reaches the list.
+ */
+.screen:has(.gm-board) .screen-foot:has(.strip.empty) {
+  background: transparent;
+  pointer-events: none;
+}
+.screen:has(.gm-board) .screen-foot:has(.strip.empty) :is(.dock-action, .over, .dockwrap + div) {
+  pointer-events: auto;
+}
 .gm-first:not(:empty) {
   padding-top: var(--space-3);
 }
@@ -783,6 +795,18 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 }
 .gm-board.columns > #panel-characters > * {
   flex: none;
+}
+/* The damage bar takes two rows of targets and a line, and leaves the rest to the enemies. */
+.gm-board.columns .hit-bar {
+  gap: var(--space-1);
+  padding: var(--space-1) 0 0;
+}
+.gm-board.columns .hit-bar > .btn {
+  min-height: 2.75rem;
+}
+.gm-board.columns .hit-bar .num-btn,
+.gm-board.columns .hit-bar .amounts .other input {
+  min-height: 2.75rem;
 }
 .gm-board.columns .gm-panel h2 {
   scroll-margin-top: 0;

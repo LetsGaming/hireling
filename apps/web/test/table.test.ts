@@ -3194,6 +3194,7 @@ describe("the sheet's place", () => {
     const { app } = await open("/play");
     await arrive(zoned(null));
     expect(app.get(".place-line").text()).toContain("No place picked");
+    expect(app.get(".place-line .play-line-label").text()).toBe("Place");
     expect(app.find(".zone-choice").exists()).toBe(false);
     await app.get(".place-line").trigger("click");
     await button(app, "Gate").trigger("click");

@@ -237,7 +237,7 @@ watch(
       ><AppIcon
         :name="status.icon"
         :size="16"
-      />{{ status.word }}</span>
+      /><span class="tag-word">{{ status.word }}</span></span>
     </template>
     <template #status>
       <span class="screen-status">
@@ -475,9 +475,15 @@ watch(
     clip-path: inset(50%);
   }
 }
-/* A small phone too: "Synced" says nothing that needs a line of its own. */
+/*
+ * A small phone too: no state needs a line of its own. The mark alone stands in one place, so that a
+ * change of state moves nothing; its word is still read out, and the dock says "Offline" in words.
+ */
 @media (max-width: 22em) {
-  .table-screen .screen-sub > .tag.settled {
+  .table-screen .screen-sub > .tag {
+    flex: 0 0 1rem;
+  }
+  .table-screen .screen-sub .tag-word {
     position: absolute;
     width: 1px;
     height: 1px;

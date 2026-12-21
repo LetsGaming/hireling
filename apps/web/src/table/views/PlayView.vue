@@ -194,7 +194,7 @@ const party = computed(() =>
         <PlayLine
           v-if="zones.length"
           class="place-line"
-          :label="place ? 'Place' : 'Open'"
+          label="Place"
           :words="place?.name ?? 'No place picked'"
           @open="line = 'place'"
         />
@@ -395,8 +395,24 @@ const party = computed(() =>
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
   min-width: 0;
   line-height: 1.3;
+}
+/* The narrowest phones: one line, and a narrower Add, so that a word stays whole. */
+@media (min-width: 19.01em) and (max-width: 22em) {
+  .sheet-strip,
+  .sheet-strip .chips {
+    gap: var(--space-1);
+  }
+  .sheet-strip .chip-text {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .sheet-strip .chips .chip.add {
+    width: 2.75rem;
+  }
 }
 /* A narrow column at the end of the line, the same with and without chips or a connection. */
 .sheet-strip .chips .chip.add {

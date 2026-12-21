@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { type Scenario, mockAdminApi } from "./admin-api.ts";
 import { open, PHONE } from "./checks.ts";
 import { expectSteadyLoad, expectStill, watchShifts } from "./still.ts";
@@ -190,4 +190,99 @@ test(`a wrong PIN moves nothing in the form, ${PHONE.name}`, async ({ page }) =>
     await page.getByRole("button", { name: "Take this character" }).dispatchEvent("click");
     await expect(page.getByRole("alert")).toBeVisible();
   });
+});
+
+const SMALL = { name: "small phone", width: 320, height: 640, text: 16 };
+const box = async (locator: Locator) => (await locator.boundingBox()) ?? { x: -1, y: -1, width: -1, height: -1 };
+
+test(`going offline moves nothing on the player sheet, ${SMALL.name}`, async ({ page }) => {
+  const table = await mockTableApi(page);
+  await open(page, "/play", SMALL);
+  await expect(synced(page)).toBeVisible();
+  await expectStill(page, sheetControls(page), async () => {
+    table.drop();
+    await expect(page.getByText("Offline. No reminders until you are back.", { exact: true })).toBeVisible();
+  });
+});
+
+test(`a condition on the strip is one line, ${SMALL.name}`, async ({ page }) => {
+  await mockTableApi(page, { conditions: 1 });
+  await open(page, "/play", SMALL);
+  const text = page.locator(".sheet-strip .chip-text").first();
+  await expect(text).toBeVisible();
+  expect((await box(text)).height).toBeLessThan(24);
+  // A word of the usual length fits whole.
+  const needed = await text.evaluate((element) => {
+    const pen = document.createElement("canvas").getContext("2d");
+    if (!pen) return Infinity;
+    pen.font = getComputedStyle(element).font;
+    return pen.measureText("Frightened\u2026").width;
+  });
+  expect((await box(text)).width).toBeGreaterThanOrEqual(needed);
+});
+
+test(`the enemy list reaches the damage dock, ${PHONE.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "gm", npcs: 12 });
+  await open(page, "/gm", PHONE);
+  await expect(synced(page)).toBeVisible();
+  const action = await box(page.locator(".dock-action"));
+  // Just above what the dock paints, the list is what is seen and tapped.
+  const hit = await page.evaluate(
+    (y) => Boolean(document.elementFromPoint(innerWidth / 2, y)?.closest(".npcs")),
+    action.y - 14,
+  );
+  expect(hit).toBe(true);
+});
+
+for (const size of [SMALL, PHONE, LAPTOP]) {
+  test(`opening an enemy keeps its line and lines up what opens, ${size.name}`, async ({ page }) => {
+    const table = await mockTableApi(page, { seat: "gm" });
+    await open(page, "/gm", size);
+    await expect(synced(page)).toBeVisible();
+    table.push((view) => view.npcs[0]?.conditions?.push({ instance: "lamp", text: "Blinded" }));
+    const row = page.locator(".npc").first();
+    await expect(row.locator(".npc-held")).toBeAttached();
+    const line = { "tick": row.locator(".tick"), "step": row.locator(".npc-pool").first().locator(".step-btn") };
+    await expectStill(page, line, async () => {
+      // Dispatched, so that the test itself never scrolls.
+      await row.locator(".npc-expand").dispatchEvent("click");
+      await expect(row.locator(".npc-acts")).toBeVisible();
+    });
+    const at = (part: string) => box(row.locator(part).first());
+    const [name, steps, boxes] = [await at(".npc-expand"), await at(".step-btn"), await at(".track")];
+    const opened = [boxes, await at(".npc-acts .chip"), await at(".npc-more .chip")];
+    // The steps stay above what opens.
+    expect(steps.y + steps.height).toBeLessThanOrEqual(boxes.y + 0.5);
+    for (const part of opened) expect(Math.abs(part.x - name.x)).toBeLessThanOrEqual(1);
+  });
+}
+
+test(`eight boxes stay on one line on a character card, ${LAPTOP.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "gm" });
+  await open(page, "/gm", LAPTOP);
+  await expect(synced(page)).toBeVisible();
+  const tracks = page.locator(".gm-character .pool .boxes:visible");
+  await expect(tracks.first()).toBeVisible();
+  const lines = await tracks.evaluateAll((all) =>
+    all.map((track) => new Set([...track.children].map((n) => Math.round(n.getBoundingClientRect().y))).size),
+  );
+  expect(lines).toEqual(lines.map(() => 1));
+});
+
+test(`revealing facts stands above the places, ${LAPTOP.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "gm", running: true });
+  await open(page, "/gm", LAPTOP);
+  await expect(synced(page)).toBeVisible();
+  expect((await box(page.locator('[data-part="reveal"]'))).y).toBeLessThan((await box(page.locator(".zones"))).y);
+});
+
+test(`the damage bar is compact, ${LAPTOP.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "gm", npcs: 12 });
+  await open(page, "/gm", LAPTOP);
+  await expect(synced(page)).toBeVisible();
+  const bar = page.locator(".hit-bar");
+  expect((await box(bar)).height).toBeLessThanOrEqual(140);
+  for (const target of await bar.locator("button, input").all()) {
+    expect((await box(target)).height).toBeGreaterThanOrEqual(44);
+  }
 });

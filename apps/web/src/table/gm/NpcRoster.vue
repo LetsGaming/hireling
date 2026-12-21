@@ -5,6 +5,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import { MAX_BOXES } from "../../components/boxes";
 import AmountPicker from "../AmountPicker.vue";
 import NpcEditor from "./NpcEditor.vue";
+import NpcTrack from "./NpcTrack.vue";
 import ConditionChips from "../ConditionChips.vue";
 import { jumpTo } from "../focus";
 import { useMedia } from "../media";
@@ -258,33 +259,18 @@ onUnmounted(() => {
           class="npc-pool"
         >
           <span class="npc-boxes">
-            <!-- For pointing only: the steps beside it do the same from a keyboard. -->
-            <button
-              v-if="boxed(npc, pool.max)"
-              type="button"
-              class="track"
-              tabindex="-1"
+            <NpcTrack
+              v-if="(!isOpen(npc) || id !== linePool(npc)) && boxed(npc, pool.max)"
+              :value="pool.value"
+              :max="pool.max"
+              :name="`Correct ${poolLabel(id)} on ${npc.label}`"
               :disabled="!store.online"
-              @click="correct(npc, id, $event)"
-            >
-              <span
-                class="boxes"
-                aria-hidden="true"
-              >
-                <span
-                  v-for="n in pool.max"
-                  :key="n"
-                  class="box"
-                  :class="{ on: n <= pool.value }"
-                  :data-box="n"
-                />
-              </span>
-              <span class="sr">{{ `Correct ${poolLabel(id)} on ${npc.label}` }}</span>
-            </button>
+              @correct="correct(npc, id, $event)"
+            />
             <span class="count">{{ pool.value }}/{{ pool.max }}</span>
             <!-- One over the other, so that naming the pool keeps the row one line. -->
             <span
-              v-if="isOpen(npc)"
+              v-if="isOpen(npc) && id !== linePool(npc)"
               class="count-words"
             >
               <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
@@ -318,6 +304,25 @@ onUnmounted(() => {
                 class="sr"
               >{{ `${npc.label}: one more` }}</span>
             </button>
+          </span>
+        </div>
+        <!-- Of the line's own pool: its boxes and its name, below the line so that the line stays. -->
+        <div
+          v-for="[id, pool] in isOpen(npc) ? poolsShown(npc).slice(0, 1) : []"
+          :key="`below ${id}`"
+          class="npc-below"
+        >
+          <NpcTrack
+            v-if="boxed(npc, pool.max)"
+            :value="pool.value"
+            :max="pool.max"
+            :name="`Correct ${poolLabel(id)} on ${npc.label}`"
+            :disabled="!store.online"
+            @correct="correct(npc, id, $event)"
+          />
+          <span class="count-words">
+            <span class="value-word">{{ poolOf(id)?.valueWord }}</span>
+            <span class="npc-pool-name">{{ poolLabel(id) }}</span>
           </span>
         </div>
         <p
@@ -403,11 +408,15 @@ onUnmounted(() => {
         :class="{ docked, idle: !chosen.length }"
         @keydown="docked && keys($event)"
       >
-        <p v-if="chosen.length">
-          <b>{{ chosen.length }} selected.</b> One attack on each of them.
-        </p>
-        <p v-else>
-          Tick enemies to hurt several at once.
+        <!-- One line in both states, so that ticking a row moves nothing. -->
+        <p class="hit-line">
+          <template v-if="chosen.length">
+            <b>{{ chosen.length }} selected.</b>{{ " " }}
+            <span class="sub keys">Keys: 1 to 5 set the amount, Enter hurts, Ctrl+Z undoes.</span>
+          </template>
+          <template v-else>
+            Tick enemies to hurt several at once.
+          </template>
         </p>
         <AmountPicker
           ref="picker"
@@ -443,9 +452,6 @@ onUnmounted(() => {
             :size="18"
           />{{ chosen.length ? `Condition on ${chosen.length}` : "Condition" }}
         </button>
-        <p class="sub keys">
-          While something is selected: 1 to 5 set the amount, Enter hurts them. Ctrl+Z undoes.
-        </p>
       </div>
     </Teleport>
   </div>
@@ -534,7 +540,7 @@ onUnmounted(() => {
   justify-content: center;
   padding: 0;
 }
-.npc.open .npc-pool:first-of-type .count-words {
+.npc-below .count-words {
   max-width: 8rem;
 }
 .npc .chip {
@@ -560,9 +566,6 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-.npc-acts .edit {
-  margin-left: auto;
 }
 .npc.changed {
   background: var(--paper-sunken);
@@ -600,9 +603,9 @@ onUnmounted(() => {
     width: 0;
   }
 }
-/* A full enemy's boxes make room for the suggestion beside its name. */
+/* A full enemy's boxes make room for what stands beside its name: the suggestion, or "Down". */
 @container (max-width: 34rem) {
-  .npc:not(.open):has(.npc-suggest) .npc-pool .track {
+  .npc:not(.open):is(.down, :has(.npc-suggest)) .npc-pool .track {
     display: none;
   }
 }
@@ -611,6 +614,34 @@ onUnmounted(() => {
   .npc:not(.open) .npc-pool .track {
     display: none;
   }
+}
+/*
+ * An opened enemy: its line stays as it was, with the steps where they are. What opens stands below,
+ * from the edge of the name.
+ */
+.npc.open {
+  --indent: calc(3rem + var(--space-2));
+  padding-bottom: var(--space-1);
+}
+.npc.open .npc-below,
+.npc.open .npc-pool ~ .npc-pool,
+.npc.open .npc-acts,
+.npc.open .npc-more {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-left: var(--indent);
+}
+.npc-below {
+  column-gap: var(--space-2);
+}
+.npc.open .npc-acts,
+.npc.open .npc-more {
+  margin-top: var(--space-1);
+}
+.npc.open .npc-pool ~ .npc-pool .npc-boxes {
+  flex-wrap: wrap;
 }
 .npc .count {
   min-width: 3ch;
@@ -658,9 +689,8 @@ onUnmounted(() => {
   .npc {
     column-gap: var(--space-1);
   }
-  .npc.open .npc-pool,
-  .npc.open .npc-acts {
-    flex: 1 1 100%;
+  .npc.open {
+    --indent: calc(3rem + var(--space-1));
   }
   .npc .npc-steps {
     gap: var(--space-1);
@@ -687,12 +717,15 @@ onUnmounted(() => {
   .npc-expand {
     flex-basis: calc(100% - 4rem);
   }
+  .npc.open {
+    --indent: 0px;
+  }
   .npc-boxes {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
 }
-.npc-pool .track {
+.npc .track {
   flex: 0 1 auto;
   min-height: 3rem;
   min-width: 3rem;
@@ -717,6 +750,9 @@ onUnmounted(() => {
 .hit-bar > p,
 .hit-bar > .amounts {
   flex: 1 1 100%;
+}
+.hit-line .keys {
+  font-size: 0.875rem;
 }
 .hit-bar > .btn {
   flex: 1 1 auto;
@@ -766,7 +802,7 @@ onUnmounted(() => {
 }
 /* Keys: of no use to a thumb, and a narrow bar has no room for the hint. */
 @media (hover: none), (max-width: 40em) {
-  .hit-bar p.keys {
+  .hit-bar .keys {
     display: none;
   }
 }
