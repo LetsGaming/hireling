@@ -1,7 +1,8 @@
 """Positioned text and graphics of a PDF page. All PyMuPDF access goes through this module."""
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from math import ceil
 from pathlib import Path
 
 import pymupdf
@@ -232,6 +233,8 @@ class PlacedImage:
     bbox: BBox
     digest: bytes
     """Equal for equal pictures, also where the file holds them twice."""
+    transform: tuple[float, ...]
+    """Takes the unit square of the picture to where it lies on the page."""
 
 
 def _placed(document: Document, number: int) -> list[PlacedImage]:
@@ -240,7 +243,11 @@ def _placed(document: Document, number: int) -> list[PlacedImage]:
     if any(info["width"] * info["height"] > _MAX_PIXELS for info in document[number - 1].get_image_info()):
         return []
     infos = document[number - 1].get_image_info(xrefs=True, hashes=True)
-    return [PlacedImage(info["xref"], tuple(info["bbox"]), info["digest"]) for info in infos if info["xref"]]
+    return [
+        PlacedImage(info["xref"], tuple(info["bbox"]), info["digest"], tuple(info["transform"]))
+        for info in infos
+        if info["xref"]
+    ]
 
 
 def book_images(document: Document, numbers: Iterable[int]) -> dict[int, list[PlacedImage]]:
@@ -274,6 +281,62 @@ def _decoded(document: Document, xref: int) -> pymupdf.Pixmap:
             mask = pymupdf.Pixmap(mask, picture.width, picture.height, None)
         picture = pymupdf.Pixmap(picture, mask)
     return picture
+
+
+# Enough to tell how much of a picture lies under text, and quick to count.
+_MASK_SIDE = 200
+_OPAQUE = 128
+
+
+def _transparency(document: Document, xref: int) -> pymupdf.Pixmap | None:
+    """One byte per pixel, how opaque it is. None where the picture has no clear parts to tell apart."""
+    _check_size(document, xref)
+    kind, value = document.xref_get_key(xref, "SMask")
+    if kind == "xref":
+        mask = int(value.split()[0])
+        _check_size(document, mask)
+        return pymupdf.Pixmap(document, mask)
+    # JPEG 2000 can carry its transparency itself.
+    if document.xref_get_key(xref, "Filter")[1] in _JPX:
+        picture = _decoded(document, xref)
+        return pymupdf.Pixmap(None, picture) if picture.alpha else None
+    return None
+
+
+def opaque_share_under(document: Document, image: PlacedImage, boxes: Sequence[BBox]) -> float | None:
+    """The share of a picture's opaque area that lies under these boxes of the page.
+
+    None where the picture's transparency says nothing: it has none, cannot be read or hides all of it.
+    """
+    try:
+        mask = _transparency(document, image.xref)
+        if mask is None:
+            return None
+        scale = min(1, _MASK_SIDE / max(mask.width, mask.height))
+        width, height = max(1, int(mask.width * scale)), max(1, int(mask.height * scale))
+        if scale < 1:
+            mask = pymupdf.Pixmap(mask, width, height, None)
+    except (ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase):
+        return None
+    samples, stride, step = mask.samples, mask.stride, mask.n
+    opaque = {
+        (x, y)
+        for y in range(height)
+        for x in range(width)
+        if samples[y * stride + x * step + step - 1] >= _OPAQUE
+    }
+    if not opaque:
+        return None
+    to_picture = ~pymupdf.Matrix(*image.transform)
+    under: set[tuple[int, int]] = set()
+    for box in boxes:
+        area = pymupdf.Rect(box) * to_picture
+        under |= {
+            (x, y)
+            for x in range(max(0, int(area.x0 * width)), min(width, ceil(area.x1 * width)))
+            for y in range(max(0, int(area.y0 * height)), min(height, ceil(area.y1 * height)))
+        }
+    return len(under & opaque) / len(opaque)
 
 
 def _fitted(
