@@ -6,24 +6,28 @@ Generated from `tokens.json`. Use the variables from `tokens.css`; themes switch
 
 | token | dark | light | usage |
 | --- | --- | --- | --- |
-| `--paper` | #1d1512 | #f3e6d0 | Page ground. Night: dark walnut table. Day: warm parchment. |
-| `--paper-raised` | #2a1f1a | #fbf3e4 | Sheets on the ground: panels, cards, popovers, the bottom bar. |
-| `--paper-sunken` | #140e0c | #e6d5b8 | Wells: inputs, search fields. Put ink or soot text on it, not role colours. |
-| `--ink` | #f6ead8 | #2a1a12 | Primary text and icons on paper, paper-raised and paper-sunken. |
-| `--soot` | #c2ad97 | #5f4a3a | Secondary text on paper and paper-raised: labels, page references, hints. |
-| `--rule` | #5e483b | #bfa57e | Hairline dividers and the double rule under a header. Never a control's only edge. |
-| `--rule-strong` | #8b6f5c | #8f7558 | Control borders and empty pool boxes. 3:1 on paper and paper-raised. |
-| `--lantern` | #fe9601 | #fe9601 | Lantern light: the fill of the primary action and the selected card. Only things you can do next. |
-| `--on-lantern` | #1d1512 | #2a1a12 | Text and icons on a lantern fill. |
-| `--lantern-ink` | #fe9601 | #8a4a00 | Lantern as text or stroke on paper: links and focus rings. |
-| `--harm` | #f34f4f | #8e2c13 | Harm only: damage taken, the stroke through a damage box, destructive actions. A failed test is not harm. |
-| `--resource` | #41b6b1 | #047070 | A character's own spendable pools and the prompt to spend one. |
-| `--party` | #a1c6ff | #1a49e5 | Pewter blue. Anything the whole party shares: shared pools, shared notes, the party tally. |
-| `--gm` | #b662fe | #6b329a | Wax-seal plum. GM-only content and hidden values, wherever they appear, and the GM's own pool. |
-| `--ok` | #cffe8c | #2b7437 | Confirmed and synced states: connected, saved, accepted, in range. |
-| `--note` | #fff3d1 | #fff3d1 | The reminder slip, the same cream in both themes, always with an on-note border. Reminders only. |
-| `--on-note` | #2a1a12 | #2a1a12 | Text and icons on a note. |
-| `--lantern-pool` | rgba(254,150,1,0.07) | rgba(255,255,255,0) | Faint lantern light rising from the bottom of a phone screen. Never behind a number only; off by day. |
+| `--paper` | #101112 | #ffffff | Page ground. Neutral near-black at night, white by day. |
+| `--paper-raised` | #101112 | #ffffff | Same as paper: sheets are ruled off with lines, not lifted. |
+| `--paper-sunken` | #101112 | #ffffff | Same as paper: fields are marked by their edge. |
+| `--ink` | #eceeed | #111312 | Primary text and icons on paper. |
+| `--soot` | #a7abaa | #4a4e4c | Secondary text on paper: labels, page references, hints. |
+| `--rule` | #6c7173 | #111312 | Hairlines between rows and the double rule under a header. |
+| `--rule-strong` | #969c9e | #111312 | Control borders and empty pool boxes. 3:1 on paper. |
+| `--lantern` | #4f94f8 | #1a52d6 | The action blue: the fill of the primary action and the edge of the picked choice. Only things you can do. |
+| `--on-lantern` | #0b1020 | #ffffff | Text and icons on an action fill. |
+| `--lantern-ink` | #4f94f8 | #1a52d6 | Action blue as text or stroke on paper: links and focus rings. |
+| `--harm` | #ff5c61 | #8a0c1c | Harm only: the first harm pool, damage taken, destructive actions. A failed test is not harm. |
+| `--harm-2` | #ffa6a0 | #c4162c | The second harm pool of a system. |
+| `--resource` | #c9a0ff | #54209c | A character's own first spendable pool. |
+| `--resource-2` | #eadcff | #8a35bd | A character's own second spendable pool. |
+| `--party` | #2bbfbb | #00565c | Anything the whole party shares: the first shared pool, shared notes, the party tally. |
+| `--party-2` | #9eeae4 | #00777a | The second shared pool. |
+| `--gm` | #ff74c4 | #a5106e | Game master only: GM content, hidden values and the GM's own pool. |
+| `--ok` | #96d656 | #3a6b0c | Confirmed, saved and synced. |
+| `--condition` | #ffa443 | #8c5000 | A condition on someone, with its triangle. Never a ground. |
+| `--note` | #f2e35c | #fff36b | The yellow reminder slip, with an on-note border. Reminders only. |
+| `--on-note` | #111312 | #111312 | Text and icons on a note. |
+| `--lantern-pool` | transparent | transparent | Unused by the default look: no glow. A design may set it. |
 
 ## Type
 
@@ -49,8 +53,8 @@ Generated from `tokens.json`. Use the variables from `tokens.css`; themes switch
 | `--space-4` | 16px | Sheet padding on phones, gap between groups. |
 | `--space-6` | 24px | Sheet padding on wide layouts, gap between sections. |
 | `--space-8` | 32px | Space above a section heading. |
-| `--radius-sheet` | 2px | Sheets, panels, pool boxes. Paper has nearly square corners. |
-| `--radius-control` | 6px | Buttons, inputs, chips. |
+| `--radius-sheet` | 0px | Sheets, panels, pool boxes: square, as ruled. |
+| `--radius-control` | 2px | Buttons, inputs, chips: nearly square. |
 | `--radius-pill` | 999px | Status dots and count badges only. |
 | `--touch-min` | 48px | Minimum height and width of anything tapped during play. |
 | `--pool-box` | 24px | Side of one pool box. |
@@ -59,4 +63,4 @@ Generated from `tokens.json`. Use the variables from `tokens.css`; themes switch
 
 | token | dark | light | usage |
 | --- | --- | --- | --- |
-| `--shadow-lift` | 0 -4px 16px rgba(8,4,2,0.55) | 0 -4px 16px rgba(60,35,15,0.22) | Things that float above the table: the reminder slip and popovers. Sheets in flow use a rule border and no shadow. |
+| `--shadow-lift` | none | none | Unused by the default look: things that float have a rule border and no shadow. A design may set it. |
