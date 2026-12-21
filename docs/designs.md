@@ -87,6 +87,21 @@ the look. It must give both themes, in the three places the app uses:
 }
 ```
 
+The tokens of the default look:
+
+| Use | Tokens |
+| --- | --- |
+| Ground and text | `--paper`, `--paper-raised`, `--paper-sunken`, `--ink`, `--soot` |
+| Lines | `--rule`, `--rule-strong` |
+| Actions | `--lantern`, `--on-lantern`, `--lantern-ink` |
+| Pools, first and second of a kind | `--harm`, `--harm-2`, `--resource`, `--resource-2`, `--party`, `--party-2`, `--gm` |
+| States | `--ok`, `--condition`, `--note`, `--on-note` |
+| Unused by the default, free for a design | `--lantern-pool`, `--shadow-lift` |
+| Type, shape and size | `--font-serif`, `--font-sans`, `--radius-sheet`, `--radius-control`, `--radius-pill`, `--touch-min`, `--pool-box`, `--space-1` to `--space-8` |
+
+A design that keeps the colour code gives every meaning its own colour. `docs/design-system/README.md`
+says what each one means.
+
 A token that the design sets only under `:root` has that value in both themes. `--paper` must be a plain
 colour, not a function: the app copies it to the browser's own bar (`theme-color`).
 
@@ -112,7 +127,7 @@ Hooks to use. Read the component for the parts inside each.
 | Dock, panel over it, navigation, tabs | `.dock`, `.over`, `.panel-body`, `.bottom-nav`, `.tabs` |
 | Buttons, links, fields, tags, chips | `.btn` (`.primary`, `.line`, `.destructive`), `.link`, `.field`, `.check`, `.tag`, `.chip` |
 | One icon | `.icon[data-icon="back"]` |
-| Character sheet | `.sheet-strip`, `.pools`, `.pool` (`.role-harm` and so on), `.boxes`, `.box`, `.details` |
+| Character sheet | `.sheet-strip`, `.pools`, `.pool` (`.role-harm` and so on, `.shade-2` for the second of a kind), `.boxes`, `.box`, `.condition`, `.details` |
 | GM table | `.gm-top`, `.gm-grid`, `.gm-panel[data-part="enemies"]`, `.npc`, `.gm-character`, `.zones` |
 | Rules, journal, party, choices | `.rule-rows`, `.rule-entry`, `.entries`, `.mates`, `.choice-block` |
 | Admin | `.part`, `.part[data-part="players"]`, `.review`, `.entry-row`, `.detail-entry` |
