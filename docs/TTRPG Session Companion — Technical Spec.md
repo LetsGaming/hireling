@@ -142,6 +142,8 @@ Leak prevention is a correctness property to test, including side channels:
 | Campaign GM | The campaign's GM password | Campaign management on any phone, the GM seat, adventure, setting books, rule variants, rulebook update for the campaign, pre-made character import, invite link, rename, free seats, reset PINs, delete characters |
 | Player | The room code, usually inside the invite link | Join, hold one character in each campaign, make and edit it |
 
+**Rulebook library.** Anyone who reaches the server may choose an imported rulebook, search it, read its rule pages and follow linked terms, with no sign-in, room code or campaign. A campaign can be started from a book's page. The library is read-only and shows the latest version of a book as imported: nothing a campaign changed, added or turned off, no setting books or variants of a campaign, and no uploaded file. GM-only and setting-chapter entries stay out until the reader accepts a warning, which lasts until the app is closed and has nothing to do with a campaign's warning.
+
 **Creating a campaign.** The admin, or a person with a one-time invite code, gives a name, a rulebook and a GM password. The invite code arrives as a link that fills it in. The new campaign's page is a checklist that can be left and reopened.
 
 **Management and the GM seat.** They are separate states. The password gives one phone the right to manage one campaign. From campaign management that phone may take the GM seat or leave it empty, so a table without a GM is managed by whoever has the password while that person plays. Holding the seat includes management. There is no GM PIN. Taking a seat that another phone holds asks first, then moves it. An admin needs no password to manage or to take the seat.
@@ -251,7 +253,7 @@ The project is open source and self-hosted: each group runs its own instance and
 - **Admin role.** The first admin is created with a one-time setup code printed to the server log. Importing and reviewing a system is an admin job done once per system. The admin can change the password, which signs out every other browser, list and revoke unused invite codes, and free a seat whose phone is lost. The character and its sheet stay; its PIN is deleted.
 - **Adventure import.** A premade adventure imports through its own extraction profile into a GM-only scene graph: scenes and branches, their NPCs, the tests each scene calls for and page references. The GM activates a scene to put its NPCs on the roster; nothing reaches players unless the GM reveals it. The passages of a scene are reading text for the GM. They become facts only where the GM makes one from a passage; the import makes none. A setting book imports the same way into GM-only lookup entries linked from scenes. Free-text entry stays available for everything.
 - **Rule overrides.** A campaign can turn a rule off, edit it, or apply a named variant imported from a short rules document. All three are one override layer on top of the system definition. Lookups show the campaign's version first and keep the original one tap away.
-- **Stored text.** Text extracted from an owner's PDFs stays inside that instance, for search and summaries.
+- **Stored text.** Text extracted from an owner's PDFs stays inside that instance, for search and summaries. Whoever reaches the instance can read it in the rulebook library.
 
 **Second system.** The D&D System Reference Document 5.2.1 (CC-BY-4.0, with the required attribution) is the second system: a playable definition and a second extraction profile. A small invented d20 fragment exercises the engine from the first phase.
 
@@ -264,7 +266,8 @@ The instance may be reachable from the internet.
 - Room codes have at least 6 unambiguous characters from a secure generator. Failed joins are rate limited. A phone receives a long random token for each campaign it joins, in an HttpOnly cookie.
 - PINs, the admin password and GM passwords are hashed with argon2id and never logged. Admin and GM passwords have at least 10 characters. Failed attempts are counted per account with growing delays. For a GM password, a phone that entered it before is counted on its own, so that strangers cannot lock it out.
 - A GM password gives nothing on another campaign. Every management route, uploads included, checks the right for the campaign it touches. Non-admins can upload PDFs here, so the size limits and the importer's isolation from the database apply to them too.
-- GM-only content reaches the GM seat, and others only through the accepted warning described under Roles and access.
+- GM-only content of a campaign reaches the GM seat, and others only through the accepted warning described under Roles and access. The GM-only entries of the imported book itself are also in the rulebook library, behind its own warning. That warning guards against spoilers and is no access control.
+- The text of the imported books is public on an instance that is reachable from the internet, and search engines may index it. The owner accepted this. The library sends text and page numbers only, never an uploaded file, and reads no campaign data. Each of its routes allows 240 requests a minute for each client address.
 - One seat can keep at most 500 notes, and a player can save at most 200 names.
 - WebSocket connections check the Origin header; message size and rate are capped; tokens never appear in URLs.
 - Proxies are trusted by explicit address only.
@@ -334,6 +337,10 @@ Dice rolling, automatic mechanics resolution, tactical grid maps, combat math, A
 **After v1.0:** a turn tracker (the group plays without strict turns, with one rule: whoever acted last cannot act again next turn), push notifications, campaign export.
 
 ## Change log
+
+**2026-12-21.** Rulebook library.
+
+- An imported rulebook can be searched and read without a campaign, by anyone who reaches the server. A library password and user accounts were rejected.
 
 **2026-12-20.** Campaign setup and joining.
 
