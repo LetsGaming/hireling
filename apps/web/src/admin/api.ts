@@ -367,6 +367,8 @@ export const adminApi = {
   remove: (id: string) => request("DELETE", job(id)),
   job: (id: string) => request<Job>("GET", job(id)),
   entries: (id: string) => request<ReviewEntry[]>("GET", `${job(id)}/entries`),
+  pictureUrl: (id: string, picture: string) => `${job(id)}/pictures/${encodeURIComponent(picture)}`,
+  removePicture: (id: string, picture: string) => request("DELETE", `${job(id)}/pictures/${encodeURIComponent(picture)}`),
   /** The one request that returns GM-only content. Call it only after the reviewer asked for it. */
   revealEntry: (id: string, target: ReviewEntry) =>
     request<ReviewEntry>("GET", `${entry(id, target)}?revealGm=true`),

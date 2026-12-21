@@ -6,6 +6,8 @@ attribution: >-
   Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative
   Commons Attribution 4.0 International License, available at
   https://creativecommons.org/licenses/by/4.0/legalcode.
+# CC BY 4.0 allows showing its pictures to anyone, with the attribution above.
+public_images: true
 layout:
   bottom: 735
   right: 560

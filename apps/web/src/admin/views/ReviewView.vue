@@ -355,6 +355,16 @@ async function save(body: Record<string, unknown>): Promise<boolean> {
   });
 }
 
+async function removePicture(picture: string): Promise<boolean> {
+  const entry = current.value;
+  if (!entry) return false;
+  return act(async () => {
+    await adminApi.removePicture(id, picture);
+    entry.pictures = entry.pictures?.filter((held) => held.id !== picture) ?? [];
+    await focusOn("h2", pane.value);
+  });
+}
+
 async function finishing(work: () => Promise<void>) {
   if (!(await mayLeave())) return;
   busy.value = true;
@@ -1087,6 +1097,7 @@ onMounted(load);
             :lapsed="lapsed"
             :gm-pending="gmPending"
             :save="save"
+            :remove-picture="removePicture"
             :entries="entries"
             :links="links"
             :open-here="openBelow.length"

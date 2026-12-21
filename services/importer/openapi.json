@@ -547,6 +547,20 @@
             },
             "title": "Missing Goal Values",
             "type": "array"
+          },
+          "pictures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Picture"
+            },
+            "title": "Pictures",
+            "type": "array"
+          },
+          "public_images": {
+            "default": false,
+            "description": "Whether the licence lets the pictures be shown outside a campaign.",
+            "title": "Public Images",
+            "type": "boolean"
           }
         },
         "required": [
@@ -734,6 +748,43 @@
           "suggestions"
         ],
         "title": "NameMatch",
+        "type": "object"
+      },
+      "Picture": {
+        "additionalProperties": false,
+        "description": "A picture of the book, fetched as a JPEG by its number from the job.",
+        "properties": {
+          "entry": {
+            "description": "The rule entry it stands in.",
+            "title": "Entry",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "page": {
+            "description": "1-based PDF page.",
+            "title": "Page",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "entry",
+          "page",
+          "width",
+          "height"
+        ],
+        "title": "Picture",
         "type": "object"
       },
       "PoolValue": {
@@ -1253,6 +1304,53 @@
           }
         },
         "summary": "Read Draft"
+      }
+    },
+    "/jobs/{job_id}/pictures/{number}": {
+      "get": {
+        "operationId": "read_picture_jobs__job_id__pictures__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such job."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Picture"
       }
     },
     "/jobs/{job_id}/player-edition": {

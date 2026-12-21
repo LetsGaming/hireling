@@ -147,6 +147,17 @@ def read_player_edition_without_setting(request: Request, job_id: str) -> Respon
     raise HTTPException(status_code=404, detail="No player edition.")
 
 
+@app.get(
+    "/jobs/{job_id}/pictures/{number}",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}, **_NOT_FOUND},
+)
+def read_picture(request: Request, job_id: str, number: int) -> Response:
+    if path := request.app.state.jobs.picture(job_id, number):
+        return FileResponse(path, media_type="image/jpeg")
+    raise HTTPException(status_code=404, detail="No such picture.")
+
+
 @app.delete("/jobs/{job_id}", status_code=204, responses=_NOT_FOUND)
 def delete_job(request: Request, job_id: str) -> None:
     if not request.app.state.jobs.delete(job_id):

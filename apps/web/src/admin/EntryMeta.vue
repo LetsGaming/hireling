@@ -31,6 +31,10 @@ const hidden = computed(() => !entry.body);
       v-if="!hidden && entry.page"
       class="tag"
     >PDF page {{ entry.page }}</span>
+    <span
+      v-if="!hidden && entry.pictures?.length"
+      class="tag"
+    >{{ entry.pictures.length === 1 ? "1 picture" : `${entry.pictures.length} pictures` }}</span>
     <span class="tag tone-ink"><AppIcon
       v-if="CONFIDENCE[entry.confidence].icon"
       :name="CONFIDENCE[entry.confidence].icon!"

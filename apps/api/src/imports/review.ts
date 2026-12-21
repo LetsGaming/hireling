@@ -38,6 +38,8 @@ export interface ReviewEntry {
   edited: boolean;
   /** Withheld for GM-only entries unless the reviewer asked to see them. */
   body: Record<string, unknown> | null;
+  /** The book's pictures in this rule entry, told only with its body. */
+  pictures?: { id: string; page: number; width: number; height: number }[];
 }
 
 export interface EntryFilter {
@@ -165,9 +167,19 @@ export function createReviewStore(db: Db) {
           filter.revealGm === true,
         ],
       );
-      return rows.map((row) =>
+      const shown = rows.map((row) =>
         row.audience === "gm" && !filter.revealGm ? { ...row, reason: null, page: null, body: null } : row,
       );
+      const { rows: pictures } = await db.query<{ entry: string; id: string; page: number; width: number; height: number }>(
+        "SELECT entry, id, page, width, height FROM book_pictures WHERE job_id = $1 ORDER BY number",
+        [jobId],
+      );
+      const held = new Map<string, NonNullable<ReviewEntry["pictures"]>>();
+      for (const { entry, ...picture } of pictures) held.set(entry, [...(held.get(entry) ?? []), picture]);
+      return shown.map((row) => {
+        const own = row.list === "ruleEntries" && row.body !== null ? held.get(row.id) : undefined;
+        return own ? { ...row, pictures: own } : row;
+      });
     },
 
     async edit(jobId: string, list: ListName, id: string, body: Record<string, unknown>): Promise<void> {

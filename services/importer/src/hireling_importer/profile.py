@@ -286,6 +286,11 @@ class Profile(Section):
         max_length=2000,
         description="Notice the book's licence asks to be shown with its content.",
     )
+    public_images: bool = Field(
+        False,
+        description="The book's licence lets its pictures be shown to anyone. Otherwise they are shown "
+        "only inside a campaign and to the admin.",
+    )
     page_offset: int = Field(0, description="PDF page minus printed page.")
     layout: Layout
     headings: list[Heading] = Field(min_length=1)

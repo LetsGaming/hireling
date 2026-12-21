@@ -32,6 +32,8 @@ export interface ReviewEntry {
   status: ReviewStatus;
   edited: boolean;
   body: Record<string, unknown> | null;
+  /** The book's pictures in this rule entry, told only with its body. */
+  pictures?: { id: string; page: number; width: number; height: number }[];
 }
 
 export interface Filters {

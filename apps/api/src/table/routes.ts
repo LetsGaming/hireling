@@ -5,6 +5,7 @@ import { ADMIN_COOKIE, PASSWORD, requireAdmin, type requireManage, secureFor } f
 import { digest } from "../auth/secrets.js";
 import { registerDraftRoutes } from "../characters/drafts.js";
 import type { Db } from "../db/db.js";
+import { pictureParams, sendPicture } from "../lookup/pictures.js";
 import type { Sessions } from "../session/service.js";
 import { type Claim, type Device, TableError, type Tables } from "./store.js";
 
@@ -29,8 +30,12 @@ export const sentPhone = (request: FastifyRequest, forced: boolean | undefined):
  * Whether the request asks for GM-only material without the GM seat. Refused unless it names the
  * campaign in use and the sender manages that one, or is the admin.
  */
-export async function acceptedWarning(auth: AdminAuth, request: FastifyRequest, device: Device): Promise<boolean> {
-  const accepted = request.headers[GM_WARNING_HEADER];
+export async function acceptedWarning(
+  auth: AdminAuth,
+  request: FastifyRequest,
+  device: Device,
+  accepted: string | string[] | undefined = request.headers[GM_WARNING_HEADER],
+): Promise<boolean> {
   if (accepted === undefined) return false;
   const may = device.manages || (await auth.isSession(request.cookies[ADMIN_COOKIE]));
   if (accepted !== device.campaignId || !may) throw new TableError("not-allowed");
@@ -155,6 +160,20 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     const admin = await auth.isSession(request.cookies[ADMIN_COOKIE]);
     return tables.rule(device, request.params.id, admin, await acceptedWarning(auth, request, device));
   });
+
+  // A picture is asked for by the browser itself, which sends no header: the warning comes as `peek`.
+  app.get<{ Params: { picture: string }; Querystring: { peek?: string } }>(
+    "/api/table/pictures/:picture",
+    { schema: { params: pictureParams, querystring: { type: "object", properties: { peek: { type: "string" } } } } },
+    async (request, reply) => {
+      const device = await seated(request, reply);
+      if (!device) return reply;
+      const warned = await acceptedWarning(auth, request, device, request.query.peek);
+      const { job } = await tables.picture(device, request.params.picture, warned);
+      if (!options.dataDir) return reply.code(404).send({ error: "Not found." });
+      return sendPicture(reply, options.dataDir, job, request.params.picture);
+    },
+  );
 
   app.put<{ Params: { id: string }; Body: Parameters<Tables["overrideRule"]>[3] }>(
     "/api/table/rules/:id",

@@ -1,7 +1,7 @@
 import pymupdf
 import pytest
 
-from hireling_importer.pdf import OversizedImage, image_png, open_pdf, page_images
+from hireling_importer.pdf import OversizedImage, _jpx_fits, image_png, open_pdf, page_images
 
 
 def book_with_a_huge_declared_image(tmp_path, key: str) -> str:
@@ -84,3 +84,47 @@ def test_an_oversized_picture_anywhere_in_the_file_rules_out_every_picture(tmp_p
         book.save(path)
     with open_pdf(path) as book:
         assert page_images(book, 1) == []
+
+
+def jpx(width: int, height: int, components: int = 3, boxed: bool = False) -> bytes:
+    """The start of JPEG 2000 data, as far as its size."""
+    fields = [(47, 2), (0, 2), (width, 4), (height, 4), *[(0, 4)] * 6, (components, 2)]
+    stream = b"\xff\x4f\xff\x51" + b"".join(value.to_bytes(size) for value, size in fields)
+    if not boxed:
+        return stream
+    signature = b"\x00\x00\x00\x0cjP  \r\n\x87\n"
+    return signature + (len(stream) + 8).to_bytes(4) + b"jp2c" + stream
+
+
+@pytest.mark.parametrize("boxed", [False, True])
+def test_a_jpeg_2000_picture_is_judged_by_the_size_in_its_data(boxed: bool) -> None:
+    assert _jpx_fits(jpx(1700, 2133, boxed=boxed))
+    assert not _jpx_fits(jpx(100_000, 100_000, boxed=boxed))
+    assert not _jpx_fits(jpx(100, 100, components=200, boxed=boxed))
+    assert not _jpx_fits(jpx(100, 100, boxed=boxed)[:20])
+
+
+def with_palette(channels: int) -> bytes:
+    plain = jpx(4000, 4000, components=1, boxed=True)
+    at = plain.index(b"jp2c") - 4
+    palette = (15).to_bytes(4) + b"pclr" + (256).to_bytes(2) + channels.to_bytes(1) + bytes(4)
+    return plain[:at] + (len(palette) + 8).to_bytes(4) + b"jp2h" + palette + plain[at:]
+
+
+def test_a_palette_may_not_add_more_channels_than_a_picture_has() -> None:
+    """A palette turns one component into as many channels as it lists, whatever the size marker says."""
+    assert _jpx_fits(with_palette(3))
+    assert not _jpx_fits(with_palette(24))
+    # A second, harmless looking one does not cover for it.
+    assert not _jpx_fits(with_palette(3).replace(b"jp2c", b"pclr\x01\x00\x18jp2c", 1))
+    cut = with_palette(3)
+    assert not _jpx_fits(cut[: cut.index(b"pclr") + 4] + cut[cut.index(b"jp2c") - 4 :])
+
+
+def test_a_jpeg_2000_object_without_data_is_refused(tmp_path) -> None:
+    with open_pdf(book_with_a_huge_declared_image(tmp_path, "Width")) as book:
+        number = book.get_new_xref()
+        book.update_object(number, "<< /Subtype /Image /Width 8 /Height 8 /Filter /JPXDecode >>")
+        assert book.xref_stream_raw(number) is None
+        with pytest.raises(OversizedImage):
+            image_png(book, number, 512, 400_000)

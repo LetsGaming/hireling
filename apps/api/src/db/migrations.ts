@@ -379,6 +379,23 @@ ALTER TABLE import_jobs ADD COLUMN goal jsonb;
 ALTER TABLE import_jobs ADD COLUMN missing_goal_values jsonb;
 `,
   },
+  {
+    // The book's pictures, each in the rule entry it stands in. The files are named by both ids.
+    id: 29,
+    sql: `
+ALTER TABLE import_jobs ADD COLUMN public_images boolean NOT NULL DEFAULT false;
+CREATE TABLE book_pictures (
+  id uuid PRIMARY KEY,
+  job_id uuid NOT NULL REFERENCES import_jobs ON DELETE CASCADE,
+  entry text NOT NULL,
+  number integer NOT NULL,
+  page integer NOT NULL,
+  width integer NOT NULL,
+  height integer NOT NULL
+);
+CREATE INDEX book_pictures_entry ON book_pictures (job_id, entry);
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

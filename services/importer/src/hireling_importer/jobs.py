@@ -21,7 +21,7 @@ from pymupdf import FileDataError
 
 from . import player_edition
 from .contract import Draft, Job, JobStatus, Step
-from .draft import STEPS, LockedBook, NoText, WrongBook, build_draft
+from .draft import STEPS, LockedBook, NoText, WrongBook, build_draft, picture_name
 from .isolation import run_isolated
 from .profile import load_profile
 from .vocabulary import MissingRule
@@ -130,7 +130,7 @@ def _parse(directory: Path, profile_name: str) -> None:
     """Runs in a child process: reads the book and writes the draft and the player edition."""
     uploaded = directory / UPLOADED_PROFILE
     profile = load_profile(uploaded if uploaded.is_file() else profile_name)
-    draft = build_draft(directory / "source.pdf", profile, partial(_progress, directory))
+    draft = build_draft(directory / "source.pdf", profile, partial(_progress, directory), pictures=directory)
     player_edition.build(directory / "source.pdf", profile, directory / EDITION)
     if any(chapter.setting for chapter in profile.chapters):
         target = directory / EDITION_WITHOUT_SETTING
@@ -174,6 +174,11 @@ class Jobs:
     def edition(self, job_id: str, name: str = EDITION) -> Path | None:
         job = self.get(job_id)
         path = self.root / job_id / name
+        return path if job and job.status == JobStatus.done and path.is_file() else None
+
+    def picture(self, job_id: str, number: int) -> Path | None:
+        job = self.get(job_id)
+        path = self.root / job_id / picture_name(number)
         return path if job and job.status == JobStatus.done and path.is_file() else None
 
     def create(self, upload: BinaryIO, profile: str, uploaded: bytes | None = None) -> Job:
