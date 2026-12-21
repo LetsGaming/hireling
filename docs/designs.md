@@ -1,14 +1,15 @@
 # Designs
 
 A design is another look for the whole app: every player, GM, admin and shared screen. It is a folder of
-plain CSS, fonts and pictures. No component changes, and no build step of its own.
+plain CSS, fonts and pictures. No component changes, and no build step of its own. The app comes with its
+default design only; `mydesign` below stands for a folder you make.
 
 ## Switch a design on
 
 Put the name in `.env` next to the compose file and recreate the web container:
 
 ```
-DESIGN=ledger
+DESIGN=mydesign
 ```
 
 ```
@@ -24,9 +25,10 @@ updates and the app reloads once. A design stays available offline.
 If the name has no folder with a `design.css`, the app starts in the default design and the web container
 says why (`docker compose logs web`). Nothing in an address or in the page can choose a design.
 
-### A design that is not built into the image
+### Where the folder goes
 
-Keep it in a folder next to the compose file and mount it, in `compose.override.yaml`:
+Keep it in a folder next to the compose file and mount it, in `compose.override.yaml`. A released image needs
+nothing else:
 
 ```yaml
 services:
@@ -35,13 +37,13 @@ services:
       - ./designs:/designs:ro
 ```
 
-Then `DESIGN=ledger` serves `./designs/ledger`. A mounted design comes before a built-in one of the same
-name. After a change to its files, run `docker compose restart web`.
+Then `DESIGN=mydesign` serves `./designs/mydesign`. A folder in `apps/web/public/designs` is built into an
+image you build yourself; a mounted design comes before a built-in one of the same name. After a change to its files, run `docker compose restart web`.
 
 ## Make a design
 
 ```
-apps/web/public/designs/ledger/
+apps/web/public/designs/mydesign/
   design.css        required, the only file the app loads
   fonts/*.woff2     self-hosted fonts with an open licence, and their licence text
   *.svg, *.png      pictures it uses
@@ -65,8 +67,8 @@ the look. It must give both themes, in the three places the app uses:
 :root {
   --paper: #101418; /* dark, also the browser bar: a plain colour */
   --ink: #eef2f5;
-  --font-serif: "Ledger Display", serif;
-  --font-sans: "Ledger Text", sans-serif;
+  --font-serif: "My Display", serif;
+  --font-sans: "My Text", sans-serif;
 }
 :root[data-theme="light"] {
   --paper: #ffffff;
@@ -79,9 +81,9 @@ the look. It must give both themes, in the three places the app uses:
   }
 }
 @font-face {
-  font-family: "Ledger Text";
+  font-family: "My Text";
   font-display: swap;
-  src: url("fonts/ledger-text.woff2") format("woff2");
+  src: url("fonts/my-text.woff2") format("woff2");
 }
 ```
 
@@ -127,15 +129,16 @@ What a design does not change: the colours and icons of the installed app's star
 
 ## Look at it and check it
 
-`DESIGN` also works for the development server and the browser checks. It is read when they start.
+`DESIGN` also works for the development server and the browser checks, for a folder in
+`apps/web/public/designs`. It is read when they start, and they stop if the folder is not there.
 
 ```
-DESIGN=ledger pnpm --filter @hireling/web dev
-DESIGN=ledger pnpm --filter @hireling/web test:layout
-DESIGN=ledger pnpm --filter @hireling/web test:e2e
+DESIGN=mydesign pnpm --filter @hireling/web dev
+DESIGN=mydesign pnpm --filter @hireling/web test:layout
+DESIGN=mydesign pnpm --filter @hireling/web test:e2e
 ```
 
-In PowerShell: `$env:DESIGN = "ledger"` first, and `$env:DESIGN = ""` afterwards.
+In PowerShell: `$env:DESIGN = "mydesign"` first, and `$env:DESIGN = ""` afterwards.
 
 `test:layout` opens every screen. It checks overflow, target sizes, focus that is not covered and broken
 words at phone, enlarged text and laptop sizes, and runs the WCAG A and AA rules of axe, contrast among
