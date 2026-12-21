@@ -24,22 +24,29 @@ interface Query {
  */
 export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
   const systems = createSystemStore(db);
-  /** The latest version of each book, so that typing does not load the whole definition every time. */
-  const cache = new Map<string, { version: number; entries: RuleEntry[] }>();
+  /**
+   * The latest definition of each book, so that typing does not load the whole of it every time.
+   * Kept by the time its row was written: a book removed and imported again gets the same version number.
+   */
+  const cache = new Map<string, { stamp: string; entries: RuleEntry[] }>();
 
   async function entriesOf(system: string): Promise<RuleEntry[] | null> {
     if (unstorable(system)) return null;
-    const { rows } = await db.query<{ version: number | null }>(
-      "SELECT MAX(version) AS version FROM definitions WHERE system_id = $1",
+    const { rows } = await db.query<{ version: number; stamp: string }>(
+      `SELECT version, created_at::text AS stamp FROM definitions
+       WHERE system_id = $1 ORDER BY version DESC LIMIT 1`,
       [system],
     );
-    const version = Number(rows[0]?.version ?? 0);
-    if (!version) return null;
+    const [latest] = rows;
+    if (!latest) {
+      cache.delete(system);
+      return null;
+    }
     const kept = cache.get(system);
-    if (kept?.version === version) return kept.entries;
-    const definition = await systems.load(system, version);
+    if (kept?.stamp === latest.stamp) return kept.entries;
+    const definition = await systems.load(system, Number(latest.version));
     if (!definition) return null;
-    cache.set(system, { version, entries: definition.ruleEntries });
+    cache.set(system, { stamp: latest.stamp, entries: definition.ruleEntries });
     return definition.ruleEntries;
   }
 

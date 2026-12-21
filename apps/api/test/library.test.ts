@@ -96,6 +96,21 @@ test("shows the latest version as imported, without any campaign's changes", asy
   expect((await get("emberdeep/rules?q=campaignwords")).json()).toEqual([]);
 });
 
+test("forgets a removed book, also when the next import gets its version number again", async () => {
+  expect((await get("emberdeep/rules/drying")).statusCode).toBe(200);
+  await db.query("DELETE FROM definitions WHERE system_id = 'emberdeep'");
+  expect((await get("emberdeep/rules/drying")).statusCode).toBe(404);
+
+  const hidden = entries.map((entry) => (entry.id === "drying" ? { ...entry, audience: "gm" } : entry));
+  expect(await createSystemStore(db).save({ ...definition, ruleEntries: hidden })).toMatchObject({ version: 1 });
+  expect((await get("emberdeep/rules/drying")).statusCode).toBe(404);
+
+  // And when nothing was read in between.
+  await db.query("DELETE FROM definitions WHERE system_id = 'emberdeep'");
+  await createSystemStore(db).save({ ...definition, ruleEntries: entries });
+  expect((await get("emberdeep/rules/drying")).statusCode).toBe(200);
+});
+
 test("answers an unknown book or entry with 404", async () => {
   expect((await get("nothing/rules")).statusCode).toBe(404);
   expect((await get("nothing/rules/drying")).statusCode).toBe(404);
