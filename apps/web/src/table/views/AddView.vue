@@ -380,7 +380,7 @@ const state = computed(() => {
 
     <div
       ref="content"
-      class="add"
+      class="add-sheet"
     >
       <ProblemNote v-if="problem">
         <p>{{ problem }}</p>
@@ -656,7 +656,7 @@ const state = computed(() => {
 </template>
 
 <style>
-.add {
+.add-sheet {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -673,7 +673,7 @@ const state = computed(() => {
   font-size: 1rem;
   line-height: 1.35;
 }
-.add .step-fields {
+.add-sheet .step-fields {
   padding-top: 0;
 }
 .add-confirm {
