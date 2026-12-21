@@ -7,6 +7,7 @@ import type { PoolListItem } from "../../components/types";
 import ConditionChips from "../ConditionChips.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
+import GmGoal from "./GmGoal.vue";
 
 /** One character on the GM's table: a line with what is glanced at, and the rest once opened. */
 const { character, player = undefined, target, rows, open } = defineProps<{
@@ -67,6 +68,7 @@ const brief = computed(() => {
         :target="target"
         :who="character.name"
       />
+      <GmGoal :character="character" />
       <ConditionChips
         :conditions="character.conditions ?? []"
         :target="target"
@@ -74,6 +76,7 @@ const brief = computed(() => {
         @add="emit('condition')"
       />
       <SheetDetails
+        no-goal
         :level="4"
         :character="character"
         :label="`${character.name}'s sheet`"

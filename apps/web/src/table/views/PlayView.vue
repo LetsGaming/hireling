@@ -6,6 +6,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import ConditionChips from "../ConditionChips.vue";
 import ConditionPanel from "../ConditionPanel.vue";
 import DeclarePanel from "../DeclarePanel.vue";
+import PlayGoal from "../PlayGoal.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
@@ -33,7 +34,7 @@ const openLabel = computed(() => {
 });
 
 const choosing = computed(() => choiceBlocks(character.value).length > 0);
-const toChoose = computed(() => openChoices(character.value));
+const toChoose = computed(() => openChoices(store.definition, character.value));
 
 const own = computed(() =>
   store.definition && character.value
@@ -150,6 +151,12 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
+      <!-- Keyed, so that what was typed for one character is not offered for another. -->
+      <PlayGoal
+        v-if="store.definition?.goal"
+        :key="character.id"
+        :character="character"
+      />
       <RouterLink
         v-if="choosing"
         class="btn line choices-entry"

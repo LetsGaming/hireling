@@ -96,6 +96,17 @@ Range is never computed in theater-of-mind play: the tool asks and a person conf
 
 **Durations.** A duration such as "for 1 round" is shown as text. The player removes the effect by hand; there is no round counter.
 
+## Goals
+
+A definition may declare one goal kind: its name, the sheet block it belongs to, the pool and amount it pays, and for drawing one a die, goal tables and the card field that picks the table. A definition without it shows nothing about goals.
+
+- A **pre-made** character (imported from a sheet) picks one option of the goal block. The pick locks. "Allow a new one" opens it again, also to fix a wrong tap. An achieved option cannot be picked again.
+- A **self-made** character (typed in) rolls at the table and taps the number, or types the goal. One goal per session, changeable until achieved. It ends at the next session start.
+- "Achieved" pays the reward into the pool in the same event, up to the pool maximum, so Undo takes back both. It needs the pool to exist on the character.
+- The GM marks "Achieved" and allows a new goal. With no GM in the seat the owner does.
+- Owner and GM see the goal; others only where the owner shares that part of the sheet. Where the block is kept from the GM, the GM sees only that there is a goal and whether it is achieved.
+- A goal may not pay a GM pool. The importer takes goal tables only from chapters players may read, never from setting chapters.
+
 ## Visibility & projection
 
 Per-player separate views are built from v1. Every fact carries a Scope.
@@ -235,7 +246,7 @@ A sheet is mostly references and numbers. Talents and wargear link by name to im
 
 The project is open source and self-hosted: each group runs its own instance and imports the books it owns.
 
-- **No publisher content in the repository.** No rulebook PDF, page text, extracted definition or screenshot is committed, and no names or wordings from published books are used in documentation, mockups or fixtures. CI tests the importer on synthetic PDFs; tests on real pages run locally.
+- **No publisher content in the repository.** No rulebook PDF, page text, extracted definition or screenshot is committed, no book prose or table text anywhere, and no names or wordings from published books are used in documentation, mockups or fixtures. Short names of game things are fine as data in a book profile. CI tests the importer on synthetic PDFs; tests on real pages run locally.
 - **Interface language** is English. Imported rule text stays in the book's language.
 - **Admin role.** The first admin is created with a one-time setup code printed to the server log. Importing and reviewing a system is an admin job done once per system. The admin can change the password, which signs out every other browser, list and revoke unused invite codes, and free a seat whose phone is lost. The character and its sheet stay; its PIN is deleted.
 - **Adventure import.** A premade adventure imports through its own extraction profile into a GM-only scene graph: scenes and branches, their NPCs, the tests each scene calls for and page references. The GM activates a scene to put its NPCs on the roster; nothing reaches players unless the GM reveals it. The passages of a scene are reading text for the GM. They become facts only where the GM makes one from a passage; the import makes none. A setting book imports the same way into GM-only lookup entries linked from scenes. Free-text entry stays available for everything.

@@ -33,6 +33,8 @@ interface JobRow {
   steps: unknown;
   file_name: string | null;
   player_path: string | null;
+  goal: unknown;
+  missing_goal_values: string[] | null;
   saved: boolean;
 }
 
@@ -265,7 +267,7 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
 
   const jobRow = async (id: string): Promise<JobRow | undefined> => {
     const { rows } = await db.query<JobRow>(
-      `SELECT id, profile, importer_job_id, status, error, steps, file_name, player_path,
+      `SELECT id, profile, importer_job_id, status, error, steps, file_name, player_path, goal, missing_goal_values,
          EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved
        FROM import_jobs WHERE id::text = $1`,
       [id],
@@ -325,7 +327,19 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     await refresh(row);
     const counts = row.status === "done" ? await review.counts(row.id) : null;
     const { id, profile, status, error, steps, file_name: fileName } = row;
-    return { id, profile, status, error, steps, counts, fileName, playerEdition: row.player_path !== null, saved: row.saved };
+    return {
+      id,
+      profile,
+      status,
+      error,
+      steps,
+      counts,
+      fileName,
+      playerEdition: row.player_path !== null,
+      saved: row.saved,
+      goal: row.goal ?? null,
+      missingGoalValues: row.missing_goal_values ?? [],
+    };
   });
 
   // For the reviewer to check an entry against its page. Admin only: the full file holds the GM

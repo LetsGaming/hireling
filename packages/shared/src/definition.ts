@@ -237,6 +237,34 @@ const Derived = Type.Object(
   closed,
 );
 
+/** A personal goal a character may hold, and what achieving it pays. */
+const Goal = Type.Object(
+  {
+    label: Label,
+    /** The heading of the sheet block whose options are a pre-made's goals. */
+    block: Label,
+    pool: Id,
+    amount: Type.Integer({ minimum: 1, maximum: 999 }),
+    /** The sides of the die rolled to draw a goal from a table. */
+    die: Type.Integer({ minimum: 2, maximum: 100 }),
+    /** The card field whose value picks the table. */
+    field: Id,
+  },
+  closed,
+);
+
+const GoalTable = Type.Object(
+  {
+    id: Id,
+    /** The value of the card field this table is for. */
+    value: Label,
+    rows: Type.Array(
+      Type.Object({ roll: Type.Integer({ minimum: 1, maximum: 100 }), text: Type.String({ minLength: 1, maxLength: 1000 }) }, closed),
+    ),
+  },
+  closed,
+);
+
 const Edge = Type.Object(
   {
     type: Type.Union([
@@ -293,6 +321,8 @@ export const SystemDefinition = Type.Object(
     cardFields: Type.Array(CardField),
     ruleEntries: Type.Array(RuleEntry),
     derived: Type.Optional(Type.Array(Derived)),
+    goal: Type.Optional(Goal),
+    goalTables: Type.Optional(Type.Array(GoalTable)),
   },
   closed,
 );

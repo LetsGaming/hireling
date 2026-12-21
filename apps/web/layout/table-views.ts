@@ -63,6 +63,13 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     scenario: choosing,
     act: (page) => page.locator(".card:not(.choice-card) input[type=radio]").first().check(),
   },
+  "choose a character, one of your own begun": {
+    url: "/claim",
+    scenario: { seat: "none", draft: true },
+    act: async (page) => {
+      await page.getByRole("radio", { name: /^Continue adding/ }).check();
+    },
+  },
   "a pre-made character, before taking it": {
     url: "/claim?step=preview&c=wren",
     scenario: choosing,
@@ -187,6 +194,44 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "GM with a character open": { url: "/gm", scenario: gm, act: (page) => card(page, /^Wren/) },
   "GM tools": { url: "/gm", scenario: gm, act: (page) => tab(page, "Tools") },
   choices: { url: "/choices", act: synced },
+  "sheet with a goal to roll": { url: "/play", scenario: { goal: "roll" }, act: synced },
+  "sheet with a goal set": { url: "/play", scenario: { goal: "set" }, act: synced },
+  "sheet with a goal, changing it": {
+    url: "/play",
+    scenario: { goal: "set" },
+    act: (page) => click(page, "Change your Vow"),
+  },
+  "sheet with a goal to pick": { url: "/play", scenario: { goal: "pick" }, act: synced },
+  "sheet with a goal, no GM": { url: "/play", scenario: { goal: "picked", noGm: true }, act: synced },
+  "sheet with a goal to roll, offline": {
+    url: "/play",
+    scenario: { goal: "roll", offline: true },
+    act: (page) => expect(page.getByText("Changing this needs a connection.")).toBeVisible(),
+  },
+  "sheet with a goal, no GM, offline": {
+    url: "/play",
+    scenario: { goal: "picked", noGm: true, offline: true },
+    act: (page) => expect(page.getByText("Changing this needs a connection.")).toBeVisible(),
+  },
+  "choices with a goal to confirm": {
+    url: "/choices",
+    scenario: { goal: "pick" },
+    act: async (page) => {
+      await page.locator(".goal-pick input").first().check();
+      await expect(page.getByRole("button", { name: "Pick it" })).toBeVisible();
+    },
+  },
+  "choices with a goal picked": { url: "/choices", scenario: { goal: "picked" }, act: synced },
+  "GM with a character's goal": {
+    url: "/gm",
+    scenario: { seat: "gm", goal: "picked" },
+    act: (page) => card(page, /^Wren/),
+  },
+  "GM with a hidden goal": {
+    url: "/gm",
+    scenario: { seat: "gm", goal: "hidden" },
+    act: (page) => card(page, /^Wren/),
+  },
   "what I share": {
     url: "/share",
     act: async (page) => {

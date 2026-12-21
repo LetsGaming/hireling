@@ -154,7 +154,7 @@ def test_the_edition_without_the_setting_holds_nothing_from_it(tmp_path: Path) -
     assert SECRET not in without_it
     assert player_pages(profile) - player_pages(profile, setting=False) == {9}
     with pymupdf.open(tmp_path / "without.pdf") as edition:
-        assert edition.page_count == 9
+        assert edition.page_count == 10
         assert "not open to players" in edition[8].get_text()
         assert "GM only" in edition[4].get_text()
 

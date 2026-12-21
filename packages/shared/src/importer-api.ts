@@ -489,6 +489,12 @@ export interface components {
             };
             /** Entries */
             entries: components["schemas"]["EntryReport"][];
+            /**
+             * Missing Goal Values
+             * @description Values of the goal's card field that the book has a table for and none was found.
+             * @default []
+             */
+            missing_goal_values: string[];
         };
         /**
          * EntryReport

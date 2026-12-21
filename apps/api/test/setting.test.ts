@@ -50,12 +50,13 @@ function book(marked: boolean): SystemDefinition {
   };
 }
 
-const LISTS = Object.keys(fragment).filter((key) => key !== "system") as (keyof Omit<SystemDefinition, "system">)[];
+const LISTS = Object.keys(fragment).filter((key) => key !== "system" && key !== "goal") as (keyof Omit<SystemDefinition, "system" | "goal">)[];
 const draftOf = (definition: SystemDefinition): ImportDraft => ({
   definition: definition as unknown as ImportDraft["definition"],
   entries: LISTS.flatMap((list) =>
     (definition[list] ?? []).map(({ id }) => ({ list_name: list, id, confidence: "high" as const })),
   ),
+  missing_goal_values: [],
 });
 
 const job: ImportJob = { id: "j1", profile: "synthetic", status: "done", steps: [] };

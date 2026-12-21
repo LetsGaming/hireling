@@ -8,10 +8,14 @@ export type ListName = (typeof LISTS)[number];
 /** One thing wrong with a definition, in parts, so that an interface can say it in its own words. */
 export type Issue =
   | { code: "shape"; path: string; message: string }
-  | ({ list: ListName; id: string } & (
+  /** `list` is "goal" for the one goal kind, which is no list. */
+  | ({ list: ListName | "goal"; id: string } & (
       | { code: "duplicate-id" }
       | { code: "no-maximum" }
       | { code: "cost-without-action" }
+      | { code: "gm-pool"; targetId: string }
+      | { code: "duplicate-roll" | "roll-above-die"; roll: number }
+      | { code: "duplicate-value"; targetId: string }
       | { code: "missing-outcome"; targetId: string; outcome: string }
       | { code: "unknown-reference"; targetLists: ListName[]; targetId: string }
     ));
@@ -32,13 +36,13 @@ export function validateDefinition(input: unknown): ValidationResult {
     );
   }
   const definition = input as SystemDefinition;
-  const issues = [...duplicateIds(definition), ...danglingReferences(definition)];
+  const issues = [...duplicateIds(definition), ...danglingReferences(definition), ...goalFaults(definition)];
   return issues.length > 0 ? failed(issues) : { ok: true, definition };
 }
 
 const failed = (issues: Issue[]): ValidationResult => ({ ok: false, errors: issues.map(sentence), issues });
 
-const NOUNS: Record<ListName, string> = {
+const NOUNS: Record<ListName | "goal", string> = {
   attributes: "attribute",
   skills: "skill",
   pools: "pool",
@@ -52,17 +56,27 @@ const NOUNS: Record<ListName, string> = {
   cardFields: "card field",
   ruleEntries: "rule",
   derived: "derived value",
+  goalTables: "goal table",
+  goal: "goal",
 };
 
 function sentence(issue: Issue): string {
   if (issue.code === "shape") return `${issue.path || "/"} ${issue.message}`;
   if (issue.code === "duplicate-id") return `${issue.list}: duplicate id "${issue.id}"`;
-  const where = `${NOUNS[issue.list]} ${issue.id}`;
+  const where = issue.list === "goal" ? NOUNS.goal : `${NOUNS[issue.list]} ${issue.id}`;
   switch (issue.code) {
     case "no-maximum":
       return `${where}: no maximum`;
     case "cost-without-action":
       return `${where}: only a cta trigger can have a cost`;
+    case "gm-pool":
+      return `${where}: pool "${issue.targetId}" is the GM's`;
+    case "duplicate-roll":
+      return `${where}: number ${issue.roll} twice`;
+    case "roll-above-die":
+      return `${where}: number ${issue.roll} is above the die`;
+    case "duplicate-value":
+      return `${where}: same card value as "${issue.targetId}"`;
     case "missing-outcome":
       return `${where}: test "${issue.targetId}" has no outcome "${issue.outcome}"`;
     case "unknown-reference": {
@@ -87,6 +101,7 @@ const LISTS = [
   "cardFields",
   "ruleEntries",
   "derived",
+  "goalTables",
 ] as const;
 
 function duplicateIds(definition: SystemDefinition): Issue[] {
@@ -110,7 +125,7 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
   ) as Record<ListName, Set<string>>;
   const issues: Issue[] = [];
   const from =
-    (list: ListName, id: string): Need =>
+    (list: ListName | "goal", id: string): Need =>
     (lists, targetId) => {
       const targetLists = typeof lists === "string" ? [lists] : lists;
       if (targetId !== undefined && !targetLists.some((target) => ids[target].has(targetId))) {
@@ -189,6 +204,12 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
     for (const edge of entry.edges) need(["ruleEntries", "testCategories", "conditions"], edge.to);
   }
 
+  if (definition.goal) {
+    const need = from("goal", "goal");
+    need("pools", definition.goal.pool);
+    need("cardFields", definition.goal.field);
+  }
+
   for (const value of definition.derived ?? []) {
     const need = from("derived", value.id);
     need("pools", value.pool);
@@ -200,6 +221,29 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
     }
   }
 
+  return issues;
+}
+
+function goalFaults({ goal, goalTables, pools }: SystemDefinition): Issue[] {
+  const issues: Issue[] = [];
+  // Players see what a goal pays, so it cannot pay into what only the GM knows.
+  if (goal && pools.some((pool) => pool.id === goal.pool && pool.scope === "gm")) {
+    issues.push({ code: "gm-pool", list: "goal", id: "goal", targetId: goal.pool });
+  }
+  const values = new Map<string, string>();
+  for (const { id, value, rows } of goalTables ?? []) {
+    const at = { list: "goalTables" as const, id };
+    const word = value.trim().toLowerCase();
+    const first = values.get(word);
+    if (first !== undefined) issues.push({ ...at, code: "duplicate-value", targetId: first });
+    else values.set(word, id);
+    const rolls = new Set<number>();
+    for (const { roll } of rows) {
+      if (rolls.has(roll)) issues.push({ ...at, code: "duplicate-roll", roll });
+      else if (goal && roll > goal.die) issues.push({ ...at, code: "roll-above-die", roll });
+      rolls.add(roll);
+    }
+  }
   return issues;
 }
 

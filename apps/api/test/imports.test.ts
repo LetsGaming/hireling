@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { createAdminAuth } from "../src/auth/admin.js";
 import type { Db } from "../src/db/db.js";
@@ -12,6 +12,9 @@ import { createSystemStore } from "../src/systems/store.js";
 import { testDb } from "./helpers.js";
 
 const fragment = JSON.parse(readFileSync(new URL("../../../fixtures/systems/d20-fragment.json", import.meta.url), "utf8"));
+// No importer reads goals from a book yet.
+delete fragment.goal;
+delete fragment.goalTables;
 
 const job = (status: ImportJob["status"]): ImportJob => ({
   id: "j1",
@@ -28,6 +31,7 @@ const draft: ImportDraft = {
     { list_name: "ruleEntries", id: "frightened", confidence: "check", reason: "runs across a column", page: 2 },
     { list_name: "ruleEntries", id: "saving-throw-rule", confidence: "high", page: 1 },
   ],
+  missing_goal_values: [],
 };
 
 let db: Db;
@@ -484,4 +488,101 @@ test("derived values of a draft are in the seeded system", async () => {
     [systemId, version],
   );
   expect(rows[0]?.body.derived).toEqual(derived);
+});
+
+describe("goals read from a book", () => {
+  const original = JSON.parse(readFileSync(new URL("../../../fixtures/systems/d20-fragment.json", import.meta.url), "utf8"));
+  const withGoals = (): ImportDraft => ({
+    ...draft,
+    definition: { ...fragment, goal: original.goal, goalTables: original.goalTables },
+    entries: [...draft.entries, { list_name: "goalTables", id: "warden-vows", confidence: "check", reason: "no row for 3", page: 4 }],
+    missing_goal_values: ["Reed Walker"],
+  });
+  const seeded = async (base: string) => {
+    await call("POST", `${base}/accept-high`);
+    const entries = (await call("GET", `${base}/entries`)).json() as { list: string; id: string; status: string }[];
+    for (const entry of entries.filter((e) => e.status === "pending")) {
+      await call("POST", `${base}/entries/${entry.list}/${entry.id}/status`, { status: "accepted" });
+    }
+    const { systemId, version } = (await call("POST", `${base}/seed`)).json() as { systemId: string; version: number };
+    const { rows } = await db.query<{ body: Record<string, unknown> }>(
+      "SELECT body FROM definitions WHERE system_id = $1 AND version = $2",
+      [systemId, version],
+    );
+    return rows[0]?.body;
+  };
+
+  test("the goal kind and its tables are in the seeded system", async () => {
+    importer.draft = async () => withGoals();
+    const body = await seeded(await imported());
+    expect(body?.["goal"]).toEqual(original.goal);
+    expect(body?.["goalTables"]).toEqual(original.goalTables);
+  });
+
+  test("a goal table is listed with its doubt, and the values without a table are told", async () => {
+    importer.draft = async () => withGoals();
+    const base = await imported();
+    const [table] = (await call("GET", `${base}/entries?list=goalTables`)).json() as { id: string; confidence: string; reason: string }[];
+    expect(table).toMatchObject({ id: "warden-vows", confidence: "check", reason: "no row for 3" });
+    expect((await call("GET", base)).json()).toMatchObject({ goal: { label: "Vow" }, missingGoalValues: ["Reed Walker"] });
+  });
+
+  test("a book without a goal tells none", async () => {
+    const base = await imported();
+    const job = (await call("GET", base)).json();
+    expect(job.goal).toBeNull();
+    expect(job.missingGoalValues).toEqual([]);
+    expect((await seeded(base))?.["goal"]).toBeUndefined();
+  });
+
+  test.each([
+    ["the reviewer leaves out its pool", "pools", "spell-slots"],
+    ["the reviewer leaves out its card field", "cardFields", "calling"],
+  ])("is left out with its tables when %s", async (_name, list, id) => {
+    // Nothing else may name the pool, or the save is refused for that instead.
+    const changed = withGoals();
+    changed.definition = {
+      ...changed.definition,
+      entityTypes: (fragment.entityTypes as { pools: string[] }[]).map((type) => ({
+        ...type,
+        pools: type.pools.filter((pool) => pool !== "spell-slots"),
+      })),
+      abilities: [],
+    };
+    importer.draft = async () => changed;
+    const base = await imported();
+    await call("POST", `${base}/entries/${list}/${id}/status`, { status: "skipped" });
+    const body = await seeded(base);
+    expect(body).toBeDefined();
+    expect(body?.["goal"]).toBeUndefined();
+    expect(body?.["goalTables"]).toBeUndefined();
+  });
+
+  test("is left out with its tables when its pool is the GM's", async () => {
+    const changed = withGoals();
+    const pools = structuredClone(fragment.pools) as { id: string; scope: string; role: string }[];
+    const pool = pools.find(({ id }) => id === "spell-slots");
+    Object.assign(pool ?? {}, { scope: "gm", role: "gm" });
+    changed.definition = { ...changed.definition, pools };
+    importer.draft = async () => changed;
+    const body = await seeded(await imported());
+    expect(body).toBeDefined();
+    expect(body?.["goal"]).toBeUndefined();
+    expect(body?.["goalTables"]).toBeUndefined();
+  });
+
+  test("the goal kind follows a second import, and an edited table keeps its rows", async () => {
+    importer.draft = async () => withGoals();
+    const first = await imported();
+    const edited = { ...original.goalTables[0], rows: [{ roll: 1, text: "Written by hand." }] };
+    expect((await call("PUT", `${first}/entries/goalTables/warden-vows`, edited)).statusCode).toBe(204);
+    const changed = withGoals();
+    (changed.definition as unknown as { goal: { die: number } }).goal = { ...original.goal, die: 8 };
+    importer.draft = async () => changed;
+    const second = await imported();
+    expect((await call("GET", `${second}/entries?list=goalTables`)).json()).toMatchObject([
+      { id: "warden-vows", edited: true, status: "accepted", body: { rows: [{ roll: 1, text: "Written by hand." }] } },
+    ]);
+    expect((await seeded(second))?.["goal"]).toMatchObject({ die: 8 });
+  });
 });

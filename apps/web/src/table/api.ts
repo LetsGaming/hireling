@@ -16,7 +16,7 @@ export interface JournalEntry {
   id: string;
   at: string;
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet" | "goal";
   part?: "entry" | "attribute" | "skill" | "derived" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   who?: string;
   ref?: string;
@@ -25,7 +25,7 @@ export interface JournalEntry {
   name?: string;
   to?: string;
   amount?: number;
-  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
+  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened" | "set" | "achieved" | "allowed";
   npc?: string;
   by?: string;
   undo?: true;

@@ -9,6 +9,7 @@ from pymupdf import Document
 from .contract import Confidence, Draft, EntryReport
 from .found import Found, Ids, display_name, doubts, slug
 from .glossary import Term, build_glossary
+from .goals import goal_tables
 from .graph import Mentions, Node, link, summaries
 from .pdf import open_pdf
 from .profile import Chapter, Profile
@@ -340,6 +341,13 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
 
     found += [Found("cardFields", dict(field)) for field in profile.card_fields]
     found += _derived(profile, found)
+    goals = goal_tables(
+        entries,
+        profile,
+        {f.id for f in found if f.list_name == "pools"},
+        {f.id for f in found if f.list_name == "cardFields"},
+    )
+    found += goals.tables
 
     progress("check")
     system = {"id": profile.id, "name": profile.name, "schemaVersion": "0"}
@@ -349,12 +357,15 @@ def build_draft(path: Path | str, profile: Profile, progress: Progress = lambda 
         "system": system,
         **{name: [f.record for f in found if f.list_name == name] for name in LISTS},
     }
-    if not definition["derived"]:
-        del definition["derived"]
+    if goals.goal:
+        definition["goal"] = goals.goal
+    for name in ("derived", "goalTables"):
+        if not definition[name]:
+            del definition[name]
     if errors := validate_definition(definition):
         raise ValueError(f"the draft is not a valid definition ({len(errors)} errors)")
     reports = [
         EntryReport(list_name=f.list_name, id=f.id, confidence=f.confidence, reason=f.reason, page=f.page)
         for f in found
     ]
-    return Draft(definition=definition, entries=reports)
+    return Draft(definition=definition, entries=reports, missing_goal_values=goals.missing)

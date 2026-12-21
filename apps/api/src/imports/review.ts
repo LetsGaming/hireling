@@ -18,6 +18,7 @@ const LISTS = [
   "cardFields",
   "ruleEntries",
   "derived",
+  "goalTables",
 ] as const;
 
 export type ListName = (typeof LISTS)[number];
@@ -86,9 +87,11 @@ export function createReviewStore(db: Db) {
       const definition = draft.definition as SystemDefinition;
       const reports = new Map(draft.entries.map((e) => [`${e.list_name}/${e.id}`, e]));
       await db.transaction(async (tx) => {
-        await tx.query("UPDATE import_jobs SET system = $2 WHERE id = $1", [
+        await tx.query("UPDATE import_jobs SET system = $2, goal = $3, missing_goal_values = $4 WHERE id = $1", [
           jobId,
           JSON.stringify(definition.system),
+          definition.goal ? JSON.stringify(definition.goal) : null,
+          JSON.stringify(draft.missing_goal_values ?? []),
         ]);
         await tx.query("DELETE FROM draft_entries WHERE job_id = $1", [jobId]);
         const kept = await tx.query<{ list: string; id: string; body: Item }>(
@@ -250,6 +253,11 @@ export function createReviewStore(db: Db) {
     /** Turns the accepted entries into the next version of the system definition. */
     async seed(jobId: string): Promise<{ systemId: string; version: number }> {
       const system = await systemOf(jobId);
+      const kept = await db.query<{ goal: SystemDefinition["goal"] | null }>(
+        "SELECT goal FROM import_jobs WHERE id = $1",
+        [jobId],
+      );
+      const goal = kept.rows[0]?.goal;
       const { rows } = await db.query<{ list: ListName; body: Item }>(
         "SELECT list, body FROM draft_entries WHERE job_id = $1 AND status = 'accepted' ORDER BY list, position, page, id",
         [jobId],
@@ -257,11 +265,13 @@ export function createReviewStore(db: Db) {
       const lists = Object.fromEntries(LISTS.map((list) => [list, [] as Item[]])) as Record<ListName, Item[]>;
       for (const row of rows) lists[row.list].push(row.body);
       // A system without derived values has no such list, so that its versions stay as they were.
-      const { derived, ...others } = lists;
+      const { derived, goalTables, ...others } = lists;
       const definition = withoutLinksToLeftOut({
         system,
         ...others,
+        ...(goal ? { goal } : {}),
         ...(derived.length ? { derived } : {}),
+        ...(goalTables.length ? { goalTables } : {}),
       } as unknown as SystemDefinition);
       const result = validateDefinition(definition);
       if (!result.ok) {
@@ -318,11 +328,20 @@ function seedProblems(issues: Issue[], lists: Record<ListName, Item[]>, hidden: 
       const missing = /required property '(\w+)'/.exec(issue.message)?.[1] ?? null;
       return { code: "shape", list, id, field: field ?? missing };
     }
-    if (hidden.has(`${issue.list}/${issue.id}`)) return { code: "gm" };
+    const { list } = issue;
+    if (list === "goal") return { code: "system" };
+    if (hidden.has(`${list}/${issue.id}`)) return { code: "gm" };
     if (issue.code === "unknown-reference" && issue.targetLists.some((l) => hidden.has(`${l}/${issue.targetId}`))) {
-      return { code: issue.code, list: issue.list, id: issue.id };
+      return { code: issue.code, list, id: issue.id };
     }
-    return issue;
+    // What is wrong inside a goal table is put as a field of the wrong shape.
+    if ("roll" in issue) {
+      return { code: "shape", list, id: issue.id, field: "rows" };
+    }
+    if (issue.code === "duplicate-value") return { code: "shape", list, id: issue.id, field: "value" };
+    // Only the goal kind can name a pool of the GM's, and it was answered above.
+    if (issue.code === "gm-pool") return { code: "system" };
+    return { ...issue, list };
   });
   const distinct = [...new Map(problems.map((problem) => [JSON.stringify(problem), problem])).values()];
   // Last, so that its place among the others tells nothing.
@@ -348,8 +367,16 @@ function withoutLinksToLeftOut(definition: SystemDefinition): SystemDefinition {
     return rest;
   };
   const abilities = new Set(definition.abilities.map(({ id }) => id));
+  const { goal, goalTables, ...rest } = definition;
+  // A goal needs a pool the players have and the card field that picks its table.
+  const goalFits =
+    !goal ||
+    (definition.pools.some((pool) => pool.id === goal.pool && pool.scope !== "gm") &&
+      definition.cardFields.some((field) => field.id === goal.field));
   return {
-    ...definition,
+    ...rest,
+    ...(goalFits && goal ? { goal } : {}),
+    ...(goalFits && goalTables ? { goalTables } : {}),
     entities: definition.entities.map((entity) =>
       entity.abilities ? { ...entity, abilities: entity.abilities.filter((id) => abilities.has(id)) } : entity,
     ),

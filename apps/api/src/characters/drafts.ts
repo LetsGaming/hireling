@@ -41,7 +41,16 @@ const CHANGE = object(["name"], {
   // A rulebook's own words may be longer than what can be typed; `checked` holds typed ones to the limit.
   abilities: list(object(["label"], { id: ID, label: SHORT, text: { type: "string", maxLength: 20_000 } })),
   items: list(object(["label"], { id: ID, label: SHORT, note: { type: "string", maxLength: MAX_NOTE } })),
-  background: list(object(["heading", "text"], { heading: SHORT, text: { type: "string", maxLength: 4000 } }), MAX_SECTIONS),
+  background: list(
+    object(["heading", "text"], {
+      heading: SHORT,
+      text: { type: "string", maxLength: 4000 },
+      choices: list(object(["text", "kept"], { text: { ...SHORT, maxLength: 1000 }, kept: { type: "boolean" } }), 20),
+      choose: { type: "integer", minimum: 0, maximum: 20 },
+      most: { type: "integer", minimum: 1, maximum: 20 },
+    }),
+    MAX_SECTIONS,
+  ),
   // `value` is taken so that a saved pool can be sent back; a character starts where the definition says.
   pools: map(object(["max"], { max: MAXIMUM, value: { type: "integer" }, label: SHORT })),
 });
@@ -63,11 +72,21 @@ function checked(change: CharacterDraftChange, definition: SystemDefinition): Pa
     if (new Set(ids).size < ids.length) refuse();
   }
 
-  const { fields, abilities, items, own, pools, ...plain } = change;
+  const { fields, abilities, items, own, pools, background, ...plain } = change;
   // Which preset applies is `save`'s to decide.
   delete plain.preset;
   return {
     ...plain,
+    ...(background
+      ? {
+          // As on the sheet: the text of a block with options is what is kept of them.
+          background: background.map((section) =>
+            section.choices
+              ? { ...section, text: section.choices.filter((c) => c.kept).map((c) => c.text).join("\n") }
+              : section,
+          ),
+        }
+      : {}),
     ...(fields ? { fields: Object.fromEntries(Object.entries(fields).filter(([, value]) => value.length > 0)) } : {}),
     ...(abilities
       ? {

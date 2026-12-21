@@ -221,6 +221,46 @@ class TableKind(Section):
     columns: list[str] = Field(min_length=1)
 
 
+class GoalTables(Section):
+    """How a table of goals is recognised and which card value it belongs to."""
+
+    roll: str = Field(description="Column header of the die results.")
+    text: str = Field(description="Column header of the goals.")
+    value_from: Literal["heading", "title"] = Field(
+        "heading",
+        description="The card value is the heading of the section the table sits in, or read from its title.",
+    )
+    title: Regex | None = Field(
+        None, description="With value_from title: the pattern of the title, with group value."
+    )
+
+    @model_validator(mode="after")
+    def _title_names_the_value(self) -> "GoalTables":
+        if self.value_from == "title" and not (self.title and "(?P<value>" in self.title):
+            raise ValueError("value_from title needs a title pattern with a group named value")
+        return self
+
+
+class Goal(Section):
+    """A goal a character holds, paid from a pool, drawn on a table chosen by a card field."""
+
+    label: str = Field(min_length=1, max_length=100)
+    block: str = Field(
+        min_length=1, max_length=100, description="Heading of the sheet block that lists goals."
+    )
+    pool: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80)
+    amount: int = Field(ge=1, le=999)
+    die: int = Field(ge=2, le=100)
+    field: str = Field(
+        pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$", max_length=80, description="The card field that picks the table."
+    )
+    tables: GoalTables
+    values: list[str] = Field(
+        [],
+        description="The values of the card field the book has a table for. One without a table is reported.",
+    )
+
+
 class Index(Section):
     pages: PageRange
     note_font: str | None = Field(None, description="Font name part that marks an explanation under a term.")
@@ -277,6 +317,7 @@ class Profile(Section):
         description="Numbers of a character sheet calculated from others. One that names something "
         "the book does not yield is left out of the system.",
     )
+    goal: Goal | None = None
     quick_reference: str | None = Field(
         None, description="Column header of the tables whose rows read: name, then a short explanation."
     )

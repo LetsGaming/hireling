@@ -1,5 +1,6 @@
-import type { BackgroundSection, Target } from "@hireling/shared";
-import { apply, type DeclaredTest, emptyState, own, ownSkill, type SessionEvent, type SessionState } from "./state.js";
+import type { BackgroundSection, SystemDefinition, Target } from "@hireling/shared";
+import { hiddenFromGm } from "./goals.js";
+import { apply, type DeclaredTest, emptyState, own, ownSkill, replay, type SessionEvent, type SessionState } from "./state.js";
 import type { Viewer } from "./project.js";
 
 export interface JournalEntry {
@@ -8,7 +9,7 @@ export interface JournalEntry {
   at: string;
   /** The number of the session it happened in. */
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet" | "goal";
   /** Which part of a sheet was edited. What was written there is not repeated. */
   part?: "entry" | "attribute" | "skill" | "derived" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   /** Who it happened to, by name. Absent for the table as a whole. */
@@ -24,7 +25,7 @@ export interface JournalEntry {
   to?: string;
   /** A pool change, or damage done. */
   amount?: number;
-  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened";
+  what?: "started" | "paused" | "resumed" | "ended" | "added" | "removed" | "declared" | "passed" | "failed" | "skipped" | "opened" | "set" | "achieved" | "allowed";
   /** The enemy that left the table. The GM's lines only. */
   npc?: string;
   /** Who did it, by character name, when that is not the one it happened to. */
@@ -50,6 +51,7 @@ export interface May {
   partyPools: ReadonlySet<string>;
   /** The GM's seat, if the table has one. */
   gm?: string;
+  goal?: SystemDefinition["goal"];
   undo: (event: Recorded) => boolean;
 }
 
@@ -62,11 +64,20 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const state = emptyState();
   const gm = viewer.kind === "gm";
   const entries: JournalEntry[] = [];
+  // What is hidden from the GM now stays hidden in the lines from before it was.
+  const { goal } = may;
+  const unread = new Set(
+    goal
+      ? Object.entries(replay(events.map((event) => event.payload as SessionEvent)).characters)
+          .filter(([, character]) => character.seat !== viewer.seat && hiddenFromGm(character, goal))
+          .map(([id]) => id)
+      : [],
+  );
   for (const recorded of events) {
     const { id, at, actor, payload } = recorded;
     const event = payload as SessionEvent;
     // Read before applying: a removed condition is named by what was there.
-    const lines = read(event, state, viewer, gm, may);
+    const lines = read(event, state, viewer, gm, may, unread);
     const author = actor === null ? undefined : actor === may.gm ? "GM" : nameAt(state, actor);
     apply(state, event);
     for (const line of lines) {
@@ -105,7 +116,14 @@ const tested = (state: SessionState, declared: DeclaredTest, gm: boolean) => {
 const nameAt = (state: SessionState, seat: string): string | undefined =>
   Object.values(state.characters).find((character) => character.seat === seat)?.data.name;
 
-function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: boolean, may: May): Line[] {
+function read(
+  event: SessionEvent,
+  state: SessionState,
+  viewer: Viewer,
+  gm: boolean,
+  may: May,
+  unread: ReadonlySet<string>,
+): Line[] {
   const mine = (character: string) => gm || own(state.characters, character)?.seat === viewer.seat;
   const name = (character: string) => own(state.characters, character)?.data.name;
   const whom = (target: Target): Line["who"] | null => {
@@ -121,6 +139,12 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
   };
   const sheet = (character: string) => own(state.characters, character)?.data;
   const to = (value: number | null) => (value === null ? {} : { amount: value });
+  /** A goal is its owner's and the GM's to read. */
+  const aimed = (character: string, what: "set" | "achieved" | "allowed", rest: Partial<Line> = {}, text?: string): Line[] => {
+    const who = mine(character) ? name(character) : undefined;
+    if (who === undefined) return [];
+    return [{ who, kind: "goal", what, ...(text !== undefined && !unread.has(character) ? { text } : {}), ...rest }];
+  };
 
   switch (event.type) {
     case "session-started":
@@ -241,6 +265,19 @@ function read(event: SessionEvent, state: SessionState, viewer: Viewer, gm: bool
       const changed = [...new Set([...before.keys(), ...after.keys()])].filter((h) => before.get(h) !== after.get(h));
       return edited(event.character, { part: "background", ...(changed.length ? { text: changed.join(", ") } : {}) });
     }
+    case "goal-set":
+    case "goal-picked":
+      return aimed(event.character, "set", {}, event.text);
+    case "goal-achieved": {
+      const { target, pool: id, amount } = event.paid;
+      const held = own((target.kind === "shared" ? state.sharedPools : sheet(event.character)?.pools) ?? {}, id);
+      const gained = held ? Math.min(amount, held.max - held.value) : 0;
+      // As with a change to a shared pool: one the players do not have is the GM's.
+      const secret = target.kind === "shared" && !gm && !may.partyPools.has(id);
+      return aimed(event.character, "achieved", secret ? {} : { ref: id, amount: gained }, event.goal.text);
+    }
+    case "goal-allowed":
+      return aimed(event.character, "allowed");
     case "note-added":
       return may.notes.has(event.id) ? [{ kind: "note", text: event.text }] : [];
     default:

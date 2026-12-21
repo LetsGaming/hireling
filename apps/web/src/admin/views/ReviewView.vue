@@ -43,6 +43,7 @@ const lapsed = ref(false);
 const entries = ref<ReviewEntry[] | null>(null);
 const playerEdition = ref(false);
 const fileName = ref<string | null>(null);
+const missingGoals = ref<{ label: string; field: string; values: string[] } | null>(null);
 const words = ref("");
 /** The one GM-only entry the reviewer opened. It is dropped as soon as another entry is chosen. */
 const revealed = ref<ReviewEntry | null>(null);
@@ -183,6 +184,10 @@ async function load() {
     else {
       playerEdition.value = job.playerEdition;
       fileName.value = job.fileName;
+      missingGoals.value =
+        job.goal && job.missingGoalValues.length
+          ? { label: job.goal.label, field: job.goal.field, values: job.missingGoalValues }
+          : null;
       wasSaved.value = job.saved;
       entries.value = await adminApi.entries(id);
       startedAs.value = signature();
@@ -643,6 +648,14 @@ onMounted(load);
         >
           High confidence: the importer read it cleanly. To check: the reason on the entry says what to look at. Low
           confidence: likely wrong or incomplete, compare it with the book.
+        </p>
+        <p
+          v-if="missingGoals"
+          class="instruction sub"
+          data-goal-missing
+        >
+          No {{ missingGoals.label.toLowerCase() }} table was found for these values of {{ missingGoals.field }}:
+          {{ missingGoals.values.join(", ") }}. The book may have one the importer missed or merged.
         </p>
         <p class="tally">
           <span class="tag tone-plain"><AppIcon

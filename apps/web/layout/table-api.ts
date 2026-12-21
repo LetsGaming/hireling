@@ -32,6 +32,11 @@ export interface TableScenario {
   manages?: boolean;
   /** This phone remembers several campaigns. */
   several?: boolean;
+  /**
+   * The system has goals. The player's character is a pre-made with one to pick or one picked, or a sheet
+   * of their own with one to roll or one set. "hidden" keeps the words from the GM.
+   */
+  goal?: "pick" | "picked" | "roll" | "set" | "hidden";
   /** An adventure scene is running, with a fact to reveal and enemies without a tracker. */
   running?: boolean;
   /** Declarations of the player's that have no result yet. */
@@ -40,6 +45,35 @@ export interface TableScenario {
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
 const WORDS = "A keeper of the causeway lamps who has a great deal to say about each one of them and will not stop.";
+
+const GOAL = { label: "Vow", block: "Vows", pool: "spark", amount: 1, die: 20, field: "calling" };
+const GOAL_TABLES = [{ id: "warden", value: "Lamp Warden", rows: [{ roll: 1, text: WORDS }] }];
+
+/** The player's character as a phone at a table with goals would get it. */
+function withGoal(shown: SessionView, state: NonNullable<TableScenario["goal"]>, seat: "player" | "gm") {
+  const mine = shown.characters[0];
+  if (!mine) return;
+  const premade = state === "pick" || state === "picked" || state === "hidden";
+  mine.origin = premade ? "imported" : "entered";
+  if (premade) {
+    const picked = state !== "pick";
+    const choices = [
+      { text: "Light the beacon before the thaw.", kept: picked },
+      { text: WORDS, kept: false },
+      { text: "Find the keeper.", kept: false },
+    ];
+    if (!(state === "hidden" && seat === "gm")) {
+      mine.background?.push({ heading: "Vows", text: picked ? (choices[0]?.text ?? "") : "", choose: 1, most: 1, choices });
+    }
+    mine.goalsAchieved = ["Find the keeper."];
+  }
+  if (state === "set") {
+    mine.background?.push({ heading: "Vows", text: WORDS, choose: 1, most: 1, choices: [{ text: WORDS, kept: true }] });
+  }
+  if (state === "picked") mine.goal = { text: "Light the beacon before the thaw.", source: "sheet" };
+  if (state === "set") mine.goal = { text: WORDS, source: "roll" };
+  if (state === "hidden") mine.goalHidden = "set";
+}
 
 function view(seat: "player" | "gm"): SessionView {
   const base = seat === "gm" ? gmView() : playerView();
@@ -208,11 +242,14 @@ export const DRAFT = {
   own: [{ id: "own-1", kind: "attribute", label: "Standing with the ferry families", value: 2 }],
   abilities: [{ id: "free-1", label: "Lamplight Vow", text: WORDS }],
   items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }],
-  background: [{ heading: "Secrets", text: WORDS }],
+  background: [
+    { heading: "Secrets", text: WORDS },
+    { heading: "Bonds", text: "", choose: 1, most: 1, choices: [{ text: WORDS, kept: false }] },
+  ],
   pools: { vigour: { value: 0, max: 8 }, "own-2": { value: 2, max: 2, label: "Favours owed by the ferry families" } },
 };
 
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false, draft = false }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false, draft = false, goal }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { manages: true, mine: "seat-gm" }
@@ -262,7 +299,8 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     }
     if (path === "/api/table/definition") {
       const presets = [{ id: "reed", label: "Supercalifragilisticexpialidocious reed walker of the causeway" }];
-      return route.fulfill({ json: { ...definition, presets, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
+      const goals = goal ? { goal: GOAL, goalTables: GOAL_TABLES } : {};
+      return route.fulfill({ json: { ...definition, ...goals, presets, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
     }
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
     if (path === "/api/table/adventure") {
@@ -328,6 +366,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       shown.npcs.push({ id: `x${n}`, label: `Extra ${n}`, listed: false, pools: { vigour: { value: 0, max: 6 } }, conditions: [] });
     }
     for (let n = 1; n <= more; n++) mine?.conditions?.push({ instance: `more${n}`, text: `Condition number ${n}` });
+    if (goal) withGoal(shown, goal, seat === "gm" ? "gm" : "player");
     current = { socket, view: shown };
     socket.send(JSON.stringify({ type: "view", revision: 1, view: shown }));
     if (offline) setTimeout(() => void socket.close(), 200);

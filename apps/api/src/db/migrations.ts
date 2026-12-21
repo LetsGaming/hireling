@@ -371,6 +371,14 @@ CREATE TABLE character_drafts (
 );
 `,
   },
+  {
+    // The goal kind and the card values without a table are not entries, so an import keeps them beside its entries.
+    id: 28,
+    sql: `
+ALTER TABLE import_jobs ADD COLUMN goal jsonb;
+ALTER TABLE import_jobs ADD COLUMN missing_goal_values jsonb;
+`,
+  },
 ];
 
 export async function migrate(db: Db): Promise<void> {

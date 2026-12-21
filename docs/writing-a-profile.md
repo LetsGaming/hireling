@@ -8,7 +8,7 @@ On the admin page, open **Add a rulebook**. Under **A book that is not listed**,
 
 The profiles that come with Hireling lie in [`services/importer/src/hireling_importer/profiles`](../services/importer/src/hireling_importer/profiles). To add one there, name the file after its `id` with `.yaml`.
 
-Do not commit text from a published book, in a profile or anywhere else, unless its licence allows it.
+Do not commit prose or table text from a published book, in a profile or anywhere else, unless its licence allows it. A profile may hold short names of game things as data, such as a column header or the name of a group of characters.
 
 ## Look at the book
 

@@ -17,6 +17,9 @@ const written = computed(() => cardFields.value.filter((f) => f.kind === "text" 
 const pictureLabel = computed(() => cardFields.value.find((f) => f.kind === "image")?.label ?? "Portrait");
 const introLabel = computed(() => cardFields.value.find((f) => f.kind === "intro")?.label ?? "Introduction");
 const suggestions = computed(() => (sheet.definition?.keywords ?? []).map((k) => k.label));
+/** The values that have a table of goals, offered on the field that picks it. */
+const tabled = (field: string): string[] =>
+  field === sheet.definition?.goal?.field ? (sheet.definition.goalTables ?? []).map((table) => table.value) : [];
 
 const send = (command: Command, label: string): boolean =>
   sheet.send(command, { done: `${label} saved`, short: label });
@@ -46,13 +49,14 @@ const setIntro = (text: string) => send({ type: "character.intro", character: ch
         :id="`${character.id} ${field.id}`"
         :label="field.label"
         :values="[character.fields[field.id] ?? []].flat()"
-        :suggestions="suggestions"
+        :suggestions="[...new Set([...tabled(field.id), ...suggestions])]"
         :save="(value) => setField(field.id, field.label, value)"
       />
       <SavedField
         v-else
         :label="field.label"
         :value="[character.fields[field.id] ?? []].flat().join(', ')"
+        :suggestions="tabled(field.id)"
         :save="(value) => setField(field.id, field.label, value)"
       />
     </template>

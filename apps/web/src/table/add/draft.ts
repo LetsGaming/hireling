@@ -44,6 +44,25 @@ const unclear = (error: unknown): boolean =>
 export const draftBase = (campaign?: string): string =>
   campaign ? `/api/admin/campaigns/${encodeURIComponent(campaign)}/draft` : "/api/table/draft";
 
+const stepKey = (campaign: string): string => `hireling.step ${campaign}`;
+
+/** The step this phone was on in a campaign's draft, to go on there. Storage may be refused. */
+export function stepLeft(campaign: string): string {
+  try {
+    return localStorage.getItem(stepKey(campaign)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function leaveAt(campaign: string, step: string): void {
+  try {
+    localStorage.setItem(stepKey(campaign), step);
+  } catch {
+    // Going on then starts at the first step.
+  }
+}
+
 const empty = (): CharacterDraft => ({
   name: "",
   fields: {},
@@ -102,7 +121,13 @@ function apply(draft: CharacterDraft, command: Command, definition: PublicDefini
       draft.intro = command.text;
       return ["intro"];
     case "character.background":
-      draft.background = command.sections.map(({ heading, text }) => ({ heading, text }));
+      draft.background = command.sections.map(({ heading, text, choices, choose, most }) => ({
+        heading,
+        text,
+        ...(choices ? { choices } : {}),
+        ...(choose !== undefined ? { choose } : {}),
+        ...(most !== undefined ? { most } : {}),
+      }));
       return ["background"];
     case "attribute.set":
       draft.attributes = set(draft.attributes, command.attribute, command.value);

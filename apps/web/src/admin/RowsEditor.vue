@@ -77,6 +77,13 @@ async function drop(index: number) {
             :value="value"
           >{{ text }}</option>
         </select>
+        <textarea
+          v-else-if="column.long"
+          v-model="row[column.key]"
+          :name="name(index, column.key)"
+          :aria-invalid="invalid?.at === name(index, column.key) || undefined"
+          rows="3"
+        />
         <input
           v-else
           v-model="row[column.key]"

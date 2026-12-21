@@ -10,6 +10,8 @@ export interface Column {
   key: string;
   label: string;
   type?: "number" | "choice";
+  /** Text of some length, written in a box of several lines. */
+  long?: boolean;
   choices?: readonly (readonly [value: string, label: string])[];
   /** The value is the id of an entry in one of these lists. */
   refers?: readonly ListName[];
@@ -69,6 +71,14 @@ const RECORDS: Record<string, Shape> = {
     columns: [
       { key: "target", label: "Changes", refers: ["attributes", "skills", "testCategories"] },
       { key: "value", label: "By", type: "number" },
+    ],
+  },
+  rows: {
+    kind: "records",
+    item: "row",
+    columns: [
+      { key: "roll", label: "Die result", type: "number" },
+      { key: "text", label: "Text", long: true },
     ],
   },
   thresholds: {

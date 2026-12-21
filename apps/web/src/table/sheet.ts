@@ -137,9 +137,37 @@ export function sectionLabel(
 export const choiceBlocks = (character: CharacterView | undefined) =>
   (character?.background ?? []).flatMap((part, index) => (part.choices ? [{ part, index, choices: part.choices }] : []));
 
-/** How many of them have fewer options picked than they ask for. */
-export const openChoices = (character: CharacterView | undefined): number =>
-  choiceBlocks(character).filter(({ part, choices }) => choices.filter((c) => c.kept).length < (part.choose ?? 0)).length;
+export const sameWords = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export const isGoalBlock = (definition: PublicDefinition | null, part: { heading: string }): boolean =>
+  Boolean(definition?.goal) && sameWords(part.heading, definition?.goal?.block ?? "");
+
+/** A pre-made's options that are its goals: picked once, by a command of their own. */
+export const picksGoal = (
+  definition: PublicDefinition | null,
+  character: CharacterView | undefined,
+  part: { heading: string; choices?: unknown },
+): boolean => character?.origin === "imported" && Boolean(part.choices) && isGoalBlock(definition, part);
+
+/** Whether a pre-made may pick a goal now: it holds none, or may pick again, and an option is left. */
+export const goalToPick = (definition: PublicDefinition | null, character: CharacterView | undefined): boolean =>
+  (!character?.goal || Boolean(character.goalAllowed)) &&
+  choiceBlocks(character).some(
+    ({ part, choices }) =>
+      picksGoal(definition, character, part) && choices.some((c) => !character?.goalsAchieved?.includes(c.text)),
+  );
+
+/** How many of them still wait for a pick. */
+export const openChoices = (definition: PublicDefinition | null, character: CharacterView | undefined): number =>
+  choiceBlocks(character).filter(({ part, choices }) =>
+    picksGoal(definition, character, part)
+      ? goalToPick(definition, character)
+      : choices.filter((c) => c.kept).length < (part.choose ?? 0),
+  ).length;
+
+/** The text of a block with options is what is kept of them, which the server works out. */
+export const withoutOptionText = <T extends { text: string; choices?: unknown }>(sections: T[]): T[] =>
+  sections.map((section) => (section.choices ? { ...section, text: "" } : section));
 
 /** A note of digits alone says how many there are. */
 export const itemNote = (note: string | undefined): string | undefined => (note && /^\d+$/.test(note) ? `x${note}` : note);
