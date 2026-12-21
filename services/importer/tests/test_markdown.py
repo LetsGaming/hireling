@@ -56,7 +56,7 @@ def test_a_column_empty_in_every_row_is_left_out() -> None:
 
 def test_the_draft_holds_markdown_and_summaries_stay_plain(profile) -> None:
     records = {r["title"]: r for r in build_draft(BOOK, profile).definition["ruleEntries"]}
-    assert records["CLOSE WEAPONS"]["text"].startswith("**HAND ARMS**\n\n| NAME | HARM |")
-    vow = records["LAMPLIGHT VOW (30 XP)"]
+    assert records["Close Weapons"]["text"].startswith("**HAND ARMS**\n\n| NAME | HARM |")
+    vow = records["Lamplight Vow (30 Xp)"]
     assert vow["text"].startswith("**Keyword:** WARDEN\n\n**Effect:** Allies")
     assert not any("**" in r["summary"] or "|" in r["summary"] for r in records.values())

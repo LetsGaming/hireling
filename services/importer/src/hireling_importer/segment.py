@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import reduce
@@ -29,6 +30,9 @@ _INDENT = 6
 _PARAGRAPH_GAP = 0.6
 _HEADING_GAP = 0.8
 _BULLET = "- "
+_WORD = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)*")
+# Short words that keep a small letter inside a title.
+_JOINING = {"a", "an", "and", "for", "in", "of", "or", "the", "to"}
 # Longer than this, or ending like a sentence, and a bold line is text set bold, not a heading.
 _HEADING_LENGTH = 60
 _SENTENCE_END = (".", "!", "?", ":", ";", ",")
@@ -76,16 +80,42 @@ def normalise(title: str) -> str:
 
 
 class Words:
-    """Decides whether a hyphen at the end of a line belongs to the word."""
+    """How the book writes its words: which carry a hyphen, and which a capital."""
 
     def __init__(self) -> None:
         self.known: set[str] = set()
+        self.spellings: dict[str, Counter[str]] = {}
 
-    def learn(self, text: str) -> None:
+    def learn(self, text: str, prose: bool = True) -> None:
         # The last word of a line that ends in a hyphen is only half a word.
         if text.endswith("-"):
             text = text.rpartition(" ")[0]
         self.known.update(word.casefold() for word in re.findall(r"[^\W\d_]+", text))
+        # A heading, or a line of capitals, says nothing about how its words are written elsewhere.
+        if prose and any(char.islower() for char in text):
+            for word in _WORD.findall(text):
+                self.spellings.setdefault(word.casefold(), Counter())[word] += 1
+
+    def titled(self, title: str) -> str:
+        """A title printed in capitals, in title case. Any other title stays as it is."""
+        if not title.isupper() or sum(char.isalpha() for char in title) < 2:
+            return title
+        start = _WORD.search(title)
+
+        def spelt(found: re.Match[str]) -> str:
+            word, low = found[0], found[0].casefold()
+            if any(char.isdigit() for char in word):
+                return word
+            if low in _JOINING and found.start() != start.start():
+                return low
+            seen = self.spellings.get(low)
+            if seen is None:
+                return word[0] + word[1:].lower()
+            mixed = [spelling for spelling, _ in seen.most_common() if not spelling.isupper()]
+            # One the prose only ever writes in capitals is an acronym or a game term.
+            return mixed[0][0].upper() + mixed[0][1:] if mixed else word
+
+        return _WORD.sub(spelt, title)
 
     def join(self, head: str, tail: str) -> str:
         if not head.endswith("-") or not head[-2:-1].isalpha():
@@ -303,7 +333,7 @@ class _Segmenter:
             for number in range(chapter.pages[0], min(chapter.pages[1], self.document.page_count) + 1):
                 pages[number] = read_page(self.document, number)
                 for line in content_lines(pages[number], self.profile.layout):
-                    self.words.learn(line.text)
+                    self.words.learn(line.text, prose=not self._level(line)[0])
         self.figures = self._figures(pages)
         for chapter in self.profile.chapters:
             self._chapter(chapter, pages)

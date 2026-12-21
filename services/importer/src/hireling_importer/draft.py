@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pymupdf
@@ -105,8 +106,10 @@ def _cuts(text: str) -> tuple[str | None, str | None]:
     )
 
 
-def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> Iterator[Found]:
-    summary = summaries(entries, profile)
+def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile, words: Words) -> Iterator[Found]:
+    # Only what is stored: matching and templates go on reading the titles as printed.
+    titles = {e.id: words.titled(e.title) for e in entries}
+    summary = summaries([replace(e, title=titles[e.id]) for e in entries], profile)
     marked = {e.id: entry_markdown(e) for e in entries}
     parents = {e.id: e.parent for e in entries if e.parent}
     sectioned = set(parents.values())
@@ -117,7 +120,7 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
     for node in nodes:
         record = {
             "id": node.id,
-            "title": node.title,
+            "title": titles.get(node.id, node.title),
             "audience": node.audience,
             "summary": summary.get(node.id, node.text),
         }
@@ -376,7 +379,7 @@ def build_draft(
     progress("links")
     names = [f.record["label"] for f in found if f.list_name in ("conditions", "pools", "testCategories")]
     link(nodes, Mentions(glossary, names, nodes), profile)
-    found += _rule_entries(entries, nodes, profile)
+    found += _rule_entries(entries, nodes, profile, words)
     _explain(found, nodes)
     _mark_setting(found, profile, setting_only)
 

@@ -7,7 +7,7 @@ from hireling_importer.graph import summaries
 from hireling_importer.markdown import entry_markdown
 from hireling_importer.pdf import open_pdf
 from hireling_importer.profile import Profile, load_profile
-from hireling_importer.segment import Entry, merge_twins, segment, table_owner
+from hireling_importer.segment import Entry, Words, merge_twins, segment, table_owner
 from hireling_importer.tables import Table
 
 
@@ -300,3 +300,16 @@ def test_a_small_grid_in_a_box_is_a_table(tmp_path) -> None:
         entry_markdown(entry)
     )
     assert entry.sidebars[0].startswith("WICK | Oil | Wax | Fat\nHOURS | 4 | 2 | 1\n")
+
+
+def test_a_title_in_capitals_is_spelt_as_the_prose_spells_it() -> None:
+    words = Words()
+    words.learn("The warden of the Vow spends XP on a lamp.")
+    words.learn("Every warden swears the vow, and the Vow holds.")
+    # Neither a heading nor a line of capitals says how a word is written.
+    words.learn("LAMP OIL", prose=False)
+    words.learn("KNOWN WICKS")
+    assert words.titled("VOW OF THE WARDEN (30 XP)") == "Vow of the Warden (30 XP)"
+    assert words.titled("THE LAMP & THE OIL-WICK 2D6") == "The Lamp & the Oil-Wick 2D6"
+    assert words.titled("Stealth Score") == "Stealth Score"
+    assert words.titled("A") == "A"
