@@ -199,19 +199,30 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "sheet with a goal, changing it": {
     url: "/play",
     scenario: { goal: "set" },
-    act: (page) => click(page, "Change your Vow"),
+    act: async (page) => {
+      await click(page, /^Vow/);
+      await click(page, "Change your Vow");
+    },
   },
   "sheet with a goal to pick": { url: "/play", scenario: { goal: "pick" }, act: synced },
   "sheet with a goal, no GM": { url: "/play", scenario: { goal: "picked", noGm: true }, act: synced },
+  "sheet with the goal open to roll": { url: "/play", scenario: { goal: "roll" }, act: (page) => click(page, /^Vow/) },
+  "sheet with the goal open, no GM": { url: "/play", scenario: { goal: "picked", noGm: true }, act: (page) => click(page, /^Vow/) },
   "sheet with a goal to roll, offline": {
     url: "/play",
     scenario: { goal: "roll", offline: true },
-    act: (page) => expect(page.getByText("Changing this needs a connection.")).toBeVisible(),
+    act: async (page) => {
+      await click(page, /^Vow/);
+      await expect(page.getByText("Changing this needs a connection.")).toBeVisible();
+    },
   },
   "sheet with a goal, no GM, offline": {
     url: "/play",
     scenario: { goal: "picked", noGm: true, offline: true },
-    act: (page) => expect(page.getByText("Changing this needs a connection.")).toBeVisible(),
+    act: async (page) => {
+      await click(page, /^Vow/);
+      await expect(page.getByText("Changing this needs a connection.")).toBeVisible();
+    },
   },
   "choices with a goal to confirm": {
     url: "/choices",
@@ -520,7 +531,8 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   "sheet saying where you are": {
     url: "/play",
     act: async (page) => {
-      await page.getByRole("group", { name: "Where are you?" }).scrollIntoViewIfNeeded();
+      await click(page, /^Place/);
+      await expect(page.getByRole("group", { name: "Where are you?" })).toBeVisible();
     },
   },
   "GM adding a condition": {

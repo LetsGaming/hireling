@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Target } from "@hireling/shared";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import ConditionChips from "../ConditionChips.vue";
@@ -8,11 +8,12 @@ import ConditionPanel from "../ConditionPanel.vue";
 import DeclarePanel from "../DeclarePanel.vue";
 import PlayGoal from "../PlayGoal.vue";
 import PoolBlock from "../PoolBlock.vue";
+import PlayLine from "../PlayLine.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
 import { useSession } from "../session";
-import { choiceBlocks, openChoices, poolItems, tagline } from "../sheet";
+import { choiceBlocks, goalToPick, picksGoal, poolItems, tagline } from "../sheet";
 import { testName } from "../tests";
 
 const store = useSession();
@@ -33,8 +34,31 @@ const openLabel = computed(() => {
   return `Open test: ${testName(store.definition, first.test, first.skill, first.skillName, first.name)}${other ? `, ${other}` : ""}`;
 });
 
-const choosing = computed(() => choiceBlocks(character.value).length > 0);
-const toChoose = computed(() => openChoices(store.definition, character.value));
+/** Options still to be picked. A goal to pick is said by the goal line. */
+const toChoose = computed(
+  () =>
+    choiceBlocks(character.value).filter(
+      ({ part, choices }) =>
+        !picksGoal(store.definition, character.value, part) &&
+        choices.filter((c) => c.kept).length < (part.choose ?? 0),
+    ).length,
+);
+
+const goal = computed(() => (store.definition?.goal ? store.definition.goal.label : undefined));
+const goalWords = computed(() => {
+  const held = character.value?.goal;
+  if (held) return held.achieved ? `Achieved: ${held.text}` : held.text;
+  return character.value?.origin === "imported" ? "None picked yet" : "None for this session yet";
+});
+/** A pre-made with no goal yet goes straight to where one is picked. */
+const pickGoal = computed(() => !character.value?.goal && goalToPick(store.definition, character.value));
+
+const zones = computed(() => store.view?.zones ?? []);
+const place = computed(() => zones.value.find((zone) => zone.characters.includes(character.value?.id ?? "")));
+
+/** Which of the lines under the pools is open. */
+const line = ref<"goal" | "place">();
+watch([() => character.value?.id, () => place.value?.id, () => zones.value.length > 0], () => (line.value = undefined));
 
 const own = computed(() =>
   store.definition && character.value
@@ -45,15 +69,6 @@ const own = computed(() =>
       })
     : [],
 );
-const gear = computed(() => {
-  const count = (list: unknown[] | undefined, one: string, many: string) =>
-    list?.length ? [`${list.length} ${list.length === 1 ? one : many}`] : [];
-  const parts = [
-    ...count(character.value?.abilities, "ability", "abilities"),
-    ...count(character.value?.items, "item", "items"),
-  ];
-  return parts.length ? `On this sheet: ${parts.join(" and ")}.` : "";
-});
 const party = computed(() =>
   store.definition && store.view
     ? poolItems(store.definition, store.view.sharedPools, {
@@ -73,7 +88,6 @@ const party = computed(() =>
     quiet-subtitle
     current="sheet"
     home
-    anchor-bottom
   >
     <template
       v-if="character"
@@ -140,7 +154,7 @@ const party = computed(() =>
           Set the pools
         </RouterLink>
       </p>
-      <div>
+      <div class="sheet-pools">
         <PoolBlock
           :rows="own"
           :target="target"
@@ -151,57 +165,30 @@ const party = computed(() =>
           :target="{ kind: 'shared' }"
         />
       </div>
-      <!-- Keyed, so that what was typed for one character is not offered for another. -->
-      <PlayGoal
-        v-if="store.definition?.goal"
-        :key="character.id"
-        :character="character"
-      />
-      <RouterLink
-        v-if="choosing"
-        class="btn line choices-entry"
-        to="/choices"
-      >
-        Choices
-        <span
-          v-if="toChoose"
-          class="tag tone-ink"
-        ><AppIcon
-          name="dot"
-          :size="16"
-        />{{ toChoose }} still open</span>
-        <AppIcon
-          v-else
-          name="go"
-          :size="16"
+      <!-- Below the pools: a line that appears or goes moves none of them. -->
+      <div class="play-lines">
+        <PlayLine
+          v-if="goal"
+          class="goal-line"
+          :label="goal"
+          :words="goalWords"
+          :to="pickGoal ? '/choices' : undefined"
+          @open="line = 'goal'"
         />
-      </RouterLink>
-      <!-- Below the pools, which must not move when the scene gets zones. -->
-      <ZoneChoice
-        v-if="store.view?.zones?.length"
-        :character="character.id"
-        legend="Where are you?"
-      />
-      <p
-        v-if="gear"
-        class="sub"
-      >
-        {{ gear }}
-        <RouterLink
-          class="link"
-          to="/character"
-        >
-          See them
-        </RouterLink>
-      </p>
-      <p>
-        <RouterLink
-          class="link"
-          to="/edit"
-        >
-          Change the sheet
-        </RouterLink>
-      </p>
+        <PlayLine
+          v-if="toChoose"
+          label="Open"
+          :words="`Choices: ${toChoose} still open`"
+          to="/choices"
+        />
+        <PlayLine
+          v-if="zones.length"
+          class="place-line"
+          :label="place ? 'Place' : 'Open'"
+          :words="place?.name ?? 'No place picked'"
+          @open="line = 'place'"
+        />
+      </div>
     </template>
     <p
       v-else
@@ -252,13 +239,37 @@ const party = computed(() =>
     </template>
 
     <template
-      v-if="adding || listing || declaring"
+      v-if="adding || listing || declaring || line"
       #overlay
     >
       <DeclarePanel
         v-if="declaring"
         @close="declaring = false"
       />
+      <SidePanel
+        v-else-if="line === 'goal' && goal && character"
+        :title="goal"
+        close-label="Close"
+        @close="line = undefined"
+      >
+        <!-- Keyed, so that what was typed for one character is not offered for another. -->
+        <PlayGoal
+          :key="character.id"
+          :character="character"
+          @changed="line = undefined"
+        />
+      </SidePanel>
+      <SidePanel
+        v-else-if="line === 'place' && character"
+        title="Your place"
+        close-label="Close"
+        @close="line = undefined"
+      >
+        <ZoneChoice
+          :character="character.id"
+          legend="Where are you?"
+        />
+      </SidePanel>
       <SidePanel
         v-else-if="!adding"
         title="Conditions"
@@ -282,10 +293,6 @@ const party = computed(() =>
 </template>
 
 <style>
-.choices-entry {
-  flex-wrap: wrap;
-  margin-block: var(--space-2);
-}
 .sheet-actions > .open-entry {
   flex-basis: 100%;
   overflow-wrap: anywhere;
@@ -304,6 +311,10 @@ const party = computed(() =>
 .sheet-actions > * {
   flex: 1 1 8rem;
   text-align: center;
+}
+/* The dock has its own edge: the last line needs no room of its own above it. */
+.play-lines {
+  margin-bottom: calc(-1 * var(--space-3));
 }
 .title-link {
   position: relative;
@@ -408,7 +419,7 @@ const party = computed(() =>
   display: none;
 }
 /* A small phone gives the width to the condition names: the facts are a mark with their count. */
-@media (min-width: 19.01em) and (max-width: 24em) {
+@media (min-width: 19.01em) and (max-width: 26em) {
   .known-slot {
     flex-basis: 2.75rem;
   }
@@ -444,7 +455,7 @@ const party = computed(() =>
 @media (max-width: 19em) {
   .sheet-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 3.5rem;
+    grid-template-columns: minmax(0, 1fr) 2.75rem 3.5rem;
     grid-template-rows: repeat(2, 2.75rem);
     height: calc(5.5rem + 3 * var(--space-2) + 1px);
   }
@@ -454,6 +465,10 @@ const party = computed(() =>
   .sheet-strip .chips .fit {
     grid-area: 1 / 1 / 2 / -1;
   }
+  .sheet-strip .chips .chip.all {
+    grid-area: 2 / 2;
+    width: auto;
+  }
   .sheet-strip .chips .chip.add {
     grid-area: 2 / 1;
     width: auto;
@@ -462,7 +477,7 @@ const party = computed(() =>
     word-break: keep-all;
   }
   .known-slot {
-    grid-area: 2 / 2;
+    grid-area: 2 / 3;
     align-self: stretch;
     height: auto;
   }

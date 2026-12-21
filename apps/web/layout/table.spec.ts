@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { open, screenChecks, SIZES } from "./checks.ts";
+import { open, PHONE, screenChecks, SIZES } from "./checks.ts";
 import { mockTableApi } from "./table-api.ts";
 import { TABLE_VIEWS } from "./table-views.ts";
 
@@ -193,19 +193,44 @@ for (const size of SIZES) {
     const table = await mockTableApi(page);
     await open(page, "/play", size);
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
-    const where = page.getByRole("group", { name: "Where are you?" });
+    const where = page.locator(".place-line");
     const hurt = page.getByRole("button", { name: /Hurt.*Vigour/ });
     await hurt.scrollIntoViewIfNeeded();
     table.push((view) => (view.zones = []));
     await expect(where).toHaveCount(0);
     const before = await hurt.boundingBox();
-    // A sheet shorter than the screen sits at the bottom, where a block under the pools can only push them up.
-    const fills = await page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
     table.push((view) => (view.zones = [{ id: "z1", name: "Gate", characters: [] }]));
     await expect(where).toBeVisible();
-    if (fills) expect(await hurt.boundingBox()).toEqual(before);
+    expect(await hurt.boundingBox()).toEqual(before);
   });
 }
+
+// A phone with its bars, a long name, four pools and a goal of many words.
+for (const goal of ["set", "roll"] as const) {
+  test(`conditions, pools, goal and both actions fit 390x750 without scrolling, goal ${goal}`, async ({ page }) => {
+    await mockTableApi(page, { goal });
+    await open(page, "/play", PHONE);
+    await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+    await expect(page.locator(".pool")).toHaveCount(4);
+    const dock = (await page.locator(".dock").boundingBox())?.y ?? 0;
+    for (const part of [page.locator(".sheet-strip"), ...(await page.locator(".pool").all()), page.locator(".goal-line")]) {
+      const box = await part.boundingBox();
+      expect(box && box.y >= 0 && box.y + box.height <= dock + 0.5, JSON.stringify({ box, dock })).toBeTruthy();
+    }
+    for (const name of ["Skills and gear", "Declare a test"]) {
+      await expect(page.locator(".dock").getByText(name)).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+}
+
+test("a line that cuts conditions off says how many there are and opens them", async ({ page }) => {
+  await mockTableApi(page);
+  await open(page, "/play", PHONE);
+  const all = page.getByRole("button", { name: "All 2 conditions" });
+  await all.click();
+  await expect(page.locator(".over .chip").filter({ hasText: "Soaked through" })).toBeVisible();
+});
 
 test("conditions stay in one line on a tall phone", async ({ page }) => {
   await mockTableApi(page);

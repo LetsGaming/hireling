@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ConditionInstance, Target } from "@hireling/shared";
-import { ref } from "vue";
+import { nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { useSession } from "./session";
@@ -23,6 +23,26 @@ const store = useSession();
 /** The condition without a rule that is shown in full. */
 const opened = ref("");
 
+const line = ref<HTMLElement>();
+/** More than the line shows: the button beside it, which always holds its place, then says how many there are. */
+const more = ref(false);
+function measure() {
+  const element = line.value;
+  more.value = Boolean(strip && element && conditions.length > 1 && element.scrollWidth > element.clientWidth + 1);
+}
+let watched: ResizeObserver | undefined;
+onMounted(() => {
+  if (!strip || !line.value) return;
+  watched = new ResizeObserver(measure);
+  watched.observe(line.value);
+  void document.fonts?.ready.then(measure);
+});
+onUnmounted(() => watched?.disconnect());
+watch(
+  () => conditions.map((held) => held.instance).join(),
+  () => void nextTick(measure),
+);
+
 /** A browser leaves a control that barely peeks out of the line where it is; a keyboard needs all of it. */
 function reveal(event: FocusEvent) {
   const target = event.target as HTMLElement;
@@ -44,9 +64,10 @@ function remove(held: ConditionInstance) {
 <template>
   <div
     class="chips"
-    :class="{ strip, none: !conditions.length }"
+    :class="{ strip, more, none: !conditions.length }"
   >
     <div
+      ref="line"
       class="fit"
       @focusin="reveal"
     >
@@ -116,6 +137,16 @@ function remove(held: ConditionInstance) {
       </template>
     </div>
     <button
+      v-if="strip"
+      type="button"
+      class="chip all"
+      :class="{ idle: !more }"
+      :aria-label="`All ${conditions.length} conditions`"
+      @click="emit('list')"
+    >
+      <span>All</span> <span>{{ conditions.length }}</span>
+    </button>
+    <button
       v-if="!noAdd"
       type="button"
       class="chip add"
@@ -173,9 +204,29 @@ function remove(held: ConditionInstance) {
   overflow: auto hidden;
   scrollbar-width: thin;
 }
+/* What the line cuts off fades out towards the button that has all of it. */
+.chips.strip.more .fit {
+  mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+}
+.chips.strip.more .fit:focus-within {
+  mask-image: none;
+}
 .chips.strip > .chip {
   flex: none;
   align-self: flex-start;
+}
+.chips.strip > .chip.all {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  width: 2.75rem;
+  min-width: 0;
+  padding: 0;
+  line-height: 1.1;
+  font-weight: 700;
+}
+.chips.strip > .chip.all.idle {
+  visibility: hidden;
 }
 .no-conditions {
   align-self: center;

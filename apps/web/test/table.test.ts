@@ -155,7 +155,7 @@ describe("the sheet", () => {
     const { app } = await open("/play");
     await arrive(playerView());
     await offline();
-    expect(button(app, "Resolve dice: one more").element.disabled).toBe(true);
+    expect(button(app, "Gain Resolve dice: one more").element.disabled).toBe(true);
     expect(button(app, "Add condition").element.disabled).toBe(true);
     expect(button(app, "Hurt: Vigour by one").element.disabled).toBe(false);
     await button(app, "Hurt: Vigour by one").trigger("click");
@@ -166,7 +166,7 @@ describe("the sheet", () => {
   test("shows a refused change with Retry and Discard", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
-    await button(app, "Spark: one less").trigger("click");
+    await button(app, "Spend Spark: one less").trigger("click");
     socket().receive({ type: "refused", id: commands()[0]?.id, reason: "out-of-bounds" });
     await flushPromises();
     expect(app.get(".dock").text()).toContain("Spark −1 not sent:");
@@ -2805,7 +2805,10 @@ describe("choices", () => {
     expect(entry.text()).toContain("Choices");
     expect(entry.text()).toContain("1 still open");
     await arrive(withBlocks([aims(true)]));
-    expect(app.get('a[href="/choices"]').text()).not.toContain("still open");
+    // Nothing left to pick: the way there is on Skills and gear.
+    expect(app.find('a[href="/choices"]').exists()).toBe(false);
+    await router.push("/character");
+    await flushPromises();
     await app.get('a[href="/choices"]').trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/choices");
@@ -2874,6 +2877,11 @@ describe("choices", () => {
 });
 
 describe("goals", () => {
+  /** What the sheet says of the goal opens what can be done with it. */
+  const openGoal = async (app: VueWrapper) => {
+    await app.get(".goal-line").trigger("click");
+    await flushPromises();
+  };
   /** A phone sends the next change once the one before is answered. */
   const answered = async () => {
     socket().receive({ type: "ack", id: commands().at(-1)?.id as string, events: ["e1"] });
@@ -2910,19 +2918,25 @@ describe("goals", () => {
   test("of a sheet of one's own are set by the number rolled or typed, until achieved", async () => {
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered" }));
+    expect(app.get(".goal-line").text()).toContain("None for this session yet");
+    await openGoal(app);
     expect(app.findAll(".goal-die button").map((b) => b.text())).toEqual(["2"]);
     expect(app.get(".goal-set").text()).toContain("Roll again");
     await button(app, "2").trigger("click");
     expect(commands()[0]?.command).toEqual({ type: "goal.set", character: "wren", roll: 2 });
     await answered();
     await arrive(sheetOf({ origin: "entered", goal: { text: "Keep watch.", source: "roll" } }));
-    expect(app.get(".play-goal").text()).toContain("Keep watch.");
+    // Set: the panel closes, and the line says it.
+    expect(app.find(".play-goal").exists()).toBe(false);
+    expect(app.get(".goal-line").text()).toContain("Keep watch.");
+    await openGoal(app);
     expect(app.find(".goal-die").exists()).toBe(false);
     await button(app, "Change your Vow").trigger("click");
     await app.get(".goal-set input").setValue("Mend the net.");
     await app.get(".goal-set form").trigger("submit");
     expect(commands()[1]?.command).toEqual({ type: "goal.set", character: "wren", text: "Mend the net." });
     await arrive(sheetOf({ origin: "entered", goal: { text: "Keep watch.", source: "roll", achieved: true } }));
+    expect(app.get(".goal-line").text()).toContain("Achieved: Keep watch.");
     expect(app.find(".goal-set").exists()).toBe(false);
     expect(app.get(".play-goal").text()).toContain("next session");
     expect(app.find(".goal-actions").exists()).toBe(false);
@@ -2935,6 +2949,7 @@ describe("goals", () => {
     };
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered" }));
+    await openGoal(app);
     await app.get('input[type="number"]').setValue("2");
     await app.get(".goal-set form").trigger("submit");
     expect(commands()).toEqual([]);
@@ -2948,6 +2963,7 @@ describe("goals", () => {
     const ticked = { ...vows, choices: [{ text: "Light the beacon.", kept: true }] };
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered", background: [ticked], goal: { text: "Keep watch.", source: "roll" } }));
+    await openGoal(app);
     expect(app.get(".goal-sheet h3").text()).toBe("Ticked on your sheet");
     expect(app.get(".goal-sheet").text()).toContain("Light the beacon.");
     expect(app.get(".goal-sheet").text()).not.toContain("Keep watch.");
@@ -2962,9 +2978,14 @@ describe("goals", () => {
       return table;
     };
     const { app } = await open("/play");
+    await arrive(view({ goal: { ...goal, achieved: true } }));
+    await openGoal(app);
     await arrive(view({}));
+    // A goal that goes closes the panel; with none to set, the line has nothing more.
+    await openGoal(app);
     expect(app.find(".goal-actions").exists()).toBe(false);
     await arrive(view({ goal }));
+    await openGoal(app);
     expect(names(app)).toEqual(["Achieved", "Allow a new one"]);
     await arrive(view({ goal: { ...goal, achieved: true } }));
     expect(names(app)).toEqual(["Allow a new one"]);
@@ -2992,6 +3013,7 @@ describe("goals", () => {
   test("are only typed where the card value has no table", async () => {
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered", fields: {} }));
+    await openGoal(app);
     expect(app.find(".goal-die").exists()).toBe(false);
     expect(app.find(".goal-set input").exists()).toBe(true);
   });
@@ -3001,6 +3023,7 @@ describe("goals", () => {
     view.hasGm = false;
     const { app } = await open("/play");
     await arrive(view);
+    await openGoal(app);
     await button(app, "Achieved").trigger("click");
     await answered();
     await button(app, "Allow a new one").trigger("click");
@@ -3051,9 +3074,20 @@ describe("goals", () => {
   test("can be left as they are when changing them", async () => {
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "entered", goal: { text: "Keep watch.", source: "roll" } }));
+    await openGoal(app);
     await button(app, "Change your Vow").trigger("click");
     await button(app, "Keep my Vow").trigger("click");
     expect(app.find(".goal-set").exists()).toBe(false);
+  });
+
+  test("send a pre-made with none picked from the line to the picking, and count it once", async () => {
+    const { app, router } = await open("/play");
+    await arrive(sheetOf({ origin: "imported", background: [vows] }));
+    expect(app.get(".goal-line").attributes("href")).toBe("/choices");
+    expect(app.findAll('a[href="/choices"]')).toHaveLength(1);
+    await app.get(".goal-line").trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/choices");
   });
 
   test("offer no pick on the sheet once every option is achieved", async () => {
@@ -3102,6 +3136,30 @@ describe("goals", () => {
         },
       ],
     });
+  });
+});
+
+describe("the sheet's place", () => {
+  const zoned = (at: string | null) => {
+    const view = playerView();
+    view.zones = [
+      { id: "z1", name: "Gate", characters: at === "z1" ? ["wren"] : [] },
+      { id: "z2", name: "Loft", characters: at === "z2" ? ["wren"] : [] },
+    ];
+    return view;
+  };
+
+  test("is one line that opens the picker, which closes once the place is set", async () => {
+    const { app } = await open("/play");
+    await arrive(zoned(null));
+    expect(app.get(".place-line").text()).toContain("No place picked");
+    expect(app.find(".zone-choice").exists()).toBe(false);
+    await app.get(".place-line").trigger("click");
+    await button(app, "Gate").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "character.place", character: "wren", zone: "z1" });
+    await arrive(zoned("z1"));
+    expect(app.find(".zone-choice").exists()).toBe(false);
+    expect(app.get(".place-line").text()).toContain("Gate");
   });
 });
 

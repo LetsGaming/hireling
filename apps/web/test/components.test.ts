@@ -35,8 +35,10 @@ describe("PoolRow", () => {
     ]);
   });
 
-  test("names other steps as one less and one more", () => {
-    expect(names(mount(PoolRow, { props: own })).slice(0, 2)).toEqual(["Spark: one less", "Spark: one more"]);
+  test("names other steps Spend and Gain", () => {
+    const row = mount(PoolRow, { props: own });
+    expect(names(row).slice(0, 2)).toEqual(["Spend Spark: one less", "Gain Spark: one more"]);
+    expect(row.findAll(".step-btn").map((step) => step.text())).toEqual(["Spend", "Gain"]);
   });
 
   test("keeps the boxes out of the tab order, since the steps cover the keyboard", () => {

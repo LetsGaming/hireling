@@ -170,7 +170,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await wren.page.getByRole("button", { name: "Close" }).click();
 
   // Something everyone sees, sent afterwards: once it arrives, the reveal would have arrived too.
-  await gm.page.getByRole("button", { name: "Resolve Dice: one more" }).click();
+  await gm.page.getByRole("button", { name: "Gain Resolve Dice: one more" }).click();
   await expect(osk.page.locator(".pool").filter({ hasText: "Resolve Dice" })).toContainText("1/5");
   await expect(osk.page.getByText(SECRET)).toHaveCount(0);
   await expect(osk.page.getByRole("button", { name: /What you know/ })).toHaveCount(0);
@@ -214,6 +214,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await osk.page.getByRole("link", { name: "Sheet" }).click();
 
   // An ability written down at the table, with a reminder, is told to its owner on a declaration.
+  await wren.page.getByRole("link", { name: "Skills and gear" }).click();
   await wren.page.getByRole("link", { name: "Change the sheet" }).click();
   await wren.page.getByRole("button", { name: /^Step 4\s*:\s*Abilities/ }).click();
   await wren.page.getByLabel("New ability").fill("Lamp Vigil");
@@ -222,6 +223,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await wren.page.getByLabel("What it says").fill("Hold the lamp high.");
   await wren.page.getByRole("button", { name: "Save the rule" }).click();
   await expect(wren.page.getByText("Hold the lamp high.")).toBeVisible();
+  await wren.page.getByRole("link", { name: "Back to skills and gear" }).click();
   await wren.page.getByRole("link", { name: "Back to sheet" }).click();
 
   const panel = (page: Page) => page.locator(".over");
@@ -251,7 +253,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await sceneLink(gm.page, "New scene");
   await gm.page.getByLabel("Scene name").fill("Ford");
   await gm.page.getByRole("button", { name: "Use this scene" }).click();
-  await expect(osk.page.getByRole("group", { name: "Where are you?" })).toHaveCount(0);
+  await expect(osk.page.locator(".place-line")).toHaveCount(0);
   await gmTab("Enemies");
   for (const zone of ["Near bank", "Far bank"]) {
     await gm.page.getByLabel("New zone").fill(zone);
@@ -262,12 +264,16 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await gm.page.getByRole("checkbox", { name: "Far bank" }).check();
   await expect(gm.page.getByText("Next to Far bank")).toBeVisible();
   const where = osk.page.getByRole("group", { name: "Where are you?" });
+  const placeLine = osk.page.locator(".place-line");
+  await placeLine.click();
   await where.getByRole("button", { name: "Near bank" }).click();
-  await expect(where.getByRole("button", { name: "Near bank" })).toHaveAttribute("aria-pressed", "true");
+  await expect(placeLine).toContainText("Near bank");
   const placed = (name: string) => gm.page.getByRole("group", { name: `Where is ${name}?` });
   await expect(placed("Osk").getByRole("button", { name: /^Near bank/ })).toHaveAttribute("aria-pressed", "true");
   await placed("Wren").getByRole("button", { name: /^Far bank/ }).click();
+  await placeLine.click();
   await expect(where.getByRole("button", { name: "Far bank with Wren" })).toBeVisible();
+  await osk.page.getByRole("button", { name: "Close" }).click();
 
   // A player finds an entry by search, and opens it from the sheet once it applies to them.
   await osk.page.getByRole("button", { name: "Search", exact: true }).click();

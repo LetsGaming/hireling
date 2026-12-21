@@ -54,11 +54,13 @@ A pool's role and mark come from the system definition. Two harm pools on one sh
 
 ## Patterns
 
-**Pool row.** Name with role shape, then the value in `numeral` with its maximum and a word ("2/8 lost", "1/2 held"), then the step buttons beside them, then the boxes (`pool-box` each) underneath. Harm pools say "Hurt" and "Heal"; other pools use plus and minus. Tapping the boxes sets the value. A threshold is a heavier mark between two boxes and is named in the word: "limit 4: spent" while it lies ahead, a note under the row once it is crossed. Above 30 boxes a row draws none and the number stands alone. The boxes are for pointing; the step buttons are the keyboard way. Disable a step button at its bound.
+**Pool row.** Name with role shape, then the value in `numeral` with its maximum and a word ("2/8 lost", "1/2 held"), then the step buttons beside them, then the boxes (`pool-box` each) underneath. Harm pools say "Hurt" and "Heal"; other pools say "Spend" and "Gain". Tapping the boxes sets the value. A threshold is a heavier mark between two boxes and is named in the word: "limit 4: spent" while it lies ahead, a note under the row once it is crossed. Above 30 boxes a row draws none and the number stands alone. The boxes are for pointing; the step buttons are the keyboard way. Disable a step button at its bound.
 
-On a short screen the boxes share a line with the step buttons, so that every pool fits above the dock.
+On a short screen the boxes share a line with the step buttons, so that every pool fits above the dock. On the sheet the steps stand beside name and boxes where the width allows it.
 
-**Conditions on the sheet.** A block of fixed height above the pools, one row of chips, or two on a tall screen: the chips that fit, "+N" that opens the whole list, Add, and "What you know" once something was revealed. Nothing added to it moves a pool. With enlarged text the controls take a second row of their own, also of fixed height.
+**Conditions on the sheet.** A block of fixed height above the pools: one line of chips that scrolls sideways, "All" with the count once the line cuts something off, Add, and "What you know" once something was revealed. Nothing added to it moves a pool. With enlarged text the controls take a second row of their own, also of fixed height.
+
+**Sheet lines.** Under the pools, one line each: the goal (two lines of text at most), choices still open, and the place in the scene. A line opens a screen or a panel with all of it.
 
 **Dock.** The bottom of a phone screen holds one status line and the primary action, at a height that never changes. Panels (a reminder, a test result) lie over the dock and grow upward. Pools never move because a message arrived.
 

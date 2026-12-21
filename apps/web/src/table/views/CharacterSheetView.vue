@@ -5,6 +5,7 @@ import AppIcon from "../../components/AppIcon.vue";
 import SheetDetails from "../SheetDetails.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
+import { choiceBlocks } from "../sheet";
 
 /** Everything written on the reader's own sheet that is not a pool or a condition. */
 const store = useSession();
@@ -40,12 +41,21 @@ const character = computed(() => store.view?.characters.find((c) => c.mine));
       v-if="character"
       #action
     >
-      <RouterLink
-        class="btn line"
-        to="/edit?from=character"
-      >
-        Change the sheet
-      </RouterLink>
+      <div class="sheet-actions">
+        <RouterLink
+          v-if="choiceBlocks(character).length"
+          class="btn line"
+          to="/choices"
+        >
+          Choices
+        </RouterLink>
+        <RouterLink
+          class="btn line"
+          to="/edit?from=character"
+        >
+          Change the sheet
+        </RouterLink>
+      </div>
     </template>
   </TableScreen>
 </template>
