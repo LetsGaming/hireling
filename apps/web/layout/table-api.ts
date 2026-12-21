@@ -235,7 +235,15 @@ const ENTRY = {
   original: { title: "Daze", summary: WORDS, text: WORDS },
   partOf: { id: "harm", title: "Harm and recovery" },
   sections: [{ id: "above", title: "Daze above Poise" }],
-  connected: [{ type: "modifies", direction: "from", id: "spent", title: "Spent" }],
+  connected: [
+    { type: "modifies", direction: "from", id: "spent", title: "Spent" },
+    ...["Soaked", "Breather", "Dread", "Winded", "Recovery after a night of rest"].map((title, at) => ({
+      type: "reference",
+      direction: "to",
+      id: `more-${at}`,
+      title,
+    })),
+  ],
 };
 const HITS = [
   { id: "daze", title: ENTRY.title, summary: WORDS, page: 112, changed: true, off: true },

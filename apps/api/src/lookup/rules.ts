@@ -57,7 +57,7 @@ export interface RuleView extends RuleHit {
   audience?: RuleText["audience"];
   partOf?: { id: string; title: string };
   sections: { id: string; title: string }[];
-  /** What this entry points to, and what points to it, by edge type. */
+  /** What this entry points to, and what points to it, by edge type, the likeliest wanted first. */
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];
 }
 
@@ -155,6 +155,55 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
     .map(({ entry }) => hit(entry, gm));
 }
 
+/** What a link between two entries is worth. A plain mention is the measure the others stand above. */
+const WORTH = { typed: 4, mutual: 3, sameSection: 2, early: 2, perMention: 1, mostMentions: 3, perDoubling: 0.5 };
+
+/** How often a text names a title, and how early: 1 at its start, towards 0 at its end. */
+function named(text: string, title: string): { count: number; early: number } {
+  // A bracketed remark, such as a cost, is not part of how a text names an entry.
+  // Anyone may have written the title: the pattern must not be able to run over a stretch of it twice.
+  const name = fold(title).trim().replace(/\([^()]*\)$/, "").trimEnd();
+  if (!name) return { count: 0, early: 0 };
+  const whole = new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}s?(?![\\p{L}\\p{N}])`, "gu");
+  const found = [...text.matchAll(whole)];
+  return { count: found.length, early: found[0] ? 1 - found[0].index / text.length : 0 };
+}
+
+/**
+ * The likeliest first, judged from the links and words of what the viewer may see, so that
+ * a hidden entry has no say in the order. Each entry's links stay together.
+ */
+function ranked(entry: LayeredEntry, visible: Map<string, LayeredEntry>, links: RuleView["connected"]): RuleView["connected"] {
+  // How many entries point at each: what nearly everything names tells a reader little.
+  const pointed = new Map<string, number>();
+  for (const other of visible.values()) {
+    for (const to of new Set(other.edges.map((edge) => edge.to))) pointed.set(to, (pointed.get(to) ?? 0) + 1);
+  }
+  const text = fold(plainText(entry.text ?? entry.summary));
+  const byEntry = new Map<string, { title: string; own: RuleView["connected"] }>();
+  for (const link of links) {
+    const held = byEntry.get(link.id);
+    if (held) held.own.push(link);
+    else byEntry.set(link.id, { title: link.title, own: [link] });
+  }
+  const scored = [...byEntry].map(([id, { title, own }]) => {
+    const { count, early } = named(text, title);
+    const score =
+      (own.some(({ type }) => type !== "reference") ? WORTH.typed : 0) +
+      (own.some(({ direction }) => direction === "to") && own.some(({ direction }) => direction === "from")
+        ? WORTH.mutual
+        : 0) +
+      Math.min(count, WORTH.mostMentions) * WORTH.perMention +
+      early * WORTH.early +
+      (entry.parent !== undefined && visible.get(id)?.parent === entry.parent ? WORTH.sameSection : 0) -
+      Math.log2(1 + (pointed.get(id) ?? 0)) * WORTH.perDoubling;
+    return { title, own, score };
+  });
+  return scored
+    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
+    .flatMap(({ own }) => own);
+}
+
 const withoutAudience = ({ title, summary, text }: RuleText) => ({
   title,
   summary,
@@ -188,6 +237,6 @@ export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): Rule
     ...(entry.original && (gm || entry.original.audience === "player")
       ? { original: withoutAudience(entry.original) }
       : {}),
-    connected,
+    connected: ranked(entry, visible, connected),
   };
 }

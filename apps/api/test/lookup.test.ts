@@ -95,3 +95,39 @@ test("search reads the words of a text, not its marks", () => {
   expect(searchRules(marked, "sling 3", false).map((h) => h.id)).toEqual(["vow"]);
   expect(searchRules(marked, "**", false)).toEqual([]);
 });
+
+const link = (to: string, type: "reference" | "modifies" = "reference") => ({ type, to });
+const connectedOf = (book: Parameters<typeof ruleView>[0], gm = false) => [
+  ...new Set(ruleView(book, "here", gm)?.connected.map((c) => c.id)),
+];
+
+test("connected entries come likeliest first: kind of link, both directions, mentions, section", () => {
+  const book = [
+    entry("here", {
+      parent: "part",
+      text: "Named first, then Often, often and often again.",
+      edges: [link("plain"), link("named"), link("often"), link("typed", "modifies"), link("both"), link("near")],
+    }),
+    entry("plain"),
+    entry("named"),
+    entry("often"),
+    entry("typed"),
+    entry("both", { edges: [link("here")] }),
+    entry("near", { parent: "part" }),
+    entry("part"),
+  ];
+  expect(connectedOf(book)).toEqual(["often", "typed", "both", "named", "near", "plain"]);
+});
+
+test("what nearly everything links to sinks, ties go by title, and hidden entries have no say", () => {
+  const book = [
+    entry("here", { edges: [link("common"), link("b"), link("a")] }),
+    entry("common"),
+    entry("b"),
+    entry("a"),
+  ];
+  const crowd = ["c1", "c2", "c3"].map((id) => entry(id, { edges: [link("common")] }));
+  expect(connectedOf([...book, ...crowd])).toEqual(["a", "b", "common"]);
+  const hidden = ["g1", "g2", "g3"].map((id) => entry(id, { audience: "gm", edges: [link("a"), link("here")] }));
+  expect(connectedOf([...book, ...crowd, ...hidden])).toEqual(["a", "b", "common"]);
+});

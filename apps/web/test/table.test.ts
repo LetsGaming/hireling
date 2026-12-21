@@ -4485,3 +4485,39 @@ describe("adding a sheet", () => {
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 });
+
+describe("a rule with many connections", () => {
+  const many = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"].map((title) => ({
+    type: "reference",
+    direction: "to",
+    id: title.toLowerCase(),
+    title,
+  }));
+  const shown = (app: VueWrapper) => app.findAll("[data-part=connected] .rule-title").map((title) => title.text());
+
+  test("shows the five likeliest, finds any of them by typing, and all of them when asked", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { connected: many }) };
+    const { app } = await open("/rules/daze");
+    await arrive(playerView());
+    expect(shown(app)).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    await app.get("input[name=find-connected]").setValue("olf");
+    expect(shown(app)).toEqual(["Golf"]);
+    await app.get("input[name=find-connected]").setValue("zulu");
+    expect(app.get("[data-part=connected]").text()).toContain("No connected rule by that name.");
+    await app.get("input[name=find-connected]").setValue("");
+    expect(app.get("[data-part=connected] button").text()).toBe("Show all 7");
+    await app.get("[data-part=connected] button").trigger("click");
+    expect(shown(app)).toHaveLength(7);
+    await app.get("[data-part=connected] button").trigger("click");
+    expect(shown(app)).toHaveLength(5);
+  });
+
+  test("shows five or fewer as they are, with nothing to filter", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { connected: many.slice(0, 5) }) };
+    const { app } = await open("/rules/daze");
+    await arrive(playerView());
+    expect(shown(app)).toHaveLength(5);
+    expect(app.find("input[name=find-connected]").exists()).toBe(false);
+    expect(app.get("[data-part=connected]").find("button").exists()).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { plainText } from "@hireling/shared";
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import LicenceNotice from "../components/LicenceNotice.vue";
@@ -29,6 +29,24 @@ const original = computed(() => {
   return before ? { title: before.title, html: renderRule(before.text || before.summary) } : null;
 });
 const connected = computed(() => connections(entry));
+/** A longer list shows only its likeliest and gets a field to narrow it. */
+const LIKELIEST = 5;
+const many = computed(() => connected.value.length > LIKELIEST);
+const find = ref("");
+const all = ref(false);
+watch(
+  () => entry.id,
+  () => {
+    find.value = "";
+    all.value = false;
+  },
+);
+const listed = computed(() => {
+  if (!many.value) return connected.value;
+  const term = find.value.trim().toLowerCase();
+  if (term) return connected.value.filter((item) => item.title.toLowerCase().includes(term));
+  return all.value ? connected.value : connected.value.slice(0, LIKELIEST);
+});
 </script>
 
 <!-- eslint-disable vue/no-v-html -- renderRule escapes HTML and draws no links or images -->
@@ -103,10 +121,40 @@ const connected = computed(() => connections(entry));
       <h2 id="connected">
         Connected
       </h2>
+      <label
+        v-if="many"
+        class="field"
+      >
+        Find a connected rule
+        <input
+          v-model="find"
+          type="search"
+          name="find-connected"
+          autocomplete="off"
+        >
+      </label>
       <RuleRows
-        :items="connected"
+        id="connected-rules"
+        :items="listed"
         :link="link"
       />
+      <p
+        v-if="!listed.length"
+        class="sub"
+        role="status"
+      >
+        No connected rule by that name.
+      </p>
+      <button
+        v-if="many && !find.trim()"
+        type="button"
+        class="btn line"
+        aria-controls="connected-rules"
+        :aria-expanded="all"
+        @click="all = !all"
+      >
+        {{ all ? `Show only ${LIKELIEST}` : `Show all ${connected.length}` }}
+      </button>
     </section>
     <LicenceNotice :text="attribution" />
   </article>
@@ -123,6 +171,11 @@ const connected = computed(() => connections(entry));
 }
 .rule-entry .section {
   padding-top: var(--space-2);
+}
+.rule-entry [data-part="connected"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 .prose {
   max-width: 60ch;
