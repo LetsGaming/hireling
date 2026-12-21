@@ -219,22 +219,6 @@ async function remove(id: string) {
       </template>
       <template v-else>
         <p>Hireling tracks your character, reminds you of your abilities and looks up rules. It never rolls dice.</p>
-        <section
-          v-if="books.length"
-          class="books"
-          aria-labelledby="books-title"
-        >
-          <h2 id="books-title">
-            Rulebooks
-          </h2>
-          <ChoiceLink
-            v-for="book in books"
-            :key="book.id"
-            :to="`/books/${encodeURIComponent(book.id)}`"
-            :label="book.name"
-            hint="Search and read it, without a campaign"
-          />
-        </section>
         <ChoiceLink
           v-if="resume"
           v-bind="resume"
@@ -251,14 +235,29 @@ async function remove(id: string) {
           inert
         />
         <section
-          v-if="campaigns.length"
-          class="campaigns"
+          v-if="books.length"
+          class="start-group"
+          aria-labelledby="books-title"
+        >
+          <h2 id="books-title">
+            Rulebooks
+          </h2>
+          <ChoiceLink
+            v-for="book in books"
+            :key="book.id"
+            :to="`/books/${encodeURIComponent(book.id)}`"
+            :label="book.name"
+            hint="Search and read it, without a campaign"
+          />
+        </section>
+        <section
+          class="start-group campaigns"
           aria-labelledby="campaigns-title"
         >
           <h2 id="campaigns-title">
-            Your campaigns
+            {{ campaigns.length ? "Your campaigns" : "Campaigns" }}
           </h2>
-          <ul>
+          <ul v-if="campaigns.length">
             <li
               v-for="item in campaigns"
               :key="item.id"
@@ -311,22 +310,30 @@ async function remove(id: string) {
               </ProblemNote>
             </li>
           </ul>
+          <ChoiceLink
+            to="/join"
+            label="Join a table"
+            hint="Someone gave you a room code or QR"
+          />
+          <ChoiceLink
+            to="/campaigns/new"
+            label="Start a campaign"
+            hint="A new campaign, alone or with others. Needs an invite code"
+          />
         </section>
-        <ChoiceLink
-          to="/join"
-          label="Join a table"
-          hint="Someone gave you a room code or QR"
-        />
-        <ChoiceLink
-          to="/campaigns/new"
-          label="Start a campaign"
-          hint="A new campaign, alone or with others. Needs an invite code"
-        />
-        <ChoiceLink
-          to="/admin"
-          label="Admin"
-          hint="Whoever runs this server: rulebook and invite codes"
-        />
+        <section
+          class="start-group"
+          aria-labelledby="server-title"
+        >
+          <h2 id="server-title">
+            This server
+          </h2>
+          <ChoiceLink
+            to="/admin"
+            label="Admin"
+            hint="Whoever runs this server: rulebook and invite codes"
+          />
+        </section>
         <p
           v-if="!resume && !campaigns.length"
           class="sub"
@@ -352,6 +359,12 @@ async function remove(id: string) {
   flex-direction: column;
   gap: var(--space-3);
   padding-block: var(--space-4);
+}
+.start-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
 }
 .campaigns li {
   display: flex;

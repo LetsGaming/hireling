@@ -82,6 +82,15 @@ test("the start screen offers the rulebooks before anything else", async () => {
   expect(app.get(".start h2").text()).toBe("Rulebooks");
 });
 
+test("only the books stand under the rulebooks heading", async () => {
+  const { app } = await open("/");
+  const under = (title: string) =>
+    app.findAll(".start section").find((section) => section.get("h2").text() === title);
+  expect(under("Rulebooks")?.findAll("a").map((a) => a.attributes("href"))).toEqual(["/books/demo", "/books/second"]);
+  expect(under("Campaigns")?.findAll("a").map((a) => a.attributes("href"))).toEqual(["/join", "/campaigns/new"]);
+  expect(under("This server")?.findAll("a").map((a) => a.attributes("href"))).toEqual(["/admin"]);
+});
+
 test("a book is browsed and searched without a campaign, and offers to start one", async () => {
   const { app } = await open("/books/demo");
   expect(app.get("h1").text()).toBe("Demo book");
