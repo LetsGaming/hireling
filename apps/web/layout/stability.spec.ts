@@ -8,6 +8,7 @@ const LAPTOP = { name: "laptop", width: 1366, height: 768, text: 16 };
 /** Web vitals call 0.1 good; screens whose space is reserved shift next to nothing. */
 const LIMIT = 0.02;
 const SLOW = { rest: 400, socket: 800 };
+const FONT_DELAY = 150;
 
 const synced = (page: Page) => page.getByText("Synced", { exact: true });
 
@@ -53,6 +54,12 @@ for (const [name, load] of Object.entries(LOADS)) {
     test(`${name} holds still while it loads, ${size.name}`, async ({ page, browserName }) => {
       test.skip(browserName !== "chromium", "only Chromium reports layout shifts");
       await watchShifts(page);
+      // Fonts that take a while, but less than the data: one asked for only with the data would swap in
+      // after it and move things, as on a slow machine.
+      await page.route("**/*.woff2", async (route) => {
+        await new Promise((done) => setTimeout(done, FONT_DELAY));
+        await route.continue();
+      });
       if (load.admin) await mockAdminApi(page, { ...load.admin, delay: SLOW.rest });
       else await mockTableApi(page, { ...load.table, delay: SLOW });
       await open(page, load.url, size);

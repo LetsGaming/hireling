@@ -514,7 +514,10 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       #action
     >
       <!-- One cell for both, as high as the higher of them: ticking a row changes nothing but what is seen. -->
-      <div class="gm-foot">
+      <div
+        class="gm-foot"
+        :class="{ tall: docked && gmScreen.tab === 'enemies' }"
+      >
         <GmActions
           :class="{ 'gm-behind': docked && ticked && gmScreen.tab === 'enemies' }"
           @declare="declaring = true"
@@ -616,6 +619,22 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 }
 .gm-behind {
   visibility: hidden;
+}
+/*
+ * On the enemies' tab the cell is two rows of targets from the start, enemies or not, and the actions fill
+ * it. The dock is as high before the table arrives as after, and no empty band stands over the actions.
+ */
+.gm-foot.tall {
+  min-height: calc(6.25rem + var(--space-2));
+}
+.gm-foot.tall > .gm-actions {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  align-self: stretch;
+}
+.gm-foot.tall > .gm-actions > * {
+  flex: 1 1 auto;
 }
 /* The empty part of the bar's cell lets the actions under it be pressed. */
 #gm-foot-hit {

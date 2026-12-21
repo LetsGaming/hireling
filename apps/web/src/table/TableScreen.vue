@@ -406,10 +406,15 @@ watch(
           <ChangeStrip />
         </template>
         <template
-          v-if="startsNext || ($slots['action'] && !covered)"
+          v-if="startsNext || ($slots['action'] && !covered) || (waiting && home && current === 'sheet')"
           #default
         >
           <StartNext v-if="startsNext" />
+          <!-- The room of the sheet's buttons, so that their arrival moves nothing. -->
+          <div
+            v-else-if="waiting && !$slots['action']"
+            class="action-hold"
+          />
           <slot
             v-else
             name="action"
@@ -431,6 +436,9 @@ watch(
 </template>
 
 <style>
+.action-hold {
+  min-height: 3.25rem;
+}
 .screen-status {
   display: flex;
   flex-wrap: wrap;
