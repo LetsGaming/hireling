@@ -87,7 +87,7 @@ def test_an_author_under_an_italic_line_stays_with_it_across_the_columns() -> No
     left = [line(40, 100 + 12 * n, 280, f"l{n}") for n in range(4)]
     right = [line(320, 100 + 12 * n, 560, f"r{n}") for n in range(4)]
     page = PageContent(1, 609, 765, (top, *left, author, *right), ())
-    flow = page_flow(page, Layout(bottom=750, right=600))
+    flow = page_flow(page, Layout(bottom=750, right=600), groups=True)
     assert [item.text for item in (*flow[0].lines, *flow[0].authors)] == ["a saying", "\u2014 someone"]
     assert texts(flow[1:]) == [f"l{n}" for n in range(4)] + [f"r{n}" for n in range(4)]
 
@@ -95,4 +95,4 @@ def test_an_author_under_an_italic_line_stays_with_it_across_the_columns() -> No
 def test_a_dash_under_upright_text_is_no_author() -> None:
     lines = (line(40, 100, 280, "plain"), line(40, 112, 280, "\u2014 and more"))
     page = PageContent(1, 609, 765, lines, ())
-    assert texts(page_flow(page, Layout(bottom=750, right=600))) == ["plain", "\u2014 and more"]
+    assert texts(page_flow(page, Layout(bottom=750, right=600), groups=True)) == ["plain", "\u2014 and more"]

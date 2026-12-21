@@ -356,10 +356,12 @@ def page_flow(
     blocks: Sequence[Block] = (),
     art: Sequence[BBox] = (),
     titles: Callable[[Line], bool] | None = None,
+    groups: bool = False,
 ) -> list[Item]:
     """Everything on the page in reading order. Text inside a block or a box stays with it.
 
-    `titles` tells which lines may name the box whose top edge they stand on.
+    `titles` tells which lines may name the box whose top edge they stand on. With `groups`, quotes and
+    small grids are told apart from the lines around them.
     """
     lines = [
         line
@@ -374,9 +376,12 @@ def page_flow(
         above = above if len(above) == 1 else []
         lines = [line for line in lines if line not in inside and line not in above]
         # Before the columns are told apart: the cells of a grid look like columns of their own.
-        grids = _grids(inside)
+        grids = _grids(inside) if groups else []
         cells = {cell for grid in grids for cell in _lines_of(grid)}
-        within, quotes = _with_quotes([line for line in inside if line not in cells])
+        within = [line for line in inside if line not in cells]
+        within, quotes = _with_quotes(within) if groups else (within, [])
         items = [line for item in order([*within, *grids], config.min_gutter) for line in _lines_of(item)]
         boxes.append(Box(frame, tuple(items), tuple(above), tuple(quotes), tuple(grids)))
-    return order([*_with_quotes(lines)[0], *boxes, *blocks], config.min_gutter)
+    if groups:
+        lines = _with_quotes(lines)[0]
+    return order([*lines, *boxes, *blocks], config.min_gutter)

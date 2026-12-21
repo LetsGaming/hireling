@@ -382,7 +382,7 @@ class _Segmenter:
             tables = self.read_tables(self.document, number, self.profile)
             blocks = [Block(table.bbox, table) for table in tables]
             art = self.figures.get(number, [])
-            flow = page_flow(pages[number], self.profile.layout, blocks, art, self._titles_box)
+            flow = page_flow(pages[number], self.profile.layout, blocks, art, self._titles_box, groups=True)
             start = self.current
             known = len(self.entries)
             read: dict[int, Entry] = {}
