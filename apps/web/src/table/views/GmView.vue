@@ -623,19 +623,17 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 }
 /*
  * On the enemies' tab the cell is two rows of targets from the start, enemies or not, and the actions fill
- * it. The dock is as high before the table arrives as after, and no empty band stands over the actions.
+ * it, side by side. The dock is as high before the table arrives as after, and no empty band stands over the actions.
  */
 .gm-foot.tall {
   min-height: calc(6.25rem + var(--space-2));
 }
 .gm-foot.tall > .gm-actions {
-  flex-direction: column;
-  flex-wrap: nowrap;
   align-items: stretch;
   align-self: stretch;
 }
 .gm-foot.tall > .gm-actions > * {
-  flex: 1 1 auto;
+  flex: 1 1 8rem;
 }
 /* The empty part of the bar's cell lets the actions under it be pressed. */
 #gm-foot-hit {
@@ -699,16 +697,8 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3);
-  background: var(--paper-raised);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sheet);
-}
-.gm-panel.setup {
-  padding-inline: 0;
-  background: none;
-  border-width: 1px 0 0;
-  border-radius: 0;
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--rule);
 }
 .gm-head {
   display: flex;
@@ -723,10 +713,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 }
 .gm-panel h3 {
   margin-top: var(--space-2);
-}
-.gm-panel .pool.changed,
-.gm-character .pool.changed {
-  background: var(--paper-sunken);
 }
 /* Three columns of the screen's height, each scrolling on its own. */
 .screen:has(.gm-board.columns) {
@@ -750,8 +736,15 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
-  gap: var(--space-4);
   min-height: 0;
+}
+/* Three ruled columns. */
+.gm-board.columns > * + * {
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--rule);
+}
+.gm-board.columns > :not(:last-child) {
+  padding-right: var(--space-2);
 }
 .gm-board.columns > * {
   /* What is hidden for screen readers stays inside its column, not below the page. */
@@ -822,10 +815,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   .gm-panel {
     gap: var(--space-2);
     padding-top: var(--space-2);
-  }
-  /* The width an enemy's line needs. */
-  .gm-panel[data-part="enemies"] {
-    padding-inline: var(--space-2);
   }
 }
 </style>

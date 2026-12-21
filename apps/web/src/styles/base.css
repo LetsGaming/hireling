@@ -75,6 +75,8 @@ h3 {
   margin: 0;
   font-family: var(--font-serif);
   font-weight: 700;
+  /* The serif runs wide: set a little tighter, a title keeps to as few lines as the screen was drawn for. */
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 h1 {
@@ -83,7 +85,7 @@ h1 {
 }
 h2 {
   font-size: 1.25rem;
-  line-height: 1.3;
+  line-height: 1.2;
 }
 /* Enlarged text: a title of the usual size would take the screen. */
 @media (max-width: 16em) {
@@ -128,6 +130,52 @@ textarea {
   color: inherit;
   accent-color: var(--lantern);
   caret-color: var(--lantern-ink);
+}
+/* The colour code: each kind of pool has a colour, and a second pool of a kind has its shade. */
+.role-harm {
+  --role: var(--harm);
+}
+.role-own {
+  --role: var(--resource);
+}
+.role-party {
+  --role: var(--party);
+}
+.role-gm {
+  --role: var(--gm);
+}
+.role-harm.shade-2 {
+  --role: var(--harm-2);
+}
+.role-own.shade-2 {
+  --role: var(--resource-2);
+}
+.role-party.shade-2 {
+  --role: var(--party-2);
+}
+/* A condition on someone: its colour and its triangle go together. */
+.condition {
+  color: var(--condition);
+}
+.condition::before,
+.chips .chip-read::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 0.6875rem;
+  height: 0.625rem;
+  background: var(--condition);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.condition::before {
+  margin-right: 4px;
+}
+@media (forced-colors: active) {
+  .condition::before,
+  .chips .chip-read::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 /* The browsers' own grey is too faint on a field's ground. */
 ::placeholder {
@@ -186,7 +234,7 @@ button:disabled {
   gap: var(--space-2);
   min-height: 3.25rem;
   padding: 6px var(--space-4);
-  border: 2px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: none;
   font-weight: 700;
@@ -211,6 +259,13 @@ button:disabled {
 .btn:active:not(:disabled) {
   filter: brightness(0.92);
 }
+/* Brightness shows nothing on white or near-black: an outlined control takes a wash of ink instead. */
+.btn.line:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.btn.line:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
 .btn:disabled {
   background: var(--paper-sunken);
   border-color: var(--rule-strong);
@@ -223,7 +278,7 @@ button:disabled {
   min-width: 1.5em;
   padding: 0 4px;
   border: 1px solid currentColor;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.4;
@@ -256,7 +311,7 @@ textarea {
   min-height: 3rem;
   padding: var(--space-2) var(--space-3);
   background: var(--paper-sunken);
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   font-weight: 400;
 }
@@ -325,7 +380,7 @@ input.tick::before {
   width: 1.625rem;
   height: 1.625rem;
   border: 2px solid var(--rule-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
 }
 input.tick:checked::before {
   background: var(--ink);
@@ -377,7 +432,7 @@ input.tick:disabled {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  min-width: clamp(var(--touch-min), 3.25rem, 52px);
+  min-width: var(--touch-min);
   min-height: var(--touch-min);
   padding: 2px;
   background: var(--paper-raised);

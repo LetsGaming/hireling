@@ -19,6 +19,8 @@ export interface PoolRowProps {
   max?: number | undefined;
   role: PoolRole;
   mark?: PoolMark | undefined;
+  /** 2 for the second pool of a kind, which takes that kind's other shade. */
+  shade?: 1 | 2 | undefined;
   valueWord: string;
   scopeLabel?: string | undefined;
   thresholds?: PoolThreshold[] | undefined;

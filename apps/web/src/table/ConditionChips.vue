@@ -258,7 +258,7 @@ function remove(held: ConditionInstance) {
 /* Over the border of the chip, so that each half is as tall as the chip itself. */
 .chip-read,
 .chip-remove {
-  margin-block: -2px;
+  margin-block: -1px;
 }
 .chip-read {
   display: inline-flex;
@@ -281,6 +281,10 @@ function remove(held: ConditionInstance) {
   background: none;
   border: 0;
   border-left: 1px solid var(--rule-strong);
+  color: var(--ink);
+}
+.chip-remove:disabled {
+  color: var(--soot);
 }
 .chip {
   display: inline-flex;
@@ -291,12 +295,21 @@ function remove(held: ConditionInstance) {
   max-width: 100%;
   padding: 0 14px;
   overflow-wrap: break-word;
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   background: var(--paper-raised);
 }
+.chip.linked {
+  color: var(--condition);
+}
 .chip.add {
   background: none;
-  border-style: dashed;
+  border-color: transparent;
+  color: var(--lantern-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chip.add:disabled {
+  color: var(--soot);
 }
 </style>

@@ -157,7 +157,7 @@ function toPanel() {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: 10px var(--space-4) var(--space-2);
   border-bottom: 3px double var(--rule);
 }

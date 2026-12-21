@@ -9,7 +9,7 @@ import NpcTrack from "./NpcTrack.vue";
 import ConditionChips from "../ConditionChips.vue";
 import { jumpTo } from "../focus";
 import { useMedia } from "../media";
-import { deltaFor } from "../pools";
+import { deltaFor, poolShade } from "../pools";
 import { useSession } from "../session";
 import { conditionName } from "../sheet";
 import { COLUMNS, DOCKED } from "./screen";
@@ -56,6 +56,10 @@ const poolOf = (id: string) => store.definition?.pools.find((p) => p.id === id);
 const poolLabel = (id: string) => poolOf(id)?.label ?? id;
 /** A harm pool counts damage, so more is worse and the buttons say so, as on a character. */
 const isHarm = (id: string) => poolOf(id)?.role === "harm";
+const codeOf = (id: string) => [
+  `role-${poolOf(id)?.role ?? "harm"}`,
+  { "shade-2": poolShade(store.definition?.pools ?? [], id) === 2 },
+];
 
 /** An enemy without a pool has only the total of what was logged against it. */
 const damageOn = (label: string) => store.view?.tally.find((entry) => entry.against === label)?.total ?? 0;
@@ -234,7 +238,7 @@ onUnmounted(() => {
               v-if="npc.conditions?.length"
               class="npc-mark npc-held"
             ><AppIcon
-              name="warn"
+              name="condition"
               :size="16"
             /><template v-if="narrow">{{ npc.conditions.length }}<span class="sr">{{ npc.conditions.length === 1 ? " condition" : " conditions" }}</span></template><span
               v-else
@@ -257,6 +261,7 @@ onUnmounted(() => {
           v-for="[id, pool] in poolsShown(npc)"
           :key="id"
           class="npc-pool"
+          :class="codeOf(id)"
         >
           <span class="npc-boxes">
             <NpcTrack
@@ -311,6 +316,7 @@ onUnmounted(() => {
           v-for="[id, pool] in isOpen(npc) ? poolsShown(npc).slice(0, 1) : []"
           :key="`below ${id}`"
           class="npc-below"
+          :class="codeOf(id)"
         >
           <NpcTrack
             v-if="boxed(npc, pool.max)"
@@ -466,6 +472,7 @@ onUnmounted(() => {
 }
 .npc {
   --pool-box: 1.25rem;
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -525,6 +532,7 @@ onUnmounted(() => {
 }
 /* What is set takes what the name leaves. */
 .npc-held {
+  color: var(--condition);
   min-width: 2rem;
   overflow: hidden;
 }
@@ -567,8 +575,13 @@ onUnmounted(() => {
   align-items: center;
   gap: var(--space-2);
 }
-.npc.changed {
-  background: var(--paper-sunken);
+.npc.changed::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-left: 3px solid var(--ink);
 }
 .value-word {
   color: var(--soot);
@@ -662,7 +675,6 @@ onUnmounted(() => {
 }
 .npc-steps {
   display: flex;
-  gap: var(--space-2);
 }
 .count-words {
   display: flex;
@@ -673,7 +685,7 @@ onUnmounted(() => {
   overflow-wrap: anywhere;
 }
 .npc-pool-name {
-  color: var(--role-harm, inherit);
+  color: var(--role, inherit);
 }
 .npc-damage {
   flex: 1 1 100%;
@@ -691,9 +703,6 @@ onUnmounted(() => {
   }
   .npc.open {
     --indent: calc(3rem + var(--space-1));
-  }
-  .npc .npc-steps {
-    gap: var(--space-1);
   }
   .npc .step-btn {
     gap: 2px;
