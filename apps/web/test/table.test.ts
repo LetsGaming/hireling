@@ -3103,6 +3103,34 @@ describe("goals", () => {
     expect(router.currentRoute.value.path).toBe("/choices");
   });
 
+  test("say on the line that a new one may be picked", async () => {
+    const goal = { text: "Light the beacon.", source: "sheet" } as const;
+    const { app } = await open("/play");
+    await arrive(sheetOf({ origin: "imported", background: [vows], goal }));
+    expect(app.get(".goal-line").text()).not.toContain("New one allowed");
+    await arrive(sheetOf({ origin: "imported", background: [vows], goal, goalAllowed: true }));
+    expect(app.get(".goal-line").text()).toContain("New one allowed. Light the beacon.");
+    await arrive(sheetOf({ origin: "imported", background: [vows], goal: { ...goal, achieved: true }, goalAllowed: true }));
+    expect(app.get(".goal-line").text()).toContain("New one allowed. Achieved: Light the beacon.");
+    await openGoal(app);
+    expect(app.get('.play-goal a[href="/choices"]').text()).toBe("Pick your Vow");
+  });
+
+  test("keep what is typed while the scene's places change", async () => {
+    const zoned = (at: string[]) => {
+      const view = sheetOf({ origin: "entered" });
+      view.zones = [{ id: "z1", name: "Gate", characters: at }];
+      return view;
+    };
+    const { app } = await open("/play");
+    await arrive(zoned([]));
+    await openGoal(app);
+    await app.get(".goal-set input:not([type])").setValue("Mend the net.");
+    await arrive(zoned(["wren"]));
+    await arrive(sheetOf({ origin: "entered" }));
+    expect((app.get(".goal-set input:not([type])").element as HTMLInputElement).value).toBe("Mend the net.");
+  });
+
   test("offer no pick on the sheet once every option is achieved", async () => {
     const { app } = await open("/play");
     await arrive(sheetOf({ origin: "imported", background: [vows], goalsAchieved: ["Light the beacon.", "Find the keeper."] }));
@@ -3173,6 +3201,17 @@ describe("the sheet's place", () => {
     await arrive(zoned("z1"));
     expect(app.find(".zone-choice").exists()).toBe(false);
     expect(app.get(".place-line").text()).toContain("Gate");
+  });
+
+  test("closes its picker when someone else sets the place or the places go", async () => {
+    const { app } = await open("/play");
+    await arrive(zoned(null));
+    await app.get(".place-line").trigger("click");
+    await arrive(zoned("z2"));
+    expect(app.find(".zone-choice").exists()).toBe(false);
+    await app.get(".place-line").trigger("click");
+    await arrive(playerView());
+    expect(app.find(".zone-choice").exists()).toBe(false);
   });
 });
 

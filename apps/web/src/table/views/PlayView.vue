@@ -47,7 +47,10 @@ const toChoose = computed(
 const goal = computed(() => (store.definition?.goal ? store.definition.goal.label : undefined));
 const goalWords = computed(() => {
   const held = character.value?.goal;
-  if (held) return held.achieved ? `Achieved: ${held.text}` : held.text;
+  if (held) {
+    const words = held.achieved ? `Achieved: ${held.text}` : held.text;
+    return goalToPick(store.definition, character.value) ? `New one allowed. ${words}` : words;
+  }
   return character.value?.origin === "imported" ? "None picked yet" : "None for this session yet";
 });
 /** A pre-made with no goal yet goes straight to where one is picked. */
@@ -58,7 +61,14 @@ const place = computed(() => zones.value.find((zone) => zone.characters.includes
 
 /** Which of the lines under the pools is open. */
 const line = ref<"goal" | "place">();
-watch([() => character.value?.id, () => place.value?.id, () => zones.value.length > 0], () => (line.value = undefined));
+watch(
+  () => character.value?.id,
+  () => (line.value = undefined),
+);
+// Only the picker is about places: an open goal keeps what is being typed into it.
+watch([() => place.value?.id, () => zones.value.length > 0], () => {
+  if (line.value === "place") line.value = undefined;
+});
 
 const own = computed(() =>
   store.definition && character.value
