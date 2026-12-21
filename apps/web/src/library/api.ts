@@ -1,10 +1,12 @@
 import { request } from "../admin/api";
-import type { RuleHit, RuleView } from "../table/rules";
+import type { Contents, RuleHit, RuleView } from "../table/rules";
 import { warned } from "./warning";
 
-const rules = (system: string) => `/api/library/${encodeURIComponent(system)}/rules`;
+const book = (system: string) => `/api/library/${encodeURIComponent(system)}`;
+const rules = (system: string) => `${book(system)}/rules`;
 
 export const libraryApi = {
+  contents: (system: string) => request<Contents>("GET", `${book(system)}/contents${warned(system) ? "?warned=1" : ""}`),
   search: (system: string, q: string) =>
     request<RuleHit[]>("GET", `${rules(system)}?q=${encodeURIComponent(q)}${warned(system) ? "&warned=1" : ""}`),
   entry: (system: string, id: string) =>

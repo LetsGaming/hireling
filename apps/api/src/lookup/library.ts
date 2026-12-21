@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/db.js";
 import { unstorable } from "../input.js";
 import { createSystemStore } from "../systems/store.js";
-import { libraryPicture, libraryPicturesBy, pictureParams, sendPicture } from "./pictures.js";
+import { libraryPicture, libraryPicturesBy, pictureParams, sendPicture, withPicture } from "./pictures.js";
 import { type Contents, contents, type RuleEntry, type RuleView, ruleView, searchRules } from "./rules.js";
 
 /** Above what search as you type sends. */
@@ -101,7 +101,10 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db, dataDir?: st
       const warned = request.query.warned === "1";
       let tree = held.contents.get(warned);
       if (!tree) held.contents.set(warned, (tree = contents(shownOf(held.entries, warned), warned)));
-      return tree;
+      // Asked each time, as for an entry: whether pictures are shown can change.
+      const top = tree.sections.map((node) => node.id);
+      const pictures = await libraryPicturesBy(db, request.params.system, held.version, top);
+      return { ...tree, sections: tree.sections.map((node) => withPicture(node, pictures)) };
     },
   );
 

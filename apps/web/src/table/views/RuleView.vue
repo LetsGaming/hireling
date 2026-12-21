@@ -4,10 +4,12 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import BackButton from "../../components/BackButton.vue";
 import RuleArticle from "../RuleArticle.vue";
+import RuleReader from "../RuleReader.vue";
 import TableScreen from "../TableScreen.vue";
 import { words } from "../api";
 import { gmPeek, useGmPeek } from "../gmPeek";
-import { bookLink, cachedRule, noteLookedUp, rulePath, rulesApi, type RuleView } from "../rules";
+import { bookLink, cachedRule, noteLookedUp, pageOutline, rulePath, rulesApi, type RuleView } from "../rules";
+import { useContents } from "../useContents";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
 
@@ -25,6 +27,13 @@ const offline = computed(() => !peek.value && store.status === "offline");
 const may = useRuleRights();
 
 const seatKey = computed(() => (store.view ? `${store.view.me.seat}:${store.view.session.number}` : ""));
+
+/** Read again with the table: the group can add a rule or open one to the players. */
+const { contents, load: readContents } = useContents(
+  () => (offline.value ? "" : `table ${seatKey.value} ${gmPeek.value?.campaign ?? ""}`),
+  rulesApi.contents,
+);
+const HOME = { title: "Rules", to: "/rules" };
 
 let latest = 0;
 /** Read after the warning: such an entry is never kept on the phone, also not while the screen closes. */
@@ -52,7 +61,13 @@ async function load() {
   }
 }
 watch(id, load, { immediate: true });
-watch(() => store.view?.revision, load);
+watch(
+  () => store.view?.revision,
+  () => {
+    void load();
+    void readContents();
+  },
+);
 watch(offline, (now) => {
   if (!now) void load();
 });
@@ -125,21 +140,29 @@ async function toggle() {
       </p>
     </template>
 
-    <RuleArticle
+    <RuleReader
       v-if="entry"
-      :entry="entry"
-      :attribution="definition?.system.attribution"
+      :contents="contents"
+      :book="definition?.system.name"
+      :current="entry.id"
+      :outline="pageOutline(entry)"
     >
-      <a
-        v-if="entry.page !== undefined && entry.book !== false"
-        class="btn line"
-        :href="bookLink(entry.page)"
-        target="_blank"
-        rel="noopener"
+      <RuleArticle
+        :entry="entry"
+        :attribution="definition?.system.attribution"
+        :home="HOME"
       >
-        <AppIcon name="book" />Open book page {{ entry.page }}
-      </a>
-    </RuleArticle>
+        <a
+          v-if="entry.page !== undefined && entry.book !== false"
+          class="btn line"
+          :href="bookLink(entry.page)"
+          target="_blank"
+          rel="noopener"
+        >
+          <AppIcon name="book" />Open book page {{ entry.page }}
+        </a>
+      </RuleArticle>
+    </RuleReader>
 
     <template
       v-if="may && entry"

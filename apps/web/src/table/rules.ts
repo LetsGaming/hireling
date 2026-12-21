@@ -29,15 +29,52 @@ export interface RuleHit {
 
 type EdgeType = "reference" | "triggers" | "prerequisite" | "modifies";
 
+export interface Named {
+  id: string;
+  title: string;
+}
+
+export interface Picture {
+  id: string;
+  width: number;
+  height: number;
+}
+
+/** A section printed inside the entry above it. */
+export interface RulePart extends RuleHit {
+  depth: number;
+  text?: string;
+  mentions?: Named[];
+  pictures?: Picture[];
+}
+
 export interface RuleView extends RuleHit {
   text?: string;
   original?: RuleText;
   /** Whether there is a book to open this entry's page in. */
   book?: boolean;
-  partOf?: { id: string; title: string };
-  sections: { id: string; title: string }[];
+  partOf?: Named;
+  /** Absent in a copy kept on the phone before the reader knew of them, as the four below. */
+  path?: Named[];
+  previous?: Named;
+  next?: Named;
+  parts?: RulePart[];
+  mentions?: Named[];
+  sections: Named[];
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];
-  pictures?: { id: string; width: number; height: number }[];
+  pictures?: Picture[];
+}
+
+export interface ContentsNode extends Named {
+  audience?: Audience;
+  page?: number;
+  picture?: Picture;
+  children: ContentsNode[];
+}
+
+export interface Contents {
+  sections: ContentsNode[];
+  terms: ContentsNode[];
 }
 
 const path = (id: string) => `/api/table/rules/${encodeURIComponent(id)}`;
@@ -46,6 +83,7 @@ export const rulesApi = {
   search: (query: string) =>
     request<RuleHit[]>("GET", `/api/table/rules?q=${encodeURIComponent(query)}`, { headers: gmPeekHeaders() }),
   entry: (id: string) => request<RuleView>("GET", path(id), { headers: gmPeekHeaders() }),
+  contents: () => request<Contents>("GET", "/api/table/contents", { headers: gmPeekHeaders() }),
   setOff: (id: string, off: boolean) => request("PUT", path(id), { json: { off }, headers: gmPeekHeaders() }),
   write: (id: string, body: RuleText & { audience: Audience }) =>
     request("PUT", path(id), { json: { body }, headers: gmPeekHeaders() }),
@@ -104,6 +142,16 @@ export function connections(view: RuleView): { id: string; title: string; hint: 
     found.set(id, entry);
   }
   return [...found.values()].map(({ id, title, hints }) => ({ id, title, hint: [...hints].join(", ") }));
+}
+
+/** The headings of an entry's page that its sections give, each by the id of its element. */
+export function pageOutline(view: RuleView): Named[] {
+  const parts = (view.parts ?? []).filter((part) => part.depth === 1);
+  if (!parts.length) return [];
+  return [
+    ...parts.map((part) => ({ id: `part-${part.id}`, title: part.title })),
+    ...(view.connected.length ? [{ id: "connected", title: "See also" }] : []),
+  ];
 }
 
 /** The entry that explains a thing of the definition, found by its id or its name. */

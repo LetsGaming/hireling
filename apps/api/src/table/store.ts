@@ -25,7 +25,7 @@ import {
   contents,
 } from "../lookup/rules.js";
 import { type ReferenceDocument, SETTING_ID, withDocuments } from "../lookup/documents.js";
-import { campaignPicture, campaignPicturesBy } from "../lookup/pictures.js";
+import { campaignPicture, campaignPicturesBy, withPicture } from "../lookup/pictures.js";
 import { everInSetting, playerBook } from "../lookup/setting.js";
 import type { JournalEntry } from "../session/journal.js";
 
@@ -460,7 +460,11 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
 
     async contents(device: Device, warned = false): Promise<Contents> {
       const { gm, entries } = await readableRules(device, warned);
-      return contents(entries, gm);
+      const tree = contents(entries, gm);
+      const top = new Set(tree.sections.map((node) => node.id));
+      const shown = entries.filter((entry) => top.has(entry.id) && picturesShown(entry, gm)).map((entry) => entry.id);
+      const pictures = await campaignPicturesBy(db, device.campaignId, shown);
+      return { ...tree, sections: tree.sections.map((node) => withPicture(node, pictures)) };
     },
 
     /** Where the file of a picture is, for a reader who may see its entry. Otherwise there is none. */

@@ -65,6 +65,9 @@ export interface RulePart extends RuleHit {
 /** One line of a book's contents, with what lies below it. */
 export interface ContentsNode extends Named {
   audience?: "gm";
+  page?: number;
+  /** The first picture of a chapter, where the reader may have it. */
+  picture?: { id: string; width: number; height: number };
   children: ContentsNode[];
 }
 
@@ -340,6 +343,7 @@ export function contents(entries: LayeredEntry[], gm: boolean): Contents {
   const node = (entry: LayeredEntry): ContentsNode => ({
     ...nameOf(entry),
     ...(gm && entry.audience === "gm" ? { audience: "gm" as const } : {}),
+    ...(entry.page !== undefined ? { page: entry.page } : {}),
     children: (below.get(entry.id) ?? []).map(node),
   });
   const top = below.get(undefined) ?? [];

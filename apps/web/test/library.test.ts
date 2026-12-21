@@ -29,6 +29,16 @@ beforeEach(() => {
     "/api/systems": { body: [{ id: "demo", name: "Demo book" }, { id: "second", name: "Second book" }] },
     "/api/library/demo/rules?q=": { body: [hit] },
     "/api/library/demo/rules?q=&warned=1": { body: [hit, { ...hit, id: "cellar", title: "Cellar", audience: "gm" }] },
+    "/api/library/demo/contents": { body: { sections: [{ id: "drying", title: "Drying off", page: 4, children: [] }], terms: [] } },
+    "/api/library/demo/contents?warned=1": {
+      body: {
+        sections: [
+          { id: "drying", title: "Drying off", page: 4, children: [] },
+          { id: "cellar", title: "Cellar", audience: "gm", children: [] },
+        ],
+        terms: [],
+      },
+    },
     "/api/library/demo/rules/soaked": { body: entry },
     "/api/library/demo/rules/cellar": { status: 404, body: { error: "Not found." } },
     "/api/library/demo/rules/cellar?warned=1": { body: { ...entry, id: "cellar", title: "Cellar", audience: "gm" } },
@@ -142,4 +152,96 @@ test("a book that is not there is said so", async () => {
 test("a campaign started from a book has that book chosen", async () => {
   const { app } = await open("/campaigns/new?system=second");
   expect((app.get("select").element as HTMLSelectElement).value).toBe("second");
+});
+
+const whole = {
+  ...entry,
+  text: "Slows you until dry. See Drying off, then Drying off again.\n\n**Tier:** 1\n\n**Cost:** 2\n\n**Gear:** a towel",
+  path: [{ id: "weather", title: "Weather" }],
+  previous: { id: "weather", title: "Weather" },
+  next: { id: "drying", title: "Drying off" },
+  mentions: [{ id: "drying", title: "Drying off" }],
+  parts: [
+    { id: "wet-feet", title: "Wet feet", summary: "", text: "Cold. See Drying off.", depth: 1, mentions: [{ id: "drying", title: "Drying off" }] },
+    { id: "blisters", title: "Blisters", summary: "They hurt.", depth: 2 },
+  ],
+  sections: [{ id: "wet-feet", title: "Wet feet" }],
+  pictures: [],
+};
+const tree = {
+  sections: [
+    {
+      id: "weather",
+      title: "Weather",
+      page: 3,
+      children: [
+        { id: "soaked", title: "Soaked", page: 7, children: [{ id: "wet-feet", title: "Wet feet", page: 7, children: [] }] },
+        { id: "drying", title: "Drying off", page: 4, children: [] },
+      ],
+    },
+  ],
+  terms: [{ id: "zeal", title: "Zeal", children: [] }],
+};
+
+test("a rule page shows where it is, what lies below it, and the way on", async () => {
+  replies["/api/library/demo/rules/soaked"] = { body: whole };
+  replies["/api/library/demo/contents"] = { body: tree };
+  const { app, router } = await open("/books/demo/soaked");
+
+  expect(app.findAll(".rule-path a").map((a) => [a.text(), a.attributes("href")])).toEqual([
+    ["Demo book", "/books/demo"],
+    ["Weather", "/books/demo/weather"],
+  ]);
+  expect(app.findAll(".rule-part :is(h2, h3)").map((h) => `${h.element.tagName} ${h.text()}`)).toEqual(["H2 Wet feet", "H3 Blisters"]);
+  expect(app.get(".rule-part").text()).toContain("Cold.");
+  expect(app.find("[data-part=sections]").exists()).toBe(false);
+  expect(app.get(".stat-block").findAll("dt").map((dt) => dt.text())).toEqual(["Tier", "Cost", "Gear"]);
+  expect(app.get(".pager-previous").attributes("href")).toBe("/books/demo/weather");
+  expect(app.get(".pager-next").text()).toContain("Drying off");
+
+  // The first naming in each text is a link, and it opens inside the app.
+  const inText = app.findAll(".prose a[data-rule]");
+  expect(inText.map((a) => a.attributes("href"))).toEqual(["/books/demo/drying", "/books/demo/drying"]);
+  replies["/api/library/demo/rules/drying"] = { body: { ...entry, id: "drying", title: "Drying off", connected: [] } };
+  await inText[0]?.trigger("click");
+  await flushPromises();
+  expect(router.currentRoute.value.path).toBe("/books/demo/drying");
+  expect(app.get("h1").text()).toBe("Drying off");
+});
+
+test("the contents stand beside a rule with its place marked, and list the page's own sections", async () => {
+  replies["/api/library/demo/rules/soaked"] = { body: whole };
+  replies["/api/library/demo/contents"] = { body: tree };
+  const { app } = await open("/books/demo/soaked");
+  const panel = app.get(".reader-contents");
+  expect(panel.get("details").attributes("open")).toBeDefined();
+  expect(panel.get("[aria-current=page]").text()).toBe("Soaked");
+  expect(panel.findAll("a").map((a) => a.attributes("href"))).toEqual([
+    "/books/demo/weather",
+    "/books/demo/soaked",
+    "/books/demo/wet-feet",
+    "/books/demo/drying",
+  ]);
+  expect(app.findAll(".reader-outline a").map((a) => a.text())).toEqual(["Wet feet", "See also"]);
+  expect(app.get(".reader-open").text()).toBe("Contents");
+});
+
+test("the book page lists chapters that open, and the terms by themselves", async () => {
+  replies["/api/library/demo/contents"] = { body: tree };
+  const { app } = await open("/books/demo");
+  const chapter = app.get(".rule-contents details");
+  expect(chapter.get("summary").text()).toContain("Weather");
+  expect(chapter.get("summary").text()).toContain("3 sections, from page 3");
+  expect(chapter.find("a").exists()).toBe(false);
+  (chapter.element as HTMLDetailsElement).open = true;
+  await chapter.trigger("toggle");
+  expect(chapter.findAll("a").map((a) => a.text())).toEqual(["Start of the chapter: Weather", "Soaked", "Wet feet", "Drying off"]);
+  expect(app.findAll(".rule-contents summary").at(-1)?.text()).toContain("Terms and keywords");
+});
+
+test("an entry kept from before the reader knew of paths still opens", async () => {
+  const { app } = await open("/books/demo/soaked");
+  expect(app.text()).toContain("Slows you until dry.");
+  expect(app.findAll(".rule-path a")).toHaveLength(1);
+  expect(app.find(".rule-pager").exists()).toBe(false);
 });

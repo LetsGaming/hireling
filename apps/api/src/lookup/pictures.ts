@@ -54,6 +54,12 @@ async function listedBy(db: Db, from: string, params: unknown[], entries: string
   return found;
 }
 
+/** A line of the contents with the first picture of its entry, if it has one. */
+export function withPicture<Node extends { id: string }>(node: Node, pictures: Map<string, Picture[]>): Node & { picture?: Picture } {
+  const [first] = pictures.get(node.id) ?? [];
+  return first ? { ...node, picture: first } : node;
+}
+
 async function placed(db: Db, from: string, params: unknown[]): Promise<Placed | null> {
   const { rows } = await db.query<Placed>(
     `SELECT p.job_id::text AS job, p.entry FROM ${from} WHERE p.id::text = $${params.length}`,

@@ -50,6 +50,7 @@ beforeEach(() => {
     "GET /api/table/definition": { body: definition },
     "GET /api/table/journal": { body: [] },
     "GET /api/table/campaigns": { body: [] },
+    "GET /api/table/contents": { body: { sections: [], terms: [] } },
   };
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
@@ -1465,7 +1466,7 @@ describe("looking up a rule", () => {
     };
     const { app, router } = await open("/rules");
     await arrive(playerView());
-    expect(app.text()).toContain("Browse the book");
+    expect(app.get("[data-part=browse] h2").text()).toBe("Contents");
     expect(app.text()).not.toContain("Looked up this session");
 
     await app.get("input[type=search]").setValue("daz");
@@ -1476,7 +1477,7 @@ describe("looking up a rule", () => {
     await link(app, /^Daze/).trigger("click");
     await flushPromises();
     expect(app.get("h1").text()).toBe("Daze");
-    expect(app.findAll(".rule-entry > p.prose, .rule-entry > .prose > p").map((p) => p.text())).toEqual([
+    expect(app.findAll(".rule-body > p.prose, .rule-body > .prose > p").map((p) => p.text())).toEqual([
       "Daze in short.",
       "First paragraph.",
       "Second paragraph.",
@@ -1610,7 +1611,7 @@ describe("looking up a rule", () => {
     replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", over) };
     const { app } = await open("/rules/daze");
     await arrive(playerView());
-    expect(app.findAll(".rule-entry > p.prose, .rule-entry > .prose > p").map((p) => p.text())).toEqual(shown);
+    expect(app.findAll(".rule-body > p.prose, .rule-body > .prose > p").map((p) => p.text())).toEqual(shown);
   });
 
   test("does not pass off old results as the answer to a new question", async () => {
@@ -4495,29 +4496,30 @@ describe("a rule with many connections", () => {
   }));
   const shown = (app: VueWrapper) => app.findAll("[data-part=connected] .rule-title").map((title) => title.text());
 
-  test("shows the five likeliest, finds any of them by typing, and all of them when asked", async () => {
+  test("shows the six likeliest and keeps the rest folded below them", async () => {
     replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { connected: many }) };
     const { app } = await open("/rules/daze");
     await arrive(playerView());
-    expect(shown(app)).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
-    await app.get("input[name=find-connected]").setValue("olf");
-    expect(shown(app)).toEqual(["Golf"]);
-    await app.get("input[name=find-connected]").setValue("zulu");
-    expect(app.get("[data-part=connected]").text()).toContain("No connected rule by that name.");
-    await app.get("input[name=find-connected]").setValue("");
-    expect(app.get("[data-part=connected] button").text()).toBe("Show all 7");
-    await app.get("[data-part=connected] button").trigger("click");
-    expect(shown(app)).toHaveLength(7);
-    await app.get("[data-part=connected] button").trigger("click");
-    expect(shown(app)).toHaveLength(5);
+    expect(app.get("[data-part=connected] h2").text()).toBe("See also");
+    expect(app.findAll("[data-part=connected] > .rule-rows .rule-title").map((title) => title.text())).toEqual([
+      "Alpha",
+      "Bravo",
+      "Charlie",
+      "Delta",
+      "Echo",
+      "Foxtrot",
+    ]);
+    const more = app.get("[data-part=connected] details");
+    expect(more.get("summary").text()).toBe("1 more");
+    expect(more.findAll(".rule-title").map((title) => title.text())).toEqual(["Golf"]);
+    expect(app.find("[data-part=connected] input").exists()).toBe(false);
   });
 
-  test("shows five or fewer as they are, with nothing to filter", async () => {
-    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { connected: many.slice(0, 5) }) };
+  test("shows six or fewer as they are", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { connected: many.slice(0, 6) }) };
     const { app } = await open("/rules/daze");
     await arrive(playerView());
-    expect(shown(app)).toHaveLength(5);
-    expect(app.find("input[name=find-connected]").exists()).toBe(false);
-    expect(app.get("[data-part=connected]").find("button").exists()).toBe(false);
+    expect(shown(app)).toHaveLength(6);
+    expect(app.find("[data-part=connected] details").exists()).toBe(false);
   });
 });

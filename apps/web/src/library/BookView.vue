@@ -6,10 +6,11 @@ import AppScreen from "../components/AppScreen.vue";
 import LicenceNotice from "../components/LicenceNotice.vue";
 import ScreenDock from "../components/ScreenDock.vue";
 import RuleHits from "../table/RuleHits.vue";
-import RuleRows from "../table/RuleRows.vue";
+import RuleContents from "../table/RuleContents.vue";
 import RuleSearchField from "../table/RuleSearchField.vue";
+import { useContents } from "../table/useContents";
 import { useRuleSearch } from "../table/useRuleSearch";
-import { bookPath, entryPath, libraryApi } from "./api";
+import { bookPath, entryPath, libraryApi, picturePath } from "./api";
 import ChaptersWarning from "./ChaptersWarning.vue";
 import { useBook } from "./useBook";
 import { warned } from "./warning";
@@ -28,12 +29,23 @@ watch(
   () => warned(system.value),
   () => void reload(),
 );
+const {
+  contents,
+  failed: unread,
+  load: readContents,
+} = useContents(
+  () => (system.value ? `library ${system.value} ${warned(system.value)}` : ""),
+  () => libraryApi.contents(system.value),
+);
 const link = (id: string) => entryPath(system.value, id);
-const trouble = computed(() => failed.value || problem.value);
+const picture = (id: string) => picturePath(system.value, id);
+const trouble = computed(() => failed.value || problem.value || unread.value);
+const empty = computed(() => contents.value && !contents.value.sections.length && !contents.value.terms.length);
 
 function again() {
   void load();
   void reload();
+  void readContents();
 }
 </script>
 
@@ -120,25 +132,27 @@ function again() {
         aria-labelledby="browse"
       >
         <h2 id="browse">
-          Browse the book
+          Contents
         </h2>
         <p
-          v-if="stale"
+          v-if="!contents"
           class="sub"
           role="status"
         >
-          Searching.
+          Reading the contents.
         </p>
         <p
-          v-else-if="!hits.length"
+          v-else-if="empty"
           class="sub"
         >
           This rulebook has no rules in Hireling yet.
         </p>
-        <RuleRows
+        <RuleContents
           v-else
-          :items="hits"
+          :contents="contents"
           :link="link"
+          :picture="picture"
+          big
         />
       </section>
       <LicenceNotice :text="book?.attribution" />
