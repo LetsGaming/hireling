@@ -46,6 +46,10 @@ export interface ImportSummary {
   fileName: string | null;
   /** Whether a rulebook was saved from it. */
   saved: boolean;
+  /** How many pictures of the book are kept. */
+  pictures: number;
+  /** Whether they are shown to a reader who is in no campaign. */
+  publicPictures: boolean;
 }
 
 export const MAX_BOOK_BYTES = 150 * 1024 * 1024;
@@ -365,6 +369,7 @@ export const adminApi = {
     request("DELETE", `${campaign(id)}/documents/${encodeURIComponent(document)}`),
   imports: () => request<ImportSummary[]>("GET", "/api/admin/imports"),
   remove: (id: string) => request("DELETE", job(id)),
+  showPictures: (id: string, on: boolean) => request("PUT", `${job(id)}/public-pictures`, { json: { on } }),
   job: (id: string) => request<Job>("GET", job(id)),
   entries: (id: string) => request<ReviewEntry[]>("GET", `${job(id)}/entries`),
   pictureUrl: (id: string, picture: string) => `${job(id)}/pictures/${encodeURIComponent(picture)}`,

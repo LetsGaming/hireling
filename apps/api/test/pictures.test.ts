@@ -212,3 +212,20 @@ test("the sections printed inside an entry bring their own pictures, and a hidde
   const read = (await library(open.system, "rules/lantern?warned=1")).json();
   expect(read.parts.map((part: { id: string; pictures: unknown[] }) => [part.id, part.pictures.length])).toEqual([["wick", 1], ["soot", 1]]);
 });
+
+test("the admin opens a book's pictures to readers without a campaign, and closes them again", async () => {
+  const book = await saved();
+  const shown = async () => (await library(book.system, "rules/lantern")).json().pictures.length;
+  const set = (on: boolean, cookie = admin) =>
+    app.inject({ method: "PUT", url: `${book.base}/public-pictures`, headers: { cookie }, payload: { on } });
+  expect(await shown()).toBe(0);
+  expect((await set(true, "")).statusCode).toBe(401);
+  expect((await set(true)).statusCode).toBe(204);
+  expect(await shown()).toBe(1);
+  expect((await library(book.system, `pictures/${book.of["lantern"]}`)).statusCode).toBe(200);
+  const listed = (await get("/api/admin/imports", admin)).json() as { id: string; publicPictures: boolean; pictures: number }[];
+  expect(listed.find((item) => item.id === book.id)).toMatchObject({ publicPictures: true, pictures: PICTURED.length });
+  expect((await set(false)).statusCode).toBe(204);
+  expect(await shown()).toBe(0);
+  expect((await library(book.system, `pictures/${book.of["lantern"]}`)).statusCode).toBe(404);
+});
