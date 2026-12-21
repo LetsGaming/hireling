@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import pymupdf
 from pymupdf import Document
 
 from .contract import Confidence, Draft, EntryReport, Picture
@@ -313,7 +314,7 @@ def _write_pictures(document: Document, entries: list[Entry], directory: Path) -
         for page, image in entry.pictures:
             try:
                 data, width, height = image_file(document, image.xref, _PICTURE_SIDE, _PICTURE_BYTES)
-            except (ValueError, RuntimeError):
+            except (ValueError, RuntimeError, pymupdf.mupdf.FzErrorBase):
                 # One picture that cannot be read costs that picture, not the book.
                 continue
             number = len(found) + 1

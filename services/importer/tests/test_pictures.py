@@ -6,6 +6,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from hireling_importer import app as service
+from hireling_importer import draft as draft_module
 from hireling_importer.draft import build_draft, picture_name
 from hireling_importer.pdf import image_file, open_pdf
 from hireling_importer.pictures import find_pictures
@@ -141,3 +142,20 @@ def test_a_job_serves_its_pictures_by_number(book, tmp_path, monkeypatch) -> Non
         assert client.get(f"/jobs/{job}/pictures/4").status_code == 404
         assert client.get(f"/jobs/{job}/pictures/..%2Fsource.pdf").status_code in (404, 422)
         assert client.get(f"/jobs/{'0' * 32}/pictures/1").status_code == 404
+
+
+def test_a_picture_the_library_cannot_decode_costs_only_that_picture(book, tmp_path, monkeypatch) -> None:
+    real = draft_module.image_file
+    calls = []
+
+    def broken_first(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise pymupdf.mupdf.FzErrorSyntax("broken")
+        return real(*args)
+
+    monkeypatch.setattr(draft_module, "image_file", broken_first)
+    target = tmp_path / "out"
+    target.mkdir()
+    draft = build_draft(book, _profile(), pictures=target)
+    assert [picture.number for picture in draft.pictures] == [1, 2]

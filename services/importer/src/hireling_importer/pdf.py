@@ -148,6 +148,9 @@ def _jpx_fits(data: bytes) -> bool:
     stream = _codestream(data)
     if not stream.startswith(_CODESTREAM) or len(stream) < 42:
         return False
+    # A palette box turns each component into as many channels as it lists, so the size says nothing.
+    if b"pclr" in data[: len(data) - len(stream)]:
+        return False
     # Marker segment: length, capabilities, width, height, two offsets, four tile values, components.
     width, height = int.from_bytes(stream[8:12]), int.from_bytes(stream[12:16])
     components = int.from_bytes(stream[40:42])
@@ -189,7 +192,7 @@ def _declared(document: Document, xref: int, key: str) -> int | None:
 def _check_size(document: Document, xref: int) -> None:
     """Reads the declared size without decoding anything. What cannot be read is refused."""
     if document.xref_get_key(xref, "Filter")[1] in _JPX:
-        if not _jpx_fits(document.xref_stream_raw(xref)):
+        if not _jpx_fits(document.xref_stream_raw(xref) or b""):
             raise OversizedImage(f"object {xref}")
     elif not _filters_are_known(document, xref):
         raise OversizedImage(f"object {xref}")

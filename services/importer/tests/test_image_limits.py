@@ -102,3 +102,22 @@ def test_a_jpeg_2000_picture_is_judged_by_the_size_in_its_data(boxed: bool) -> N
     assert not _jpx_fits(jpx(100_000, 100_000, boxed=boxed))
     assert not _jpx_fits(jpx(100, 100, components=200, boxed=boxed))
     assert not _jpx_fits(jpx(100, 100, boxed=boxed)[:20])
+
+
+def test_a_jp2_with_a_palette_is_refused() -> None:
+    """A palette turns one component into as many channels as it likes, whatever the size marker says."""
+    plain = jpx(4000, 4000, components=1, boxed=True)
+    at = plain.index(b"jp2c") - 4
+    palette = (8).to_bytes(4) + b"pclr"
+    header = (len(palette) + 8).to_bytes(4) + b"jp2h" + palette
+    assert _jpx_fits(plain)
+    assert not _jpx_fits(plain[:at] + header + plain[at:])
+
+
+def test_a_jpeg_2000_object_without_data_is_refused(tmp_path) -> None:
+    with open_pdf(book_with_a_huge_declared_image(tmp_path, "Width")) as book:
+        number = book.get_new_xref()
+        book.update_object(number, "<< /Subtype /Image /Width 8 /Height 8 /Filter /JPXDecode >>")
+        assert book.xref_stream_raw(number) is None
+        with pytest.raises(OversizedImage):
+            image_png(book, number, 512, 400_000)
