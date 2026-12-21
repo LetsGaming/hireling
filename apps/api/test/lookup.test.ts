@@ -88,3 +88,81 @@ test("a straight apostrophe finds a curly one, and the reverse", () => {
   expect(searchRules(book, "master\u2019s", false).map((h) => h.id)).toEqual(["straight"]);
   expect(searchRules(book, "they don't stack", false).map((h) => h.id)).toEqual(["curly"]);
 });
+
+test("search reads the words of a text, not its marks", () => {
+  const marked = [entry("vow", { text: "**Keyword:** WARDEN\n\n| Name | Harm |\n| --- | --- |\n| Sling | 3 |" })];
+  expect(searchRules(marked, "keyword: warden", false).map((h) => h.id)).toEqual(["vow"]);
+  expect(searchRules(marked, "sling 3", false).map((h) => h.id)).toEqual(["vow"]);
+  expect(searchRules(marked, "**", false)).toEqual([]);
+});
+
+const link = (to: string, type: "reference" | "modifies" = "reference") => ({ type, to });
+const connectedOf = (book: Parameters<typeof ruleView>[0], gm = false) => [
+  ...new Set(ruleView(book, "here", gm)?.connected.map((c) => c.id)),
+];
+
+test("connected entries come likeliest first: kind of link, both directions, mentions, section", () => {
+  const book = [
+    entry("here", {
+      parent: "part",
+      text: "Named first, then Often, often and often again.",
+      edges: [link("plain"), link("named"), link("often"), link("typed", "modifies"), link("both"), link("near")],
+    }),
+    entry("plain"),
+    entry("named"),
+    entry("often"),
+    entry("typed"),
+    entry("both", { edges: [link("here")] }),
+    entry("near", { parent: "part" }),
+    entry("part"),
+  ];
+  expect(connectedOf(book)).toEqual(["often", "typed", "both", "named", "near", "plain"]);
+});
+
+test("what nearly everything links to sinks, ties go by title, and hidden entries have no say", () => {
+  const book = [
+    entry("here", { edges: [link("common"), link("b"), link("a")] }),
+    entry("common"),
+    entry("b"),
+    entry("a"),
+  ];
+  const crowd = ["c1", "c2", "c3"].map((id) => entry(id, { edges: [link("common")] }));
+  expect(connectedOf([...book, ...crowd])).toEqual(["a", "b", "common"]);
+  const hidden = ["g1", "g2", "g3"].map((id) => entry(id, { audience: "gm", edges: [link("a"), link("here")] }));
+  expect(connectedOf([...book, ...crowd, ...hidden])).toEqual(["a", "b", "common"]);
+});
+
+test("ranks hundreds of connections of a long entry without holding the server up", () => {
+  const ids = Array.from({ length: 600 }, (_, at) => `rule${at}`);
+  const book = [
+    entry("here", { text: "rule1 and more words. ".repeat(20_000), edges: ids.map((id) => link(id)) }),
+    ...ids.map((id) => entry(id, { edges: [link("here")] })),
+  ];
+  const start = performance.now();
+  for (let view = 0; view < 5; view++) expect(connectedOf(book)).toHaveLength(600);
+  expect(performance.now() - start).toBeLessThan(1500);
+  expect(connectedOf(book)[0]).toBe("rule1");
+});
+
+test("a common term is not led by the many entries that require or change it", () => {
+  const rows = ["11 Row", "12 Row", "13 Row"].map((id) => entry(id, { edges: [link("here", "modifies")] }));
+  const book = [
+    entry("here", { edges: [link("asked", "modifies"), link("plain")] }),
+    entry("asked"),
+    entry("plain"),
+    ...rows,
+    entry("Sturdy rule", { edges: [link("here")] }),
+    entry("citing", { edges: [link("Sturdy rule")] }),
+  ];
+  expect(connectedOf(book)).toEqual(["asked", "plain", "Sturdy rule", "11 Row", "12 Row", "13 Row"]);
+});
+
+test("a second spelling of a name leaves the first places to other entries", () => {
+  const ids = ["a1", "a2", "b", "c", "d", "e"];
+  const titles = ["Ward", "WARD", "Wick", "Wode", "Wren", "Wyrm"];
+  const book = [
+    entry("here", { edges: ids.map((id) => link(id)) }),
+    ...ids.map((id, at) => entry(id, { title: titles[at] ?? id })),
+  ];
+  expect(connectedOf(book)).toEqual(["a1", "b", "c", "d", "e", "a2"]);
+});

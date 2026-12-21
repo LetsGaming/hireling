@@ -220,7 +220,14 @@ const ENTRY = {
   id: "daze",
   title: "Daze above the Poise of a creature that has walked the causeway",
   summary: WORDS,
-  text: `${WORDS}\n\n${"Supercalifragilisticexpialidocious".repeat(3)}`,
+  text: [
+    `**Effect:** ${WORDS}`,
+    "Supercalifragilisticexpialidocious".repeat(3),
+    `- ${WORDS}\n- A short one`,
+    "1.\tRoll\n2.\tAdd",
+    // Wider than a phone, so that the table has to scroll by itself.
+    "| Name of the weapon | Harm | Pierce | Reach | Traits |\n| --- | --- | --- | --- | --- |\n| Supercalifragilisticexpialidocious | 3+1d | 0 | 8/16/24 | Quiet, Reload |",
+  ].join("\n\n"),
   page: 112,
   changed: true,
   off: true,
@@ -228,7 +235,15 @@ const ENTRY = {
   original: { title: "Daze", summary: WORDS, text: WORDS },
   partOf: { id: "harm", title: "Harm and recovery" },
   sections: [{ id: "above", title: "Daze above Poise" }],
-  connected: [{ type: "modifies", direction: "from", id: "spent", title: "Spent" }],
+  connected: [
+    { type: "modifies", direction: "from", id: "spent", title: "Spent" },
+    ...["Soaked", "Breather", "Dread", "Winded", "Recovery after a night of rest"].map((title, at) => ({
+      type: "reference",
+      direction: "to",
+      id: `more-${at}`,
+      title,
+    })),
+  ],
 };
 const HITS = [
   { id: "daze", title: ENTRY.title, summary: WORDS, page: 112, changed: true, off: true },

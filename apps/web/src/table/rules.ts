@@ -1,4 +1,4 @@
-import type { PublicDefinition } from "@hireling/shared";
+import { plainText, type PublicDefinition } from "@hireling/shared";
 import { request } from "../admin/api";
 import { gmPeekHeaders } from "./gmPeek";
 import { keyOf } from "./kept";
@@ -66,7 +66,7 @@ const SUMMARY_LENGTH = 200;
 
 /** The short answer for a text somebody wrote: its first paragraph, cut at a word. */
 export function lead(text: string): string {
-  const first = (paragraphs(text)[0] ?? "").replace(/\s+/g, " ");
+  const first = (paragraphs(plainText(text))[0] ?? "").replace(/\s+/g, " ");
   if (first.length <= SUMMARY_LENGTH) return first;
   const cut = first.slice(0, SUMMARY_LENGTH);
   return `${cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : SUMMARY_LENGTH)}…`;

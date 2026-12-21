@@ -269,11 +269,19 @@ const subtitle = computed(() => {
               </li>
             </ul>
           </template>
-          <details
-            v-if="store.lobby"
-            class="details invite"
-          >
-            <summary>Invite someone</summary>
+        </section>
+        <section
+          v-if="store.lobby"
+          data-part="invite"
+          class="section"
+          aria-labelledby="invite-title"
+        >
+          <details class="details invite">
+            <summary>
+              <h2 id="invite-title">
+                Invite someone
+              </h2>
+            </summary>
             <p class="sub">
               They join with room code {{ store.lobby.campaign.roomCode }}.
             </p>
@@ -367,6 +375,10 @@ const subtitle = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+.invite summary h2 {
+  display: inline;
+  margin: 0;
 }
 .party-pool {
   padding-top: var(--space-3);

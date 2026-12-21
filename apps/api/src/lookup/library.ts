@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { Db } from "../db/db.js";
 import { unstorable } from "../input.js";
 import { createSystemStore } from "../systems/store.js";
-import { type RuleEntry, ruleView, searchRules } from "./rules.js";
+import { type RuleEntry, type RuleView, ruleView, searchRules } from "./rules.js";
 
 /** Above what search as you type sends. */
 const LIMIT = { rateLimit: { max: 240, timeWindow: "1 minute" } };
@@ -18,6 +18,13 @@ interface Query {
   warned?: string;
 }
 
+/** One book's latest definition, with the entries already worked out from it. */
+interface Held {
+  stamp: string;
+  entries: RuleEntry[];
+  views: Map<string, RuleView>;
+}
+
 /**
  * Reading a rulebook without a campaign, open to whoever reaches the server. It reads the stored
  * definitions alone: nothing a campaign changed or added, and no uploaded file.
@@ -28,9 +35,9 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
    * The latest definition of each book, so that typing does not load the whole of it every time.
    * Kept by the time its row was written: a book removed and imported again gets the same version number.
    */
-  const cache = new Map<string, { stamp: string; entries: RuleEntry[] }>();
+  const cache = new Map<string, Held>();
 
-  async function entriesOf(system: string): Promise<RuleEntry[] | null> {
+  async function heldOf(system: string): Promise<Held | null> {
     if (unstorable(system)) return null;
     const { rows } = await db.query<{ version: number; stamp: string }>(
       `SELECT version, created_at::text AS stamp FROM definitions
@@ -43,16 +50,27 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
       return null;
     }
     const kept = cache.get(system);
-    if (kept?.stamp === latest.stamp) return kept.entries;
+    if (kept?.stamp === latest.stamp) return kept;
     const definition = await systems.load(system, Number(latest.version));
     if (!definition) return null;
-    cache.set(system, { stamp: latest.stamp, entries: definition.ruleEntries });
-    return definition.ruleEntries;
+    const held: Held = { stamp: latest.stamp, entries: definition.ruleEntries, views: new Map() };
+    cache.set(system, held);
+    return held;
   }
 
   /** `visibleTo` checks the audience alone, so the setting chapter is taken out here. */
   const shownOf = (entries: RuleEntry[], warned: boolean) =>
     warned ? entries : entries.filter((entry) => !entry.setting);
+
+  /** An entry as one kind of reader sees it, worked out once. Only what exists is kept. */
+  function viewOf({ entries, views }: Held, id: string, warned: boolean): RuleView | null {
+    const key = `${warned} ${id}`;
+    const kept = views.get(key);
+    if (kept) return kept;
+    const view = ruleView(shownOf(entries, warned), id, warned);
+    if (view) views.set(key, view);
+    return view;
+  }
 
   const notFound = (reply: FastifyReply) => reply.code(404).send({ error: "Not found." });
 
@@ -60,7 +78,7 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
     "/api/library/:system/rules",
     { config: LIMIT, schema: { querystring } },
     async (request, reply) => {
-      const entries = await entriesOf(request.params.system);
+      const entries = (await heldOf(request.params.system))?.entries;
       if (!entries) return notFound(reply);
       const warned = request.query.warned === "1";
       const hits = searchRules(shownOf(entries, warned), request.query.q, warned);
@@ -74,9 +92,8 @@ export function registerLibraryRoutes(app: FastifyInstance, db: Db): void {
     "/api/library/:system/rules/:id",
     { config: LIMIT, schema: { querystring } },
     async (request, reply) => {
-      const entries = await entriesOf(request.params.system);
-      const warned = request.query.warned === "1";
-      const found = entries && ruleView(shownOf(entries, warned), request.params.id, warned);
+      const held = await heldOf(request.params.system);
+      const found = held && viewOf(held, request.params.id, request.query.warned === "1");
       return found ? { ...found, book: false } : notFound(reply);
     },
   );

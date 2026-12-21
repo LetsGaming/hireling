@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { plainText } from "@hireling/shared";
+import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import LicenceNotice from "../components/LicenceNotice.vue";
 import RuleMarks from "./RuleMarks.vue";
 import RuleRows from "./RuleRows.vue";
-import { connections, paragraphs, rulePath, type RuleView } from "./rules";
+import { renderRule } from "./markdown";
+import { connections, rulePath, type RuleView } from "./rules";
 
 const { entry, link = rulePath, attribution = undefined } = defineProps<{
   entry: RuleView;
@@ -14,21 +16,40 @@ const { entry, link = rulePath, attribution = undefined } = defineProps<{
 }>();
 
 // Without words of its own, a section's summary only names the sections listed below it.
-const body = computed(() => paragraphs(entry.text || (entry.sections.length ? "" : entry.summary)));
+const body = computed(() => renderRule(entry.text || (entry.sections.length ? "" : entry.summary)));
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 /** The short answer, unless the text below opens with the same words. */
 const summary = computed(() => {
   if (!entry.text) return "";
   const short = flat(entry.summary).replace(/…$/, "");
-  return flat(entry.text).startsWith(short) ? "" : entry.summary;
+  return flat(plainText(entry.text)).startsWith(short) ? "" : entry.summary;
 });
 const original = computed(() => {
   const before = entry.original;
-  return before ? { title: before.title, text: paragraphs(before.text || before.summary) } : null;
+  return before ? { title: before.title, html: renderRule(before.text || before.summary) } : null;
 });
 const connected = computed(() => connections(entry));
+/** A longer list shows only its likeliest and gets a field to narrow it. */
+const LIKELIEST = 5;
+const many = computed(() => connected.value.length > LIKELIEST);
+const find = ref("");
+const all = ref(false);
+watch(
+  () => entry.id,
+  () => {
+    find.value = "";
+    all.value = false;
+  },
+);
+const listed = computed(() => {
+  if (!many.value) return connected.value;
+  const term = find.value.trim().toLowerCase();
+  if (term) return connected.value.filter((item) => item.title.toLowerCase().includes(term));
+  return all.value ? connected.value : connected.value.slice(0, LIKELIEST);
+});
 </script>
 
+<!-- eslint-disable vue/no-v-html -- renderRule escapes HTML and draws no links or images -->
 <template>
   <article class="rule-entry">
     <slot name="head" />
@@ -55,14 +76,12 @@ const connected = computed(() => connections(entry));
     >
       {{ summary }}
     </p>
-    <p
-      v-for="(part, index) in body"
-      :key="index"
-      class="prose"
+    <div
+      v-if="body"
+      class="prose body"
       :class="{ off: entry.off }"
-    >
-      {{ part }}
-    </p>
+      v-html="body"
+    />
     <RuleMarks
       v-if="!entry.off"
       :entry="entry"
@@ -73,14 +92,12 @@ const connected = computed(() => connections(entry));
     >
       <summary>Show the book's text</summary>
       <h2>{{ original.title }}</h2>
-      <p
-        v-for="(part, index) in original.text"
-        :key="index"
-        class="prose"
-      >
-        {{ part }}
-      </p>
+      <div
+        class="prose body"
+        v-html="original.html"
+      />
     </details>
+    <slot />
     <section
       v-if="entry.sections.length"
       data-part="sections"
@@ -104,12 +121,41 @@ const connected = computed(() => connections(entry));
       <h2 id="connected">
         Connected
       </h2>
+      <label
+        v-if="many"
+        class="field"
+      >
+        Find a connected rule
+        <input
+          v-model="find"
+          type="search"
+          name="find-connected"
+          autocomplete="off"
+        >
+      </label>
       <RuleRows
-        :items="connected"
+        id="connected-rules"
+        :items="listed"
         :link="link"
       />
+      <p
+        v-if="!listed.length"
+        class="sub"
+        role="status"
+      >
+        No connected rule by that name.
+      </p>
+      <button
+        v-if="many && !find.trim()"
+        type="button"
+        class="btn line"
+        aria-controls="connected-rules"
+        :aria-expanded="all"
+        @click="all = !all"
+      >
+        {{ all ? `Show only ${LIKELIEST}` : `Show all ${connected.length}` }}
+      </button>
     </section>
-    <slot />
     <LicenceNotice :text="attribution" />
   </article>
 </template>
@@ -126,10 +172,69 @@ const connected = computed(() => connections(entry));
 .rule-entry .section {
   padding-top: var(--space-2);
 }
+.rule-entry [data-part="connected"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
 .prose {
   max-width: 60ch;
   font: 400 1.1875rem/1.6 var(--font-serif);
   white-space: pre-line;
+}
+.prose.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  white-space: normal;
+}
+.prose.body > * {
+  margin: 0;
+}
+.prose.body h3 {
+  margin-top: var(--space-2);
+}
+.prose.body ul {
+  list-style: disc;
+}
+.prose.body :is(ul, ol) {
+  padding-left: 1.5rem;
+}
+.prose.body blockquote {
+  padding-left: var(--space-3);
+  border-left: 4px solid var(--rule-strong);
+}
+.prose.body pre {
+  white-space: pre-wrap;
+}
+/* A wide table keeps its words whole and scrolls sideways by itself. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.table-scroll table {
+  border-collapse: collapse;
+  font: 400 1rem/1.4 var(--font-sans);
+  overflow-wrap: normal;
+}
+.table-scroll :is(th, td) {
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+.table-scroll :is(th, td):first-child:not(.wordy) {
+  white-space: nowrap;
+}
+.table-scroll .wordy {
+  min-width: 10ch;
+}
+.table-scroll .wordy.long {
+  min-width: min(32ch, 75vw);
+}
+.table-scroll th {
+  border-bottom-color: var(--rule-strong);
 }
 .prose.summary {
   font-weight: 700;
@@ -161,7 +266,7 @@ const connected = computed(() => connections(entry));
   padding: var(--space-3) 0;
   cursor: pointer;
 }
-.original .prose {
+.original .prose.body {
   margin-top: var(--space-2);
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { plainText } from "@hireling/shared";
 import { computed, inject, ref, useId } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 import BookLink from "./BookLink.vue";
@@ -80,6 +81,11 @@ function namesFor(field: Field) {
   const known = !field.value || offered.some(([id]) => id === field.value);
   return known ? offered : [[field.value, wordsOf(field.value)] as const, ...offered];
 }
+/** A rule's text is read as its words here; the form below holds it with its marks. */
+const valueText = (key: string, value: unknown): string =>
+  entry.list === "ruleEntries" && key === "text" && typeof value === "string"
+    ? plainText(value)
+    : describe(value, nameOf, key);
 const explanation = computed(() => (links.linked === null ? [] : prose(entries[links.linked] as ReviewEntry)));
 const lists = computed(() =>
   [
@@ -433,7 +439,7 @@ const hintFor = (key: string): string => (entry.list === "pools" && Object.hasOw
         >
           <dt>{{ fieldLabel(key) }}</dt>
           <dd :class="{ 'rule-text': PROSE_KEYS.has(key) }">
-            {{ describe(value, nameOf, key) }}
+            {{ valueText(key, value) }}
           </dd>
         </template>
       </dl>

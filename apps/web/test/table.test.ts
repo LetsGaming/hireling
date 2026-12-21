@@ -1476,7 +1476,7 @@ describe("looking up a rule", () => {
     await link(app, /^Daze/).trigger("click");
     await flushPromises();
     expect(app.get("h1").text()).toBe("Daze");
-    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual([
+    expect(app.findAll(".rule-entry > p.prose, .rule-entry > .prose > p").map((p) => p.text())).toEqual([
       "Daze in short.",
       "First paragraph.",
       "Second paragraph.",
@@ -1610,7 +1610,7 @@ describe("looking up a rule", () => {
     replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", over) };
     const { app } = await open("/rules/daze");
     await arrive(playerView());
-    expect(app.findAll(".rule-entry > .prose").map((p) => p.text())).toEqual(shown);
+    expect(app.findAll(".rule-entry > p.prose, .rule-entry > .prose > p").map((p) => p.text())).toEqual(shown);
   });
 
   test("does not pass off old results as the answer to a new question", async () => {
@@ -4483,5 +4483,41 @@ describe("adding a sheet", () => {
     await press(app, "Done");
     expect(app.text()).toContain("This phone is on another campaign now.");
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+  });
+});
+
+describe("a rule with many connections", () => {
+  const many = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"].map((title) => ({
+    type: "reference",
+    direction: "to",
+    id: title.toLowerCase(),
+    title,
+  }));
+  const shown = (app: VueWrapper) => app.findAll("[data-part=connected] .rule-title").map((title) => title.text());
+
+  test("shows the five likeliest, finds any of them by typing, and all of them when asked", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { connected: many }) };
+    const { app } = await open("/rules/daze");
+    await arrive(playerView());
+    expect(shown(app)).toEqual(["Alpha", "Bravo", "Charlie", "Delta", "Echo"]);
+    await app.get("input[name=find-connected]").setValue("olf");
+    expect(shown(app)).toEqual(["Golf"]);
+    await app.get("input[name=find-connected]").setValue("zulu");
+    expect(app.get("[data-part=connected]").text()).toContain("No connected rule by that name.");
+    await app.get("input[name=find-connected]").setValue("");
+    expect(app.get("[data-part=connected] button").text()).toBe("Show all 7");
+    await app.get("[data-part=connected] button").trigger("click");
+    expect(shown(app)).toHaveLength(7);
+    await app.get("[data-part=connected] button").trigger("click");
+    expect(shown(app)).toHaveLength(5);
+  });
+
+  test("shows five or fewer as they are, with nothing to filter", async () => {
+    replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze", { connected: many.slice(0, 5) }) };
+    const { app } = await open("/rules/daze");
+    await arrive(playerView());
+    expect(shown(app)).toHaveLength(5);
+    expect(app.find("input[name=find-connected]").exists()).toBe(false);
+    expect(app.get("[data-part=connected]").find("button").exists()).toBe(false);
   });
 });

@@ -497,15 +497,24 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
               </details>
             </section>
           </Teleport>
-          <RouterLink
-            class="btn line"
-            to="/saved"
+          <section
+            data-part="saved"
+            class="gm-panel"
+            aria-labelledby="saved-names"
           >
-            <AppIcon
-              name="paper"
-              :size="18"
-            />Saved names
-          </RouterLink>
+            <h2 id="saved-names">
+              Names to use again
+            </h2>
+            <RouterLink
+              class="btn line"
+              to="/saved"
+            >
+              <AppIcon
+                name="paper"
+                :size="18"
+              />Saved names
+            </RouterLink>
+          </section>
         </div>
       </div>
     </div>

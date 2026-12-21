@@ -11,6 +11,7 @@ from .found import Found, Ids, display_name, doubts, slug
 from .glossary import Term, build_glossary
 from .goals import goal_tables
 from .graph import Mentions, Node, link, summaries
+from .markdown import entry_markdown, plain_markdown
 from .pdf import open_pdf
 from .profile import Chapter, Profile
 from .segment import Entry, segment
@@ -101,6 +102,7 @@ def _cuts(text: str) -> tuple[str | None, str | None]:
 
 def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> Iterator[Found]:
     summary = summaries(entries, profile)
+    marked = {e.id: entry_markdown(e) for e in entries}
     parents = {e.id: e.parent for e in entries if e.parent}
     sectioned = set(parents.values())
 
@@ -119,7 +121,8 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
         if node.setting:
             record["setting"] = True
         if node.text:
-            record["text"] = node.text
+            # A term of the index alone has no entry, only its words.
+            record["text"] = marked.get(node.id) or plain_markdown(node.text)
         if node.pages:
             for key, page in zip(("page", "pageEnd"), node.pages, strict=True):
                 if number := printed(page):

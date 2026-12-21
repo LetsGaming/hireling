@@ -640,7 +640,7 @@ describe("checklist", () => {
       "GET /api/admin/campaigns/c1": { body: campaign },
     });
     const next = app.findAll(".todo .is-next");
-    expect(next.map((step) => step.get("h2").text())).toEqual(["Play"]);
+    expect(next.map((step) => step.get("h3").text())).toEqual(["Play"]);
     expect(next[0]?.get("a").attributes("href")).toBe("/admin/campaigns/c1");
   });
 });
@@ -1799,7 +1799,7 @@ describe("the adventure step of the checklist", () => {
     "GET /api/admin/campaigns": { body: [{ id: "c1", name: "The causeway", roomCode: "ABC234" }] },
     "GET /api/admin/campaigns/c1": { body: table({ adventure }) },
   });
-  const step = (app: VueWrapper) => app.findAll(".todo > li").find((li) => li.get("h2").text() === "Adventure");
+  const step = (app: VueWrapper) => app.findAll(".todo > li").find((li) => li.get("h3").text() === "Adventure");
 
   test("is done once a campaign has one", async () => {
     const { app } = await open("/admin", routes(true));

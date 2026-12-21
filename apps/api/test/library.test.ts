@@ -70,7 +70,7 @@ test("shows GM and setting entries once the warning is accepted", async () => {
   expect(found.filter((hit) => hit.audience === "gm").map((hit) => hit.id).sort()).toEqual(["gm-child", "gm-part"]);
   const entry = (await get("emberdeep/rules/open-rule?warned=1")).json();
   expect(entry.sections.map((s: { id: string }) => s.id)).toEqual(["gm-child", "fen-child"]);
-  expect(entry.connected.map((c: { id: string }) => c.id)).toEqual(["gm-part", "fen-part", "drying"]);
+  expect(entry.connected.map((c: { id: string }) => c.id)).toEqual(["drying", "gm-part", "fen-part"]);
   expect((await get("emberdeep/rules/gm-part?warned=1")).json()).toMatchObject({ audience: "gm" });
   expect((await get("emberdeep/rules/fen-part?warned=1")).statusCode).toBe(200);
 });
