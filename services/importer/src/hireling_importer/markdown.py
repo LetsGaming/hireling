@@ -7,6 +7,8 @@ from .segment import Entry
 from .tables import Table
 
 _BULLET = "- "
+# A line that goes on with a sentence; a die such as "d66" and a lettered item "a)" start their own.
+_GOES_ON = re.compile(r"(?!d\d|[^\W\d_][.)]\s)[^\W\d_]")
 _STEP = re.compile(r"\d{1,2}\.\t")
 # What Markdown reads as emphasis, code or an entity anywhere in a line.
 _INLINE = re.compile(r"\\|\*|`|~~|(?<![^\W_])_|_(?![^\W_])|&(?=#?\w+;)")
@@ -31,13 +33,25 @@ def _line(text: str) -> str:
     return _NUMBER.sub(r"\1\\\2", text)
 
 
+def _sentences(text: str) -> list[str]:
+    """The lines of a text, with each that starts in lowercase joined to the one it was cut from."""
+    lines: list[str] = []
+    for line in text.split("\n"):
+        if not line.strip():
+            continue
+        if lines and line[0].islower() and _GOES_ON.match(line):
+            gap = "" if lines[-1][-1] == "-" and lines[-1][-2:-1].isalpha() else " "
+            lines[-1] = f"{lines[-1]}{gap}{line}"
+        else:
+            lines.append(line)
+    return lines
+
+
 def plain_markdown(text: str) -> str:
     """Lines of plain book text, one paragraph or list item each."""
     blocks: list[str] = []
     listed = ""
-    for line in text.split("\n"):
-        if not line.strip():
-            continue
+    for line in _sentences(text):
         if line.startswith(_BULLET):
             kind, block = "bullet", f"{_BULLET}{_line(line[len(_BULLET) :])}"
         elif step := _STEP.match(line):
@@ -58,9 +72,10 @@ def _row(cells: Sequence[str]) -> str:
 
 def _table(table: Table) -> list[str]:
     blocks = [f"**{_inline(table.title.strip())}**"] if table.title else []
-    if table.columns:
-        rows = [_row([row.get(column, "") for column in table.columns]) for row in table.rows]
-        blocks.append("\n".join([_row(table.columns), _row(["---"] * len(table.columns)), *rows]))
+    columns = [c for c in table.columns if not table.rows or any(row.get(c) for row in table.rows)]
+    if columns:
+        rows = [_row([row.get(column, "") for column in columns]) for row in table.rows]
+        blocks.append("\n".join([_row(columns), _row(["---"] * len(columns)), *rows]))
     return [*blocks, *map(_line, table.notes)]
 
 

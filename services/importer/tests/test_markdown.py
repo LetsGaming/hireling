@@ -42,6 +42,18 @@ def test_tables_and_boxed_text_follow_the_paragraphs() -> None:
     )
 
 
+def test_a_line_that_starts_in_lowercase_ends_the_sentence_before_it() -> None:
+    text = plain_markdown("- Your character\nbelongs to it.\nWe will easily out-\nrun them.")
+    assert text == "- Your character belongs to it.\n\nWe will easily out-run them."
+    assert plain_markdown("Rolls\nd66 each\na) one") == "Rolls\n\nd66 each\n\na) one"
+
+
+def test_a_column_empty_in_every_row_is_left_out() -> None:
+    rows = ({"Name": "Sling", "Skills": ""}, {"Name": "Bola"})
+    table = Table(1, (0, 0, 1, 1), None, ("Name", "Skills"), rows)
+    assert entry_markdown(entry(tables=[table])) == "| Name |\n| --- |\n| Sling |\n| Bola |"
+
+
 def test_the_draft_holds_markdown_and_summaries_stay_plain(profile) -> None:
     records = {r["title"]: r for r in build_draft(BOOK, profile).definition["ruleEntries"]}
     assert records["CLOSE WEAPONS"]["text"].startswith("**HAND ARMS**\n\n| NAME | HARM |")
