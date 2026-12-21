@@ -68,4 +68,13 @@ const { to, label, hint = undefined, next = false } = defineProps<{
   font-size: 1rem;
   color: var(--soot);
 }
+/* The bar is the only mark of the row to take, and forced colours would paint every row's alike. */
+@media (forced-colors: active) {
+  .choice-link {
+    border-left-color: Canvas;
+  }
+  .choice-link.next {
+    border-left-color: Highlight;
+  }
+}
 </style>

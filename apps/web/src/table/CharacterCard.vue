@@ -201,4 +201,13 @@ label.card {
   min-width: 5.5rem;
   color: var(--soot);
 }
+/* The bar is the only mark of the row to take, and forced colours would paint every row's alike. */
+@media (forced-colors: active) {
+  .card {
+    border-left-color: Canvas;
+  }
+  .card.checked {
+    border-left-color: Highlight;
+  }
+}
 </style>

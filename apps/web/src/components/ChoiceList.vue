@@ -24,7 +24,7 @@ const emit = defineEmits<{ choose: [id: string] }>();
           <span
             v-if="choice.hint"
             class="choice-hint"
-          >{{ choice.hint }}</span>
+          ><span :class="{ condition: choice.condition }">{{ choice.hint }}</span></span>
         </span>
         <AppIcon
           name="go"
@@ -79,5 +79,15 @@ const emit = defineEmits<{ choose: [id: string] }>();
   font-weight: 400;
   font-size: 1rem;
   color: var(--soot);
+}
+/* The bar is the only mark of the row to take, and forced colours would paint every row's alike. */
+@media (forced-colors: active) {
+  .choice {
+    border-left-color: Canvas;
+  }
+  .choice.primary,
+  .choice.primary:disabled {
+    border-left-color: Highlight;
+  }
 }
 </style>

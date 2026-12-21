@@ -47,6 +47,8 @@ export interface Choice {
   id: string;
   label: string;
   hint?: string | undefined;
+  /** The hint names conditions, and is marked as such. */
+  condition?: boolean | undefined;
   disabled?: boolean | undefined;
   /** The one to take when in doubt. */
   primary?: boolean | undefined;

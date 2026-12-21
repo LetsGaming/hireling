@@ -115,4 +115,13 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
   flex-direction: column;
   min-width: 0;
 }
+/* The bar is the only mark of the row to take, and forced colours would paint every row's alike. */
+@media (forced-colors: active) {
+  .leave-choices a {
+    border-left-color: Canvas;
+  }
+  .leave-choices a.safe {
+    border-left-color: Highlight;
+  }
+}
 </style>

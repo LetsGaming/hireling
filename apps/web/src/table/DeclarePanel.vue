@@ -77,6 +77,7 @@ const shortcuts = computed(() => {
       id: `${category.id} ${skill.id}`,
       label: categories.length > 1 ? `${skill.label}, ${category.label}` : skill.label,
       hint: hint([skill.id, category.id]),
+      condition: true,
       disabled: !store.online,
     })),
   );
@@ -91,12 +92,13 @@ const choices = computed(() => {
   const disabled = !store.online || !who.value;
   if (picking.value) {
     const own = way.value === "me" ? listed.value.filter((s) => !skillsOf(store.definition).some((k) => k.id === s.id)) : [];
-    return [...skillsOf(store.definition), ...own].map(({ id, label }) => ({ id, label, hint: hint([id, picking.value]), disabled }));
+    return [...skillsOf(store.definition), ...own].map(({ id, label }) => ({ id, label, hint: hint([id, picking.value]), condition: true, disabled }));
   }
   return (store.definition?.testCategories ?? []).map(({ id, label, attribute }) => ({
     id,
     label,
     hint: hint([id, attribute]),
+    condition: true,
     disabled,
   }));
 });
@@ -218,7 +220,13 @@ function declare(test: string, skill?: string) {
       v-if="general.length"
       class="sub"
     >
-      Applies now: {{ general.join(", ") }}.
+      Applies now:
+      <template
+        v-for="(name, index) in general"
+        :key="index"
+      >
+        <span class="condition">{{ name }}</span>{{ index < general.length - 1 ? "," : "." }}
+      </template>
     </p>
     <template v-if="picking">
       <h3>{{ testName(store.definition, picking) }}: which skill?</h3>

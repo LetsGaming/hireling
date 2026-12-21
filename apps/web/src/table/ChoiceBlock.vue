@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import AppIcon from "../components/AppIcon.vue";
 
 type Choice = { text: string; kept: boolean };
 
@@ -53,7 +54,10 @@ function toggle(index: number, value: boolean) {
       :id="hint"
       class="sub short"
     >
-      {{ single ? "Choose one." : `Choose at least ${choose}.` }}
+      <AppIcon
+        name="warn"
+        :size="16"
+      />{{ single ? "Choose one." : `Choose at least ${choose}.` }}
     </p>
     <p
       v-else-if="most && !single"
@@ -108,6 +112,9 @@ function toggle(index: number, value: boolean) {
   display: block;
 }
 .choice-block .short {
-  color: var(--harm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
 }
 </style>

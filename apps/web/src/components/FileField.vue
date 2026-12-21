@@ -69,7 +69,7 @@ defineExpose({
   outline-offset: 2px;
 }
 .file-face > input[aria-invalid="true"] + .btn {
-  border-color: var(--harm);
+  border-color: var(--ink);
   border-style: dashed;
 }
 .file-face > input:disabled {
