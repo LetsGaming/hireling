@@ -263,3 +263,23 @@ def test_a_quote_and_its_author_are_one_blockquote(tmp_path) -> None:
     assert "> No lamp burns for ever, said the warden.\n> \u2014 Someone" in found
     assert "> A boxed saying.\n> \u2014 Another" in found
     assert not summaries([entry], load_profile("synthetic"))[entry.id].startswith("No lamp")
+
+
+def test_a_short_bold_line_over_text_is_a_heading_inside_the_entry(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        page.insert_text((50, 90), "Suggested Wicks", fontname="hebo", fontsize=10)
+        _words(page, 50, 104, 3)
+        for row in range(2):
+            page.insert_text((50, 160 + 14 * row), "A bold lead that runs on", fontname="hebo", fontsize=10)
+        _words(page, 50, 200, 2)
+        page.insert_text((50, 250), "Fuel: oil", fontname="hebo", fontsize=10)
+        _words(page, 50, 280, 2)
+
+    (entry,) = _made(tmp_path, draw)
+    found = entry_markdown(entry).split("\n\n")
+    assert found[0] == "### Suggested Wicks"
+    assert [block for block in found if block.startswith("#")] == ["### Suggested Wicks"]
+    assert "**Fuel:** oil" in found
+    assert entry.paragraphs[0] == "Suggested Wicks"
+    assert summaries([entry], load_profile("synthetic"))[entry.id].startswith("Plain words")

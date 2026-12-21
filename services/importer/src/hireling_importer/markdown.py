@@ -47,12 +47,18 @@ def _sentences(text: str, apart: set[str] | frozenset[str]) -> list[str]:
     return lines
 
 
-def plain_markdown(text: str, quotes: set[str] | frozenset[str] = frozenset()) -> str:
+def plain_markdown(
+    text: str,
+    quotes: set[str] | frozenset[str] = frozenset(),
+    headings: set[str] | frozenset[str] = frozenset(),
+) -> str:
     """Lines of plain book text, one paragraph or list item each."""
     blocks: list[str] = []
     listed = ""
-    for line in _sentences(text, quotes):
-        if line in quotes:
+    for line in _sentences(text, quotes | headings):
+        if line in headings:
+            kind, block = "", f"### {_inline(line.strip())}"
+        elif line in quotes:
             kind, block = "quote", f"> {_line(line)}"
         elif line.startswith(_BULLET):
             kind, block = "bullet", f"{_BULLET}{_line(line[len(_BULLET) :])}"
@@ -83,8 +89,8 @@ def _table(table: Table) -> list[str]:
 
 
 def entry_markdown(entry: Entry) -> str:
-    blocks = [plain_markdown("\n".join(entry.paragraphs), entry.quotes)]
+    blocks = [plain_markdown("\n".join(entry.paragraphs), entry.quotes, entry.headings)]
     for table in entry.tables:
         blocks += _table(table)
-    blocks += (plain_markdown(sidebar, entry.quotes) for sidebar in entry.sidebars)
+    blocks += (plain_markdown(sidebar, entry.quotes, entry.headings) for sidebar in entry.sidebars)
     return "\n\n".join(block for block in blocks if block)

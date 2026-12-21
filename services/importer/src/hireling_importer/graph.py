@@ -108,7 +108,11 @@ def _quick_reference(entries: Iterable[Entry], profile: Profile, setting: bool) 
 
 def _first_paragraph(entry: Entry, labels: tuple[str, ...]) -> str:
     """The first paragraph of prose; an entry that is all labelled fields gives its longest one."""
-    prose = [p for p in entry.paragraphs if not (p in entry.quotes or (labels and p.startswith(labels)))]
+    prose = [
+        p
+        for p in entry.paragraphs
+        if not (p in entry.quotes or p in entry.headings or (labels and p.startswith(labels)))
+    ]
     if prose:
         return prose[0]
     if entry.paragraphs:

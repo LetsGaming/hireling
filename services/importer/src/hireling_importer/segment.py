@@ -5,6 +5,7 @@ import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import reduce
+from itertools import pairwise
 from typing import Literal
 
 from .layout import (
@@ -28,6 +29,9 @@ _INDENT = 6
 _PARAGRAPH_GAP = 0.6
 _HEADING_GAP = 0.8
 _BULLET = "- "
+# Longer than this, or ending like a sentence, and a bold line is text set bold, not a heading.
+_HEADING_LENGTH = 60
+_SENTENCE_END = (".", "!", "?", ":", ";", ",")
 _MIN_TITLE = 5
 # How far from a section a table may be printed whose title only starts with its name, in pages.
 _OWNER_REACH = 4
@@ -50,6 +54,8 @@ class Entry:
     paragraphs: list[str] = field(default_factory=list)
     quotes: set[str] = field(default_factory=set)
     """The paragraphs and boxed lines that are a quote or say whose it is."""
+    headings: set[str] = field(default_factory=set)
+    """The paragraphs and boxed lines that head the text below them, inside the entry."""
     tables: list[Table] = field(default_factory=list)
     sidebars: list[str] = field(default_factory=list)
     """Boxed text that has no title of its own."""
@@ -93,6 +99,28 @@ class Words:
 _STEP = re.compile(r"\d{1,2}[.:]\t")
 
 
+def _heads(text: str) -> bool:
+    """Whether a paragraph set in bold reads as a heading."""
+    return (
+        len(text) <= _HEADING_LENGTH
+        and not text.endswith(_SENTENCE_END)
+        and not text.startswith(_BULLET)
+        and not _STEP.match(text)
+        # A field and its value, as in "Range: 8".
+        and ": " not in text
+        and any(char.isalpha() for char in text)
+    )
+
+
+def headings_of(paragraphs: Sequence[str], prose: "Prose") -> set[str]:
+    """The short paragraphs of one bold line that stand above one that is not bold."""
+    return {
+        text
+        for text, below in pairwise(paragraphs)
+        if text in prose.bold and below not in prose.bold | prose.leads and _heads(text)
+    }
+
+
 class Prose:
     def __init__(
         self,
@@ -106,6 +134,10 @@ class Prose:
         self.words = words
         self.labels = labels
         self.previous: Line | None = None
+        self.bold: set[str] = set()
+        """The paragraphs that are one bold line."""
+        self.leads: set[str] = set()
+        """The paragraphs of several lines, all of them bold."""
 
     def add(self, paragraphs: list[str], line: Line) -> None:
         text = line.text
@@ -113,6 +145,8 @@ class Prose:
         if bullet:
             text = _BULLET + "".join(span.text for span in line.spans[1:]).strip()
         previous, self.previous = self.previous, line
+        bold = is_bold(line)
+        open_bold = bool(paragraphs) and paragraphs[-1] in self.bold | self.leads
         if paragraphs and paragraphs[-1] == _BULLET:
             # The bullet glyph can be a line of its own beside its text.
             paragraphs[-1] += text
@@ -124,10 +158,15 @@ class Prose:
             or (line.spans[0].font in self.field_fonts and len(line.spans) > 1)
             or (self.labels and text.startswith(self.labels))
             or (self._breaks(previous, line) and not self._hangs(previous, line))
+            or (open_bold and not bold and _heads(paragraphs[-1]))
         ):
             paragraphs.append(text)
+            if bold:
+                self.bold.add(text)
         else:
             paragraphs[-1] = self.words.join(paragraphs[-1], text)
+            if open_bold and bold:
+                self.leads.add(paragraphs[-1])
 
     @staticmethod
     def _hangs(step: Line, line: Line) -> bool:
@@ -311,6 +350,9 @@ class _Segmenter:
             opened = [entry for entry in self.entries[known:] if entry.kind != "chapter"]
             self._place_pictures(number, flow, read, headings, _whole_page(opened, read), start)
         self._place_tables()
+        for entry in self.entries:
+            if entry.chapter == chapter.number and entry.kind != "sidebar":
+                entry.headings |= headings_of(entry.paragraphs, self.prose)
 
     def _place_pictures(
         self,
@@ -461,6 +503,7 @@ class _Segmenter:
         title = [line for line in (*box.title, *box.items) if any(matches(line, s) for s in styles)]
         prose = self._new_prose()
         paragraphs = [line.text for line in box.title if line not in title]
+        prose.bold.update(paragraphs)
         starts = {quote.lines[0]: quote for quote in box.quotes}
         quoted = {line for quote in box.quotes for line in (*quote.lines, *quote.authors)}
         said: list[str] = []
@@ -487,6 +530,7 @@ class _Segmenter:
             marks = self.bookmarks.get(self.number, {})
             entry.bookmarked = any(mark.startswith(normalise(name)) for mark in marks)
         entry.quotes.update(said)
+        entry.headings |= headings_of(paragraphs, prose)
         self._touch(entry)
         return entry
 
