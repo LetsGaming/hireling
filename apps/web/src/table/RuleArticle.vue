@@ -7,11 +7,18 @@ import LicenceNotice from "../components/LicenceNotice.vue";
 import RuleMarks from "./RuleMarks.vue";
 import RuleRows from "./RuleRows.vue";
 import { renderRule } from "./markdown";
-import { connections, rulePath, type RuleView } from "./rules";
+import { connections, picturePath, rulePath, type RuleView } from "./rules";
 
-const { entry, link = rulePath, attribution = undefined } = defineProps<{
+const {
+  entry,
+  link = rulePath,
+  picture = picturePath,
+  attribution = undefined,
+} = defineProps<{
   entry: RuleView;
   link?: (id: string) => string;
+  /** Where a picture of this entry is fetched. */
+  picture?: (id: string) => string;
   attribution?: string | undefined;
 }>();
 
@@ -28,6 +35,13 @@ const original = computed(() => {
   const before = entry.original;
   return before ? { title: before.title, html: renderRule(before.text || before.summary) } : null;
 });
+/** One that cannot be fetched, as on a phone without a connection, leaves no broken frame. */
+const missing = ref(new Set<string>());
+const pictures = computed(() => (entry.pictures ?? []).filter((held) => !missing.value.has(held.id)));
+/** No wider than the file, and no taller than leaves the text in sight. */
+const sized = ({ width, height }: { width: number; height: number }) => ({
+  width: `min(100%, ${width}px, ${(14 * width) / height}rem)`,
+});
 const connected = computed(() => connections(entry));
 /** A longer list shows only its likeliest and gets a field to narrow it. */
 const LIKELIEST = 5;
@@ -37,6 +51,7 @@ const all = ref(false);
 watch(
   () => entry.id,
   () => {
+    missing.value = new Set();
     find.value = "";
     all.value = false;
   },
@@ -76,6 +91,22 @@ const listed = computed(() => {
     >
       {{ summary }}
     </p>
+    <div
+      v-if="pictures.length"
+      class="pictures"
+    >
+      <img
+        v-for="(held, at) in pictures"
+        :key="held.id"
+        :src="picture(held.id)"
+        :width="held.width"
+        :height="held.height"
+        :style="sized(held)"
+        :alt="`Picture ${at + 1} from the book for ${entry.title}`"
+        loading="lazy"
+        @error="missing.add(held.id)"
+      >
+    </div>
     <div
       v-if="body"
       class="prose body"
@@ -176,6 +207,18 @@ const listed = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 60ch;
+  min-width: 0;
+}
+.pictures img {
+  height: auto;
+  border: 1px solid var(--rule);
 }
 .prose {
   max-width: 60ch;

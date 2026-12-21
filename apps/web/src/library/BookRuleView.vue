@@ -8,7 +8,7 @@ import GmSeal from "../components/GmSeal.vue";
 import { words } from "../table/api";
 import RuleArticle from "../table/RuleArticle.vue";
 import type { RuleView } from "../table/rules";
-import { bookPath, entryPath, libraryApi } from "./api";
+import { bookPath, entryPath, libraryApi, picturePath } from "./api";
 import ChaptersWarning from "./ChaptersWarning.vue";
 import { useBook } from "./useBook";
 import { warned } from "./warning";
@@ -23,6 +23,7 @@ const problem = ref("");
 /** No such entry among what the reader has asked to see. */
 const absent = ref(false);
 const link = (other: string) => entryPath(system.value, other);
+const picture = (held: string) => picturePath(system.value, held);
 
 let latest = 0;
 async function load() {
@@ -101,6 +102,7 @@ watch([system, id, () => warned(system.value)], load, { immediate: true });
       v-else-if="entry"
       :entry="entry"
       :link="link"
+      :picture="picture"
       :attribution="book?.attribution"
     >
       <template

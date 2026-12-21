@@ -18,6 +18,7 @@ import {
 } from "./entries";
 import { TARGETS } from "./shapes";
 import EntryMeta from "./EntryMeta.vue";
+import EntryPictures from "./EntryPictures.vue";
 import { focusOn } from "./focus";
 import { type Links, prose } from "./links";
 import ProblemNote from "./ProblemNote.vue";
@@ -30,7 +31,7 @@ const HEADED = new Set(["id", "title", "label", "audience", "setting"]);
 /** Shown as links to the sections they name. */
 const LINKED = new Set(["parent", "ruleEntry"]);
 
-const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere, keys } = defineProps<{
+const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, entries, links, openHere, keys, removePicture } = defineProps<{
   /** Whether single keys act, so that the buttons name theirs. */
   keys: boolean;
   entries: ReviewEntry[];
@@ -47,6 +48,7 @@ const { jobId, entry, busy, problem, lapsed, gmPending, playerEdition, save, ent
   /** How many GM-only entries of the whole draft are still pending. */
   gmPending: number;
   save: (body: Record<string, unknown>) => Promise<boolean>;
+  removePicture: (picture: string) => Promise<boolean>;
 }>();
 const emit = defineEmits<{
   open: [];
@@ -444,6 +446,13 @@ const hintFor = (key: string): string => (entry.list === "pools" && Object.hasOw
         </template>
       </dl>
       <template v-if="!fields">
+        <EntryPictures
+          v-if="entry.pictures?.length"
+          :job-id="jobId"
+          :entry="entry"
+          :busy="busy"
+          :remove="removePicture"
+        />
         <section
           v-if="links.linked !== null"
           class="related"

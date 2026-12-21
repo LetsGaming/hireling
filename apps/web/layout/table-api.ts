@@ -2,6 +2,7 @@ import type { Command, SessionView } from "@hireling/shared";
 import type { Page } from "@playwright/test";
 import { definition, gmView, lobby, playerView } from "../test/table-data.ts";
 import { serveByNetworkName } from "./network.ts";
+import { picture, PICTURES } from "./pictures.ts";
 
 const NOTICE =
   "This work includes material from a document by its publisher, available at https://example.com/a-long-address/that-does-not-wrap-by-itself/at-all. It is licensed under an open licence.";
@@ -217,6 +218,7 @@ const ASSETS = [
 ];
 
 const ENTRY = {
+  pictures: PICTURES,
   id: "daze",
   title: "Daze above the Poise of a creature that has walked the causeway",
   summary: WORDS,
@@ -308,11 +310,12 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       return route.fulfill({ json: several ? remembered : [] });
     }
     // The library is read without a seat.
+    if (path.includes("/pictures/")) return picture(route);
     if (path.startsWith("/api/library/")) {
       const [, id] = path.split("/rules");
       if (id === "/hidden") return route.fulfill({ status: 404, json: { error: "Not found." } });
-      const { title, summary, text, page, partOf, sections, connected } = ENTRY;
-      if (id) return route.fulfill({ json: { id: "daze", title, summary, text, page, partOf, sections, connected, book: false } });
+      const { title, summary, text, page, partOf, sections, connected, pictures } = ENTRY;
+      if (id) return route.fulfill({ json: { id: "daze", title, summary, text, page, partOf, sections, connected, pictures, book: false } });
       const q = new URL(route.request().url()).searchParams.get("q");
       return route.fulfill({ json: q === "grapnel" ? [] : HITS.map(({ id, title, summary, page }) => ({ id, title, summary, page, audience: "gm" })) });
     }

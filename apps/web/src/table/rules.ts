@@ -1,6 +1,6 @@
 import { plainText, type PublicDefinition } from "@hireling/shared";
 import { request } from "../admin/api";
-import { gmPeekHeaders } from "./gmPeek";
+import { gmPeek, gmPeekHeaders } from "./gmPeek";
 import { keyOf } from "./kept";
 import { LOOKED_UP, uuid } from "./store";
 
@@ -37,6 +37,7 @@ export interface RuleView extends RuleHit {
   partOf?: { id: string; title: string };
   sections: { id: string; title: string }[];
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];
+  pictures?: { id: string; width: number; height: number }[];
 }
 
 const path = (id: string) => `/api/table/rules/${encodeURIComponent(id)}`;
@@ -50,6 +51,10 @@ export const rulesApi = {
     request("PUT", path(id), { json: { body }, headers: gmPeekHeaders() }),
   restore: (id: string) => request("DELETE", path(id), { headers: gmPeekHeaders() }),
 };
+
+/** An image is fetched by the browser itself, so the accepted warning goes in the address. */
+export const picturePath = (id: string): string =>
+  `/api/table/pictures/${encodeURIComponent(id)}${gmPeek.value ? `?peek=${encodeURIComponent(gmPeek.value.campaign)}` : ""}`;
 
 export const rulePath = (id: string): string => `/rules/${encodeURIComponent(id)}`;
 

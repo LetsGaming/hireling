@@ -11,5 +11,8 @@ export const libraryApi = {
     request<RuleView>("GET", `${rules(system)}/${encodeURIComponent(id)}${warned(system) ? "?warned=1" : ""}`),
 };
 
+export const picturePath = (system: string, id: string): string =>
+  `/api/library/${encodeURIComponent(system)}/pictures/${encodeURIComponent(id)}${warned(system) ? "?warned=1" : ""}`;
+
 export const bookPath = (system: string): string => `/books/${encodeURIComponent(system)}`;
 export const entryPath = (system: string, id: string): string => `${bookPath(system)}/${encodeURIComponent(id)}`;

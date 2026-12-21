@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { gmBody, reviewEntries, sheetImport, steps } from "../test/admin-data.ts";
 import { definition } from "../test/table-data.ts";
 import { serveByNetworkName } from "./network.ts";
+import { picture, PICTURES } from "./pictures.ts";
 
 export interface Scenario {
   hasAdmin?: boolean;
@@ -57,7 +58,7 @@ const CAMPAIGN = {
 function entries() {
   return reviewEntries().map((entry) => {
     if (entry.id === "frightened" && entry.list === "ruleEntries") {
-      return { ...entry, body: { ...entry.body, title: LONG, unbrokenFieldName: "x".repeat(80) } };
+      return { ...entry, pictures: PICTURES, body: { ...entry.body, title: LONG, unbrokenFieldName: "x".repeat(80) } };
     }
     if (entry.id === "saving-throw-rule") return { ...entry, body: { ...entry.body, parent: "frightened" } };
     if (entry.id === "climb") return { ...entry, body: { ...entry.body, ruleEntry: "frightened" } };
@@ -76,6 +77,7 @@ export async function mockAdminApi(page: Page, scenario: Scenario = {}) {
     const url = new URL(route.request().url());
     const path = url.pathname.replace("/api/admin/", "");
     const reply = (json: unknown, status = 200) => route.fulfill({ status, json });
+    if (path.startsWith("imports/j1/pictures/")) return picture(route);
     if (path === "state") return down ? route.abort() : reply({ hasAdmin, signedIn });
     if (path === "login") {
       return route.fulfill({ status: 429, json: { error: "Sign-in failed." }, headers: { "retry-after": "900" } });
