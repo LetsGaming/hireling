@@ -166,8 +166,11 @@ export function searchRules(entries: LayeredEntry[], query: string, gm: boolean)
     .map(({ entry }) => hit(entry, gm));
 }
 
+/** As many as the reader shows before it is asked for all. */
+const LIKELIEST = 5;
+
 /** What a link between two entries is worth. A plain mention is the measure the others stand above. */
-const WORTH = { typed: 4, mutual: 3, sameSection: 2, early: 2, perMention: 1, mostMentions: 3, perDoubling: 0.5 };
+const WORTH = { made: 2, typed: 4, mutual: 3, sameSection: 2, early: 2, perMention: 1, mostMentions: 3, perDoubling: 0.5 };
 
 /** As far into a text as names are looked for: one entry can hold hundreds of links, and anyone may open it. */
 const MAX_READ = 8000;
@@ -208,20 +211,34 @@ function ranked(entry: LayeredEntry, visible: Map<string, LayeredEntry>, links: 
   }
   const scored = [...byEntry].map(([id, { title, own }]) => {
     const { count, early } = named(text, title);
+    const made = own.filter(({ direction }) => direction === "to");
+    const others = Math.log2(1 + (pointed.get(id) ?? 0)) * WORTH.perDoubling;
     const score =
-      (own.some(({ type }) => type !== "reference") ? WORTH.typed : 0) +
-      (own.some(({ direction }) => direction === "to") && own.some(({ direction }) => direction === "from")
-        ? WORTH.mutual
-        : 0) +
+      // What this entry names goes before what only points here, and only its own links can ask for something:
+      // hundreds of entries can require or change one common term.
+      (made.length ? WORTH.made : 0) +
+      (made.some(({ type }) => type !== "reference") ? WORTH.typed : 0) +
+      (made.length && made.length < own.length ? WORTH.mutual : 0) +
       count * WORTH.perMention +
       early * WORTH.early +
-      (entry.parent !== undefined && visible.get(id)?.parent === entry.parent ? WORTH.sameSection : 0) -
-      Math.log2(1 + (pointed.get(id) ?? 0)) * WORTH.perDoubling;
+      (entry.parent !== undefined && visible.get(id)?.parent === entry.parent ? WORTH.sameSection : 0) +
+      // Named from here, what everything names tells little. Among those that only point here, it is what
+      // others name too that a reader is likeliest to want.
+      (made.length ? -others : others);
     return { title, own, score };
   });
-  return scored
-    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
-    .flatMap(({ own }) => own);
+  scored.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+  // A name already among the first, in other capitals, does not take a second of those places.
+  const first: typeof scored = [];
+  const rest: typeof scored = [];
+  const taken = new Set<string>();
+  for (const found of scored) {
+    const name = fold(found.title);
+    if (first.length < LIKELIEST && !taken.has(name)) first.push(found);
+    else rest.push(found);
+    taken.add(name);
+  }
+  return [...first, ...rest].flatMap(({ own }) => own);
 }
 
 const withoutAudience = ({ title, summary, text }: RuleText) => ({

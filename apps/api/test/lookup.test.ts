@@ -143,3 +143,26 @@ test("ranks hundreds of connections of a long entry without holding the server u
   expect(performance.now() - start).toBeLessThan(1500);
   expect(connectedOf(book)[0]).toBe("rule1");
 });
+
+test("a common term is not led by the many entries that require or change it", () => {
+  const rows = ["11 Row", "12 Row", "13 Row"].map((id) => entry(id, { edges: [link("here", "modifies")] }));
+  const book = [
+    entry("here", { edges: [link("asked", "modifies"), link("plain")] }),
+    entry("asked"),
+    entry("plain"),
+    ...rows,
+    entry("Sturdy rule", { edges: [link("here")] }),
+    entry("citing", { edges: [link("Sturdy rule")] }),
+  ];
+  expect(connectedOf(book)).toEqual(["asked", "plain", "Sturdy rule", "11 Row", "12 Row", "13 Row"]);
+});
+
+test("a second spelling of a name leaves the first places to other entries", () => {
+  const ids = ["a1", "a2", "b", "c", "d", "e"];
+  const titles = ["Ward", "WARD", "Wick", "Wode", "Wren", "Wyrm"];
+  const book = [
+    entry("here", { edges: ids.map((id) => link(id)) }),
+    ...ids.map((id, at) => entry(id, { title: titles[at] ?? id })),
+  ];
+  expect(connectedOf(book)).toEqual(["a1", "b", "c", "d", "e", "a2"]);
+});
