@@ -21,14 +21,13 @@ const { character, player = undefined, target, rows, open } = defineProps<{
 const emit = defineEmits<{ toggle: []; condition: [] }>();
 const body = useId();
 
-const brief = computed(() => {
-  const harm = rows.filter((row) => row.role === "harm");
-  const conditions = character.conditions?.length ?? 0;
-  return [
-    ...harm.map((row) => `${row.label} ${row.value}${row.max === undefined ? "" : `/${row.max}`}`),
-    ...(conditions ? [`${conditions} ${conditions === 1 ? "condition" : "conditions"}`] : []),
-  ].join(", ");
-});
+const brief = computed(() =>
+  rows
+    .filter((row) => row.role === "harm")
+    .map((row) => `${row.label} ${row.value}${row.max === undefined ? "" : `/${row.max}`}`)
+    .join(", "),
+);
+const conditions = computed(() => character.conditions?.length ?? 0);
 </script>
 
 <template>
@@ -46,7 +45,7 @@ const brief = computed(() => {
           :size="16"
         />
         <span class="gm-name">{{ character.name }}</span>
-        <span class="sub gm-brief">{{ brief }}</span>
+        <span class="sub gm-brief">{{ brief }}<template v-if="conditions"><template v-if="brief">, </template><span class="condition">{{ conditions }} {{ conditions === 1 ? "condition" : "conditions" }}</span></template></span>
       </button>
     </h3>
     <div
@@ -88,10 +87,7 @@ const brief = computed(() => {
 <style>
 .gm-character {
   min-width: 0;
-  padding: 0 var(--space-3);
-  background: var(--paper-raised);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sheet);
+  border-bottom: 1px solid var(--rule);
 }
 .gm-character h3 {
   margin: 0;
@@ -114,7 +110,6 @@ const brief = computed(() => {
   order: 1;
 }
 .gm-character .pool-step {
-  gap: var(--space-1);
   margin-left: auto;
 }
 .gm-character .pool .step-btn {

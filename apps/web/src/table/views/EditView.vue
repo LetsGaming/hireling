@@ -198,7 +198,7 @@ const subtitle = computed(() =>
   min-height: 3rem;
   padding: 0 var(--space-2);
   background: none;
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   font-weight: 700;
 }

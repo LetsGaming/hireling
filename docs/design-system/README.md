@@ -1,8 +1,8 @@
 # Hireling
 
-Hireling is a companion for tabletop roleplaying sessions. It keeps track, reminds and looks things up, and it never plays the game for you. The interface is a tavern table by lantern light: dark wood, warm paper, and the colours of the things that lie on it.
+Hireling is a companion for tabletop roleplaying sessions. It keeps track, reminds and looks things up, and it never plays the game for you. The interface is a ruled ledger: ink on white paper by day, pale ink on near-black by night, and colour only where it means something.
 
-This is a small system: colours in two themes, a type scale, spacing, radii, one shadow and the logo files. The patterns below describe how to build components. `docs/mockups/` shows them.
+This is a small system: colours in two themes, a type scale, spacing, radii and the logo files. The patterns below describe how to build components. `docs/mockups/` shows them.
 
 ## The one-second rule
 
@@ -20,43 +20,50 @@ Hireling talks like a good helper at the table: brief, plain, never in the way.
 
 ## Colour is a code
 
-Every colour means one kind of thing, in both themes. A colour is never used outside its meaning and never carries meaning alone: a word and a shape stand beside it.
+Every colour means one kind of thing, in both themes. A colour is never used outside its meaning and never carries meaning alone: a word and a shape or mark stand beside it. Unrelated things share no colour.
 
-| Token | Means | Shape or mark | Seen as |
-| --- | --- | --- | --- |
-| `lantern`, `lantern-ink` | What you can do next | Filled button, underlined link | Primary action, links, focus ring |
-| `harm` | Harm | Square with a slash or a cross | Damage boxes, destructive actions |
-| `resource` | Your own spendable pools | Filled square | Own pool boxes, the spend prompt |
-| `party` | Shared by the party | Round pip | Party pools, shared notes, the party tally |
-| `gm` | GM only | Diamond | Seal on hidden values and GM-only content, the GM's pool |
-| `ok` | Confirmed | Check mark | Synced, saved, accepted, in range |
-| `note` | A reminder | Paper slip | The slip that says an ability applies |
+| Token | Means | Shape or mark | Day | Night |
+| --- | --- | --- | --- | --- |
+| `lantern`, `lantern-ink` | What you can do | Filled button, underlined link, focus ring | `#1a52d6` | `#4f94f8` |
+| `harm`, `harm-2` | Harm: the first and second harm pool | Square with a slash, with a cross | `#8a0c1c`, `#c4162c` | `#ff5c61`, `#ffa6a0` |
+| `resource`, `resource-2` | Your own spendable pools | Filled square | `#54209c`, `#8a35bd` | `#c9a0ff`, `#eadcff` |
+| `party`, `party-2` | Shared by the party | Round pip | `#00565c`, `#00777a` | `#2bbfbb`, `#9eeae4` |
+| `gm` | Game master only | Diamond | `#a5106e` | `#ff74c4` |
+| `ok` | Confirmed, saved, synced | Check mark | `#3a6b0c` | `#96d656` |
+| `condition` | A condition on someone | Triangle | `#8c5000` | `#ffa443` |
+| `note`, `on-note` | A reminder | Yellow paper slip | `#fff36b` | `#f2e35c` |
 
-Statuses that are none of these (waiting, down, unhurt, passed, failed, a warning) use `ink` or `soot` with their own icon. The current tab is `ink` with a bar above it, not `lantern`.
+Harm means harm only. Destructive actions use `harm` too, as harm to data, with their word. A failed test is not harm.
 
-A pool's role and mark come from the system definition. Two harm pools on one sheet use different marks, a slash and a cross.
+A pool's role and mark come from the system definition. Several pools of one kind take that kind's two shades in the order the definition lists them. A third takes the first shade again, and shape and word tell it apart. Nothing here depends on a particular game.
+
+Statuses that are none of these (waiting, down, unhurt, passed, failed, a warning) use `ink` or `soot` with their own icon. The current tab is `ink` with a bar above it, not the action colour.
 
 ## Visual foundations
 
-**Table and paper.** The ground is `paper`: dark walnut in "Tavern night", warm parchment in "Tavern day". Both themes are equal. The app follows the phone's setting and each device can override it. Sheets of `paper-raised` lie on the ground with a 1px `rule` border and no shadow. Wells of `paper-sunken` hold inputs. `lantern-pool` is a faint light at the bottom of a phone screen by night.
+**Ground and ink.** The ground is `paper`: white in "Day", neutral near-black in "Night". There is no beige, cream, brown or amber ground. Both themes are equal. The app follows the phone's setting and each device can override it. `paper-raised` and `paper-sunken` equal `paper`: lines separate things, not fills. Text is `ink`; secondary text is `soot`.
 
-**Ink and soot.** Text is `ink`; secondary text is `soot`. Do not put role colours on `paper-sunken`.
+**Lines.** Content is ruled, not boxed. A `rule` hairline separates rows and columns, a double rule ends a screen header, and `rule-strong` edges controls and empty boxes. By day both are black. There are no shadows, glows or textures (`shadow-lift` and `lantern-pool` are empty; a drop-in design may set them).
 
-**The note.** A reminder is a cream slip with an `on-note` border, the same in both themes. Nothing else uses `note`.
+**Action colour.** Only things you can do are blue. The primary button is filled. In a list of choices, the one to take carries a blue bar at its left and blue words. A hovered or pressed outline control takes a light wash of `ink`.
 
-**Type.** Alegreya carries names, headings, rule text and numbers. Alegreya Sans carries the interface. Both are under the SIL Open Font License and are served by the instance itself, never from a font CDN. All numbers use lining tabular digits (`font-variant-numeric: lining-nums tabular-nums`). Nothing on a phone screen is smaller than 16px. Type sizes in `tokens.css` are in `rem` (the tables give the value at the default 16px), so the browser's text size setting works.
+**The note.** A reminder is a yellow slip with an `on-note` border. Nothing else uses `note`.
 
-**Ink touches.** Ornament is sparse and drawn in `rule` or `soot`: a double rule under a screen header and a seal for GM only. No textures, no drop caps, no illustrations in the interface. Character portraits from a group's own sheets are content, not ornament.
+**Type.** Source Serif 4 carries names, headings, rule text and numbers. Source Sans 3 carries the interface. Both are under the SIL Open Font License and are served by the instance itself, never from a font CDN. All numbers use lining tabular digits (`font-variant-numeric: lining-nums tabular-nums`). Text on a phone screen is 16px or more. Titles are set slightly tight (-0.01em). Type sizes in `tokens.css` are in `rem` (the tables give the value at the default 16px), so the browser's text size setting works.
 
-**Shape.** Sheets and pool boxes use `radius-sheet`. Controls use `radius-control`.
+**Ornament.** Only the double rule and the GM seal. No textures, no drop caps, no illustrations in the interface. Character portraits from a group's own sheets are content, not ornament.
+
+**Shape.** Sheets and pool boxes use `radius-sheet` (square). Controls use `radius-control` (nearly square).
 
 **Space.** Related rows sit `space-3` apart, groups `space-4`, sections `space-6`.
 
 ## Patterns
 
-**Pool row.** Name with role shape, then the value in `numeral` with its maximum and a word ("2/8 lost", "1/2 held"), then the step buttons beside them, then the boxes (`pool-box` each) underneath. Harm pools say "Hurt" and "Heal"; other pools say "Spend" and "Gain". Tapping the boxes sets the value. A threshold is a heavier mark between two boxes and is named in the word: "limit 4: spent" while it lies ahead, a note under the row once it is crossed. Above 30 boxes a row draws none and the number stands alone. The boxes are for pointing; the step buttons are the keyboard way. Disable a step button at its bound.
+**Pool row.** A ruled row. At the left: the name with its role shape, then the value with its maximum and a word ("2/8 lost", "1/2 held"), and below them the boxes (`pool-box` each, smaller on short screens), edged in the pool's colour. At the right: the two step buttons as columns as tall as the row, each set off by a hairline. Name, value and boxes take the pool's colour or shade. Harm pools say "Hurt" and "Heal"; other pools say "Spend" and "Gain". Tapping the boxes sets the value. A threshold is a heavier mark between two boxes and is named in the word: "limit 4: spent" while it lies ahead, a note under the row once it is crossed. Above 30 boxes a row draws none and the number stands alone. The boxes are for pointing; the step buttons are the keyboard way. Disable a step button at its bound. The row that just changed has an `ink` bar in the margin.
 
-On a short screen the boxes share a line with the step buttons, so that every pool fits above the dock. On the sheet the steps stand beside name and boxes where the width allows it.
+On a short screen the boxes share a line with the step buttons, so that every pool fits above the dock. On the sheet the columns run beside name and boxes where the width allows it. On the game master's character cards the steps may go below the boxes.
+
+**Condition.** A triangle and the word, in `condition`, wherever a condition is on someone.
 
 **Conditions on the sheet.** A block of fixed height above the pools: one line of chips that scrolls sideways, "All" with the count once the line cuts something off, Add, and "What you know" once something was revealed. Nothing added to it moves a pool. With enlarged text the controls take a second row of their own, also of fixed height.
 
@@ -72,7 +79,9 @@ On a short screen the boxes share a line with the step buttons, so that every po
 
 **Character card.** Portrait, name, short facts and an introduction. Every field except the name is optional, so a system without portraits or introductions works. The owner can hide the introduction.
 
-**Ruled list.** Lists are rows separated by `rule` hairlines. A row is at least `touch-min` high.
+**Ruled list.** Lists, choices and character cards are rows separated by `rule` hairlines, not boxes. A row is at least `touch-min` high.
+
+**Game master table.** On a wide screen, three columns separated by hairlines. On a phone, "Add enemies" and "Declare a test" stand side by side.
 
 **Sharing.** Every note, fact and sheet section shows who can see it: "Only you", named players, or "Party" in `party`. New notes start as "Only you".
 
@@ -90,13 +99,19 @@ The logo is a lantern. Files and rules are in `assets/Logos/README.md`.
 
 ## Accessibility
 
-- Text and role colours meet 4.5:1 on `paper` and `paper-raised` in both themes. `rule-strong` and box fills meet 3:1.
-- Under simulated deuteranopia and protanopia (Machado 2009, severity 1.0, CIELAB distance) every pair of role colours in the dark theme is at least 25 apart. The light theme is closer: link text against harm is 9 to 15 and link text against confirmed is 14, so links are always underlined. Shape and word carry the meaning in every case.
+- Text in any colour of the code meets 4.5:1 on `paper` in both themes. `rule-strong`, shapes and box edges meet 3:1.
+- For some colour-blind readers, conditions, confirmed and the second harm shade are close, as are game master and party. Shape and word carry the meaning there, and links are underlined.
 - Targets are at least `touch-min` in both directions. Pool name links are at least 44px.
 - Layouts hold at 320px width and at 200% text size. Focused controls are never hidden behind fixed bars.
 - Forced-colours mode keeps filled, checked, pressed and current states visible.
 
 ## Change log
+
+**2026-12-21, version 4.** A new default look.
+
+- A ruled ledger in ink on white and near-black replaces the lantern-light look.
+- A new colour code: blue for actions, two shades per kind of pool, its own colour for conditions.
+- Source Serif 4 and Source Sans 3 replace Alegreya and Alegreya Sans.
 
 **2026-12-13, version 3.** After the design review, research and owner decisions.
 

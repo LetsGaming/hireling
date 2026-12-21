@@ -182,12 +182,12 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource/alegreya':
-        specifier: 5.3.1
-        version: 5.3.1
-      '@fontsource/alegreya-sans':
-        specifier: 5.3.1
-        version: 5.3.1
+      '@fontsource/source-sans-3':
+        specifier: 5.3.2
+        version: 5.3.2
+      '@fontsource/source-serif-4':
+        specifier: 5.3.2
+        version: 5.3.2
       lean-qr:
         specifier: 2.7.4
         version: 2.7.4
@@ -1023,11 +1023,11 @@ packages:
   '@fastify/websocket@11.3.8':
     resolution: {integrity: sha512-S4FhzLUOl0RNz0/sk93TP1DX4vhObG4y9nG3RzTH2O/iyrVhJm1uSxvYbpj8EGI1pCfFOz0BUOBR9I1aOwqy3g==}
 
-  '@fontsource/alegreya-sans@5.3.1':
-    resolution: {integrity: sha512-EH/iPckWBdlqaMAmm3nnr8JSa/7uFQ+3SzEpSM9ATPz7tHI06Ik4NPkYS/U3c7SpS3GAU3LBR6i4qADLPnChKg==}
+  '@fontsource/source-sans-3@5.3.2':
+    resolution: {integrity: sha512-outzgu8IAX3zQ/YI5IxjDQ1Ibg7ksY/2lsqF2IoLWcy7awDHm6SuPVJCoqpLak8RIQbWvzqJqcx0b9tY8PSQKg==}
 
-  '@fontsource/alegreya@5.3.1':
-    resolution: {integrity: sha512-KT3tcvvMKftMdxqDAwjb8j6Xy/ww/yvmbcfxKMIDeGzbG0vF4Ago7vzpIj6b8IgVWU9emOHlIowC23ZEgYRHdA==}
+  '@fontsource/source-serif-4@5.3.2':
+    resolution: {integrity: sha512-HA1ODuOAOy/gNDqPIqzFA9R6d0zmqtpHVBnhZzDBfvWVodYSy57CD0V5hHdduZ+67YV6w10tZqJ2ngrUAwuWKQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4365,9 +4365,9 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@fontsource/alegreya-sans@5.3.1': {}
+  '@fontsource/source-sans-3@5.3.2': {}
 
-  '@fontsource/alegreya@5.3.1': {}
+  '@fontsource/source-serif-4@5.3.2': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

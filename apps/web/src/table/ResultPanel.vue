@@ -68,7 +68,13 @@ function guard(event: MouseEvent) {
         Uses {{ attribute }}.
       </template>
       <template v-if="applying.length">
-        {{ applying.join(", ") }} {{ applying.length === 1 ? "applies" : "apply" }} to {{ character?.mine ? "you" : who }}.
+        <template
+          v-for="(name, index) in applying"
+          :key="index"
+        >
+          <span class="condition">{{ name }}</span>{{ index < applying.length - 1 ? "," : "" }}
+        </template>
+        {{ applying.length === 1 ? "applies" : "apply" }} to {{ character?.mine ? "you" : who }}.
       </template>
     </p>
     <p

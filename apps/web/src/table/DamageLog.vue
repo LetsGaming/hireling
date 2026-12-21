@@ -176,7 +176,7 @@ function log() {
   min-height: 3rem;
   min-width: 3rem;
   padding: 0 var(--space-3);
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
 }
 .pick-one input {

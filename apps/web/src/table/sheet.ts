@@ -1,5 +1,6 @@
 import type { CharacterView, ConditionInstance, PublicDefinition, ShareAudience, SessionView, Lobby, PoolValue } from "@hireling/shared";
 import type { PoolListItem } from "../components/types";
+import { poolShade } from "./pools";
 import { rulePath } from "./rules";
 
 type Pool = PublicDefinition["pools"][number];
@@ -28,7 +29,8 @@ export function poolItems(
           : [{ id, label, scope: "entity", role: "own", valueWord: "held", min: 0, maxFrom: "sheet", reset: "none" }],
       )
     : [];
-  return [...definition.pools, ...named].flatMap((pool) => {
+  const listed = [...definition.pools, ...named];
+  return listed.flatMap((pool) => {
     const held = Object.hasOwn(pools, pool.id) && scopes.includes(pool.scope) ? pools[pool.id] : undefined;
     if (!held) return [];
     const over = pool.thresholds?.filter((t) => held.value > t.above).at(-1);
@@ -46,6 +48,7 @@ export function poolItems(
         max: held.unbounded ? undefined : held.max,
         role: pool.role,
         mark: pool.mark,
+        shade: poolShade(listed, pool.id),
         href: pool.ruleEntry === undefined ? undefined : rulePath(pool.ruleEntry),
         valueWord: pool.valueWord,
         scopeLabel: SCOPE_LABEL[pool.scope],

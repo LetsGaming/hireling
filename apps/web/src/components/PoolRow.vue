@@ -12,6 +12,7 @@ const {
   max = undefined,
   role,
   mark = undefined,
+  shade = 1,
   valueWord,
   scopeLabel = undefined,
   who = undefined,
@@ -50,7 +51,7 @@ function pick(event: MouseEvent) {
 <template>
   <li
     class="pool"
-    :class="[`role-${role}`, { changed, locked }]"
+    :class="[`role-${role}`, { changed, locked, 'shade-2': shade === 2 }]"
   >
     <div class="pool-info">
       <component
@@ -173,6 +174,7 @@ function pick(event: MouseEvent) {
 
 <style>
 .pool {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -182,18 +184,22 @@ function pick(event: MouseEvent) {
   border-bottom: 1px solid var(--rule);
   color: var(--ink);
 }
-.pool.changed {
-  background: var(--paper-raised);
-  outline: 2px solid var(--ink);
-  border-radius: var(--radius-sheet);
-  margin-inline: -6px;
-  padding-inline: 6px;
+/* What just changed is marked in the margin, where it moves nothing. */
+.pool.changed::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: -8px;
+  border-left: 3px solid var(--ink);
 }
 .pool-info {
   flex: 1 1 7.5rem;
   min-width: 0;
 }
 .pool-name {
+  /* An h4 on a card: the browser's margin would push the value off the name's line. */
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -256,10 +262,11 @@ a.pool-title {
   font-size: 1rem;
   color: var(--soot);
 }
+/* The two steps are columns of the row, as tall as it is. */
 .pool-step {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-self: stretch;
 }
 .step-btn {
   display: flex;
@@ -269,16 +276,16 @@ a.pool-title {
   min-width: 4.75rem;
   min-height: 3rem;
   padding: 0 var(--space-2);
-  background: var(--paper-raised);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-control);
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--rule);
   font-weight: 700;
 }
 .step-btn:hover:not(:disabled) {
-  filter: brightness(1.12);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .step-btn:active:not(:disabled) {
-  background: var(--paper-sunken);
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
 }
 .track {
   display: flex;
@@ -295,21 +302,10 @@ a.pool-title {
 .track:disabled {
   color: inherit;
 }
-.role-harm .pool-name,
-.role-harm .boxes {
-  color: var(--harm);
-}
-.role-own .pool-name,
-.role-own .boxes {
-  color: var(--resource);
-}
-.role-party .pool-name,
-.role-party .boxes {
-  color: var(--party);
-}
-.role-gm .pool-name,
-.role-gm .boxes {
-  color: var(--gm);
+.pool-name,
+.pool-num,
+.boxes {
+  color: var(--role, inherit);
 }
 .boxes {
   display: flex;
@@ -319,7 +315,7 @@ a.pool-title {
 .box {
   width: var(--pool-box);
   height: var(--pool-box);
-  border: 2px solid var(--rule-strong);
+  border: 1.5px solid currentColor;
   border-radius: var(--radius-sheet);
 }
 .box.limit {
@@ -333,21 +329,16 @@ a.pool-title {
   transform: rotate(45deg) scale(0.76);
 }
 .role-harm .box.on {
-  border-color: currentColor;
-  background:
-    linear-gradient(to top left, transparent calc(50% - 3px), currentColor calc(50% - 2px), currentColor calc(50% + 2px), transparent calc(50% + 3px)),
-    color-mix(in srgb, currentColor 24%, transparent);
+  background: linear-gradient(to top left, transparent calc(50% - 2px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 2px));
 }
 .role-harm .cross .box.on {
   background:
     linear-gradient(to top left, transparent calc(50% - 2px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 2px)),
-    linear-gradient(to top right, transparent calc(50% - 2px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 2px)),
-    color-mix(in srgb, currentColor 24%, transparent);
+    linear-gradient(to top right, transparent calc(50% - 2px), currentColor calc(50% - 1px), currentColor calc(50% + 1px), transparent calc(50% + 2px));
 }
 .role-own .box.on,
 .role-party .box.on,
 .role-gm .box.on {
-  border-color: currentColor;
   background: currentColor;
 }
 /* A short phone has to fit every pool above the dock: the boxes share a line with the steps. */
@@ -366,8 +357,12 @@ a.pool-title {
     grid-area: info;
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    /* By their feet: aligned by baseline, a linked name's tall tap area adds to the row. */
+    align-items: flex-end;
     column-gap: var(--space-3);
+  }
+  .pool-name {
+    line-height: 1.25;
   }
   .pool-num {
     font-size: 1.75rem;
@@ -403,9 +398,6 @@ a.pool-title {
     width: 1rem;
     height: 1rem;
   }
-  .pool-step {
-    gap: var(--space-1);
-  }
   .pool .step-btn {
     min-width: 4rem;
     padding: 0 var(--space-1);
@@ -427,10 +419,6 @@ a.pool-title {
   }
   .sheet-pools .pool-info {
     align-self: end;
-  }
-  .sheet-pools .pool-step {
-    align-self: center;
-    gap: var(--space-1);
   }
   /* The boxes' tap area reaches up into the line of text, which takes no taps. */
   .sheet-pools .pool > .track {

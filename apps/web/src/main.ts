@@ -12,7 +12,10 @@ import { followUpdates } from "./update";
 
 startDevice();
 // Every face at once: one first asked for when the data arrives swaps in later and re-wraps what is shown.
-const FACES = ["400 1em Alegreya", "700 1em Alegreya", "400 1em 'Alegreya Sans'", "500 1em 'Alegreya Sans'", "700 1em 'Alegreya Sans'"];
+const FACES = [
+  ...["400", "700"].map((weight) => `${weight} 1em 'Source Serif 4'`),
+  ...["400", "500", "700"].map((weight) => `${weight} 1em 'Source Sans 3'`),
+];
 for (const face of FACES) void document.fonts?.load(face);
 void restoreUnsent().finally(() => {
   adopt();

@@ -103,7 +103,7 @@ function read(event: MouseEvent) {
   background: var(--note);
   color: var(--on-note);
   border: 2px solid var(--on-note);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   padding: var(--space-2) var(--space-3) var(--space-3);
   box-shadow: var(--shadow-lift);
   overflow-wrap: anywhere;

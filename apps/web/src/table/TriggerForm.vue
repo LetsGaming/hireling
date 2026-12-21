@@ -262,7 +262,7 @@ function save() {
 .rule-form {
   min-width: 0;
   padding: var(--space-3);
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-sheet);
 }
 .pair {

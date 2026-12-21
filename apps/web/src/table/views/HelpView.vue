@@ -4,6 +4,7 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import RoleIcon from "../../components/RoleIcon.vue";
+import { poolShade } from "../pools";
 import { TOUCH_ONLY, useMedia } from "../media";
 import { device } from "../device";
 import { useSession } from "../session";
@@ -129,7 +130,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
         <li
           v-for="pool in pools"
           :key="pool.id"
-          :class="`role-${pool.role}`"
+          :class="[`role-${pool.role}`, { 'shade-2': poolShade(pools, pool.id) === 2 }]"
         >
           <RoleIcon
             :role="pool.role"
@@ -139,6 +140,10 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
         </li>
       </ul>
       <ul class="help-key">
+        <li>
+          <span class="condition" />
+          <span><b>Condition</b><span class="sub">Something that is on somebody for now.</span></span>
+        </li>
         <li v-if="gm">
           <AppIcon
             name="gm"
@@ -148,7 +153,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
         </li>
         <li v-else>
           <span class="help-slip"><AppIcon name="note" /></span>
-          <span><b>Reminder</b><span class="sub">A cream slip: something on your sheet may apply.</span></span>
+          <span><b>Reminder</b><span class="sub">A yellow slip: something on your sheet may apply.</span></span>
         </li>
       </ul>
       <p v-if="limits">
@@ -232,25 +237,24 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
   flex-direction: column;
   min-width: 0;
 }
-.help-key .role-harm .icon {
-  color: var(--harm);
+.help-key li[class*="role-"] .icon {
+  color: var(--role);
 }
-.help-key .role-own .icon {
-  color: var(--resource);
+.help-key li > .condition {
+  flex-direction: row;
+  justify-content: center;
+  width: 1.25rem;
 }
-.help-key .role-party .icon {
-  color: var(--party);
-}
-.help-key .role-gm .icon {
-  color: var(--gm);
+.help-key .condition::before {
+  margin: 0;
 }
 .help-slip {
   display: inline-flex;
   padding: 2px;
   background: var(--note);
   color: var(--on-note);
-  border: 2px solid var(--on-note);
-  border-radius: 4px;
+  border: 1px solid var(--on-note);
+  border-radius: var(--radius-control);
 }
 .help-key .help-slip .icon {
   color: inherit;

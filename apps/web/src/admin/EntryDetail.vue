@@ -502,10 +502,8 @@ const hintFor = (key: string): string => (entry.list === "pools" && Object.hasOw
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
-  background: var(--paper-raised);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sheet);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--rule);
 }
 /* Stays in reach however long the form is. */
 .save-bar {

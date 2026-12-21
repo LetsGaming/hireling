@@ -264,7 +264,7 @@ async function make() {
   font: 700 2rem/1.2 var(--font-serif);
   letter-spacing: 0.08em;
   background: var(--paper-sunken);
-  border: 2px dashed var(--rule-strong);
+  border: 1px dashed var(--rule-strong);
   border-radius: var(--radius-control);
   overflow-wrap: anywhere;
   user-select: all;

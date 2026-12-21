@@ -413,7 +413,7 @@ async function remove(asset: Asset) {
   margin-top: var(--space-2);
   padding: var(--space-3);
   background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-sheet);
 }
 .saved-confirm p {

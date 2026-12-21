@@ -209,7 +209,10 @@ const remove = () =>
           class="field-problem"
           role="alert"
         >
-          Give the rule a name.
+          <AppIcon
+            name="warn"
+            :size="16"
+          />Give the rule a name.
         </p>
       </div>
       <div
@@ -233,7 +236,10 @@ const remove = () =>
           class="field-problem"
           role="alert"
         >
-          Write the text.
+          <AppIcon
+            name="warn"
+            :size="16"
+          />Write the text.
         </p>
       </div>
       <fieldset
@@ -268,7 +274,10 @@ const remove = () =>
           class="field-problem"
           role="alert"
         >
-          Say who can read it.
+          <AppIcon
+            name="warn"
+            :size="16"
+          />Say who can read it.
         </p>
       </fieldset>
       <template v-if="entry?.changed && !entry.added">
@@ -399,7 +408,9 @@ const remove = () =>
   gap: var(--space-1);
 }
 .field-problem {
-  color: var(--harm);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .confirm-step {
   display: flex;

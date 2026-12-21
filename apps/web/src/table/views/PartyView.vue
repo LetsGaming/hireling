@@ -224,7 +224,7 @@ const subtitle = computed(() => {
                     <li
                       v-for="row in rows"
                       :key="row.id"
-                      :class="`tag tone-role-${row.role}`"
+                      :class="['tag', `role-${row.role}`, { 'shade-2': row.shade === 2 }]"
                     >
                       <RoleIcon
                         :role="row.role"
@@ -380,11 +380,8 @@ const subtitle = computed(() => {
   padding-top: var(--space-3);
   font-weight: 700;
 }
-.tone-role-harm {
-  color: var(--harm);
-}
-.tone-role-own {
-  color: var(--resource);
+.mate-pools .tag {
+  color: var(--role);
 }
 .party-actions {
   width: 100%;

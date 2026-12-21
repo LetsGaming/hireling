@@ -115,7 +115,7 @@ function remove(scene: { id: string; name: string }) {
               <b>{{ scene.name }}</b>
               <span
                 v-if="scene.current"
-                class="tag tone-ok"
+                class="tag tone-ink"
               ><AppIcon
                 name="ok"
                 :size="16"

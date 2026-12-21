@@ -24,7 +24,7 @@ const emit = defineEmits<{ choose: [id: string] }>();
           <span
             v-if="choice.hint"
             class="choice-hint"
-          >{{ choice.hint }}</span>
+          ><span :class="{ condition: choice.condition }">{{ choice.hint }}</span></span>
         </span>
         <AppIcon
           name="go"
@@ -38,7 +38,7 @@ const emit = defineEmits<{ choose: [id: string] }>();
 <style>
 .choices {
   display: grid;
-  gap: var(--space-2);
+  border-top: 1px solid var(--rule);
 }
 .choice {
   display: flex;
@@ -46,21 +46,24 @@ const emit = defineEmits<{ choose: [id: string] }>();
   gap: var(--space-3);
   width: 100%;
   min-height: 4rem;
-  padding: var(--space-2) 14px;
+  padding: var(--space-2) var(--space-2);
   text-align: left;
-  background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
-  border-radius: var(--radius-control);
+  background: none;
+  border: 0;
+  border-left: 4px solid transparent;
+  border-bottom: 1px solid var(--rule);
 }
 .choice:hover:not(:disabled) {
-  border-color: var(--lantern-ink);
-}
-.choice.primary:disabled {
-  border-color: var(--rule-strong);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .choice.primary {
-  border-width: 4px;
-  border-color: var(--lantern);
+  border-left-color: var(--lantern);
+}
+.choice.primary:enabled .choice-main {
+  color: var(--lantern-ink);
+}
+.choice.primary:disabled {
+  border-left-color: var(--rule-strong);
 }
 .choice-main {
   flex: 1;
@@ -76,5 +79,15 @@ const emit = defineEmits<{ choose: [id: string] }>();
   font-weight: 400;
   font-size: 1rem;
   color: var(--soot);
+}
+/* The bar is the only mark of the row to take, and forced colours would paint every row's alike. */
+@media (forced-colors: active) {
+  .choice {
+    border-left-color: Canvas;
+  }
+  .choice.primary,
+  .choice.primary:disabled {
+    border-left-color: Highlight;
+  }
 }
 </style>

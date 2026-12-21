@@ -12,6 +12,7 @@ import GmSeal from "../src/components/GmSeal.vue";
 import PoolList from "../src/components/PoolList.vue";
 import PoolRow from "../src/components/PoolRow.vue";
 import ReminderSlip from "../src/components/ReminderSlip.vue";
+import { poolShade } from "../src/table/pools.ts";
 import { slipFor } from "../src/table/reminders.ts";
 import { definition, playerView } from "./table-data.ts";
 import RoleIcon from "../src/components/RoleIcon.vue";
@@ -102,6 +103,24 @@ test("PoolList adds the pool id to the events", async () => {
   await list.findAll(".box")[0]?.trigger("click");
   expect(list.emitted("step")).toEqual([["grit", 1]]);
   expect(list.emitted("set")).toEqual([["grit", 1]]);
+});
+
+describe("the shades of a kind", () => {
+  const pools = [
+    { id: "grit", role: "harm" },
+    { id: "spark", role: "own" },
+    { id: "daze", role: "harm" },
+    { id: "third", role: "harm" },
+  ];
+
+  test("go by the order of the pools of that kind, and a third starts over", () => {
+    expect(pools.map(({ id }) => poolShade(pools, id))).toEqual([1, 1, 2, 1]);
+  });
+
+  test("are marked on the pool's row", () => {
+    expect(mount(PoolRow, { props: harm }).classes()).not.toContain("shade-2");
+    expect(mount(PoolRow, { props: { ...harm, shade: 2 } }).classes()).toContain("shade-2");
+  });
 });
 
 describe("ReminderSlip", () => {

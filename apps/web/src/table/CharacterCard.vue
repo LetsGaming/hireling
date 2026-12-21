@@ -134,9 +134,8 @@ const open = ref(false);
   gap: var(--space-3);
   width: 100%;
   padding: var(--space-3);
-  background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
-  border-radius: var(--radius-control);
+  border-left: 4px solid transparent;
+  border-bottom: 1px solid var(--rule);
 }
 label.card {
   cursor: pointer;
@@ -151,11 +150,10 @@ label.card {
   cursor: pointer;
 }
 .card.held {
-  border-style: dashed;
+  border-bottom-style: dashed;
 }
 .card.checked {
-  border-color: var(--lantern);
-  border-width: 3px;
+  border-left-color: var(--lantern);
 }
 .card:has(input:focus-visible) {
   outline: 3px solid var(--lantern-ink);
@@ -202,5 +200,14 @@ label.card {
 .fact > span:first-child {
   min-width: 5.5rem;
   color: var(--soot);
+}
+/* The bar is the only mark of the row to take, and forced colours would paint every row's alike. */
+@media (forced-colors: active) {
+  .card {
+    border-left-color: Canvas;
+  }
+  .card.checked {
+    border-left-color: Highlight;
+  }
 }
 </style>

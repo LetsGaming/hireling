@@ -42,16 +42,17 @@ const { to, label, hint = undefined, next = false } = defineProps<{
   color: var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
-  background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
-  border-radius: var(--radius-control);
+  border-left: 4px solid transparent;
+  border-bottom: 1px solid var(--rule);
 }
 .choice-link:hover {
-  border-color: var(--lantern-ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 .choice-link.next {
-  border-width: 4px;
-  border-color: var(--lantern);
+  border-left-color: var(--lantern);
+}
+.choice-link.next .choice-link-main {
+  color: var(--lantern-ink);
 }
 .choice-link-main {
   flex: 1;
@@ -66,5 +67,14 @@ const { to, label, hint = undefined, next = false } = defineProps<{
   font-weight: 400;
   font-size: 1rem;
   color: var(--soot);
+}
+/* The bar is the only mark of the row to take, and forced colours would paint every row's alike. */
+@media (forced-colors: active) {
+  .choice-link {
+    border-left-color: Canvas;
+  }
+  .choice-link.next {
+    border-left-color: Highlight;
+  }
 }
 </style>

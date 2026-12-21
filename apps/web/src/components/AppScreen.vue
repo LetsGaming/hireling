@@ -157,7 +157,7 @@ function toPanel() {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: 10px var(--space-4) var(--space-2);
   border-bottom: 3px double var(--rule);
 }
@@ -183,6 +183,16 @@ html:has(.screen-head.sticky) {
 /* Back takes room too: on a small phone the title gives way, so the tools stay on the first row. */
 :where(.screen-head:has(> .iconlink)) .screen-titles {
   flex-basis: min(7rem, 35vw);
+}
+/* A narrow phone: the margins around Back and the tools are the title's, so that its words stay whole. */
+@media (width < 22em) {
+  .screen-head:has(> .iconlink) {
+    column-gap: var(--space-1);
+    padding-right: var(--space-2);
+  }
+  .screen-head:has(> .iconlink) .head-tools {
+    gap: var(--space-1);
+  }
 }
 /* Enlarged text: the title gets its own row under Back and the tools, so no word is split. */
 @media (max-width: 17em) {

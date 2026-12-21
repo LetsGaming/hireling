@@ -320,6 +320,7 @@ const party = computed(() =>
 }
 .sheet-actions > * {
   flex: 1 1 8rem;
+  padding-inline: var(--space-2);
   text-align: center;
 }
 /* The dock has its own edge: the last line needs no room of its own above it. */
@@ -436,7 +437,7 @@ const party = computed(() =>
   font-size: 1rem;
   line-height: 1.3;
   background: var(--paper-raised);
-  border: 2px solid var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   overflow: hidden;
 }
@@ -468,7 +469,7 @@ const party = computed(() =>
     white-space: nowrap;
   }
   .sheet-strip .chip-read {
-    padding: 0 2px 0 6px;
+    padding: 0 0 0 5px;
   }
   .sheet-strip .chip-read .icon {
     display: none;
