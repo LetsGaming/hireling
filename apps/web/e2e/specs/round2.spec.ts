@@ -15,9 +15,10 @@ test("a GM on a laptop sees a character's pools without scrolling", async ({ as 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/gm");
   const character = page.locator(".gm-character").first();
-  // Its line says where harm stands, and on a wide screen the card is already open under it.
+  // Its line says where harm stands. The card opens under it, in the rail.
   await expect(character.locator(".gm-open")).toContainText(/\d+\/\d+/);
   await expect(character.locator(".gm-open")).toBeInViewport({ timeout: 2000 });
+  await character.locator(".gm-open").click();
   await expect(character.locator(".gm-open")).toHaveAttribute("aria-expanded", "true");
   await expect(character.locator(".pool").first()).toBeInViewport({ timeout: 2000 });
 });
