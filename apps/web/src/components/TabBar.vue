@@ -95,9 +95,9 @@ function move(event: KeyboardEvent, at: number) {
 .tabs [role="tab"][data-shortcut]::after {
   margin-left: var(--space-2);
 }
+/* The same weight as the others: a tab that grew when chosen would move its neighbours. */
 .tabs [role="tab"][aria-selected="true"] {
   color: var(--ink);
-  font-weight: 700;
   border-top-color: var(--ink);
   background: var(--paper-raised);
 }

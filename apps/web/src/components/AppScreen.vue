@@ -163,17 +163,28 @@ function toPanel() {
  * stands at the screen's own left edge, also where the screen is narrower than the window.
  */
 @media (min-width: 68em) and (min-height: 40em) {
+  /*
+   * One frame for every section, wide or not, so that the rail, the title and the tools stand in one
+   * place from section to section. A screen for reading keeps its narrow column inside that frame.
+   */
   .screen:has(.bottom-nav) {
     --rail: 12rem;
-    max-width: calc(var(--screen-max) + var(--rail));
+    --frame: 80rem;
+    max-width: calc(var(--frame) + var(--rail));
     padding-left: var(--rail);
   }
   .screen:has(.bottom-nav) .screen-nav {
     position: fixed;
     top: 0;
     bottom: 0;
-    left: max(0px, calc((100vw - var(--screen-max) - var(--rail)) / 2));
+    left: max(0px, calc((100vw - var(--frame) - var(--rail)) / 2));
     width: var(--rail);
+  }
+  .screen:has(.bottom-nav):not(.wide) > .screen-main,
+  .screen:has(.bottom-nav):not(.wide) > .screen-wait,
+  .screen:has(.bottom-nav):not(.wide) .dockwrap {
+    width: 100%;
+    max-width: var(--screen-max);
   }
 }
 .screen-head {

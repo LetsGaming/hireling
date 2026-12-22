@@ -20,6 +20,27 @@ for (const size of [...SIZES, LAPTOP]) {
   }
 }
 
+// A tablet lies between the phone and the laptop: the screens of play are checked on it in both directions.
+const TABLETS = [
+  { name: "tablet upright", width: 768, height: 1024, text: 16 },
+  { name: "tablet on its side", width: 1024, height: 768, text: 16 },
+];
+const AT_PLAY = /^(GM table|GM characters|GM tools|GM inviting players|GM with a character open|GM with damage selected|sheet|party|GM party)$/;
+for (const size of TABLETS) {
+  for (const [name, view] of Object.entries(TABLE_VIEWS).filter(([name]) => AT_PLAY.test(name))) {
+    test.describe(`${name}, ${size.name}`, () => {
+      test.beforeEach(async ({ page }) => {
+        await mockTableApi(page, view.scenario);
+        await open(page, view.url, size);
+        await page.waitForLoadState("networkidle");
+        await view.act?.(page);
+      });
+
+      screenChecks(size.width);
+    });
+  }
+}
+
 // A small phone has to reach every step button of every pool without the dock cutting one off.
 test("every pool is above the dock at 320 by 640", async ({ page }) => {
   await mockTableApi(page, { conditions: 1 });

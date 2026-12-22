@@ -525,10 +525,10 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       v-if="!roomy"
       #action
     >
-      <!-- One cell for both, as high as the higher of them: ticking a row changes nothing but what is seen. -->
+      <!-- One cell for both, as high as the higher of them, on every tab: neither ticking a row nor changing the tab moves the actions. -->
       <div
         class="gm-foot"
-        :class="{ tall: docked && gmScreen.tab === 'enemies' }"
+        :class="{ tall: docked }"
       >
         <GmActions
           :lead="lead === 'test'"
@@ -607,6 +607,11 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 .gm-invite {
   align-self: flex-start;
 }
+/* As high as the tools beside it, so that the header is as high as on every other screen. */
+.screen-status > .gm-invite {
+  align-self: center;
+  min-height: 3rem;
+}
 /* The open tests are one line under the scene: what waits for an answer is seen without a scroll. */
 .gm-top > .gm-open-tests {
   flex: 1 1 100%;
@@ -672,7 +677,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   visibility: hidden;
 }
 /*
- * On the enemies' tab the cell is two rows of targets from the start, enemies or not, and the actions fill
+ * On a phone the cell is two rows of targets from the start, enemies or not and on every tab, and the actions fill
  * it, side by side. The dock is as high before the table arrives as after, and no empty band stands over the actions.
  */
 .gm-foot.tall {
