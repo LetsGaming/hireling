@@ -3,10 +3,12 @@ import type { CharacterView, Target } from "@hireling/shared";
 import { computed, useId } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
+import RoleIcon from "../../components/RoleIcon.vue";
 import type { PoolListItem } from "../../components/types";
 import ConditionChips from "../ConditionChips.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
+import { ownPicture } from "../sheet";
 import GmGoal from "./GmGoal.vue";
 
 /** One character on the GM's table: a line with what is glanced at, and the rest once opened. */
@@ -23,11 +25,16 @@ const { character, player = undefined, away = false, target, rows, open } = defi
 const emit = defineEmits<{ toggle: []; condition: [] }>();
 const body = useId();
 
-const brief = computed(() =>
-  rows
-    .filter((row) => row.role === "harm")
-    .map((row) => `${row.label} ${row.value}${row.max === undefined ? "" : `/${row.max}`}`)
-    .join(", "),
+/** What is glanced at: where harm stands. The other pools wait in the card. */
+const harm = computed(() => rows.filter((row) => row.role === "harm"));
+const picture = computed(() => ownPicture(character.portrait));
+/** Stands in where a sheet has no portrait. */
+const initials = computed(() =>
+  character.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join(""),
 );
 const conditions = computed(() => character.conditions?.length ?? 0);
 </script>
@@ -42,19 +49,51 @@ const conditions = computed(() => character.conditions?.length ?? 0);
         :aria-controls="body"
         @click="emit('toggle')"
       >
+        <span class="gm-who">
+          <span class="gm-name">{{ character.name }}</span>
+          <span
+            class="tag gm-player"
+            :class="player ? 'tone-ink' : 'tone-plain'"
+          ><AppIcon
+            :name="player ? 'people' : 'paper'"
+            :size="16"
+          />{{ player ? `Played by ${player}` : "No player yet" }}</span>
+          <span
+            v-if="away"
+            class="tag tone-plain gm-away"
+          ><AppIcon
+            name="offline"
+            :size="16"
+          />Not connected</span>
+        </span>
+        <span class="gm-brief">
+          <span
+            v-for="row in harm"
+            :key="row.id"
+            :class="['tag', `role-${row.role}`, { 'shade-2': row.shade === 2 }]"
+          ><RoleIcon
+            :role="row.role"
+            :mark="row.mark"
+            :size="16"
+          />{{ row.label }} {{ row.value }}{{ row.max === undefined ? "" : `/${row.max}` }}</span>
+          <span
+            v-if="conditions"
+            class="tag condition"
+          >{{ conditions }} {{ conditions === 1 ? "condition" : "conditions" }}</span>
+        </span>
+        <span
+          class="gm-face"
+          aria-hidden="true"
+        ><img
+          v-if="picture"
+          :src="picture"
+          alt=""
+        ><template v-else>{{ initials }}</template></span>
         <AppIcon
+          class="gm-chevron"
           name="go"
           :size="16"
         />
-        <span class="gm-name">{{ character.name }}</span>
-        <span
-          v-if="away"
-          class="tag tone-plain gm-away"
-        ><AppIcon
-          name="offline"
-          :size="16"
-        />Not connected</span>
-        <span class="sub gm-brief">{{ brief }}<template v-if="conditions"><template v-if="brief">, </template><span class="condition">{{ conditions }} {{ conditions === 1 ? "condition" : "conditions" }}</span></template></span>
       </button>
     </h3>
     <div
@@ -62,9 +101,6 @@ const conditions = computed(() => character.conditions?.length ?? 0);
       :id="body"
       class="gm-body"
     >
-      <p class="sub">
-        {{ player ? `Played by ${player}${away ? ", not connected" : ""}` : "No player yet" }}
-      </p>
       <RouterLink
         class="link"
         :to="{ path: '/edit', query: { character: character.id } }"
@@ -125,11 +161,12 @@ const conditions = computed(() => character.conditions?.length ?? 0);
   min-width: 4rem;
   padding: 0 var(--space-1);
 }
+/* A card of the party: who it is, who plays it, and where harm stands. */
 .gm-open {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 var(--space-2);
+  gap: var(--space-1) var(--space-3);
   width: 100%;
   min-height: 3rem;
   padding: var(--space-2) 0;
@@ -138,21 +175,56 @@ const conditions = computed(() => character.conditions?.length ?? 0);
   border: 0;
   scroll-margin-top: 8rem;
 }
-.gm-open .icon {
-  flex: none;
+/* After the name in the page, so that the card is named by its character; drawn before it. */
+.gm-face {
+  grid-area: 1 / 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: hidden;
+  color: var(--soot);
+  background: var(--paper-sunken);
+  border-radius: var(--radius-control);
+  font: 700 1.0625rem/1 var(--font-serif);
 }
-.gm-open[aria-expanded="true"] .icon {
-  transform: rotate(90deg);
+.gm-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-/* Stays beside the arrow; what no longer fits next to it goes below. */
+.gm-who {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
 .gm-name {
-  flex: 1 1 6rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.gm-brief {
-  margin-left: auto;
+.gm-player,
+.gm-away {
   font-weight: 400;
+}
+.gm-brief {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  font-weight: 400;
+}
+.gm-brief .tag {
+  color: var(--role, var(--condition));
+}
+.gm-chevron {
+  grid-area: 1 / 3 / 3;
+}
+.gm-open[aria-expanded="true"] .gm-chevron {
+  transform: rotate(90deg);
 }
 .gm-body {
   display: flex;

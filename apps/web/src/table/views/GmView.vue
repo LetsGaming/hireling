@@ -85,18 +85,14 @@ const characters = computed(() =>
       : [],
   })),
 );
-/** No phone holds these: they wait behind a count. */
-const unclaimed = computed(() => (store.lobby ? characters.value.filter((c) => !c.player) : []));
-const groups = computed(() => [
-  { id: "claimed", list: characters.value.filter((c) => !unclaimed.value.includes(c)) },
-  { id: "unclaimed", list: gmScreen.unclaimed ? unclaimed.value : [] },
-]);
+/** Those with a player first: they are the ones at the table. */
+const cards = computed(() => [...characters.value.filter((c) => c.player), ...characters.value.filter((c) => !c.player)]);
 
 function toggle(id: string) {
   gmScreen.open = gmScreen.open.includes(id) ? gmScreen.open.filter((o) => o !== id) : [...gmScreen.open, id];
 }
 
-const listed = computed(() => groups.value.flatMap((group) => group.list.map((c) => c.character.id)));
+const listed = computed(() => cards.value.map((c) => c.character.id));
 const allOpen = computed(() => listed.value.every((id) => gmScreen.open.includes(id)));
 const toggleAll = () => (gmScreen.open = allOpen.value ? [] : listed.value);
 
@@ -141,7 +137,7 @@ watch(
   () => store.lobby?.campaign.roomCode,
   (code) => {
     if (!code || code === gmScreen.campaign) return;
-    if (gmScreen.campaign) Object.assign(gmScreen, { tab: "enemies", open: [], unclaimed: false, reveal: false });
+    if (gmScreen.campaign) Object.assign(gmScreen, { tab: "enemies", open: [], reveal: false });
     gmScreen.campaign = code;
   },
   { immediate: true },
@@ -339,40 +335,23 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           >
             {{ allOpen ? "Close all" : "Open all" }}
           </button>
-          <template
-            v-for="group in groups"
-            :key="group.id"
+          <ul
+            v-if="cards.length"
+            class="gm-cards"
           >
-            <button
-              v-if="group.id === 'unclaimed' && unclaimed.length"
-              type="button"
-              class="btn line gm-more"
-              :aria-expanded="gmScreen.unclaimed"
-              @click="gmScreen.unclaimed = !gmScreen.unclaimed"
-            >
-              <AppIcon
-                name="go"
-                :size="16"
-              />{{ unclaimed.length }} {{ unclaimed.length === 1 ? "character" : "characters" }} without a player
-            </button>
-            <ul
-              v-if="group.list.length"
-              class="gm-cards"
-            >
-              <GmCharacter
-                v-for="{ character, player, away, target, rows } in group.list"
-                :key="character.id"
-                :character="character"
-                :player="player"
-                :away="Boolean(player) && away"
-                :target="target"
-                :rows="rows"
-                :open="gmScreen.open.includes(character.id)"
-                @toggle="toggle(character.id)"
-                @condition="adding = [target]"
-              />
-            </ul>
-          </template>
+            <GmCharacter
+              v-for="{ character, player, away, target, rows } in cards"
+              :key="character.id"
+              :character="character"
+              :player="player"
+              :away="Boolean(player) && away"
+              :target="target"
+              :rows="rows"
+              :open="gmScreen.open.includes(character.id)"
+              @toggle="toggle(character.id)"
+              @condition="adding = [target]"
+            />
+          </ul>
         </div>
 
         <div
@@ -656,14 +635,8 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   align-items: start;
   gap: var(--space-2);
 }
-.gm-more {
-  align-self: flex-start;
-}
 .gm-all {
   align-self: flex-end;
-}
-.gm-more[aria-expanded="true"] .icon {
-  transform: rotate(90deg);
 }
 .gm-foot {
   display: grid;
@@ -792,8 +765,25 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
+/* A laptop has the scene at the left of its panel, and what is done in it at the right: the actions, and under them what waits for an answer. */
 .screen:has(.gm-board.columns) .gm-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-6);
   margin-block: var(--space-4);
+}
+.screen:has(.gm-board.columns) .gm-top > [data-part="scene"] {
+  grid-row: 1 / 3;
+}
+.screen:has(.gm-board.columns) .gm-top > .gm-actions {
+  grid-column: 2;
+  justify-content: flex-end;
+}
+.screen:has(.gm-board.columns) .gm-top > .gm-open-tests {
+  grid-column: 2;
+  justify-self: end;
+  max-width: 34rem;
 }
 .screen-main > .gm-board.columns {
   gap: var(--space-4);

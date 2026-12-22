@@ -8,7 +8,6 @@ export const gmScreen = reactive({
   tab: "enemies",
   /** Characters whose card is open. */
   open: [] as string[],
-  unclaimed: false,
   reveal: false,
 });
 

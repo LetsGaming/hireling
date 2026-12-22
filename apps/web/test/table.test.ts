@@ -3320,14 +3320,14 @@ describe("the GM table's tabs", () => {
     expect(app.get("#scene").element.closest('[role="tabpanel"]')).toBeNull();
   });
 
-  test("hide unclaimed characters behind a count", async () => {
-    const characters = lobby().characters.map((c) => (c.id === "osk" ? { ...c, heldBy: null } : c));
+  test("list every character as a card, those without a player last", async () => {
+    const characters = lobby().characters.map((c) => (c.id === "wren" ? { ...c, heldBy: null } : c));
     const { app } = await table("/gm", gmView(), lobby({ manages: true, mine: "seat-gm", characters }));
-    expect(app.findAll(".gm-character")).toHaveLength(1);
-    const more = button(app, "1 character without a player");
-    expect(more.attributes("aria-expanded")).toBe("false");
-    await more.trigger("click");
-    expect(app.findAll(".gm-character")).toHaveLength(2);
+    const cards = app.findAll(".gm-character").map((card) => card.text());
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toContain("Played by Mira");
+    expect(cards[1]).toContain("Wren Aldous");
+    expect(cards[1]).toContain("No player yet");
   });
 
   test("keep Reveal folded", async () => {

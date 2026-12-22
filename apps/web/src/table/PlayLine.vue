@@ -38,11 +38,13 @@ const emit = defineEmits<{ open: [] }>();
   border: 0;
   border-bottom: 1px solid var(--rule);
 }
+/* As wide as its word, so that a long one like "Objective" stays whole. */
 .play-line-label {
-  flex: 0 0 3rem;
+  flex: 0 0 auto;
+  min-width: 3rem;
+  max-width: 45%;
   color: var(--soot);
   font-size: 1rem;
-  overflow-wrap: anywhere;
 }
 /* Two lines here; all of it where the line leads. */
 .play-line-words {
