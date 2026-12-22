@@ -778,19 +778,38 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
-/* Two ruled columns. */
-.gm-board.columns > * + * {
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--rule);
+/* On a laptop the scene, the enemies and each part of the rail are panels. */
+.screen:has(.gm-board.columns) .gm-top,
+.gm-board.columns > #panel-enemies,
+.gm-board.columns #panel-characters,
+.gm-board.columns #panel-tools .gm-panel {
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lift);
 }
-.gm-board.columns > :not(:last-child) {
-  padding-right: var(--space-2);
+.screen:has(.gm-board.columns) .gm-top {
+  margin-block: var(--space-4);
+}
+.screen:has(.gm-board.columns) .gm-top > .gm-panel {
+  padding-block: 0;
+}
+.screen-main > .gm-board.columns {
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
 }
 .gm-board.columns > * {
   /* What is hidden for screen readers stays inside its column, not below the page. */
   position: relative;
   min-height: 0;
-  padding-block: var(--space-3);
+}
+.gm-board.columns > .gm-rail,
+.gm-board.columns #panel-tools {
+  gap: var(--space-4);
+}
+.gm-board.columns .gm-grid.tools {
+  padding-block: 0;
 }
 .gm-board.columns > #panel-enemies {
   display: flex;
