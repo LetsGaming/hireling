@@ -375,15 +375,6 @@ const party = computed(() =>
   justify-content: flex-end;
   gap: 0 var(--space-4);
 }
-/* With the width of a laptop the buttons keep the size of buttons. */
-@media (min-width: 68em) and (min-height: 40em) {
-  .sheet-actions {
-    justify-content: flex-end;
-  }
-  .sheet-actions > * {
-    flex: 0 1 18rem;
-  }
-}
 .sheet-actions > .open-entry {
   flex-basis: 100%;
   overflow-wrap: anywhere;
@@ -606,6 +597,15 @@ const party = computed(() =>
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* With the width of a laptop the buttons keep the size of buttons. */
+@media (min-width: 68em) and (min-height: 40em) {
+  .sheet-actions {
+    justify-content: flex-end;
+  }
+  .sheet-actions > * {
+    flex: 0 1 18rem;
   }
 }
 </style>
