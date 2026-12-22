@@ -28,7 +28,7 @@ def by_id(definition, name):
 
 
 def rule(definition, title):
-    found = [entry for entry in definition["ruleEntries"] if entry["title"] == title]
+    found = [entry for entry in definition["ruleEntries"] if entry["title"].upper() == title]
     assert len(found) == 1
     return found[0]
 
@@ -219,7 +219,7 @@ def test_entries_of_the_setting_chapter_say_so(book, profile) -> None:
     draft = build_draft(BOOK, profile)
     entries = draft.definition["ruleEntries"]
     marked = [entry for entry in entries if entry.get("setting")]
-    assert {entry["title"] for entry in marked} == {"THE SALTMARSH", "TOLLGATE"}
+    assert {entry["title"] for entry in marked} == {"Lands", "The Saltmarsh", "Tollgate"}
     assert all(entry["audience"] == "player" and entry["page"] == 9 for entry in marked)
     assert not any(entry.get("setting") for entry in entries if entry.get("page") != 9)
 

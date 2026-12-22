@@ -45,7 +45,7 @@ def _heading(page, y: float, text: str) -> None:
 
 
 def _picture(page, rect: tuple, seed: int) -> None:
-    page.insert_image(pymupdf.Rect(*rect), pixmap=_art(seed))
+    page.insert_image(pymupdf.Rect(*rect), pixmap=_art(seed), keep_proportion=False)
 
 
 @pytest.fixture
@@ -64,8 +64,9 @@ def book(tmp_path):
             _picture(page, (480, 20, 570, 110), 30)
         _picture(pages[1], (0, 0, 600, 800), 40)
         _picture(pages[1], (40, 40, 300, 300), 50)
-        for row in range(5):
-            pages[1].insert_text((60, 90 + 20 * row), "A line of text over the art.", fontsize=10)
+        for row in range(12):
+            text = "A line of text over the art, from one side to the other."
+            pages[1].insert_text((45, 70 + 18 * row), text, fontsize=10)
         _picture(pages[2], (50, 40, 250, 200), 60)
         _heading(pages[2], 260, "Boats")
         _heading(pages[3], 60, "The cellar")
@@ -78,6 +79,55 @@ def test_only_pictures_worth_showing_are_kept(book) -> None:
     with open_pdf(book) as document:
         found = find_pictures(document, _profile())
     assert {page: len(images) for page, images in found.items()} == {1: 1, 3: 1, 4: 1}
+
+
+def _cut_out(opaque: tuple[int, int, int, int]) -> pymupdf.Pixmap:
+    """A picture that is clear everywhere but in one rectangle of its own pixels."""
+    x0, y0, x1, y1 = opaque
+    samples = bytearray()
+    for y in range(100):
+        for x in range(100):
+            samples += bytes((90, 40, 20, 255)) if x0 <= x < x1 and y0 <= y < y1 else bytes(4)
+    return pymupdf.Pixmap(pymupdf.csRGB, 100, 100, samples, True)
+
+
+def _lines(page, x: float, y: float, count: int) -> None:
+    for row in range(count):
+        page.insert_text((x, y + 14 * row), "Words that run around the art", fontsize=10)
+
+
+def _kept(tmp_path, draw) -> int:
+    path = tmp_path / "one.pdf"
+    with pymupdf.open() as made:
+        draw(made.new_page(width=600, height=800))
+        made.save(path)
+    with open_pdf(path) as document:
+        return len(find_pictures(document, _profile()).get(1, []))
+
+
+def test_text_on_the_clear_part_of_a_cut_out_does_not_count(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_image(pymupdf.Rect(50, 50, 450, 450), pixmap=_cut_out((0, 0, 40, 100)))
+        _lines(page, 230, 70, 26)
+
+    assert _kept(tmp_path, draw) == 1
+
+
+def test_a_cut_out_under_text_is_a_backing(tmp_path) -> None:
+    def draw(page) -> None:
+        # Opaque only where the words are, although they cover little of its rectangle.
+        page.insert_image(pymupdf.Rect(50, 50, 450, 450), pixmap=_cut_out((0, 0, 40, 20)))
+        _lines(page, 55, 65, 5)
+
+    assert _kept(tmp_path, draw) == 0
+
+
+def test_text_that_only_clips_an_opaque_picture_does_not_count(tmp_path) -> None:
+    def draw(page) -> None:
+        _picture(page, (50, 50, 450, 450), 10)
+        _lines(page, 370, 70, 8)
+
+    assert _kept(tmp_path, draw) == 1
 
 
 def test_a_picture_goes_to_the_entry_it_stands_in(book) -> None:
@@ -159,3 +209,45 @@ def test_a_picture_the_library_cannot_decode_costs_only_that_picture(book, tmp_p
     target.mkdir()
     draft = build_draft(book, _profile(), pictures=target)
     assert [picture.number for picture in draft.pictures] == [1, 2]
+
+
+def _pictured_entries(tmp_path, draw, **over):
+    path = tmp_path / "placed.pdf"
+    with pymupdf.open() as made:
+        draw(made.new_page(width=600, height=800))
+        made.save(path)
+    with open_pdf(path) as document:
+        profile = _profile(**over)
+        entries = segment(document, profile, pictures=find_pictures(document, profile))
+    return {entry.title: len(entry.pictures) for entry in entries if entry.kind != "chapter"}
+
+
+def _section(page, x: float, y: float, title: str, size: int = 16, lines: int = 6) -> None:
+    page.insert_text((x, y), title, fontname="hebo", fontsize=size)
+    for row in range(lines):
+        page.insert_text((x, y + 24 + 14 * row), f"Plain words of {title} here.", fontsize=10)
+
+
+def test_a_picture_goes_to_the_text_nearest_in_its_column(tmp_path) -> None:
+    def draw(page) -> None:
+        _section(page, 40, 60, "Lanterns", lines=30)
+        _picture(page, (340, 60, 520, 260), 10)
+        _section(page, 340, 300, "Ropes", lines=20)
+        # Above its heading in the column, but right under text of the entry before.
+        _section(page, 340, 600, "Boats")
+
+    held = _pictured_entries(tmp_path, draw)
+    assert held == {"Lanterns": 0, "Ropes": 1, "Boats": 0}
+
+
+def test_a_page_of_one_section_gives_it_every_picture(tmp_path) -> None:
+    def draw(page) -> None:
+        _section(page, 40, 60, "Lanterns", lines=4)
+        _section(page, 40, 200, "Wicks", size=13, lines=20)
+        _picture(page, (320, 260, 520, 460), 10)
+
+    levels = [
+        {"font": "Helvetica-Bold", "size": 16, "level": 1},
+        {"font": "Helvetica-Bold", "size": 13, "level": 2},
+    ]
+    assert _pictured_entries(tmp_path, draw, headings=levels) == {"Lanterns": 1, "Wicks": 0}

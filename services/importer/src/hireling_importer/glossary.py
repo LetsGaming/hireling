@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from .layout import Box, matches, page_flow
 from .pdf import Document, Line, read_page
 from .profile import PageRange, Profile
+from .segment import Words
 
 # A page list may wrap after a comma or a dash, so it has to end in a digit.
 _ENTRY = re.compile(
@@ -46,10 +47,11 @@ def _lines(document: Document, profile: Profile, pages: PageRange) -> Iterator[L
                     yield line
 
 
-def parse_index(document: Document, profile: Profile) -> list[Term]:
+def parse_index(document: Document, profile: Profile, words: Words | None = None) -> list[Term]:
     config = profile.glossary.index
     if config is None:
         return []
+    words = words or Words()
     terms: list[Term] = []
     pending = ""
     for line in _lines(document, profile, config.pages):
@@ -59,7 +61,7 @@ def parse_index(document: Document, profile: Profile) -> list[Term]:
                 terms.append(Term(pending.strip(" .…")))
                 pending = ""
             if terms:
-                terms[-1].definition = f"{terms[-1].definition} {line.text}".strip()
+                terms[-1].definition = words.join(terms[-1].definition, line.text).strip()
             continue
         # Single characters are the letter headings; a lone digit ends a wrapped page list.
         if len(line.text) <= 1 and not line.text.isdigit():
@@ -79,10 +81,11 @@ def parse_index(document: Document, profile: Profile) -> list[Term]:
     return terms
 
 
-def parse_keyword_list(document: Document, profile: Profile) -> list[Term]:
+def parse_keyword_list(document: Document, profile: Profile, words: Words | None = None) -> list[Term]:
     config = profile.glossary.keyword_list
     if config is None:
         return []
+    words = words or Words()
     terms: list[Term] = []
     open_term: Term | None = None
     head = ""
@@ -106,7 +109,9 @@ def parse_keyword_list(document: Document, profile: Profile) -> list[Term]:
                 head, rest = f"{head}:", rest[1:].strip()
             if ":" in head:
                 name, _, after = head.partition(":")
-                open_term = Term(name.strip(), keyword=True, definition=f"{after} {rest}".strip())
+                open_term = Term(
+                    name.strip(), keyword=True, definition=words.join(after.strip(), rest).strip()
+                )
                 terms.append(open_term)
                 head = ""
                 continue
@@ -114,14 +119,14 @@ def parse_keyword_list(document: Document, profile: Profile) -> list[Term]:
                 continue
             head = ""
         if open_term:
-            open_term.definition = f"{open_term.definition} {line.text}".strip()
+            open_term.definition = words.join(open_term.definition, line.text).strip()
     return terms
 
 
-def build_glossary(document: Document, profile: Profile) -> list[Term]:
+def build_glossary(document: Document, profile: Profile, words: Words | None = None) -> list[Term]:
     """One term per name, ignoring case; the keyword list adds its explanation to the index pages."""
     merged: dict[str, Term] = {}
-    for term in [*parse_index(document, profile), *parse_keyword_list(document, profile)]:
+    for term in [*parse_index(document, profile, words), *parse_keyword_list(document, profile, words)]:
         known = merged.setdefault(term.term.casefold(), term)
         if known is term:
             continue

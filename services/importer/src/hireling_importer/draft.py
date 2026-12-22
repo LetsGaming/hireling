@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pymupdf
@@ -16,7 +17,7 @@ from .markdown import entry_markdown, plain_markdown
 from .pdf import image_file, open_pdf
 from .pictures import find_pictures
 from .profile import Chapter, Profile
-from .segment import Entry, segment
+from .segment import Entry, Words, segment
 from .tables import table_text
 from .templates import Terms, abilities, described_items, presets, statblocks
 from .validate import LISTS, validate_definition
@@ -62,7 +63,8 @@ def _rule_nodes(
         Node(e.id, e.title, e.audience, _entry_text(e), (e.page, e.page_end), e.bookmarked, setting=e.setting)
         for e in entries
     ]
-    titles = {slug(node.title) for node in nodes}
+    # A chapter with no words of its own explains no term.
+    titles = {slug(node.title) for node in nodes if node.text or not node.id.startswith("chapter-")}
     ids = Ids()
     for term in glossary:
         # A term explained only in the index or keyword list needs an entry of its own.
@@ -78,7 +80,8 @@ def _rule_nodes(
 def _explain(records: list[Found], nodes: list[Node]) -> None:
     """Points keywords, items and abilities at the section of their name, where the book has one."""
     by_title: dict[str, str] = {}
-    for node in sorted(nodes, key=lambda n: n.setting):
+    # A section of a name explains it better than the chapter of that name.
+    for node in sorted(nodes, key=lambda n: (n.setting, n.id.startswith("chapter-"))):
         if node.audience == "player":
             by_title.setdefault(slug(node.title), node.id)
     for item in records:
@@ -95,15 +98,20 @@ def _cuts(text: str) -> tuple[str | None, str | None]:
         return None, None
     last = text.rsplit("\n", 1)[-1]
     # A list item or a table row, or a figure or a name, may end without a full stop.
-    open_end = "|" in last or last.lstrip().startswith(("•", "-", "*")) or last[-1].isdigit()
+    # So may the author under a quote.
+    open_end = (
+        "|" in last or last.lstrip().startswith(("•", "-", "*", "\u2014", "\u2013")) or last[-1].isdigit()
+    )
     return (
         "the text starts in the middle of a sentence" if text[0].islower() else None,
         None if open_end or last[-1] in '.!?:;)]”"’…' else "the text stops in the middle of a sentence",
     )
 
 
-def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> Iterator[Found]:
-    summary = summaries(entries, profile)
+def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile, words: Words) -> Iterator[Found]:
+    # Only what is stored: matching and templates go on reading the titles as printed.
+    titles = {e.id: words.titled(e.title) for e in entries}
+    summary = summaries([replace(e, title=titles[e.id]) for e in entries], profile)
     marked = {e.id: entry_markdown(e) for e in entries}
     parents = {e.id: e.parent for e in entries if e.parent}
     sectioned = set(parents.values())
@@ -114,7 +122,7 @@ def _rule_entries(entries: list[Entry], nodes: list[Node], profile: Profile) -> 
     for node in nodes:
         record = {
             "id": node.id,
-            "title": node.title,
+            "title": titles.get(node.id, node.title),
             "audience": node.audience,
             "summary": summary.get(node.id, node.text),
         }
@@ -335,9 +343,10 @@ def build_draft(
     _check_book(document, profile)
     progress("sections")
     placed = find_pictures(document, profile) if pictures else None
-    entries = segment(document, profile, pictures=placed)
+    words = Words()
+    entries = segment(document, profile, pictures=placed, words=words)
     progress("glossary")
-    glossary = build_glossary(document, profile)
+    glossary = build_glossary(document, profile, words)
     gm_only, setting_only = _restricted(glossary, _rule_nodes(entries, [], set(), set()), profile)
     nodes = _rule_nodes(entries, glossary, gm_only, setting_only)
 
@@ -372,7 +381,7 @@ def build_draft(
     progress("links")
     names = [f.record["label"] for f in found if f.list_name in ("conditions", "pools", "testCategories")]
     link(nodes, Mentions(glossary, names, nodes), profile)
-    found += _rule_entries(entries, nodes, profile)
+    found += _rule_entries(entries, nodes, profile, words)
     _explain(found, nodes)
     _mark_setting(found, profile, setting_only)
 

@@ -3,7 +3,7 @@
 import re
 from collections.abc import Sequence
 
-from .segment import Entry
+from .segment import Entry, cut_from
 from .tables import Table
 
 _BULLET = "- "
@@ -33,32 +33,54 @@ def _line(text: str) -> str:
     return _NUMBER.sub(r"\1\\\2", text)
 
 
-def _sentences(text: str) -> list[str]:
-    """The lines of a text, with each that starts in lowercase joined to the one it was cut from."""
+def _sentences(text: str, apart: set[str] | frozenset[str]) -> list[str]:
+    """The lines of a text, with each that starts in lowercase joined to the one it was cut from.
+
+    Two columns can have a card or a list printed between them: the sentence then goes on past it.
+    """
     lines: list[str] = []
     for line in text.split("\n"):
         if not line.strip():
             continue
-        if lines and line[0].islower() and _GOES_ON.match(line):
-            gap = "" if lines[-1][-1] == "-" and lines[-1][-2:-1].isalpha() else " "
-            lines[-1] = f"{lines[-1]}{gap}{line}"
+        goes_on = lines and line[0].islower() and _GOES_ON.match(line) and line not in apart
+        if goes_on and (at := cut_from(lines, apart)) is not None:
+            gap = "" if lines[at][-1] == "-" and lines[at][-2:-1].isalpha() else " "
+            lines[at] = f"{lines[at]}{gap}{line}"
         else:
             lines.append(line)
     return lines
 
 
-def plain_markdown(text: str) -> str:
+def plain_markdown(
+    text: str,
+    quotes: set[str] | frozenset[str] = frozenset(),
+    headings: set[str] | frozenset[str] = frozenset(),
+    rows: set[str] | frozenset[str] = frozenset(),
+) -> str:
     """Lines of plain book text, one paragraph or list item each."""
     blocks: list[str] = []
     listed = ""
-    for line in _sentences(text):
-        if line.startswith(_BULLET):
+    for line in _sentences(text, quotes | headings | rows):
+        if line in rows:
+            cells = line.split(" | ")
+            if listed == "row":
+                blocks[-1] += f"\n{_row(cells)}"
+            else:
+                blocks.append(f"{_row(cells)}\n{_row(['---'] * len(cells))}")
+            listed = "row"
+            continue
+        if line in headings:
+            kind, block = "", f"### {_inline(line.strip())}"
+        elif line in quotes:
+            kind, block = "quote", f"> {_line(line)}"
+        elif line.startswith(_BULLET):
             kind, block = "bullet", f"{_BULLET}{_line(line[len(_BULLET) :])}"
         elif step := _STEP.match(line):
             kind, block = "step", f"{step[0]}{_line(line[step.end() :])}"
         else:
             kind, block = "", _line(line)
-        if kind and kind == listed:
+        # A quote takes only its author with it, so that two quotes in a row stay two.
+        if kind and kind == listed and (kind != "quote" or line.startswith(("\u2014", "\u2013"))):
             blocks[-1] += f"\n{block}"
         else:
             blocks.append(block)
@@ -80,8 +102,9 @@ def _table(table: Table) -> list[str]:
 
 
 def entry_markdown(entry: Entry) -> str:
-    blocks = [plain_markdown("\n".join(entry.paragraphs))]
+    marks = entry.quotes, entry.headings, entry.rows
+    blocks = [plain_markdown("\n".join(entry.paragraphs), *marks)]
     for table in entry.tables:
         blocks += _table(table)
-    blocks += map(plain_markdown, entry.sidebars)
+    blocks += (plain_markdown(sidebar, *marks) for sidebar in entry.sidebars)
     return "\n\n".join(block for block in blocks if block)

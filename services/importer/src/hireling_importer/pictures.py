@@ -3,7 +3,15 @@
 from collections import Counter
 
 from .layout import content_lines
-from .pdf import BBox, Document, PageContent, PlacedImage, book_images, read_page
+from .pdf import (
+    BBox,
+    Document,
+    PageContent,
+    PlacedImage,
+    book_images,
+    opaque_share_under,
+    read_page,
+)
 from .profile import Profile
 
 # A picture drawn more often than this is an ornament of the page design.
@@ -12,8 +20,11 @@ _MAX_USES = 2
 _MIN_SIDE = 72
 # A picture over more of the page than this is its background.
 _MAX_COVER = 0.8
-# More lines of text than a caption mean the picture is the backing of a box or a column.
-_MAX_LINES_OVER = 2
+# A picture with text over more of it than this is the backing of a box or a column. Where a picture
+# has clear parts, only what it paints counts, and text that runs around a figure stays off it.
+_MAX_UNDER_TEXT = 0.15
+# Without clear parts the whole rectangle counts, which text running beside a figure cuts into.
+_MAX_RECTANGLE_UNDER_TEXT = 0.25
 
 
 def _covered(bbox: BBox, page: PageContent) -> float:
@@ -23,12 +34,31 @@ def _covered(bbox: BBox, page: PageContent) -> float:
     return max(width, 0) * max(height, 0) / (page.width * page.height)
 
 
-def _lines_over(bbox: BBox, page: PageContent, profile: Profile) -> int:
-    return sum(
-        bbox[0] <= (line.bbox[0] + line.bbox[2]) / 2 <= bbox[2]
-        and bbox[1] <= (line.bbox[1] + line.bbox[3]) / 2 <= bbox[3]
+def _is_backing(document: Document, image: PlacedImage, page: PageContent, profile: Profile) -> bool:
+    x0, y0, x1, y1 = image.bbox
+    over = [
+        line.bbox
         for line in content_lines(page, profile.layout)
-    )
+        if line.bbox[0] < x1 and line.bbox[2] > x0 and line.bbox[1] < y1 and line.bbox[3] > y0
+    ]
+    if not over:
+        return False
+    share = opaque_share_under(document, image, over)
+    if share is not None:
+        return share > _MAX_UNDER_TEXT
+    covered = sum((min(c, x1) - max(a, x0)) * (min(d, y1) - max(b, y0)) for a, b, c, d in over)
+    return covered > _MAX_RECTANGLE_UNDER_TEXT * (x1 - x0) * (y1 - y0)
+
+
+def figures(document: Document, page: PageContent, images: list[PlacedImage], profile: Profile) -> list[BBox]:
+    """Where the cut-out figures of a page lie: pictures with clear parts that are no backing."""
+    lines = [line.bbox for line in content_lines(page, profile.layout)]
+    found = []
+    for image in images:
+        share = opaque_share_under(document, image, lines)
+        if share is not None and share <= _MAX_UNDER_TEXT:
+            found.append(image.bbox)
+    return found
 
 
 def find_pictures(document: Document, profile: Profile) -> dict[int, list[PlacedImage]]:
@@ -58,7 +88,7 @@ def find_pictures(document: Document, profile: Profile) -> dict[int, list[Placed
             if (
                 image.digest not in taken
                 and 0 < _covered(image.bbox, page) <= _MAX_COVER
-                and _lines_over(image.bbox, page, profile) <= _MAX_LINES_OVER
+                and not _is_backing(document, image, page, profile)
             ):
                 taken.add(image.digest)
                 found.setdefault(number, []).append(image)

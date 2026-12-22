@@ -1,8 +1,13 @@
 import re
 
+import pymupdf
 import pytest
 
-from hireling_importer.segment import Entry, merge_twins, segment, table_owner
+from hireling_importer.graph import summaries
+from hireling_importer.markdown import entry_markdown
+from hireling_importer.pdf import open_pdf
+from hireling_importer.profile import Profile, load_profile
+from hireling_importer.segment import Entry, Words, merge_twins, segment, table_owner
 from hireling_importer.tables import Table
 
 
@@ -19,6 +24,7 @@ def one(entries, title):
 
 def test_one_entry_per_heading(entries) -> None:
     assert [entry.title for entry in entries if entry.chapter == 1] == [
+        "Rules",
         "DAZE",
         "STEADY BREATH",
         "BREATHER",
@@ -160,3 +166,202 @@ def test_the_hanging_lines_of_a_numbered_step_stay_in_it() -> None:
     ):
         prose.add(paragraphs, item)
     assert paragraphs == ["1:\tLight the lamp. Hold it high. Higher.", "2:\tWalk."]
+
+
+def test_a_sentence_cut_by_a_list_under_its_column_goes_on_in_the_next_column() -> None:
+    from hireling_importer.pdf import Line, Span
+    from hireling_importer.segment import Prose, Words
+
+    def line(top: float, left: float, text: str) -> Line:
+        return Line(
+            (Span(text, "Body", 9, 0, (left, top, left + 200, top + 10), 1),),
+            (left, top, left + 200, top + 10),
+        )
+
+    prose, paragraphs = Prose([], Words()), []
+    for item in (
+        line(0, 0, "The wardens take in those who came back. When the time is right, the"),
+        line(40, 0, "Cost 58"),
+        line(80, 0, "Vow (p.12), Keys (p.14)"),
+        line(0, 300, "most patient among them learn the keys."),
+        line(10, 300, "They keep them."),
+        line(40, 300, "A new paragraph."),
+    ):
+        prose.add(paragraphs, item)
+    assert paragraphs == [
+        "The wardens take in those who came back. When the time is right, the most patient among them "
+        "learn the keys. They keep them.",
+        "Cost 58",
+        "Vow (p.12), Keys (p.14)",
+        "A new paragraph.",
+    ]
+
+
+def _made(tmp_path, draw, **over):
+    path = tmp_path / "boxed.pdf"
+    with pymupdf.open() as made:
+        draw(made.new_page(width=600, height=800))
+        made.save(path)
+    profile = Profile.model_validate(
+        {
+            "id": "boxed",
+            "name": "Boxed",
+            "test": True,
+            "layout": {"bottom": 780, "right": 580},
+            "headings": [{"font": "Helvetica-Bold", "size": 16, "level": 1}],
+            "bookmark_min_size": 16,
+            "chapters": [{"number": 1, "title": "Rules", "audience": "player", "pages": [1, 1]}],
+            "terms": load_profile("synthetic").terms.model_dump(),
+            **over,
+        }
+    )
+    with open_pdf(path) as document:
+        return segment(document, profile)
+
+
+def _words(page, x: float, y: float, count: int, text: str = "Plain words of the rule run on") -> None:
+    for row in range(count):
+        page.insert_text((x, y + 14 * row), text, fontsize=10)
+
+
+def _figure() -> pymupdf.Pixmap:
+    """Clear but for a narrow strip down its left side."""
+    samples = bytearray()
+    for _ in range(100):
+        for x in range(100):
+            samples += bytes((90, 40, 20, 255)) if x < 10 else bytes(4)
+    return pymupdf.Pixmap(pymupdf.csRGB, 100, 100, samples, True)
+
+
+def test_the_outline_of_a_figure_is_no_box(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 10)
+        page.insert_image(pymupdf.Rect(250, 300, 560, 760), pixmap=_figure(), keep_proportion=False)
+        _words(page, 340, 320, 3)
+
+    _, entry = _made(tmp_path, draw)
+    assert not entry.sidebars
+
+
+def test_a_bold_line_on_the_top_edge_of_a_box_is_its_title(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 8)
+        page.insert_text((70, 300), "Tallies", fontname="hebo", fontsize=10)
+        page.draw_rect(pymupdf.Rect(50, 303, 290, 400), color=None, fill=(0.9, 0.9, 0.9))
+        _words(page, 60, 320, 4, "Inside the box it stands")
+
+    _, entry = _made(tmp_path, draw)
+    assert "Tallies" not in entry.text
+    assert entry.sidebars[0].startswith("Tallies\n")
+
+
+def test_a_row_of_headings_over_a_shaded_grid_is_no_title(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 8)
+        for column, word in enumerate(("Oil", "Wick")):
+            page.insert_text((70 + 90 * column, 300), word, fontname="hebo", fontsize=10)
+        page.draw_rect(pymupdf.Rect(50, 303, 290, 400), color=None, fill=(0.9, 0.9, 0.9))
+        _words(page, 60, 320, 4, "Inside the box it stands")
+
+    _, entry = _made(tmp_path, draw)
+    assert "Oil" not in entry.sidebars[0]
+
+
+def _author(page, x: float, y: float, text: str) -> None:
+    # Only an embedded font can draw the long dash.
+    writer = pymupdf.TextWriter(page.rect)
+    writer.append((x, y), text, font=pymupdf.Font("helv"), fontsize=10)
+    writer.write_text(page)
+
+
+def test_a_quote_and_its_author_are_one_blockquote(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        page.insert_text((60, 90), "No lamp burns for ever,", fontname="heit", fontsize=10)
+        page.insert_text((60, 103), "said the warden.", fontname="heit", fontsize=10)
+        _author(page, 150, 116, "\u2014 Someone")
+        _words(page, 50, 160, 4)
+        page.draw_rect(pymupdf.Rect(50, 300, 290, 420), color=None, fill=(0.9, 0.9, 0.9))
+        page.insert_text((60, 320), "A boxed saying.", fontname="heit", fontsize=10)
+        _author(page, 150, 333, "\u2014 Another")
+
+    _, entry = _made(tmp_path, draw)
+    found = entry_markdown(entry)
+    assert "> No lamp burns for ever, said the warden.\n> \u2014 Someone" in found
+    assert "> A boxed saying.\n> \u2014 Another" in found
+    assert not summaries([entry], load_profile("synthetic"))[entry.id].startswith("No lamp")
+
+
+def test_a_short_bold_line_over_text_is_a_heading_inside_the_entry(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        page.insert_text((50, 90), "Suggested Wicks", fontname="hebo", fontsize=10)
+        _words(page, 50, 104, 3)
+        for row in range(2):
+            page.insert_text((50, 160 + 14 * row), "A bold lead that runs on", fontname="hebo", fontsize=10)
+        _words(page, 50, 200, 2)
+        page.insert_text((50, 250), "Fuel: oil", fontname="hebo", fontsize=10)
+        _words(page, 50, 280, 2)
+
+    _, entry = _made(tmp_path, draw)
+    found = entry_markdown(entry).split("\n\n")
+    assert found[0] == "### Suggested Wicks"
+    assert [block for block in found if block.startswith("#")] == ["### Suggested Wicks"]
+    assert "**Fuel:** oil" in found
+    assert entry.paragraphs[0] == "Suggested Wicks"
+    assert summaries([entry], load_profile("synthetic"))[entry.id].startswith("Plain words")
+
+
+def test_a_small_grid_in_a_box_is_a_table(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 4)
+        page.draw_rect(pymupdf.Rect(50, 200, 300, 330), color=None, fill=(0.9, 0.9, 0.9))
+        for y, cells in ((220, ("WICK", "Oil", "Wax", "Fat")), (240, ("HOURS", "4", "2", "1"))):
+            for x, cell in zip((60, 130, 180, 230), cells, strict=True):
+                page.insert_text((x, y), cell, fontsize=10)
+        _words(page, 60, 280, 3, "After the grid it goes on")
+
+    _, entry = _made(tmp_path, draw)
+    assert "| WICK | Oil | Wax | Fat |\n| --- | --- | --- | --- |\n| HOURS | 4 | 2 | 1 |" in (
+        entry_markdown(entry)
+    )
+    assert entry.sidebars[0].startswith("WICK | Oil | Wax | Fat\nHOURS | 4 | 2 | 1\n")
+
+
+def test_a_title_in_capitals_is_spelt_as_the_prose_spells_it() -> None:
+    words = Words()
+    words.learn("The warden of the Vow spends XP on a lamp.")
+    words.learn("Every warden swears the vow, and the Vow holds.")
+    # Neither a heading nor a line of capitals says how a word is written.
+    words.learn("LAMP OIL", prose=False)
+    words.learn("KNOWN WICKS")
+    assert words.titled("VOW OF THE WARDEN (30 XP)") == "Vow of the Warden (30 XP)"
+    assert words.titled("THE LAMP & THE OIL-WICK 2D6") == "The Lamp & the Oil-Wick 2D6"
+    assert words.titled("Stealth Score") == "Stealth Score"
+    assert words.titled("A") == "A"
+
+
+def test_a_chapter_is_the_parent_of_its_top_sections_though_it_opens_with_a_heading(tmp_path) -> None:
+    def draw(page) -> None:
+        page.insert_text((50, 60), "Lanterns", fontname="hebo", fontsize=16)
+        _words(page, 50, 90, 3)
+        page.insert_text((50, 200), "Ropes", fontname="hebo", fontsize=16)
+        _words(page, 50, 230, 3)
+
+    chapter, *sections = _made(tmp_path, draw)
+    assert (chapter.id, chapter.kind, chapter.title, chapter.page, chapter.parent) == (
+        "chapter-1",
+        "chapter",
+        "Rules",
+        1,
+        None,
+    )
+    assert [(entry.title, entry.parent) for entry in sections] == [
+        ("Lanterns", "chapter-1"),
+        ("Ropes", "chapter-1"),
+    ]
+    assert not chapter.text

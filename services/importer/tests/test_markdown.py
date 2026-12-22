@@ -56,7 +56,34 @@ def test_a_column_empty_in_every_row_is_left_out() -> None:
 
 def test_the_draft_holds_markdown_and_summaries_stay_plain(profile) -> None:
     records = {r["title"]: r for r in build_draft(BOOK, profile).definition["ruleEntries"]}
-    assert records["CLOSE WEAPONS"]["text"].startswith("**HAND ARMS**\n\n| NAME | HARM |")
-    vow = records["LAMPLIGHT VOW (30 XP)"]
+    assert records["Close Weapons"]["text"].startswith("**HAND ARMS**\n\n| NAME | HARM |")
+    vow = records["Lamplight Vow (30 Xp)"]
     assert vow["text"].startswith("**Keyword:** WARDEN\n\n**Effect:** Allies")
     assert not any("**" in r["summary"] or "|" in r["summary"] for r in records.values())
+
+
+def test_a_sentence_goes_on_past_a_card_printed_between_two_columns():
+    cut = "The wardens take in those who came back from the dark. When the time is right, the"
+    text = "\n".join(
+        [
+            cut,
+            "Cost 58",
+            "Listen 2, Hooking 1",
+            "Vow (p.12), Keys (p.14)",
+            "most patient among them learn the keys.",
+        ]
+    )
+    assert plain_markdown(text).split("\n\n") == [
+        f"{cut} most patient among them learn the keys.",
+        "Cost 58",
+        "Listen 2, Hooking 1",
+        "Vow (p.12), Keys (p.14)",
+    ]
+
+
+def test_a_continuation_stays_with_the_line_before_it_where_no_sentence_was_cut():
+    assert plain_markdown("Short label\nand its second half.") == "Short label and its second half."
+    assert (
+        plain_markdown("A finished sentence.\nand a stray start.")
+        == "A finished sentence. and a stray start."
+    )
