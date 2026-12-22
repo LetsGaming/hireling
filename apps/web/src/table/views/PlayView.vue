@@ -126,89 +126,89 @@ const party = computed(() =>
       :class="{ laptop }"
     >
       <div class="sheet-main">
-      <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
-      <section
-        class="sheet-strip"
-        aria-labelledby="conditions"
-      >
-        <h2
-          id="conditions"
-          class="sr"
+        <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
+        <section
+          class="sheet-strip"
+          aria-labelledby="conditions"
         >
-          Conditions
-        </h2>
-        <ConditionChips
-          strip
-          :conditions="character.conditions ?? []"
-          :target="target"
-          @add="adding = true"
-          @list="listing = true"
-        />
-        <div class="known-slot">
-          <button
-            v-if="store.view?.facts.length"
-            type="button"
-            class="known"
-            @click="store.read(true)"
+          <h2
+            id="conditions"
+            class="sr"
           >
-            <AppIcon
-              name="note"
-              :size="16"
-              class="known-icon"
-            /><span class="known-words">What you know</span> <span
-              class="known-short"
-              aria-hidden="true"
-            >Known</span> <b v-if="store.unreadFacts.size">{{ store.unreadFacts.size }}<span class="sr"> new</span></b>
-          </button>
-        </div>
-      </section>
-      <p
-        v-if="!own.length && store.definition?.pools.some((pool) => pool.scope === 'entity')"
-        class="table-notice"
-      >
-        No pools on this sheet yet.
-        <RouterLink
-          class="link"
-          to="/edit?step=pools"
+            Conditions
+          </h2>
+          <ConditionChips
+            strip
+            :conditions="character.conditions ?? []"
+            :target="target"
+            @add="adding = true"
+            @list="listing = true"
+          />
+          <div class="known-slot">
+            <button
+              v-if="store.view?.facts.length"
+              type="button"
+              class="known"
+              @click="store.read(true)"
+            >
+              <AppIcon
+                name="note"
+                :size="16"
+                class="known-icon"
+              /><span class="known-words">What you know</span> <span
+                class="known-short"
+                aria-hidden="true"
+              >Known</span> <b v-if="store.unreadFacts.size">{{ store.unreadFacts.size }}<span class="sr"> new</span></b>
+            </button>
+          </div>
+        </section>
+        <p
+          v-if="!own.length && store.definition?.pools.some((pool) => pool.scope === 'entity')"
+          class="table-notice"
         >
-          Set the pools
-        </RouterLink>
-      </p>
-      <div class="sheet-pools">
-        <PoolBlock
-          :rows="own"
-          :target="target"
-        />
-        <PoolBlock
-          v-if="party.length"
-          :rows="party"
-          :target="{ kind: 'shared' }"
-        />
-      </div>
-      <!-- Below the pools: a line that appears or goes moves none of them. -->
-      <div class="play-lines">
-        <PlayLine
-          v-if="goal"
-          class="goal-line"
-          :label="goal"
-          :words="goalWords"
-          :to="pickGoal ? '/choices' : undefined"
-          @open="line = 'goal'"
-        />
-        <PlayLine
-          v-if="toChoose"
-          label="Open"
-          :words="`Choices: ${toChoose} still open`"
-          to="/choices"
-        />
-        <PlayLine
-          v-if="zones.length"
-          class="place-line"
-          label="Place"
-          :words="place?.name ?? 'No place picked'"
-          @open="line = 'place'"
-        />
-      </div>
+          No pools on this sheet yet.
+          <RouterLink
+            class="link"
+            to="/edit?step=pools"
+          >
+            Set the pools
+          </RouterLink>
+        </p>
+        <div class="sheet-pools">
+          <PoolBlock
+            :rows="own"
+            :target="target"
+          />
+          <PoolBlock
+            v-if="party.length"
+            :rows="party"
+            :target="{ kind: 'shared' }"
+          />
+        </div>
+        <!-- Below the pools: a line that appears or goes moves none of them. -->
+        <div class="play-lines">
+          <PlayLine
+            v-if="goal"
+            class="goal-line"
+            :label="goal"
+            :words="goalWords"
+            :to="pickGoal ? '/choices' : undefined"
+            @open="line = 'goal'"
+          />
+          <PlayLine
+            v-if="toChoose"
+            label="Open"
+            :words="`Choices: ${toChoose} still open`"
+            to="/choices"
+          />
+          <PlayLine
+            v-if="zones.length"
+            class="place-line"
+            label="Place"
+            :words="place?.name ?? 'No place picked'"
+            @open="line = 'place'"
+          />
+        </div>
       </div>
       <aside
         v-if="laptop"
