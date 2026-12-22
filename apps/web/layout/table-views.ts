@@ -200,12 +200,12 @@ export const TABLE_VIEWS: Record<string, TableView> = {
   party: { url: "/party", act: synced },
   "party with the damage panel": { url: "/party", act: (page) => click(page, "Hurt") },
   "sheet with the condition list": { url: "/play", scenario: { more: 5 }, act: (page) => click(page, /^Soaked through/) },
-  "GM table with the QR code": {
+  "GM inviting players": {
     url: `${NETWORK}/gm`,
     scenario: gm,
     act: async (page) => {
       await tab(page, "Tools");
-      await fold(page, "Join code");
+      await click(page, "Invite players");
     },
   },
   "GM characters": { url: "/gm", scenario: gm, act: (page) => tab(page, "Characters") },

@@ -1,6 +1,6 @@
 # Hireling
 
-Hireling is a companion for tabletop roleplaying sessions. It keeps track, reminds and looks things up, and it never plays the game for you. The interface is a ruled ledger: ink on white paper by day, pale ink on near-black by night, and colour only where it means something.
+Hireling is a companion for tabletop roleplaying sessions. It keeps track, reminds and looks things up, and it never plays the game for you. The interface is quiet panels on a plain ground: pale by day, near-black by night, and colour only where it means something.
 
 This is a small system: colours in two themes, a type scale, spacing, radii and the logo files. The patterns below describe how to build components. `docs/mockups/` shows them.
 
@@ -41,9 +41,9 @@ Statuses that are none of these (waiting, down, unhurt, passed, failed, a warnin
 
 ## Visual foundations
 
-**Ground and ink.** The ground is `paper`: white in "Day", neutral near-black in "Night". There is no beige, cream, brown or amber ground. Both themes are equal. The app follows the phone's setting and each device can override it. `paper-raised` and `paper-sunken` equal `paper`: lines separate things, not fills. Text is `ink`; secondary text is `soot`.
+**Ground and ink.** The ground is `paper`: a pale cool grey in "Day", near-black with a cool cast in "Night". There is no beige, cream, brown or amber ground. Both themes are equal. The app follows the phone's setting and each device can override it. `paper-raised` is one step lighter and carries panels, bars and what lies over a screen. `paper-sunken` is one step darker and carries disabled controls and banners. Text is `ink`; secondary text is `soot`.
 
-**Lines.** Content is ruled, not boxed. A `rule` hairline separates rows and columns, a double rule ends a screen header, and `rule-strong` edges controls and empty boxes. By day both are black. There are no shadows, glows or textures (`shadow-lift` and `lantern-pool` are empty; a drop-in design may set them).
+**Panels and lines.** A group of a screen is a panel: `paper-raised`, `radius-panel`, and `shadow-lift`. A panel has a shadow and no border. Inside a panel a `rule` hairline separates rows, a double rule ends a screen header, and `rule-strong` edges controls and empty boxes. Not everything is a panel: a phone list runs on the ground, and a panel never lies in a panel. There are no glows or textures (`lantern-pool` is empty; a drop-in design may set it).
 
 **Action colour.** Only things you can do are blue. The primary button is filled. In a list of choices, the one to take carries a blue bar at its left and blue words. A hovered or pressed outline control takes a light wash of `ink`.
 
@@ -53,7 +53,7 @@ Statuses that are none of these (waiting, down, unhurt, passed, failed, a warnin
 
 **Ornament.** Only the double rule and the GM seal. No textures, no drop caps, no illustrations in the interface. Character portraits from a group's own sheets are content, not ornament.
 
-**Shape.** Sheets and pool boxes use `radius-sheet` (square). Controls use `radius-control` (nearly square).
+**Shape.** Pool boxes use `radius-sheet` (square), so that they stay countable. Panels use `radius-panel`. Controls use `radius-control`.
 
 **Space.** Related rows sit `space-3` apart, groups `space-4`, sections `space-6`.
 
@@ -81,7 +81,9 @@ On a short screen the boxes share a line with the step buttons, so that every po
 
 **Ruled list.** Lists, choices and character cards are rows separated by `rule` hairlines, not boxes. A row is at least `touch-min` high.
 
-**Game master table.** On a wide screen, three columns separated by hairlines. On a phone, "Add enemies" and "Declare a test" stand side by side.
+**Game master table.** On a wide screen the scene is a panel on top, with its actions and the open tests. Below it the enemies stand beside one rail that holds the party and the tools. The sections of the app are a rail at the left. On a phone, "Add enemies" and "Declare a test" stand side by side.
+
+**Invitation.** "Invite players" covers the whole screen with `paper`: the code to scan, the room code and who has a seat. Nothing of the table shows behind it, so the screen can be turned to the players.
 
 **Sharing.** Every note, fact and sheet section shows who can see it: "Only you", named players, or "Party" in `party`. New notes start as "Only you".
 
@@ -112,6 +114,13 @@ The logo is a lantern. Files and rules are in `assets/Logos/README.md`.
 - Forced-colours mode keeps filled, checked, pressed and current states visible.
 
 ## Change log
+
+**2026-12-22, version 5.** Panels.
+
+- Raised, rounded panels with a shadow replace the ruled ledger. The colour code, the fonts and the countable pool boxes stay.
+- A cool ground in both themes, with `paper-raised` and `paper-sunken` as real steps.
+- New token `radius-panel`. Controls are rounder.
+- The game master table shows the scene first. The join code moved into an invitation that covers the screen.
 
 **2026-12-21, version 4.** A new default look.
 

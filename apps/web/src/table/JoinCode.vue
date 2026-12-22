@@ -31,6 +31,13 @@ useCloseOnBack(
   () => void toggle(false),
 );
 
+/** Escape closes the big code alone, not what it lies in. */
+function closeBig(event: KeyboardEvent) {
+  if (!big.value) return;
+  event.stopPropagation();
+  void toggle(false);
+}
+
 /** While it covers the screen, Tab goes round inside it. */
 function keepInside(event: KeyboardEvent) {
   if (!big.value) return;
@@ -58,7 +65,7 @@ const modules = computed(() => {
     :role="big ? 'dialog' : undefined"
     :aria-modal="big ? 'true' : undefined"
     :aria-label="big ? 'Join the table' : undefined"
-    @keydown.esc="big && toggle(false)"
+    @keydown.esc="closeBig"
     @keydown.tab="keepInside"
   >
     <p class="join-say">
@@ -118,7 +125,7 @@ const modules = computed(() => {
         class="btn line"
         @click="toggle(true)"
       >
-        Show to the table
+        Show the code full screen
       </button>
     </component>
   </div>

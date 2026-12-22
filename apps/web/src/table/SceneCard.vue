@@ -4,7 +4,8 @@ import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { useSession } from "./session";
 
-/** What the scene is now and the way to change it. */
+/** What the scene is now and the way to change it. With `lead`, starting the first scene is the one filled button. */
+const { lead = false } = defineProps<{ lead?: boolean }>();
 const store = useSession();
 const scenes = computed(() => store.view?.scenes ?? []);
 const current = computed(() => scenes.value.find((s) => s.current));
@@ -23,7 +24,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
     <!-- Beside the name, so that a scene with notes is no taller. -->
     <div class="scene-title">
       <h2 id="scene">
-        {{ current ? `Scene: ${current.name}` : "No scene yet" }}
+        {{ current ? `Scene: ${current.name}` : "No active scene" }}
       </h2>
       <button
         v-if="current"
@@ -85,7 +86,7 @@ const unplaced = computed(() => (scenes.value.length ? 0 : (store.view?.npcs.len
         Change scene
       </RouterLink>
       <RouterLink
-        class="link"
+        :class="current ? 'link' : ['btn', lead ? 'primary' : 'line']"
         to="/scenes/new"
       >
         New scene

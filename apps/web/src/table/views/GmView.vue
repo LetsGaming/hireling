@@ -7,11 +7,11 @@ import GmSeal from "../../components/GmSeal.vue";
 import TabBar from "../../components/TabBar.vue";
 import ConditionPanel from "../ConditionPanel.vue";
 import DeclarePanel from "../DeclarePanel.vue";
-import JoinCode from "../JoinCode.vue";
 import PoolBlock from "../PoolBlock.vue";
 import TableScreen from "../TableScreen.vue";
 import GmActions from "../gm/GmActions.vue";
 import GmCharacter from "../gm/GmCharacter.vue";
+import InvitePanel from "../gm/InvitePanel.vue";
 import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
 import TestList from "../gm/TestList.vue";
@@ -71,6 +71,8 @@ const characters = computed(() =>
   (store.view?.characters ?? []).map((character) => ({
     character,
     player: playerName(store.lobby, character.id),
+    // A view from before the server said who is connected says nothing of it.
+    away: Boolean(store.view?.connected && character.seat && !store.view.connected.includes(character.seat)),
     target: { kind: "character" as const, id: character.id },
     rows: store.definition
       ? poolItems(store.definition, character.pools, {
@@ -99,8 +101,8 @@ const allOpen = computed(() => listed.value.every((id) => gmScreen.open.includes
 const toggleAll = () => (gmScreen.open = allOpen.value ? [] : listed.value);
 
 const router = useRouter();
-/** The room code covers the screen. */
-const bigCode = ref(false);
+/** The invitation covers the screen. */
+const inviting = ref(false);
 const declarable = computed(
   () => Boolean(store.definition?.testCategories.length) && store.online && Boolean(store.view?.characters.length),
 );
@@ -111,7 +113,7 @@ function keys(event: KeyboardEvent) {
   if (!device.keys || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   if (/^(TEXTAREA|SELECT)$/.test(target.tagName) || (target.tagName === "INPUT" && target.type !== "checkbox")) return;
   if (adding.value || declaring.value || store.reading || store.reminding) return;
-  if (bigCode.value || coversTable(store.view?.session)) return;
+  if (inviting.value || coversTable(store.view?.session)) return;
   const key = event.key.toLowerCase();
   const tab = columns.value ? undefined : TABS[Number(key) - 1];
   if (tab && !(ticked.value && gmScreen.tab === "enemies")) gmScreen.tab = tab.id;
@@ -139,39 +141,24 @@ watch(
   () => store.lobby?.campaign.roomCode,
   (code) => {
     if (!code || code === gmScreen.campaign) return;
-    if (gmScreen.campaign) Object.assign(gmScreen, { tab: "enemies", open: [], unclaimed: false, reveal: false, join: null });
+    if (gmScreen.campaign) Object.assign(gmScreen, { tab: "enemies", open: [], unclaimed: false, reveal: false });
     gmScreen.campaign = code;
   },
   { immediate: true },
 );
 
-/** Decided once, when the table is first known, and the GM's from then on. */
+/** While nobody has joined, the invitation is what the GM needs first. */
 const nobody = computed(() => !characters.value.some((c) => c.player));
-/** Whether the join code is above the tabs. It does not move while it is shown big. */
-const codeFirst = ref(nobody.value);
-watch([nobody, bigCode], () => {
-  if (!bigCode.value) codeFirst.value = nobody.value;
-});
-
-async function showedBig(shown: boolean) {
-  bigCode.value = shown;
-  if (shown) return;
-  await nextTick();
-  // Closed after somebody joined, its button is in a tab that is not shown.
-  if (document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus();
-}
-watch(
-  () => Boolean(store.view && store.lobby),
-  (known) => {
-    if (!known || gmScreen.join !== null) return;
-    gmScreen.join = nobody.value;
-    // A wide screen has the room to show everybody at once.
-    if (window.matchMedia("(min-width: 53.75em)").matches) {
-      gmScreen.open = characters.value.map((c) => c.character.id);
-    }
-  },
-  { immediate: true },
+const seats = computed(() =>
+  characters.value.map((c) => ({ id: c.character.id, name: c.character.name, player: c.player ?? null, away: c.away })),
 );
+const seated = computed(() => seats.value.filter((seat) => seat.player).length);
+/** The one filled button of the table: the next useful step. */
+const lead = computed(() => {
+  if (nobody.value) return "invite";
+  return store.view?.scenes.some((scene) => scene.current) ? "test" : "scene";
+});
+const openTests = computed(() => store.view?.tests.some((test) => !test.outcome) ?? false);
 
 watch(
   [() => Boolean(store.view && store.definition), () => route.hash],
@@ -181,7 +168,7 @@ watch(
     if (!known || !tab) return;
     gmScreen.tab = tab;
     if (part === "reveal") gmScreen.reveal = true;
-    if (part === "table") gmScreen.join = true;
+    if (part === "table") inviting.value = true;
     void nextTick(() => jumpTo(part));
   },
   { immediate: true },
@@ -218,42 +205,45 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       class="gm-first"
     />
     <div class="gm-top">
-      <Teleport
-        to="#gm-side-top"
-        defer
-        :disabled="!columns"
+      <section
+        data-part="scene"
+        class="gm-panel"
+        aria-labelledby="scene"
       >
-        <section
-          data-part="scene"
-          class="gm-panel"
-          aria-labelledby="scene"
-        >
-          <SceneCard>
-            <RouterLink
-              v-if="adventure"
-              class="link"
-              to="/adventure"
-            >
-              Adventure
-            </RouterLink>
-          </SceneCard>
-        </section>
-        <!-- Pausing or ending the session is in the menu; a wide screen keeps it beside the actions. -->
-        <GmActions
-          v-if="roomy"
-          @declare="declaring = true"
-        >
+        <SceneCard :lead="lead === 'scene'">
           <RouterLink
+            v-if="adventure"
             class="link"
-            to="/session"
+            to="/adventure"
           >
-            <AppIcon
-              name="clock"
-              :size="18"
-            />{{ sessionAction[store.view?.session.status ?? "open"] }}
+            Adventure
           </RouterLink>
-        </GmActions>
-      </Teleport>
+        </SceneCard>
+      </section>
+      <!-- Pausing or ending the session is in the menu; a wide screen keeps it beside the actions. -->
+      <GmActions
+        v-if="roomy"
+        :lead="lead === 'test'"
+        @declare="declaring = true"
+      >
+        <RouterLink
+          class="link"
+          to="/session"
+        >
+          <AppIcon
+            name="clock"
+            :size="18"
+          />{{ sessionAction[store.view?.session.status ?? "open"] }}
+        </RouterLink>
+      </GmActions>
+      <section
+        v-if="columns && openTests"
+        data-part="open-tests"
+        class="gm-panel gm-open-tests"
+        aria-label="Open tests"
+      >
+        <TestList part="open" />
+      </section>
       <TabBar
         v-if="!columns"
         v-model="gmScreen.tab"
@@ -296,7 +286,8 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
               v-if="!store.online"
               class="sr"
             >Changes need a connection.</span>
-            <GmSeal label="Numbers: GM only" />
+            <!-- A phone has one line for the heading: the short form keeps the enemies above the dock. -->
+            <GmSeal :label="roomy ? 'Pools and conditions: GM only' : 'GM only'" />
           </div>
           <NpcRoster
             v-model:selected="picked"
@@ -315,220 +306,232 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
         </div>
       </div>
 
-      <div
-        v-show="shown('characters')"
-        id="panel-characters"
-        class="gm-characters"
-        v-bind="panel('characters')"
-      >
-        <h2
-          id="party"
-          :class="{ sr: !columns }"
-          tabindex="-1"
-        >
-          Characters
-        </h2>
-        <p
-          v-if="!characters.length"
-          class="sub"
-        >
-          Nobody has joined yet. Players join with the room code {{ store.lobby?.campaign.roomCode }}.
-        </p>
-        <button
-          v-if="listed.length > 1"
-          type="button"
-          class="link gm-all"
-          @click="toggleAll"
-        >
-          {{ allOpen ? "Close all" : "Open all" }}
-        </button>
-        <template
-          v-for="group in groups"
-          :key="group.id"
-        >
-          <button
-            v-if="group.id === 'unclaimed' && unclaimed.length"
-            type="button"
-            class="btn line gm-more"
-            :aria-expanded="gmScreen.unclaimed"
-            @click="gmScreen.unclaimed = !gmScreen.unclaimed"
-          >
-            <AppIcon
-              name="go"
-              :size="16"
-            />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
-          </button>
-          <ul
-            v-if="group.list.length"
-            class="gm-cards"
-          >
-            <GmCharacter
-              v-for="{ character, player, target, rows } in group.list"
-              :key="character.id"
-              :character="character"
-              :player="player"
-              :target="target"
-              :rows="rows"
-              :open="gmScreen.open.includes(character.id)"
-              @toggle="toggle(character.id)"
-              @condition="adding = [target]"
-            />
-          </ul>
-        </template>
-      </div>
-
-      <div
-        v-show="shown('tools')"
-        id="panel-tools"
-        class="gm-grid tools"
-        v-bind="panel('tools')"
-      >
+      <div class="gm-rail">
         <div
           id="gm-side-first"
           class="gm-side"
         />
         <div
-          id="gm-side-top"
-          class="gm-side"
-        />
-        <div class="gm-column">
-          <section
-            v-if="store.definition?.testCategories.length"
-            data-part="tests"
-            class="gm-panel"
-            aria-labelledby="tests"
+          v-show="shown('characters')"
+          id="panel-characters"
+          class="gm-characters"
+          v-bind="panel('characters')"
+        >
+          <h2
+            id="party"
+            :class="{ sr: !columns }"
+            tabindex="-1"
           >
-            <h2
-              id="tests"
-              tabindex="-1"
-            >
-              Tests
-            </h2>
-            <TestList />
-          </section>
-          <section
-            data-part="shared-pools"
-            class="gm-panel setup"
-            aria-labelledby="shared"
+            Characters
+          </h2>
+          <p
+            v-if="!characters.length"
+            class="sub"
           >
-            <h2
-              id="shared"
-              tabindex="-1"
+            Nobody has joined yet. Players join with the room code {{ store.lobby?.campaign.roomCode }}.
+          </p>
+          <button
+            v-if="listed.length > 1"
+            type="button"
+            class="link gm-all"
+            @click="toggleAll"
+          >
+            {{ allOpen ? "Close all" : "Open all" }}
+          </button>
+          <template
+            v-for="group in groups"
+            :key="group.id"
+          >
+            <button
+              v-if="group.id === 'unclaimed' && unclaimed.length"
+              type="button"
+              class="btn line gm-more"
+              :aria-expanded="gmScreen.unclaimed"
+              @click="gmScreen.unclaimed = !gmScreen.unclaimed"
             >
-              Shared pools
-            </h2>
-            <PoolBlock
-              :rows="shared"
-              :target="{ kind: 'shared' }"
-            />
-          </section>
+              <AppIcon
+                name="go"
+                :size="16"
+              />{{ unclaimed.length }} {{ unclaimed.length === 1 ? "character" : "characters" }} without a player
+            </button>
+            <ul
+              v-if="group.list.length"
+              class="gm-cards"
+            >
+              <GmCharacter
+                v-for="{ character, player, away, target, rows } in group.list"
+                :key="character.id"
+                :character="character"
+                :player="player"
+                :away="Boolean(player) && away"
+                :target="target"
+                :rows="rows"
+                :open="gmScreen.open.includes(character.id)"
+                @toggle="toggle(character.id)"
+                @condition="adding = [target]"
+              />
+            </ul>
+          </template>
         </div>
-        <div class="gm-column">
-          <section
-            data-part="reveal"
-            class="gm-panel setup"
-            aria-labelledby="reveal"
-          >
-            <details
-              class="gm-fold"
-              :open="gmScreen.reveal"
-              @toggle="gmScreen.reveal = opened($event)"
-            >
-              <summary>
-                <h2
-                  id="reveal"
-                  tabindex="-1"
-                >
-                  Reveal facts
-                </h2>
-              </summary>
-              <RevealPanel :adventure="adventure" />
-            </details>
-          </section>
-          <!-- After revealing: the places are a long list, one choice for each character. -->
-          <div
-            id="gm-side-zones"
-            class="gm-side"
-          />
-          <!-- While nobody has joined, the code is what the GM needs first. -->
-          <Teleport
-            :to="columns ? '#gm-side-first' : '#join-first'"
-            defer
-            :disabled="!codeFirst"
-          >
+
+        <div
+          v-show="shown('tools')"
+          id="panel-tools"
+          class="gm-grid tools"
+          v-bind="panel('tools')"
+        >
+          <div class="gm-column">
             <section
-              data-part="codes"
+              v-if="store.definition?.testCategories.length"
+              data-part="tests"
+              class="gm-panel"
+              aria-labelledby="tests"
+            >
+              <h2
+                id="tests"
+                tabindex="-1"
+              >
+                Tests
+              </h2>
+              <TestList :part="columns ? 'done' : undefined" />
+            </section>
+            <section
+              data-part="shared-pools"
               class="gm-panel setup"
-              aria-labelledby="table"
+              aria-labelledby="shared"
+            >
+              <h2
+                id="shared"
+                tabindex="-1"
+              >
+                Shared pools
+              </h2>
+              <PoolBlock
+                :rows="shared"
+                :target="{ kind: 'shared' }"
+              />
+            </section>
+          </div>
+          <div class="gm-column">
+            <section
+              data-part="reveal"
+              class="gm-panel setup"
+              aria-labelledby="reveal"
             >
               <details
-                class="gm-fold qr"
-                :open="gmScreen.join === true"
-                @toggle="gmScreen.join = opened($event)"
+                class="gm-fold"
+                :open="gmScreen.reveal"
+                @toggle="gmScreen.reveal = opened($event)"
               >
                 <summary>
                   <h2
-                    id="table"
+                    id="reveal"
                     tabindex="-1"
                   >
-                    Join code
+                    Reveal facts
                   </h2>
                 </summary>
-                <ul class="table-list">
-                  <li
-                    v-for="{ character, player } in characters"
-                    :key="character.id"
-                  >
-                    <span>{{ character.name }}</span>
-                    <span
-                      class="tag"
-                      :class="player ? 'tone-ink' : 'tone-plain'"
-                    ><AppIcon
-                      :name="player ? 'ok' : 'paper'"
-                      :size="16"
-                    />{{ player ? "On a phone" : "Not on a phone yet" }}</span>
-                  </li>
-                </ul>
-                <JoinCode
-                  v-if="store.lobby"
-                  :code="store.lobby.campaign.roomCode"
-                  @big="showedBig"
-                />
+                <RevealPanel :adventure="adventure" />
               </details>
             </section>
-          </Teleport>
-          <section
-            data-part="saved"
-            class="gm-panel"
-            aria-labelledby="saved-names"
-          >
-            <h2 id="saved-names">
-              Names to use again
-            </h2>
-            <RouterLink
-              class="btn line"
-              to="/saved"
+            <!-- After revealing: the places are a long list, one choice for each character. -->
+            <div
+              id="gm-side-zones"
+              class="gm-side"
+            />
+            <!-- While nobody has joined, the invitation is what the GM needs first. A laptop has it in the header afterwards. -->
+            <Teleport
+              :to="columns ? '#gm-side-first' : '#join-first'"
+              defer
+              :disabled="!nobody"
             >
-              <AppIcon
-                name="paper"
-                :size="18"
-              />Saved names
-            </RouterLink>
-          </section>
+              <section
+                v-if="nobody || !roomy"
+                data-part="codes"
+                class="gm-panel setup"
+                aria-labelledby="table"
+              >
+                <h2
+                  id="table"
+                  tabindex="-1"
+                >
+                  Players
+                </h2>
+                <p class="sub">
+                  {{ nobody ? "Nobody has joined yet." : `${seated} of ${seats.length} characters have a player.` }}
+                </p>
+                <button
+                  type="button"
+                  class="btn gm-invite"
+                  :class="nobody ? 'primary' : 'line'"
+                  @click="inviting = true"
+                >
+                  <AppIcon
+                    name="people"
+                    :size="18"
+                  />Invite players
+                </button>
+              </section>
+            </Teleport>
+            <section
+              data-part="saved"
+              class="gm-panel"
+              aria-labelledby="saved-names"
+            >
+              <h2 id="saved-names">
+                Names to use again
+              </h2>
+              <RouterLink
+                class="btn line"
+                to="/saved"
+              >
+                <AppIcon
+                  name="paper"
+                  :size="18"
+                />Saved names
+              </RouterLink>
+            </section>
+          </div>
         </div>
       </div>
     </div>
+    <template
+      v-if="inviting && store.lobby"
+      #cover
+    >
+      <InvitePanel
+        :code="store.lobby.campaign.roomCode"
+        :seats="seats"
+        @close="inviting = false"
+      />
+    </template>
 
+    <template
+      v-if="roomy && !nobody"
+      #actions
+    >
+      <button
+        type="button"
+        class="btn line gm-invite"
+        @click="inviting = true"
+      >
+        <AppIcon
+          name="people"
+          :size="18"
+        />Invite players
+      </button>
+    </template>
     <template
       v-if="!roomy"
       #action
     >
-      <!-- One cell for both, as high as the higher of them: ticking a row changes nothing but what is seen. -->
+      <!-- One cell for both, as high as the higher of them, on every tab: neither ticking a row nor changing the tab moves the actions. -->
       <div
         class="gm-foot"
-        :class="{ tall: docked && gmScreen.tab === 'enemies' }"
+        :class="{ tall: docked }"
       >
         <GmActions
+          :lead="lead === 'test'"
           :class="{ 'gm-behind': docked && ticked && gmScreen.tab === 'enemies' }"
           @declare="declaring = true"
         />
@@ -597,6 +600,49 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
     grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
   }
 }
+/* Without columns the rail is no box: its parts are tab panels of the board. */
+.gm-rail {
+  display: contents;
+}
+.gm-invite {
+  align-self: flex-start;
+}
+/* As high as the tools beside it, so that the header is as high as on every other screen. */
+.screen-status > .gm-invite {
+  align-self: center;
+  min-height: 3rem;
+}
+/* The open tests are one line under the scene: what waits for an answer is seen without a scroll. */
+.gm-top > .gm-open-tests {
+  flex: 1 1 100%;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  padding: 0 0 0 var(--space-3);
+  border-top: 0;
+  border-left: 3px solid var(--ink);
+}
+.gm-open-tests .test-group,
+.gm-open-tests .test-group > ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.gm-open-tests .outcomes {
+  flex-wrap: nowrap;
+}
+.gm-open-tests .outcomes .btn {
+  flex: none;
+  min-height: 2.75rem;
+  padding-inline: var(--space-3);
+}
+.gm-open-tests .declared {
+  flex-direction: row;
+  align-items: center;
+  padding: 0;
+  border: 0;
+}
 .gm-characters {
   display: flex;
   flex-direction: column;
@@ -631,7 +677,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   visibility: hidden;
 }
 /*
- * On the enemies' tab the cell is two rows of targets from the start, enemies or not, and the actions fill
+ * On a phone the cell is two rows of targets from the start, enemies or not and on every tab, and the actions fill
  * it, side by side. The dock is as high before the table arrives as after, and no empty band stands over the actions.
  */
 .gm-foot.tall {
@@ -726,7 +772,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 .gm-panel h3 {
   margin-top: var(--space-2);
 }
-/* Three columns of the screen's height, each scrolling on its own. */
+/* The enemies and a rail for the party and the tools, of the screen's height. The list and the rail scroll. */
 .screen:has(.gm-board.columns) {
   height: 100dvh;
   min-height: 0;
@@ -746,23 +792,42 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 .screen-main > .gm-board.columns {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
-/* Three ruled columns. */
-.gm-board.columns > * + * {
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--rule);
+/* On a laptop the scene, the enemies and each part of the rail are panels. */
+.screen:has(.gm-board.columns) .gm-top,
+.gm-board.columns > #panel-enemies,
+.gm-board.columns #panel-characters,
+.gm-board.columns #panel-tools .gm-panel {
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border: 0;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lift);
 }
-.gm-board.columns > :not(:last-child) {
-  padding-right: var(--space-2);
+.screen:has(.gm-board.columns) .gm-top {
+  margin-block: var(--space-4);
+}
+.screen:has(.gm-board.columns) .gm-top > .gm-panel {
+  padding-block: 0;
+}
+.screen-main > .gm-board.columns {
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
 }
 .gm-board.columns > * {
   /* What is hidden for screen readers stays inside its column, not below the page. */
   position: relative;
   min-height: 0;
-  padding-block: var(--space-3);
+}
+.gm-board.columns > .gm-rail,
+.gm-board.columns #panel-tools {
+  gap: var(--space-4);
+}
+.gm-board.columns .gm-grid.tools {
+  padding-block: 0;
 }
 .gm-board.columns > #panel-enemies {
   display: flex;
@@ -787,19 +852,17 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   position: static;
   flex: none;
 }
-.gm-board.columns > #panel-characters,
-.gm-board.columns > #panel-tools {
-  overflow-y: auto;
-}
-.gm-board.columns > #panel-tools {
+.gm-board.columns > .gm-rail {
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
 }
-.gm-board.columns > #panel-tools > * {
+.gm-board.columns > .gm-rail > * {
   flex: none;
 }
-.gm-board.columns > #panel-characters > * {
-  flex: none;
+.gm-board.columns #panel-tools {
+  display: flex;
+  flex-direction: column;
 }
 /* The damage bar takes two rows of targets and a line, and leaves the rest to the enemies. */
 .gm-board.columns .hit-bar {

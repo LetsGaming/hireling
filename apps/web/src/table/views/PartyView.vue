@@ -50,7 +50,7 @@ function mate(character: CharacterView) {
     return { character, rows, sub: sharing.value, private: false, own: true, unclaimed: false };
   }
   const unclaimed = Boolean(store.lobby) && !player;
-  const who = unclaimed ? "Not on a phone yet" : (player ?? "");
+  const who = unclaimed ? "No player yet" : (player ?? "");
   // The GM receives everything, so what arrived says nothing about what is shared.
   const shares = !gm.value && shared.length ? `Shares ${list(shared)}` : "";
   return {
@@ -108,7 +108,7 @@ const canLog = computed(() => store.definition?.pools.some((p) => p.scope === "e
 
 const subtitle = computed(() => {
   const all = store.lobby?.characters ?? [];
-  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} on phones` : undefined;
+  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} have a player` : undefined;
 });
 </script>
 
@@ -121,7 +121,7 @@ const subtitle = computed(() => {
     wide
   >
     <div class="party-columns">
-      <div>
+      <div class="laptop-panel">
         <PoolBlock
           v-if="party.length"
           class="party-pool"
@@ -132,7 +132,7 @@ const subtitle = computed(() => {
           v-if="store.view && !store.view.hasGm"
           class="scene-line"
         >
-          <span>{{ scene ? `Scene: ${scene.name}` : "No scene yet" }}</span>
+          <span>{{ scene ? `Scene: ${scene.name}` : "No active scene" }}</span>
           <RouterLink
             class="link"
             to="/scenes"
@@ -171,7 +171,7 @@ const subtitle = computed(() => {
           </ul>
         </section>
       </div>
-      <div>
+      <div class="laptop-panel">
         <section
           data-part="party"
           class="section"
@@ -200,7 +200,7 @@ const subtitle = computed(() => {
               <AppIcon
                 name="go"
                 :size="16"
-              />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
+              />{{ unclaimed.length }} {{ unclaimed.length === 1 ? "character" : "characters" }} without a player
             </button>
             <ul
               v-if="group.list.length"
@@ -347,6 +347,12 @@ const subtitle = computed(() => {
     grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
     align-items: start;
     gap: var(--space-6);
+  }
+}
+@media (min-width: 68em) and (min-height: 40em) {
+  .party-columns {
+    gap: var(--space-4);
+    padding-block: var(--space-4);
   }
 }
 .mates > li {

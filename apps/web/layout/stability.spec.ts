@@ -87,6 +87,65 @@ const rosterControls = (page: Page, size: typeof PHONE) => ({
   ...(size === LAPTOP ? {} : { "tab": page.getByRole("tab") }),
 });
 
+const WIDE = { name: "wide window", width: 1920, height: 1080, text: 16 };
+const SECTIONS = ["Rules", "Party", "Journal"];
+
+/** Where the frame of a screen stands: the navigation, the title's corner and the tools. */
+const frame = (page: Page) =>
+  page.evaluate(() => {
+    const at = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((element) => {
+        const box = element.getBoundingClientRect();
+        return [box.x, box.y, box.width, box.height].map((n) => Math.round(n));
+      });
+    const title = document.querySelector("h1")?.getBoundingClientRect();
+    const head = document.querySelector(".screen-head")?.getBoundingClientRect();
+    return {
+      navigation: at(".bottom-nav a"),
+      tools: at(".head-tools .head-btn"),
+      title: title ? [Math.round(title.x), Math.round(title.y)] : null,
+      head: head ? [Math.round(head.x), Math.round(head.y), Math.round(head.width), Math.round(head.height)] : null,
+    };
+  });
+
+for (const seat of ["gm", "player"] as const) {
+  for (const size of [PHONE, LAPTOP, WIDE]) {
+    test(`the frame stands still from section to section, ${seat}, ${size.name}`, async ({ page }) => {
+      await mockTableApi(page, { seat });
+      await open(page, seat === "gm" ? "/gm" : "/play", size);
+      await expect(synced(page)).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      // A phone's header grows with a long name: there the navigation, the tools and the title's corner are the frame.
+      const seen = async () => {
+        const { head, ...rest } = await frame(page);
+        return size === PHONE ? rest : { head, ...rest };
+      };
+      const home = await seen();
+      for (const section of [...SECTIONS, seat === "gm" ? "Table" : "Sheet"]) {
+        // A tap right after arriving is taken for a second tap on what led here, and ignored.
+        await page.waitForTimeout(450);
+        await page.locator(".bottom-nav a", { hasText: section }).click();
+        await expect(page.locator('.bottom-nav a[aria-current="page"]')).toHaveText(section);
+        await expect(synced(page)).toBeVisible();
+        expect(await seen(), section).toEqual(home);
+      }
+    });
+  }
+}
+
+test(`changing the tab moves nothing of the GM table's frame, ${PHONE.name}`, async ({ page }) => {
+  await mockTableApi(page, { seat: "gm", npcs: 3 });
+  await open(page, "/gm", PHONE);
+  await expect(synced(page)).toBeVisible();
+  const parts = { tab: page.getByRole("tab"), navigation: page.locator(".bottom-nav a"), "dock action": page.locator(".dock-action .gm-actions .btn"), tools: page.locator(".head-btn") };
+  for (const name of ["Characters", "Tools", "Enemies"]) {
+    await expectStill(page, parts, async () => {
+      await page.getByRole("tab", { name }).click();
+      await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+    });
+  }
+});
+
 test(`going offline moves nothing on the player sheet, ${PHONE.name}`, async ({ page }) => {
   const table = await mockTableApi(page);
   await open(page, "/play", PHONE);
@@ -261,6 +320,7 @@ test(`eight boxes stay on one line on a character card, ${LAPTOP.name}`, async (
   await mockTableApi(page, { seat: "gm" });
   await open(page, "/gm", LAPTOP);
   await expect(synced(page)).toBeVisible();
+  await page.getByRole("button", { name: "Open all" }).click();
   const tracks = page.locator(".gm-character .pool .boxes:visible");
   await expect(tracks.first()).toBeVisible();
   const lines = await tracks.evaluateAll((all) =>

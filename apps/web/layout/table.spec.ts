@@ -20,6 +20,27 @@ for (const size of [...SIZES, LAPTOP]) {
   }
 }
 
+// A tablet lies between the phone and the laptop: the screens of play are checked on it in both directions.
+const TABLETS = [
+  { name: "tablet upright", width: 768, height: 1024, text: 16 },
+  { name: "tablet on its side", width: 1024, height: 768, text: 16 },
+];
+const AT_PLAY = /^(GM table|GM characters|GM tools|GM inviting players|GM with a character open|GM with damage selected|sheet|party|GM party)$/;
+for (const size of TABLETS) {
+  for (const [name, view] of Object.entries(TABLE_VIEWS).filter(([name]) => AT_PLAY.test(name))) {
+    test.describe(`${name}, ${size.name}`, () => {
+      test.beforeEach(async ({ page }) => {
+        await mockTableApi(page, view.scenario);
+        await open(page, view.url, size);
+        await page.waitForLoadState("networkidle");
+        await view.act?.(page);
+      });
+
+      screenChecks(size.width);
+    });
+  }
+}
+
 // A small phone has to reach every step button of every pool without the dock cutting one off.
 test("every pool is above the dock at 320 by 640", async ({ page }) => {
   await mockTableApi(page, { conditions: 1 });
@@ -137,18 +158,21 @@ test("a phone shows more than three enemies above the dock", async ({ page }) =>
   expect(bottoms.filter((bottom) => bottom <= dock + 0.5).length).toBeGreaterThan(3);
 });
 
-test("a laptop shows the three columns side by side, without tabs", async ({ page }) => {
+test("a laptop shows the scene over the enemies and a rail for the party and the tools, without tabs", async ({ page }) => {
   await mockTableApi(page, { seat: "gm", npcs: 12 });
   await open(page, "/gm", LAPTOP);
   await expect(page.getByText("Synced", { exact: true })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveCount(0);
   const none = { x: 0, y: 0, width: 0, height: 0 };
   const box = async (selector: string) => (await page.locator(selector).boundingBox()) ?? none;
-  const [enemies, characters, tools] = [await box("#panel-enemies"), await box("#panel-characters"), await box("#panel-tools")];
-  expect(enemies.width).toBeGreaterThan(characters.width);
-  expect(characters.x).toBeGreaterThanOrEqual(enemies.x + enemies.width);
-  expect(tools.x).toBeGreaterThanOrEqual(characters.x + characters.width);
-  // Each scrolls on its own: the page itself does not.
+  const [scene, enemies, rail, nav] = [await box('[data-part="scene"]'), await box("#panel-enemies"), await box(".gm-rail"), await box(".bottom-nav")];
+  expect(scene.y + scene.height).toBeLessThanOrEqual(enemies.y + 0.5);
+  expect(enemies.width).toBeGreaterThan(rail.width);
+  expect(rail.x).toBeGreaterThanOrEqual(enemies.x + enemies.width);
+  // The sections stand at the left, which leaves the height to the table.
+  expect(nav.x + nav.width).toBeLessThanOrEqual(enemies.x + 0.5);
+  expect(nav.height).toBeGreaterThan(nav.width);
+  // The list and the rail scroll: the page itself does not.
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   const [bar, list] = [await box(".hit-bar"), await box(".npcs > ul")];
   expect(list.y + list.height).toBeLessThanOrEqual(bar.y + 0.5);

@@ -1,4 +1,5 @@
 import { reactive } from "vue";
+import { LAPTOP } from "../media";
 
 /** How the GM left the table screen, which it takes up again when it comes back. */
 export const gmScreen = reactive({
@@ -9,11 +10,9 @@ export const gmScreen = reactive({
   open: [] as string[],
   unclaimed: false,
   reveal: false,
-  /** Null until the table is first known. */
-  join: null as boolean | null,
 });
 
-/** A laptop shows the table in three columns, without tabs. In em, so that enlarged text keeps the tabs. */
-export const COLUMNS = "(min-width: 68em) and (min-height: 40em)";
+/** A laptop shows the enemies beside the rail, without tabs. */
+export const COLUMNS = LAPTOP;
 /** A phone of usual text size has the damage bar in its dock. Where it is lower or narrower, the bar would leave no list. */
 export const DOCKED = "(min-width: 20em) and (max-width: 40em) and (min-height: 38em)";

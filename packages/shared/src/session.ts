@@ -463,6 +463,8 @@ export interface SessionView {
   /** For the viewer's own abilities; the GM gets everyone's. */
   abilityRules: AbilityRuleView[];
   me: { seat: string; kind: "player" | "gm" };
+  /** The seats whose phone is connected right now. The GM's view only. */
+  connected?: string[];
   hasGm: boolean;
   /** The GM's seat while somebody holds it, so that a note can be addressed to it. */
   gmSeat?: string;

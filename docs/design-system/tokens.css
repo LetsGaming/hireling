@@ -1,12 +1,12 @@
 /* Hireling, generated from tokens.json */
 :root, [data-theme="dark"] {
-  --paper: #101112; /* Page ground. Neutral near-black at night, white by day. */
-  --paper-raised: #101112; /* Same as paper: sheets are ruled off with lines, not lifted. */
-  --paper-sunken: #101112; /* Same as paper: fields are marked by their edge. */
-  --ink: #eceeed; /* Primary text and icons on paper. */
-  --soot: #a7abaa; /* Secondary text on paper: labels, page references, hints. */
-  --rule: #6c7173; /* Hairlines between rows and the double rule under a header. */
-  --rule-strong: #969c9e; /* Control borders and empty pool boxes. 3:1 on paper. */
+  --paper: #0e1219; /* Page ground. Near-black with a cool cast at night, a pale cool grey by day. Never beige, cream or amber. */
+  --paper-raised: #181d27; /* Panels, bars and what lies over a screen: one step lighter than the ground. */
+  --paper-sunken: #0a0d13; /* Disabled controls and banners: one step darker than the ground. */
+  --ink: #e9edf3; /* Primary text and icons on paper. */
+  --soot: #a9b2c1; /* Secondary text on paper: labels, page references, hints. */
+  --rule: #3a4455; /* Hairlines between rows inside a panel and the double rule under a header. */
+  --rule-strong: #8791a3; /* Control borders and empty pool boxes. 3:1 on paper and on a panel. */
   --lantern: #4f94f8; /* The action blue: the fill of the primary action and the edge of the picked choice. Only things you can do. */
   --on-lantern: #0b1020; /* Text and icons on an action fill. */
   --lantern-ink: #4f94f8; /* Action blue as text or stroke on paper: links and focus rings. */
@@ -22,16 +22,16 @@
   --note: #f2e35c; /* The yellow reminder slip, with an on-note border. Reminders only. */
   --on-note: #111312; /* Text and icons on a note. */
   --lantern-pool: transparent; /* Unused by the default look: no glow. A design may set it. */
-  --shadow-lift: none; /* Unused by the default look: things that float have a rule border and no shadow. A design may set it. */
+  --shadow-lift: 0 10px 28px rgb(0 0 0 / 0.4); /* The shadow of a panel and of what floats. A panel has a shadow and no border. */
 }
 [data-theme="light"] {
-  --paper: #ffffff;
+  --paper: #eef1f5;
   --paper-raised: #ffffff;
-  --paper-sunken: #ffffff;
-  --ink: #111312;
-  --soot: #4a4e4c;
-  --rule: #111312;
-  --rule-strong: #111312;
+  --paper-sunken: #e1e6ed;
+  --ink: #141821;
+  --soot: #48515f;
+  --rule: #c9d0da;
+  --rule-strong: #667183;
   --lantern: #1a52d6;
   --on-lantern: #ffffff;
   --lantern-ink: #1a52d6;
@@ -47,7 +47,7 @@
   --note: #fff36b;
   --on-note: #111312;
   --lantern-pool: transparent;
-  --shadow-lift: none;
+  --shadow-lift: 0 6px 18px rgb(20 30 50 / 0.12);
 }
 :root {
   --space-1: 4px; /* Gap between pool boxes, icon to label. */
@@ -56,8 +56,9 @@
   --space-4: 16px; /* Sheet padding on phones, gap between groups. */
   --space-6: 24px; /* Sheet padding on wide layouts, gap between sections. */
   --space-8: 32px; /* Space above a section heading. */
-  --radius-sheet: 0px; /* Sheets, panels, pool boxes: square, as ruled. */
-  --radius-control: 2px; /* Buttons, inputs, chips: nearly square. */
+  --radius-sheet: 0px; /* Pool boxes and what is drawn like a sheet of the book: square. */
+  --radius-panel: 12px; /* Panels: the raised groups of a screen. */
+  --radius-control: 8px; /* Buttons, inputs, chips. */
   --radius-pill: 999px; /* Status dots and count badges only. */
   --touch-min: 48px; /* Minimum height and width of anything tapped during play. */
   --pool-box: 24px; /* Side of one pool box. */

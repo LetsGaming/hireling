@@ -10,10 +10,12 @@ import SheetDetails from "../SheetDetails.vue";
 import GmGoal from "./GmGoal.vue";
 
 /** One character on the GM's table: a line with what is glanced at, and the rest once opened. */
-const { character, player = undefined, target, rows, open } = defineProps<{
+const { character, player = undefined, away = false, target, rows, open } = defineProps<{
   character: CharacterView;
   /** Who plays it on a phone. */
   player?: string | null | undefined;
+  /** Its player's phone is not connected right now. */
+  away?: boolean;
   target: Target;
   rows: PoolListItem[];
   open: boolean;
@@ -45,6 +47,13 @@ const conditions = computed(() => character.conditions?.length ?? 0);
           :size="16"
         />
         <span class="gm-name">{{ character.name }}</span>
+        <span
+          v-if="away"
+          class="tag tone-plain gm-away"
+        ><AppIcon
+          name="offline"
+          :size="16"
+        />Not connected</span>
         <span class="sub gm-brief">{{ brief }}<template v-if="conditions"><template v-if="brief">, </template><span class="condition">{{ conditions }} {{ conditions === 1 ? "condition" : "conditions" }}</span></template></span>
       </button>
     </h3>
@@ -54,7 +63,7 @@ const conditions = computed(() => character.conditions?.length ?? 0);
       class="gm-body"
     >
       <p class="sub">
-        {{ player ? `${player}, on a phone` : "Not on a phone yet" }}
+        {{ player ? `Played by ${player}${away ? ", not connected" : ""}` : "No player yet" }}
       </p>
       <RouterLink
         class="link"

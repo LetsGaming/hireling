@@ -63,6 +63,29 @@ const emit = defineEmits<{ select: [id: string, event: MouseEvent] }>();
   border-top-color: var(--ink);
   font-weight: 700;
 }
+/* In the rail of a laptop: one below the other, the mark of the current one at its left. */
+@media (min-width: 68em) and (min-height: 40em) {
+  .bottom-nav {
+    flex-direction: column;
+    height: 100%;
+    padding: var(--space-6) 0 var(--space-4);
+    border-top: 0;
+    border-right: 1px solid var(--rule);
+  }
+  .bottom-nav a {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    min-height: 3rem;
+    padding: 0 var(--space-4);
+    border-top: 0;
+    border-left: 3px solid transparent;
+  }
+  .bottom-nav a[aria-current="page"] {
+    border-left-color: var(--ink);
+  }
+}
 @media (forced-colors: active) {
   .bottom-nav a {
     border-color: Canvas;

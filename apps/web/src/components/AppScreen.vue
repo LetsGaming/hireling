@@ -128,10 +128,15 @@ function toPanel() {
           <slot name="overlay" />
         </div>
       </div>
-      <div :inert="modal">
+      <div
+        class="screen-nav"
+        :inert="modal"
+      >
         <slot name="nav" />
       </div>
     </div>
+    <!-- What covers the whole screen, the foot too: outside the content, whose layers end below the foot. -->
+    <slot name="cover" />
   </div>
 </template>
 
@@ -139,18 +144,52 @@ function toPanel() {
 .screen {
   display: flex;
   flex-direction: column;
+  --screen-max: 30rem;
   min-height: 100dvh;
-  max-width: 30rem;
+  max-width: var(--screen-max);
   margin: 0 auto;
   background: radial-gradient(120% 55% at 50% 100%, var(--lantern-pool), transparent 70%);
 }
 @media (min-width: 60rem) {
   .screen {
-    max-width: 40rem;
+    --screen-max: 40rem;
   }
 }
 .screen.wide {
-  max-width: 80rem;
+  --screen-max: 80rem;
+}
+/*
+ * A laptop has the sections in a rail at the left, which leaves the height to the screen. The rail
+ * stands at the screen's own left edge, also where the screen is narrower than the window.
+ */
+@media (min-width: 68em) and (min-height: 40em) {
+  /*
+   * One frame for every section, wide or not, so that the rail, the title and the tools stand in one
+   * place from section to section. A screen for reading keeps its narrow column inside that frame.
+   */
+  .screen:has(.bottom-nav) {
+    --rail: 12rem;
+    --frame: 80rem;
+    max-width: calc(var(--frame) + var(--rail));
+    padding-left: var(--rail);
+  }
+  .screen:has(.bottom-nav) .screen-nav {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: max(0px, calc((100vw - var(--frame) - var(--rail)) / 2));
+    width: var(--rail);
+  }
+  /* A rule page lays out its own columns: it takes the frame's width, whatever width it asks for without the rail. */
+  .screen:has(.bottom-nav):has(.rule-reader) {
+    max-width: calc(var(--frame) + var(--rail));
+  }
+  .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-main,
+  .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-wait,
+  .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) .dockwrap {
+    width: 100%;
+    max-width: var(--screen-max);
+  }
 }
 .screen-head {
   display: flex;

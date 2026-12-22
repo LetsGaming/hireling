@@ -59,6 +59,8 @@ interface Live {
   /** Serialises everything that reads or changes `state`. */
   queue: Promise<unknown>;
   listeners: Set<() => void>;
+  /** How many connections each seat holds open right now. Not part of the record of play. */
+  present: Map<string, number>;
 }
 
 export interface Outcome {
@@ -88,6 +90,7 @@ export function createSessions(db: Db) {
       revision: 0,
       queue: Promise.resolve(),
       listeners: new Set(),
+      present: new Map(),
     };
   }
 
@@ -248,7 +251,9 @@ export function createSessions(db: Db) {
           partyPools,
           definition,
         });
-        return session.revision ? { ...seen, revision: session.revision } : seen;
+        // Who is connected is the GM's to know: it says nothing a player needs at the table.
+        const shown = viewer.kind === "gm" ? { ...seen, connected: [...session.present.keys()].sort() } : seen;
+        return session.revision ? { ...shown, revision: session.revision } : shown;
       });
     },
 
@@ -306,6 +311,19 @@ export function createSessions(db: Db) {
         for (const event of events) apply(session.state, event);
         notify(session);
       });
+    },
+
+    /** Notes that a seat's phone opened a connection. Returns how to note that it closed. */
+    async present(sessionId: string, seat: string): Promise<() => void> {
+      const session = await open(sessionId);
+      session.present.set(seat, (session.present.get(seat) ?? 0) + 1);
+      notify(session);
+      return () => {
+        const left = (session.present.get(seat) ?? 1) - 1;
+        if (left > 0) session.present.set(seat, left);
+        else session.present.delete(seat);
+        notify(session);
+      };
     },
 
     /** Calls `listener` after every change. Returns how to stop. */

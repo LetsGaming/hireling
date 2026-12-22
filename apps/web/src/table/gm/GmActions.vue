@@ -5,6 +5,8 @@ import { device } from "../device";
 import { useSession } from "../session";
 
 /** What the GM does most, in reach from every tab. */
+/** With `lead`, declaring a test is the one filled button of the table. */
+const { lead = false } = defineProps<{ lead?: boolean }>();
 const emit = defineEmits<{ declare: [] }>();
 const store = useSession();
 </script>
@@ -26,7 +28,8 @@ const store = useSession();
     <button
       v-if="!store.definition || store.definition.testCategories.length"
       type="button"
-      class="btn line"
+      class="btn"
+      :class="lead ? 'primary' : 'line'"
       :disabled="!store.online || !store.view?.characters.length"
       :title="device.keys ? 'Declare a test (D)' : undefined"
       :aria-keyshortcuts="device.keys ? 'd' : undefined"

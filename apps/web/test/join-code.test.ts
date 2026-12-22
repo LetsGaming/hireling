@@ -40,7 +40,7 @@ describe("the code to join by", () => {
       expect(code.text()).toContain("Phones cannot reach this address");
       expect(code.text()).toContain("network address");
       expect(code.find("svg[role=img]").exists()).toBe(false);
-      expect(code.text()).not.toContain("Show to the table");
+      expect(code.text()).not.toContain("Show the code full screen");
     },
   );
 });

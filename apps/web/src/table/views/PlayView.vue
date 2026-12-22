@@ -9,13 +9,17 @@ import DeclarePanel from "../DeclarePanel.vue";
 import PlayGoal from "../PlayGoal.vue";
 import PoolBlock from "../PoolBlock.vue";
 import PlayLine from "../PlayLine.vue";
+import SheetDetails from "../SheetDetails.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
+import { LAPTOP, useMedia } from "../media";
 import { useSession } from "../session";
 import { choiceBlocks, goalToPick, picksGoal, poolItems, tagline } from "../sheet";
 import { testName } from "../tests";
 
+/** A laptop has the room for the whole sheet beside the pools. */
+const laptop = useMedia(LAPTOP);
 const store = useSession();
 const adding = ref(false);
 const listing = ref(false);
@@ -98,6 +102,7 @@ const party = computed(() =>
     quiet-subtitle
     current="sheet"
     home
+    :wide="laptop"
   >
     <template
       v-if="character"
@@ -115,91 +120,124 @@ const party = computed(() =>
       </RouterLink>
     </template>
 
-    <template v-if="character">
-      <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
-      <section
-        class="sheet-strip"
-        aria-labelledby="conditions"
-      >
-        <h2
-          id="conditions"
-          class="sr"
+    <div
+      v-if="character"
+      class="sheet-cols"
+      :class="{ laptop }"
+    >
+      <div class="sheet-main">
+        <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
+        <section
+          class="sheet-strip"
+          aria-labelledby="conditions"
         >
-          Conditions
-        </h2>
-        <ConditionChips
-          strip
-          :conditions="character.conditions ?? []"
-          :target="target"
-          @add="adding = true"
-          @list="listing = true"
-        />
-        <div class="known-slot">
-          <button
-            v-if="store.view?.facts.length"
-            type="button"
-            class="known"
-            @click="store.read(true)"
+          <h2
+            id="conditions"
+            class="sr"
           >
-            <AppIcon
-              name="note"
-              :size="16"
-              class="known-icon"
-            /><span class="known-words">What you know</span> <span
-              class="known-short"
-              aria-hidden="true"
-            >Known</span> <b v-if="store.unreadFacts.size">{{ store.unreadFacts.size }}<span class="sr"> new</span></b>
-          </button>
-        </div>
-      </section>
-      <p
-        v-if="!own.length && store.definition?.pools.some((pool) => pool.scope === 'entity')"
-        class="table-notice"
-      >
-        No pools on this sheet yet.
-        <RouterLink
-          class="link"
-          to="/edit?step=pools"
+            Conditions
+          </h2>
+          <ConditionChips
+            strip
+            :conditions="character.conditions ?? []"
+            :target="target"
+            @add="adding = true"
+            @list="listing = true"
+          />
+          <div class="known-slot">
+            <button
+              v-if="store.view?.facts.length"
+              type="button"
+              class="known"
+              @click="store.read(true)"
+            >
+              <AppIcon
+                name="note"
+                :size="16"
+                class="known-icon"
+              /><span class="known-words">What you know</span> <span
+                class="known-short"
+                aria-hidden="true"
+              >Known</span> <b v-if="store.unreadFacts.size">{{ store.unreadFacts.size }}<span class="sr"> new</span></b>
+            </button>
+          </div>
+        </section>
+        <p
+          v-if="!own.length && store.definition?.pools.some((pool) => pool.scope === 'entity')"
+          class="table-notice"
         >
-          Set the pools
-        </RouterLink>
-      </p>
-      <div class="sheet-pools">
-        <PoolBlock
-          :rows="own"
-          :target="target"
-        />
-        <PoolBlock
-          v-if="party.length"
-          :rows="party"
-          :target="{ kind: 'shared' }"
-        />
+          No pools on this sheet yet.
+          <RouterLink
+            class="link"
+            to="/edit?step=pools"
+          >
+            Set the pools
+          </RouterLink>
+        </p>
+        <div class="sheet-pools">
+          <PoolBlock
+            :rows="own"
+            :target="target"
+          />
+          <PoolBlock
+            v-if="party.length"
+            :rows="party"
+            :target="{ kind: 'shared' }"
+          />
+        </div>
+        <!-- Below the pools: a line that appears or goes moves none of them. -->
+        <div class="play-lines">
+          <PlayLine
+            v-if="goal"
+            class="goal-line"
+            :label="goal"
+            :words="goalWords"
+            :to="pickGoal ? '/choices' : undefined"
+            @open="line = 'goal'"
+          />
+          <PlayLine
+            v-if="toChoose"
+            label="Open"
+            :words="`Choices: ${toChoose} still open`"
+            to="/choices"
+          />
+          <PlayLine
+            v-if="zones.length"
+            class="place-line"
+            label="Place"
+            :words="place?.name ?? 'No place picked'"
+            @open="line = 'place'"
+          />
+        </div>
       </div>
-      <!-- Below the pools: a line that appears or goes moves none of them. -->
-      <div class="play-lines">
-        <PlayLine
-          v-if="goal"
-          class="goal-line"
-          :label="goal"
-          :words="goalWords"
-          :to="pickGoal ? '/choices' : undefined"
-          @open="line = 'goal'"
+      <aside
+        v-if="laptop"
+        class="sheet-side"
+        aria-label="Skills and gear"
+      >
+        <div class="sheet-side-links">
+          <RouterLink
+            v-if="choiceBlocks(character).length"
+            class="link"
+            to="/choices"
+          >
+            Choices
+          </RouterLink>
+          <RouterLink
+            class="link"
+            to="/edit"
+          >
+            Change the sheet
+          </RouterLink>
+        </div>
+        <SheetDetails
+          :character="character"
+          label="Character details"
+          :level="2"
+          open
         />
-        <PlayLine
-          v-if="toChoose"
-          label="Open"
-          :words="`Choices: ${toChoose} still open`"
-          to="/choices"
-        />
-        <PlayLine
-          v-if="zones.length"
-          class="place-line"
-          label="Place"
-          :words="place?.name ?? 'No place picked'"
-          @open="line = 'place'"
-        />
-      </div>
-    </template>
+      </aside>
+    </div>
     <p
       v-else
       class="table-notice"
@@ -225,6 +263,7 @@ const party = computed(() =>
           {{ openLabel }}
         </button>
         <RouterLink
+          v-if="!laptop"
           class="btn line"
           to="/character"
         >
@@ -303,6 +342,39 @@ const party = computed(() =>
 </template>
 
 <style>
+/* On a phone the wrappers are no boxes: the strip, the pools and the lines are the screen's own parts. */
+.sheet-cols,
+.sheet-main {
+  display: contents;
+}
+/* A laptop: the pools at the left, the whole sheet at the right, each a panel. */
+.sheet-cols.laptop {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+}
+.sheet-cols.laptop > .sheet-main,
+.sheet-cols.laptop > .sheet-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lift);
+}
+.sheet-cols.laptop .play-lines {
+  margin-bottom: 0;
+}
+.sheet-side-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-4);
+}
 .sheet-actions > .open-entry {
   flex-basis: 100%;
   overflow-wrap: anywhere;
@@ -525,6 +597,15 @@ const party = computed(() =>
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* With the width of a laptop the buttons keep the size of buttons. */
+@media (min-width: 68em) and (min-height: 40em) {
+  .sheet-actions {
+    justify-content: flex-end;
+  }
+  .sheet-actions > * {
+    flex: 0 1 18rem;
   }
 }
 </style>

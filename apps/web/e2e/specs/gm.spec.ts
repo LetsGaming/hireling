@@ -236,10 +236,10 @@ test("a phone without the GM seat reads GM material only after the warning", asy
 // Last: it frees the character the other tests use.
 test("the GM sees that a player left the phone", async ({ browser }) => {
   const { gm, wren } = await table(browser);
-  await gm.page.getByRole("heading", { name: "Join code" }).click();
-  const list = gm.page.locator("section[aria-labelledby=table] li", { hasText: "Wren" });
+  await gm.page.getByRole("button", { name: "Invite players" }).click();
+  const list = gm.page.locator(".invite-cover li", { hasText: "Wren" });
   await expect(list).toBeVisible();
-  await expect(list).toContainText("On a phone");
+  await expect(list).toContainText("Played by");
   await wren.context.request.post("/api/table/leave");
-  await expect(list).toContainText("Not on a phone", { timeout: 5000 });
+  await expect(list).toContainText("No player yet", { timeout: 5000 });
 });

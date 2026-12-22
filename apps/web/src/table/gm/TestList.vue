@@ -6,6 +6,8 @@ import OutcomeButtons from "../OutcomeButtons.vue";
 import { useSession } from "../session";
 import { OUTCOMES, testName } from "../tests";
 
+/** The open tests alone, beside the scene, or the finished ones alone. Without it, both. */
+const { part = undefined } = defineProps<{ part?: "open" | "done" | undefined }>();
 const store = useSession();
 
 /** Newest first. */
@@ -39,13 +41,13 @@ function skipAll(name: string, entries: { test: TestView }[]) {
 
 <template>
   <p
-    v-if="!tests.length"
+    v-if="part !== 'open' && !(part ? done : tests).length"
     class="sub"
   >
-    No test declared yet.
+    {{ part ? "No finished test yet." : "No test declared yet." }}
   </p>
   <div
-    v-for="group in open"
+    v-for="group in part === 'done' ? [] : open"
     :key="group.name"
     class="test-group"
   >
@@ -82,7 +84,7 @@ function skipAll(name: string, entries: { test: TestView }[]) {
     </ul>
   </div>
   <ul
-    v-if="done.length"
+    v-if="part !== 'open' && done.length"
     class="declarations"
   >
     <li
