@@ -10,5 +10,8 @@ export function useMedia(query: string): Ref<boolean> {
   return matches;
 }
 
+/** A laptop: wide and high enough for parts side by side and the sections in a rail. In em, so that enlarged text keeps the phone layout. */
+export const LAPTOP = "(min-width: 68em) and (min-height: 40em)";
+
 /** A device worked by touch alone has no keys to name. */
 export const TOUCH_ONLY = "(hover: none) and (pointer: coarse)";

@@ -9,13 +9,17 @@ import DeclarePanel from "../DeclarePanel.vue";
 import PlayGoal from "../PlayGoal.vue";
 import PoolBlock from "../PoolBlock.vue";
 import PlayLine from "../PlayLine.vue";
+import SheetDetails from "../SheetDetails.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
+import { LAPTOP, useMedia } from "../media";
 import { useSession } from "../session";
 import { choiceBlocks, goalToPick, picksGoal, poolItems, tagline } from "../sheet";
 import { testName } from "../tests";
 
+/** A laptop has the room for the whole sheet beside the pools. */
+const laptop = useMedia(LAPTOP);
 const store = useSession();
 const adding = ref(false);
 const listing = ref(false);
@@ -98,6 +102,7 @@ const party = computed(() =>
     quiet-subtitle
     current="sheet"
     home
+    :wide="laptop"
   >
     <template
       v-if="character"
@@ -115,7 +120,12 @@ const party = computed(() =>
       </RouterLink>
     </template>
 
-    <template v-if="character">
+    <div
+      v-if="character"
+      class="sheet-cols"
+      :class="{ laptop }"
+    >
+      <div class="sheet-main">
       <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
       <section
         class="sheet-strip"
@@ -199,7 +209,35 @@ const party = computed(() =>
           @open="line = 'place'"
         />
       </div>
-    </template>
+      </div>
+      <aside
+        v-if="laptop"
+        class="sheet-side"
+        aria-label="Skills and gear"
+      >
+        <div class="sheet-side-links">
+          <RouterLink
+            v-if="choiceBlocks(character).length"
+            class="link"
+            to="/choices"
+          >
+            Choices
+          </RouterLink>
+          <RouterLink
+            class="link"
+            to="/edit"
+          >
+            Change the sheet
+          </RouterLink>
+        </div>
+        <SheetDetails
+          :character="character"
+          label="Character details"
+          :level="2"
+          open
+        />
+      </aside>
+    </div>
     <p
       v-else
       class="table-notice"
@@ -225,6 +263,7 @@ const party = computed(() =>
           {{ openLabel }}
         </button>
         <RouterLink
+          v-if="!laptop"
           class="btn line"
           to="/character"
         >
@@ -303,6 +342,48 @@ const party = computed(() =>
 </template>
 
 <style>
+/* On a phone the wrappers are no boxes: the strip, the pools and the lines are the screen's own parts. */
+.sheet-cols,
+.sheet-main {
+  display: contents;
+}
+/* A laptop: the pools at the left, the whole sheet at the right, each a panel. */
+.sheet-cols.laptop {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+  padding-block: var(--space-4);
+}
+.sheet-cols.laptop > .sheet-main,
+.sheet-cols.laptop > .sheet-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lift);
+}
+.sheet-cols.laptop .play-lines {
+  margin-bottom: 0;
+}
+.sheet-side-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-4);
+}
+/* With the width of a laptop the buttons keep the size of buttons. */
+@media (min-width: 68em) and (min-height: 40em) {
+  .sheet-actions {
+    justify-content: flex-end;
+  }
+  .sheet-actions > * {
+    flex: 0 1 18rem;
+  }
+}
 .sheet-actions > .open-entry {
   flex-basis: 100%;
   overflow-wrap: anywhere;

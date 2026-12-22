@@ -135,6 +135,18 @@ async function offline() {
 }
 
 describe("the sheet", () => {
+  test("a laptop shows the whole sheet beside the pools", async () => {
+    const real = window.matchMedia.bind(window);
+    vi.stubGlobal("matchMedia", (query: string) =>
+      query.includes("68em") ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query),
+    );
+    const { app } = await open("/play");
+    await arrive(playerView());
+    expect(app.find(".sheet-side .details").exists()).toBe(true);
+    expect(app.findAll("a").map((a) => a.text())).not.toContain("Skills and gear");
+    expect(app.findAll(".sheet-side a").map((a) => a.text())).toContain("Change the sheet");
+  });
+
   test("draws the pools and card from the view and the definition", async () => {
     const { app } = await open("/play");
     await arrive(playerView());
