@@ -164,20 +164,22 @@ function toPanel() {
  */
 @media (min-width: 68em) and (min-height: 40em) {
   /*
-   * One frame for every section, wide or not, so that the rail, the title and the tools stand in one
-   * place from section to section. A screen for reading keeps its narrow column inside that frame.
+   * One frame for every screen of the table, wide or not: the rail at the window's left edge and the
+   * content beside it, up to a maximum width. The rail, the title and the tools stand in one place from
+   * screen to screen. A screen for reading keeps its narrow column inside that frame.
    */
   .screen:has(.bottom-nav) {
     --rail: 12rem;
-    --frame: 80rem;
+    --frame: 100rem;
     max-width: calc(var(--frame) + var(--rail));
+    margin: 0;
     padding-left: var(--rail);
   }
   .screen:has(.bottom-nav) .screen-nav {
     position: fixed;
     top: 0;
     bottom: 0;
-    left: max(0px, calc((100vw - var(--frame) - var(--rail)) / 2));
+    left: 0;
     width: var(--rail);
   }
   /* A rule page lays out its own columns: it takes the frame's width, whatever width it asks for without the rail. */

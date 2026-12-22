@@ -506,12 +506,31 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: var(--ink);
 }
-/* On a laptop a part of a screen is a panel. A phone keeps it flat on the ground. */
+/* A laptop names its header tools beside their icons. */
 @media (min-width: 68em) and (min-height: 40em) {
-  .laptop-panel {
-    padding: var(--space-3) var(--space-4);
-    background: var(--paper-raised);
-    border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-lift);
+  .head-btn {
+    flex-direction: row;
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+  }
+}
+/* A panel: a raised group of a screen, at every size. A panel never lies in a panel. */
+.panel {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lift);
+}
+/* A phone gives the width to what the panel holds: the panel stands closer to the edge and is padded less. */
+@media (max-width: 40em) {
+  .panel {
+    padding: var(--space-2) var(--space-3);
+  }
+  .screen-main:has(.panel) {
+    padding-inline: var(--space-2);
   }
 }

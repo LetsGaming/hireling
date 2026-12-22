@@ -106,7 +106,7 @@ function leave(event: FocusEvent) {
       </p>
     </template>
     <div class="journal-columns">
-      <div class="journal-find laptop-panel">
+      <div class="journal-find panel">
         <div
           v-if="!store.online"
           class="table-notice sub"
@@ -158,7 +158,7 @@ function leave(event: FocusEvent) {
           Searches every session. Type a word from a note or its title.
         </p>
       </div>
-      <div class="journal-log laptop-panel">
+      <div class="journal-log panel">
         <template v-if="query.trim()">
           <h2 class="journal-head">
             Found in all sessions
@@ -193,7 +193,7 @@ function leave(event: FocusEvent) {
       </div>
       <div
         v-if="past.length && !query.trim()"
-        class="journal-past laptop-panel"
+        class="journal-past panel"
       >
         <h2
           id="past"

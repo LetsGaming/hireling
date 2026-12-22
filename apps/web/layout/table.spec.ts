@@ -203,6 +203,8 @@ test("the party pool stays put when the damage panel opens", async ({ page }) =>
   await mockTableApi(page);
   await open(page, "/party", { width: 390, height: 844, text: 16 });
   const step = page.getByRole("button", { name: "Resolve dice: one more" });
+  // The party may be longer than the screen: the tap itself must not be what scrolls it.
+  await page.getByRole("button", { name: "Hurt", exact: true }).scrollIntoViewIfNeeded();
   const before = await step.boundingBox();
   await page.getByRole("button", { name: "Hurt", exact: true }).click();
   await expect(page.locator(".over")).toBeVisible();

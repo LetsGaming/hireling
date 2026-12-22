@@ -174,7 +174,7 @@ const party = computed(() =>
             Set the pools
           </RouterLink>
         </p>
-        <div class="sheet-pools">
+        <div class="sheet-pools panel">
           <PoolBlock
             :rows="own"
             :target="target"
@@ -186,7 +186,7 @@ const party = computed(() =>
           />
         </div>
         <!-- Below the pools: a line that appears or goes moves none of them. -->
-        <div class="play-lines">
+        <div class="play-lines panel">
           <PlayLine
             v-if="goal"
             class="goal-line"
@@ -212,7 +212,7 @@ const party = computed(() =>
       </div>
       <aside
         v-if="laptop"
-        class="sheet-side"
+        class="sheet-side panel"
         aria-label="Skills and gear"
       >
         <div class="sheet-side-links">
@@ -361,10 +361,9 @@ const party = computed(() =>
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--paper-raised);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-lift);
+}
+.sheet-cols.laptop > .sheet-main {
+  gap: var(--space-3);
 }
 .sheet-cols.laptop .play-lines {
   margin-bottom: 0;
@@ -394,6 +393,21 @@ const party = computed(() =>
   flex: 1 1 8rem;
   padding-inline: var(--space-2);
   text-align: center;
+}
+/* The pools and the lines are two panels with a little room between them. */
+.sheet-pools.panel {
+  margin-top: var(--space-2);
+}
+.play-lines.panel {
+  margin-top: var(--space-2);
+  padding-block: 0;
+}
+/* A short phone gives every pixel to the pools, so that all of them stand above the dock. */
+@media (max-height: 41em) {
+  .sheet-pools.panel {
+    margin-top: 0;
+    padding-block: 0;
+  }
 }
 /* The dock has its own edge: the last line needs no room of its own above it. */
 .play-lines {

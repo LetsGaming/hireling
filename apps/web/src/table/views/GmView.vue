@@ -204,7 +204,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       id="join-first"
       class="gm-first"
     />
-    <div class="gm-top">
+    <div class="gm-top panel">
       <section
         data-part="scene"
         class="gm-panel"
@@ -227,6 +227,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
         @declare="declaring = true"
       >
         <RouterLink
+          v-if="!columns"
           class="link"
           to="/session"
         >
@@ -244,13 +245,13 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       >
         <TestList part="open" />
       </section>
-      <TabBar
-        v-if="!columns"
-        v-model="gmScreen.tab"
-        :tabs="tabs"
-        label="Table"
-      />
     </div>
+    <TabBar
+      v-if="!columns"
+      v-model="gmScreen.tab"
+      :tabs="tabs"
+      label="Table"
+    />
 
     <div
       class="gm-board"
@@ -264,7 +265,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
       >
         <section
           data-part="enemies"
-          class="gm-panel"
+          class="gm-panel panel"
           aria-labelledby="enemies"
         >
           <div class="gm-head">
@@ -301,7 +302,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
             defer
             :disabled="!columns"
           >
-            <ZonesPanel />
+            <ZonesPanel class="panel" />
           </Teleport>
         </div>
       </div>
@@ -314,7 +315,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
         <div
           v-show="shown('characters')"
           id="panel-characters"
-          class="gm-characters"
+          class="gm-characters panel"
           v-bind="panel('characters')"
         >
           <h2
@@ -384,7 +385,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
             <section
               v-if="store.definition?.testCategories.length"
               data-part="tests"
-              class="gm-panel"
+              class="gm-panel panel"
               aria-labelledby="tests"
             >
               <h2
@@ -397,7 +398,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
             </section>
             <section
               data-part="shared-pools"
-              class="gm-panel setup"
+              class="gm-panel setup panel"
               aria-labelledby="shared"
             >
               <h2
@@ -415,7 +416,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           <div class="gm-column">
             <section
               data-part="reveal"
-              class="gm-panel setup"
+              class="gm-panel setup panel"
               aria-labelledby="reveal"
             >
               <details
@@ -448,7 +449,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
               <section
                 v-if="nobody || !roomy"
                 data-part="codes"
-                class="gm-panel setup"
+                class="gm-panel setup panel"
                 aria-labelledby="table"
               >
                 <h2
@@ -475,7 +476,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
             </Teleport>
             <section
               data-part="saved"
-              class="gm-panel"
+              class="gm-panel panel"
               aria-labelledby="saved-names"
             >
               <h2 id="saved-names">
@@ -561,12 +562,16 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 </template>
 
 <style>
+/* The scene with what is done in it: the first panel of the table. */
 .gm-top {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding-top: var(--space-3);
+  margin-block: var(--space-3);
   overflow-wrap: break-word;
+}
+.gm-top > .gm-panel {
+  padding: 0;
 }
 /* A laptop has the actions beside the scene, which leaves the height to the lists. */
 @media (min-width: 53.75em) and (min-height: 40em) {
@@ -577,9 +582,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   }
   .gm-top > .gm-panel {
     flex: 1 1 24rem;
-  }
-  .gm-top > .tabs {
-    flex: 1 1 100%;
   }
 }
 .gm-grid {
@@ -647,7 +649,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding-block: var(--space-3) var(--space-4);
 }
 .gm-cards {
   display: grid;
@@ -752,8 +753,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding-block: var(--space-3);
-  border-top: 1px solid var(--rule);
 }
 .gm-head {
   display: flex;
@@ -765,9 +764,6 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 /* Beside the heading, without making its line taller. */
 .gm-head .select-all {
   margin: -0.625rem auto -0.625rem 0;
-}
-.gm-panel:first-child {
-  border-top: 0;
 }
 .gm-panel h3 {
   margin-top: var(--space-2);
@@ -796,22 +792,8 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
-/* On a laptop the scene, the enemies and each part of the rail are panels. */
-.screen:has(.gm-board.columns) .gm-top,
-.gm-board.columns > #panel-enemies,
-.gm-board.columns #panel-characters,
-.gm-board.columns #panel-tools .gm-panel {
-  padding: var(--space-3) var(--space-4);
-  background: var(--paper-raised);
-  border: 0;
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-lift);
-}
 .screen:has(.gm-board.columns) .gm-top {
   margin-block: var(--space-4);
-}
-.screen:has(.gm-board.columns) .gm-top > .gm-panel {
-  padding-block: 0;
 }
 .screen-main > .gm-board.columns {
   gap: var(--space-4);
@@ -837,7 +819,11 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 .gm-board.columns > #panel-enemies > .gm-column {
   display: none;
 }
-.gm-board.columns [data-part="enemies"],
+/* The enemies' panel is as high as its list, and no higher than the column: then the list scrolls. */
+.gm-board.columns [data-part="enemies"] {
+  flex: 0 1 auto;
+  min-height: 0;
+}
 .gm-board.columns .npcs {
   flex: 1;
   min-height: 0;
@@ -863,6 +849,8 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 .gm-board.columns #panel-tools {
   display: flex;
   flex-direction: column;
+  /* Every panel of the rail is as wide as the rail, whatever it holds. */
+  align-items: stretch;
 }
 /* The damage bar takes two rows of targets and a line, and leaves the rest to the enemies. */
 .gm-board.columns .hit-bar {
@@ -882,14 +870,13 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 /* A short phone shows the first enemy without scrolling. */
 @media (max-width: 40em) {
   .gm-top {
-    padding-top: var(--space-2);
+    margin-block: var(--space-2);
   }
   .gm-grid {
     padding-top: var(--space-2);
   }
   .gm-panel {
     gap: var(--space-2);
-    padding-top: var(--space-2);
   }
 }
 </style>

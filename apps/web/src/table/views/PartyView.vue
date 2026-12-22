@@ -121,7 +121,7 @@ const subtitle = computed(() => {
     wide
   >
     <div class="party-columns">
-      <div class="laptop-panel">
+      <div class="panel">
         <PoolBlock
           v-if="party.length"
           class="party-pool"
@@ -171,7 +171,7 @@ const subtitle = computed(() => {
           </ul>
         </section>
       </div>
-      <div class="laptop-panel">
+      <div class="panel">
         <section
           data-part="party"
           class="section"
@@ -339,19 +339,25 @@ const subtitle = computed(() => {
 
 <style>
 .party-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   min-width: 0;
+  padding-block: var(--space-2);
+}
+/* What a panel starts with stands at the panel's own edge. */
+.party-columns > .panel > :first-child {
+  padding-top: 0;
 }
 @media (min-width: 53.75em) {
   .party-columns {
-    display: grid;
     grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
     align-items: start;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 }
 @media (min-width: 68em) and (min-height: 40em) {
   .party-columns {
-    gap: var(--space-4);
     padding-block: var(--space-4);
   }
 }
