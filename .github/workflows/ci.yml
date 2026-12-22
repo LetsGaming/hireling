@@ -135,6 +135,9 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    # The image holds the browser of this Playwright version with its system packages and fonts. Its tag
+    # follows the version of @playwright/test in apps/web/package.json.
+    container: mcr.microsoft.com/playwright:v1.66.0-resolute
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -144,16 +147,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Cache the browser
-        id: browser
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @hireling/web exec playwright install --with-deps chromium
-        if: steps.browser.outputs.cache-hit != 'true'
-      - run: pnpm --filter @hireling/web exec playwright install-deps chromium
-        if: steps.browser.outputs.cache-hit == 'true'
       - name: End to end, one GM and two players against the real API
         run: pnpm --filter @hireling/web test:e2e
 
