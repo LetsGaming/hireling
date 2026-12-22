@@ -11,7 +11,7 @@ import PoolBlock from "../PoolBlock.vue";
 import TableScreen from "../TableScreen.vue";
 import GmActions from "../gm/GmActions.vue";
 import GmCharacter from "../gm/GmCharacter.vue";
-import InvitePanel from "../gm/InvitePanel.vue";
+import InvitePanel from "../InvitePanel.vue";
 import NpcRoster from "../gm/NpcRoster.vue";
 import RevealPanel from "../gm/RevealPanel.vue";
 import TestList from "../gm/TestList.vue";
@@ -798,7 +798,8 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
 .gm-board.columns #panel-tools {
   gap: var(--space-4);
 }
-.gm-board.columns .gm-grid.tools {
+/* Every column starts at one height. */
+.gm-board.columns .gm-grid {
   padding-block: 0;
 }
 .gm-board.columns > #panel-enemies {
@@ -841,6 +842,33 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   flex-direction: column;
   /* Every panel of the rail is as wide as the rail, whatever it holds. */
   align-items: stretch;
+}
+/* A wide window has a column for each: the enemies, the party and the tools. */
+@media (min-width: 120em) {
+  .screen-main > .gm-board.columns {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .gm-board.columns > .gm-rail {
+    display: contents;
+  }
+  .gm-board.columns > #panel-enemies {
+    grid-row: 1 / 3;
+  }
+  .gm-board.columns #gm-side-first {
+    grid-area: 1 / 2;
+  }
+  .gm-board.columns #panel-characters {
+    grid-area: 2 / 2;
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+  .gm-board.columns #panel-tools {
+    grid-area: 1 / 3 / 3;
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 /* The damage bar takes two rows of targets and a line, and leaves the rest to the enemies. */
 .gm-board.columns .hit-bar {

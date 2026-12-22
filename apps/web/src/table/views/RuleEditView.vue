@@ -152,6 +152,7 @@ const remove = () =>
 
 <template>
   <TableScreen
+    panel
     :title="id ? `Edit ${entry?.title ?? 'a rule'}` : 'Add a rule'"
     subtitle="For this campaign only"
     :anchor-bottom="false"

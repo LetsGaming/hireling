@@ -365,6 +365,19 @@ const party = computed(() =>
 .sheet-cols.laptop > .sheet-main {
   gap: var(--space-3);
 }
+/* A wide window sets the sheet's parts in columns, so that more of it is in sight. */
+@media (min-width: 120em) {
+  .sheet-cols.laptop .sheet-side .details {
+    columns: 26rem;
+    column-gap: var(--space-8);
+  }
+  .sheet-cols.laptop .sheet-side .sheet-line {
+    break-inside: avoid;
+  }
+  .sheet-cols.laptop .sheet-side .details :is(h2, h3, h4) {
+    break-after: avoid;
+  }
+}
 .sheet-cols.laptop .play-lines {
   margin-bottom: 0;
 }

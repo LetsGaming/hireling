@@ -41,6 +41,7 @@ function keep(index: number, choices: { text: string; kept: boolean }[]) {
 
 <template>
   <TableScreen
+    panel
     title="Choices"
     :subtitle="character?.name"
     :anchor-bottom="false"

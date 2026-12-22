@@ -264,12 +264,15 @@ function leave(event: FocusEvent) {
 
 <style>
 .journal-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   min-width: 0;
+  padding-block: var(--space-2);
 }
 /* A laptop has finding on the left and the record beside it. */
 @media (min-width: 53.75em) {
   .journal-columns {
-    display: grid;
     grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     align-items: start;
@@ -282,7 +285,13 @@ function leave(event: FocusEvent) {
     grid-area: 2 / 1;
   }
 }
+/* A laptop has the note field under the record it adds to. */
 @media (min-width: 68em) and (min-height: 40em) {
+  .dock .compose {
+    max-width: none;
+    margin-inline: 0;
+    padding-left: calc(22rem + var(--space-4));
+  }
   .journal-columns {
     gap: var(--space-4);
     padding-block: var(--space-4);

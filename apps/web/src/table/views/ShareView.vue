@@ -39,6 +39,7 @@ function share(section: string, label: string, audience: ShareAudience) {
 
 <template>
   <TableScreen
+    panel
     title="What I share"
     :subtitle="store.online ? 'Your name and card are always public.' : 'Changing this needs a connection.'"
     :anchor-bottom="false"

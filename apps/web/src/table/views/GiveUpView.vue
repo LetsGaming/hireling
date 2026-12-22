@@ -34,6 +34,7 @@ async function leave() {
 
 <template>
   <TableScreen
+    panel
     :title="mine ? `Let go of ${mine.name}?` : 'Leave the GM seat?'"
     :subtitle="mine ? 'The sheet stays in the campaign.' : gmAgain"
   >

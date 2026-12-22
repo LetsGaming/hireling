@@ -23,6 +23,7 @@ const date = computed(() => {
 
 <template>
   <TableScreen
+    panel
     :title="`Session ${number}`"
     :subtitle="date"
     current="journal"

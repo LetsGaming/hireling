@@ -7,10 +7,10 @@ import RoleIcon from "../../components/RoleIcon.vue";
 import DamageLog from "../DamageLog.vue";
 import PoolBlock from "../PoolBlock.vue";
 import SheetDetails from "../SheetDetails.vue";
-import JoinCode from "../JoinCode.vue";
+import InvitePanel from "../InvitePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import { useSession } from "../session";
-import { playerName, poolItems, sectionLabel } from "../sheet";
+import { ownPicture, playerName, poolItems, sectionLabel } from "../sheet";
 
 const store = useSession();
 const router = useRouter();
@@ -62,14 +62,25 @@ function mate(character: CharacterView) {
     private: !gm.value && !unclaimed && !shares && !rows.length,
   };
 }
-const mates = computed(() => (store.view?.characters ?? []).map(mate).sort((a, b) => Number(b.own) - Number(a.own)));
-/** No phone holds these: they wait behind a count. */
-const unclaimed = computed(() => mates.value.filter((m) => m.unclaimed));
-const unfolded = ref(false);
-const groups = computed(() => [
-  { id: "claimed", list: mates.value.filter((m) => !m.unclaimed) },
-  { id: "unclaimed", list: unfolded.value ? unclaimed.value : [] },
-]);
+/** The reader's own first, then those with a player, then those nobody plays yet. */
+const mates = computed(() =>
+  (store.view?.characters ?? [])
+    .map(mate)
+    .sort((a, b) => Number(b.own) - Number(a.own) || Number(a.unclaimed) - Number(b.unclaimed)),
+);
+/** Stands in where a sheet has no portrait. */
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join("");
+
+/** The invitation covers the screen. */
+const inviting = ref(false);
+const seats = computed(() =>
+  (store.lobby?.characters ?? []).map((c) => ({ id: c.id, name: c.name, player: c.heldBy, away: false })),
+);
 
 const sharing = computed(() => {
   const own = Object.entries(mine.value?.sharing ?? {})
@@ -186,31 +197,22 @@ const subtitle = computed(() => {
           >
             Nobody else has a character yet. The room code is {{ store.lobby?.campaign.roomCode }}.
           </p>
-          <template
-            v-for="group in groups"
-            :key="group.id"
-          >
-            <button
-              v-if="group.id === 'unclaimed' && unclaimed.length"
-              type="button"
-              class="btn line mates-more"
-              :aria-expanded="unfolded"
-              @click="unfolded = !unfolded"
-            >
-              <AppIcon
-                name="go"
-                :size="16"
-              />{{ unclaimed.length }} {{ unclaimed.length === 1 ? "character" : "characters" }} without a player
-            </button>
-            <ul
-              v-if="group.list.length"
-              class="mates"
-            >
+          <template v-if="mates.length">
+            <ul class="mates">
               <li
-                v-for="{ character, rows, sub, private: hidden, own } in group.list"
+                v-for="{ character, rows, sub, private: hidden, own, unclaimed } in mates"
                 :key="character.id"
+                :class="{ free: unclaimed }"
               >
                 <div class="mate">
+                  <span
+                    class="mate-face"
+                    aria-hidden="true"
+                  ><img
+                    v-if="ownPicture(character.portrait)"
+                    :src="ownPicture(character.portrait)"
+                    alt=""
+                  ><template v-else>{{ initials(character.name) }}</template></span>
                   <div>
                     <h3>{{ character.name }}</h3>
                     <p class="sub">
@@ -276,21 +278,36 @@ const subtitle = computed(() => {
           class="section"
           aria-labelledby="invite-title"
         >
-          <details class="details invite">
-            <summary>
-              <h2 id="invite-title">
-                Invite someone
-              </h2>
-            </summary>
-            <p class="sub">
-              They join with room code {{ store.lobby.campaign.roomCode }}.
-            </p>
-            <JoinCode :code="store.lobby.campaign.roomCode" />
-          </details>
+          <h2
+            id="invite-title"
+            class="sr"
+          >
+            Invite players
+          </h2>
+          <button
+            type="button"
+            class="btn line"
+            @click="inviting = true"
+          >
+            <AppIcon
+              name="people"
+              :size="18"
+            />Invite players
+          </button>
         </section>
       </div>
     </div>
 
+    <template
+      v-if="inviting && store.lobby"
+      #cover
+    >
+      <InvitePanel
+        :code="store.lobby.campaign.roomCode"
+        :seats="seats"
+        @close="inviting = false"
+      />
+    </template>
     <template
       v-if="!gm"
       #action
@@ -366,11 +383,31 @@ const subtitle = computed(() => {
   border-bottom: 1px solid var(--rule);
   overflow-wrap: anywhere;
 }
-.mates-more {
-  margin-top: var(--space-2);
+[data-part="invite"] .btn {
+  align-self: flex-start;
 }
-.mates-more[aria-expanded="true"] .icon {
-  transform: rotate(90deg);
+.mates > li:last-child {
+  border-bottom: 0;
+}
+.mates > li.free h3 {
+  color: var(--soot);
+}
+.mate-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  overflow: hidden;
+  color: var(--soot);
+  background: var(--paper-sunken);
+  border-radius: var(--radius-control);
+  font: 700 1.0625rem/1 var(--font-serif);
+}
+.mate-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .mate {
   display: flex;
@@ -387,10 +424,6 @@ const subtitle = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-}
-.invite summary h2 {
-  display: inline;
-  margin: 0;
 }
 .party-pool {
   padding-top: var(--space-3);

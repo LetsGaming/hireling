@@ -164,16 +164,17 @@ function toPanel() {
  */
 @media (min-width: 68em) and (min-height: 40em) {
   /*
-   * One frame for every screen of the table, wide or not: the rail at the window's left edge and the
-   * content beside it, up to a maximum width. The rail, the title and the tools stand in one place from
-   * screen to screen. A screen for reading keeps its narrow column inside that frame.
+   * One frame for every screen of the table: the rail at the window's left edge and the content in all
+   * the room beside it, with a gutter between them. The rail, the title and the tools stand in one place
+   * from screen to screen. A screen for reading or filling in keeps its column, in the middle of that room.
    */
   .screen:has(.bottom-nav) {
     --rail: 12rem;
-    --frame: 100rem;
-    max-width: calc(var(--frame) + var(--rail));
+    --gutter: var(--space-2);
+    max-width: none;
     margin: 0;
-    padding-left: var(--rail);
+    padding-left: calc(var(--rail) + var(--gutter));
+    padding-right: var(--gutter);
   }
   .screen:has(.bottom-nav) .screen-nav {
     position: fixed;
@@ -182,15 +183,22 @@ function toPanel() {
     left: 0;
     width: var(--rail);
   }
-  /* A rule page lays out its own columns: it takes the frame's width, whatever width it asks for without the rail. */
+  /* A rule page lays out its own columns in that room, whatever width it asks for without the rail. */
   .screen:has(.bottom-nav):has(.rule-reader) {
-    max-width: calc(var(--frame) + var(--rail));
+    max-width: none;
   }
   .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-main,
   .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-wait,
   .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) .dockwrap {
     width: 100%;
     max-width: var(--screen-max);
+    margin-inline: auto;
+  }
+}
+/* A wide window keeps the content clear of the rail and of its own edge. */
+@media (min-width: 100em) and (min-height: 40em) {
+  .screen:has(.bottom-nav) {
+    --gutter: var(--space-6);
   }
 }
 .screen-head {

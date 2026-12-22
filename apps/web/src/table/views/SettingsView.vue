@@ -73,6 +73,7 @@ async function setPin() {
 
 <template>
   <TableScreen
+    panel
     title="Settings"
     :subtitle="mine ? `This phone, ${mine.name}` : 'This phone'"
     :anchor-bottom="false"

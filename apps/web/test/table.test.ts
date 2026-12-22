@@ -3687,17 +3687,25 @@ describe("the party", () => {
     expect(osk).not.toContain("Shares nothing");
   });
 
-  test("keeps unclaimed characters behind a count", async () => {
+  test("lists a character without a player after the others, as a card of its own", async () => {
     replies["GET /api/table"] = { body: nobodyElse() };
     const { app } = await open("/party");
     await arrive(bare());
-    expect(app.findAll(".mates > li")).toHaveLength(1);
-    const more = button(app, "1 character without a player");
-    expect(more.attributes("aria-expanded")).toBe("false");
-    await more.trigger("click");
-    const osk = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
-    expect(osk).toContain("No player yet");
-    expect(osk).not.toContain("Private");
+    const cards = app.findAll(".mates > li");
+    expect(cards).toHaveLength(2);
+    expect(cards[1]?.classes()).toContain("free");
+    expect(cards[1]?.text()).toContain("No player yet");
+    expect(cards[1]?.text()).not.toContain("Private");
+  });
+
+  test("invites players on a cover over the whole screen", async () => {
+    const { app } = await open("/party");
+    await arrive(playerView());
+    expect(app.find(".join-code").exists()).toBe(false);
+    await button(app, "Invite players").trigger("click");
+    expect(app.get(".invite-cover .join-code").text()).toContain("ABC234");
+    await button(app, "Close").trigger("click");
+    expect(app.find(".invite-cover").exists()).toBe(false);
   });
 });
 

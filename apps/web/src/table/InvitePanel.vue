@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, useId } from "vue";
-import AppIcon from "../../components/AppIcon.vue";
-import { useCloseOnBack } from "../../components/close-on-back";
-import JoinCode from "../JoinCode.vue";
+import AppIcon from "../components/AppIcon.vue";
+import { useCloseOnBack } from "../components/close-on-back";
+import JoinCode from "./JoinCode.vue";
 
 /** The way in for players. It covers the whole screen, so that nothing of the table is shown to who scans it. */
 const { code, seats } = defineProps<{

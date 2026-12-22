@@ -40,6 +40,7 @@ const choices = computed<{ to: string; icon: IconName; label: string; hint: stri
 
 <template>
   <TableScreen
+    panel
     title="Leave"
     subtitle="Pick how far"
   >

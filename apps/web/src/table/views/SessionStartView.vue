@@ -74,6 +74,7 @@ function start() {
 
 <template>
   <TableScreen
+    panel
     :title="`Start session ${number}`"
     :subtitle="lastTime"
   >

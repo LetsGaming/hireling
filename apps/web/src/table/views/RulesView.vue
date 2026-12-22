@@ -66,13 +66,31 @@ const recent = computed(() => {
     :subtitle="definition?.system.name"
     quiet-subtitle
     current="rules"
+    wide
     :anchor-bottom="false"
     :announcement="announcement"
   >
-    <RuleSearchField
-      ref="field"
-      v-model="query"
-    />
+    <div class="rules-columns">
+      <div class="rules-side">
+        <div class="panel">
+          <RuleSearchField
+            ref="field"
+            v-model="query"
+          />
+        </div>
+        <section
+          v-if="!offline && !problem && !asked() && recent.length"
+          data-part="recent"
+          class="section panel"
+          aria-labelledby="recent"
+        >
+          <h2 id="recent">
+            Looked up this session
+          </h2>
+          <RuleRows :items="recent" />
+        </section>
+      </div>
+      <div class="rules-main panel">
 
     <div
       v-if="offline"
@@ -139,17 +157,6 @@ const recent = computed(() => {
     />
     <template v-else>
       <section
-        v-if="recent.length"
-        data-part="recent"
-        class="section"
-        aria-labelledby="recent"
-      >
-        <h2 id="recent">
-          Looked up this session
-        </h2>
-        <RuleRows :items="recent" />
-      </section>
-      <section
         data-part="browse"
         class="section"
         aria-labelledby="browse"
@@ -183,6 +190,8 @@ const recent = computed(() => {
       v-if="contents || offline || asked()"
       :text="definition?.system.attribution"
     />
+      </div>
+    </div>
 
     <template
       v-if="may && !missing && !offline"
@@ -197,3 +206,41 @@ const recent = computed(() => {
     </template>
   </TableScreen>
 </template>
+
+<style>
+/* The search and what was looked up, then what the search or the book gives: one below the other on a phone. */
+.rules-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+.rules-side {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.rules-columns .panel > .section:first-child,
+.rules-columns .section.panel {
+  padding-top: var(--space-3);
+}
+@media (min-width: 68em) and (min-height: 40em) {
+  .rules-columns {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-4);
+    padding-block: var(--space-4);
+  }
+}
+/* A wide window sets the chapters in columns. */
+@media (min-width: 120em) {
+  .rules-main .rule-contents.big {
+    columns: 34rem;
+    column-gap: var(--space-8);
+  }
+  .rules-main .rule-contents.big > li {
+    break-inside: avoid;
+  }
+}
+</style>

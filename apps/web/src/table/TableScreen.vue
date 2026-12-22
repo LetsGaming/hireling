@@ -35,6 +35,7 @@ const {
   longTitle = false,
   quietSubtitle = false,
   pending = false,
+  panel = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -52,6 +53,8 @@ const {
   quietSubtitle?: boolean;
   /** The screen's own data is still on its way. */
   pending?: boolean;
+  /** A screen of one matter, such as a form or a list: all of it is one panel. */
+  panel?: boolean;
 }>();
 
 /** A laptop keeps the sections beside every screen of the table, also one that is under none of them. */
@@ -206,7 +209,7 @@ watch(
 <template>
   <AppScreen
     class="table-screen"
-    :class="{ quiet: quietSubtitle && !covered }"
+    :class="{ quiet: quietSubtitle && !covered, 'one-panel': panel && !waiting && !unseated }"
     :title="heading"
     :subtitle="unseated ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
@@ -450,6 +453,21 @@ watch(
 </template>
 
 <style>
+/* A screen of one matter is one panel. The room it leaves goes under it, so that the foot stays at the bottom. */
+.table-screen.one-panel > .screen-main {
+  flex: 0 1 auto;
+  margin-block: var(--space-3) auto;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lift);
+}
+@media (max-width: 40em) {
+  .table-screen.one-panel > .screen-main {
+    margin-inline: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+}
 .action-hold {
   min-height: 3.25rem;
 }
