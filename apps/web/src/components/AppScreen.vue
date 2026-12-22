@@ -180,9 +180,13 @@ function toPanel() {
     left: max(0px, calc((100vw - var(--frame) - var(--rail)) / 2));
     width: var(--rail);
   }
-  .screen:has(.bottom-nav):not(.wide) > .screen-main,
-  .screen:has(.bottom-nav):not(.wide) > .screen-wait,
-  .screen:has(.bottom-nav):not(.wide) .dockwrap {
+  /* A rule page lays out its own columns: it takes the frame's width, whatever width it asks for without the rail. */
+  .screen:has(.bottom-nav):has(.rule-reader) {
+    max-width: calc(var(--frame) + var(--rail));
+  }
+  .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-main,
+  .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-wait,
+  .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) .dockwrap {
     width: 100%;
     max-width: var(--screen-max);
   }

@@ -108,7 +108,7 @@ const canLog = computed(() => store.definition?.pools.some((p) => p.scope === "e
 
 const subtitle = computed(() => {
   const all = store.lobby?.characters ?? [];
-  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} on phones` : undefined;
+  return all.length ? `${all.filter((c) => c.heldBy).length} of ${all.length} have a player` : undefined;
 });
 </script>
 
@@ -121,7 +121,7 @@ const subtitle = computed(() => {
     wide
   >
     <div class="party-columns">
-      <div>
+      <div class="laptop-panel">
         <PoolBlock
           v-if="party.length"
           class="party-pool"
@@ -171,7 +171,7 @@ const subtitle = computed(() => {
           </ul>
         </section>
       </div>
-      <div>
+      <div class="laptop-panel">
         <section
           data-part="party"
           class="section"
@@ -347,6 +347,12 @@ const subtitle = computed(() => {
     grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
     align-items: start;
     gap: var(--space-6);
+  }
+}
+@media (min-width: 68em) and (min-height: 40em) {
+  .party-columns {
+    gap: var(--space-4);
+    padding-block: var(--space-4);
   }
 }
 .mates > li {

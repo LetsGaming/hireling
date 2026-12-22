@@ -506,3 +506,12 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
   background: var(--ink);
 }
+/* On a laptop a part of a screen is a panel. A phone keeps it flat on the ground. */
+@media (min-width: 68em) and (min-height: 40em) {
+  .laptop-panel {
+    padding: var(--space-3) var(--space-4);
+    background: var(--paper-raised);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-lift);
+  }
+}

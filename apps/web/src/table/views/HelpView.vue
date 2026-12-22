@@ -61,7 +61,14 @@ const TASKS: Record<"player" | "gm", { title: string; lines: string[] }[]> = {
       title: "Tests",
       lines: [
         "Declare a test: pick who takes it, then the test, and its skill where it takes one.",
-        "They roll their dice at the table and tap how it went. Tools lists the tests still open and counts them.",
+        "They roll their dice at the table and tap how it went. A laptop shows the tests still open under the scene. On a phone, Tools lists and counts them.",
+      ],
+    },
+    {
+      title: "Players",
+      lines: [
+        "Invite players shows the room code and its QR code on a screen of its own. Nothing of the table is on it, so you can turn it to the players.",
+        "A character says Not connected while its player's phone is away.",
       ],
     },
     {

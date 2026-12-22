@@ -733,7 +733,7 @@ async function remove() {
       >
         <h2>Characters and players</h2>
         <p v-if="!roster.length">
-          No characters yet.
+          No characters yet. Add them above, or let each player add a sheet of their own after joining.
         </p>
         <ul class="players">
           <li
