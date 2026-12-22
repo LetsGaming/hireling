@@ -355,27 +355,32 @@ describe("the GM view", () => {
     expect(commands()[0]?.command).toMatchObject({ type: "damage.log", npc: "w2", amount: 4 });
   });
 
-  test("shows the sections that exist, who is on a phone, and a code to join by", async () => {
+  test("shows the sections that exist, and invites with who has a seat and a code to join by", async () => {
     const { app } = await asGm();
     expect(app.findAll(".bottom-nav a").map((a) => a.text())).toEqual(["Table", "Rules", "Party", "Journal"]);
-    expect(app.get(".table-list").text()).toContain("Wren Aldous");
-    expect(app.find(".join-code svg").exists()).toBe(true);
-    expect(app.get(".join-code").text()).toContain("ABC234");
+    expect(app.find(".join-code").exists()).toBe(false);
+    await button(app, "Invite players").trigger("click");
+    expect(app.get(".invite-cover .table-list").text()).toContain("Wren Aldous");
+    expect(app.get(".invite-cover .table-list").text()).toContain("Played by");
+    expect(app.find(".invite-cover .join-code svg").exists()).toBe(true);
+    expect(app.get(".invite-cover .join-code").text()).toContain("ABC234");
+    await button(app, "Close").trigger("click");
+    expect(app.find(".invite-cover").exists()).toBe(false);
   });
 
-  test("opens the QR code at first and then leaves it to the GM", async () => {
+  test("offers the invitation first while nobody has joined", async () => {
     const empty = lobby({ manages: true, mine: "seat-gm", characters: [] });
     replies["GET /api/table"] = { body: empty };
     const { app } = await open("/gm");
     await arrive(gmView());
-    const qr = () => app.get<HTMLDetailsElement>(".qr").element.open;
-    expect(qr()).toBe(true);
+    const first = () => document.querySelector('[data-part="codes"] .btn.primary');
+    expect(first()?.textContent).toContain("Invite players");
     replies["GET /api/table"] = { body: lobby({ manages: true, mine: "seat-gm" }) };
     const claimed = gmView();
     (claimed.characters[0] as SessionView["characters"][number]).seat = "seat-new";
     await arrive(claimed);
-    expect(app.get(".table-list").text()).toContain("On a phone");
-    expect(qr()).toBe(true);
+    expect(first()).toBeNull();
+    expect(button(app, "Invite players").exists()).toBe(true);
   });
 
   test("says Offline once", async () => {
@@ -3313,11 +3318,9 @@ describe("the GM table's tabs", () => {
     expect(app.findAll(".gm-character")).toHaveLength(2);
   });
 
-  test("keep Reveal and the join code folded", async () => {
+  test("keep Reveal folded", async () => {
     const { app } = await table();
-    for (const id of ["reveal", "table"]) {
-      expect(app.get<HTMLDetailsElement>(`section[aria-labelledby="${id}"] details`).element.open).toBe(false);
-    }
+    expect(app.get<HTMLDetailsElement>('section[aria-labelledby="reveal"] details').element.open).toBe(false);
   });
 
   test("open the tab and the fold a link points into", async () => {
@@ -3761,14 +3764,14 @@ describe("what one tap and one key do", () => {
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "w1", down: false });
   });
 
-  test("every card is open on a wide screen, and one button shuts and opens them", async () => {
+  test("every card is shut at first, and one button opens and shuts them", async () => {
     const { app } = await asGm();
     const open_ = () => app.findAll(".gm-open").map((card) => card.attributes("aria-expanded"));
-    expect(open_()).toEqual(["true", "true"]);
-    await button(app, "Close all").trigger("click");
     expect(open_()).toEqual(["false", "false"]);
     await button(app, "Open all").trigger("click");
     expect(open_()).toEqual(["true", "true"]);
+    await button(app, "Close all").trigger("click");
+    expect(open_()).toEqual(["false", "false"]);
   });
 
   test("the scene's ways out wait behind one button", async () => {
@@ -3806,36 +3809,49 @@ describe("what one tap and one key do", () => {
   });
 
   const joined = () => lobby({ manages: true, mine: "seat-gm" });
-  const bigCode = async () => {
+  const invited = async () => {
     const opened = await asGm();
-    await button(opened.app, "Show to the table").trigger("click");
+    await button(opened.app, "Invite players").trigger("click");
     await flushPromises();
     return opened;
   };
 
-  test("the big room code stays when the first player joins", async () => {
-  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
+  test("the invitation stays when the first player joins", async () => {
     const empty = joined();
     empty.characters = empty.characters.map((c) => ({ ...c, heldBy: null }));
     replies["GET /api/table"] = { body: empty };
     const { app } = await open("/gm");
     await arrive(gmView());
-    await button(app, "Show to the table").trigger("click");
+    await button(app, "Invite players").trigger("click");
     await flushPromises();
-    expect(app.find("#join-first .join-code.big").exists()).toBe(true);
+    expect(app.find(".invite-cover").exists()).toBe(true);
     replies["GET /api/table"] = { body: joined() };
     socket().receive({ type: "view", revision: 2, view: { ...gmView(), revision: 2 } });
     await flushPromises();
-    expect(app.find("#join-first .join-code.big").exists()).toBe(true);
+    expect(app.get(".invite-cover .table-list").text()).toContain("Played by");
     await button(app, "Close").trigger("click");
     await flushPromises();
-    expect(document.querySelector("#panel-tools .join-code")).not.toBeNull();
-    expect(document.querySelector("#join-first .join-code")).toBeNull();
+    expect(app.find(".invite-cover").exists()).toBe(false);
+    expect(document.querySelector('[data-part="codes"] .btn.primary')).toBeNull();
   });
 
-  test("single keys rest while the room code is shown big", async () => {
-  (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
-    const { app, router } = await bigCode();
+  test("Escape closes the big code first and the invitation after it", async () => {
+    (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
+    const { app } = await invited();
+    await button(app, "Show to the table").trigger("click");
+    await flushPromises();
+    expect(app.find(".join-code.big").exists()).toBe(true);
+    await app.get(".join-code").trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(app.find(".join-code.big").exists()).toBe(false);
+    expect(app.find(".invite-cover").exists()).toBe(true);
+    await app.get(".invite-cover").trigger("keydown", { key: "Escape" });
+    await flushPromises();
+    expect(app.find(".invite-cover").exists()).toBe(false);
+  });
+
+  test("single keys rest while the invitation covers the screen", async () => {
+    const { app, router } = await invited();
     await press("3");
     await press("a");
     expect(selected(app)).toBe("Enemies");

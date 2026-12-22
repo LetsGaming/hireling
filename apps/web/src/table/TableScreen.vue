@@ -423,6 +423,12 @@ watch(
       </ScreenDock>
     </template>
     <template
+      v-if="$slots['cover']"
+      #cover
+    >
+      <slot name="cover" />
+    </template>
+    <template
       v-if="current && atTable"
       #nav
     >

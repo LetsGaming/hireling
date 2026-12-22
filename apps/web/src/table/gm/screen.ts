@@ -9,8 +9,6 @@ export const gmScreen = reactive({
   open: [] as string[],
   unclaimed: false,
   reveal: false,
-  /** Null until the table is first known. */
-  join: null as boolean | null,
 });
 
 /** A laptop shows the table in three columns, without tabs. In em, so that enlarged text keeps the tabs. */
