@@ -88,7 +88,8 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
 
-  layout:
+  # The accessibility checks cost a runner more than the others, so they have shards of their own.
+  accessibility:
     runs-on: ubuntu-latest
     # The image holds the browser of this Playwright version with its system packages and fonts. Its tag
     # follows the version of @playwright/test in apps/web/package.json.
@@ -96,8 +97,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    name: layout (${{ matrix.shard }}/10)
+        shard: [1, 2, 3, 4, 5]
+    name: accessibility (${{ matrix.shard }}/5)
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -107,12 +108,33 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @hireling/shared build
-      - name: Layout checks, one tenth of the tests
-        run: pnpm --filter @hireling/web test:layout --shard=${{ matrix.shard }}/10 --workers=4
+      - name: Accessibility checks, one fifth of the tests
+        run: pnpm --filter @hireling/web test:layout a11y.spec.ts --shard=${{ matrix.shard }}/5 --workers=4
+
+  layout:
+    runs-on: ubuntu-latest
+    # The image holds the browser of this Playwright version with its system packages and fonts. Its tag
+    # follows the version of @playwright/test in apps/web/package.json.
+    container: mcr.microsoft.com/playwright:v1.66.0-resolute
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    name: layout (${{ matrix.shard }}/6)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @hireling/shared build
+      - name: Layout checks but the accessibility ones, one sixth of the tests
+        run: pnpm --filter @hireling/web test:layout --grep-invert "a11y\.spec\.ts" --shard=${{ matrix.shard }}/6 --workers=4
 
   e2e:
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.66.0-resolute
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -122,6 +144,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Cache the browser
+        id: browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm --filter @hireling/web exec playwright install --with-deps chromium
+        if: steps.browser.outputs.cache-hit != 'true'
+      - run: pnpm --filter @hireling/web exec playwright install-deps chromium
+        if: steps.browser.outputs.cache-hit == 'true'
       - name: End to end, one GM and two players against the real API
         run: pnpm --filter @hireling/web test:e2e
 
