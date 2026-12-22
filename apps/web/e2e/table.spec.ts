@@ -284,7 +284,8 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await osk.page.getByRole("button", { name: "Close" }).click();
 
   // A player finds an entry by search, and opens it from the sheet once it applies to them.
-  await osk.page.getByRole("button", { name: "Search", exact: true }).click();
+  // A laptop names the tool in full.
+  await osk.page.getByRole("button", { name: /^Search( rules)?$/ }).click();
   await expect(osk.page.getByLabel("Search rules")).toBeFocused();
   await osk.page.getByLabel("Search rules").fill("nerve counts");
   await osk.page.getByRole("list", { name: "Results" }).getByRole("link", { name: /^Frightened/ }).click();
@@ -320,7 +321,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   }
 
   // A pause reaches the players; ending and starting the next one refills what the book says.
-  await gm.page.getByRole("link", { name: "Pause or end session" }).click();
+  await gm.page.getByRole("link", { name: /^(Pause or end session|Session)$/ }).click();
   await gm.page.getByRole("button", { name: /^Pause/ }).click();
   await expect(gm.page.getByRole("heading", { level: 1, name: "Paused" })).toBeVisible();
   await expect(osk.page.locator(".session-banner")).toContainText("Session 1 is paused");

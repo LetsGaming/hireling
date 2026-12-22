@@ -331,7 +331,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
           }
         : {},
   );
-  if (empty) table.characters = table.characters.map(({ mine: _mine, ...character }) => ({ ...character, heldBy: null }));
+  if (empty) {
+    table.characters = table.characters.map((character) => {
+      const free = { ...character, heldBy: null };
+      delete free.mine;
+      return free;
+    });
+  }
   await serveByNetworkName(page);
   await page.route("**/api/**", async (route) => {
     if (delay?.rest) await sleep(delay.rest);

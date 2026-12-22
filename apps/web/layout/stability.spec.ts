@@ -88,6 +88,7 @@ const rosterControls = (page: Page, size: typeof PHONE) => ({
 });
 
 const WIDE = { name: "wide window", width: 1920, height: 1080, text: 16 };
+const WIDEST = { name: "very wide window", width: 2560, height: 1440, text: 16 };
 const SECTIONS = ["Rules", "Party", "Journal"];
 
 /** Where the frame of a screen stands: the navigation, the title's corner and the tools. */
@@ -109,7 +110,7 @@ const frame = (page: Page) =>
   });
 
 for (const seat of ["gm", "player"] as const) {
-  for (const size of [PHONE, LAPTOP, WIDE]) {
+  for (const size of [PHONE, LAPTOP, WIDE, WIDEST]) {
     test(`the frame stands still from section to section, ${seat}, ${size.name}`, async ({ page }) => {
       await mockTableApi(page, { seat });
       await open(page, seat === "gm" ? "/gm" : "/play", size);
