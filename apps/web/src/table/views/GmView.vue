@@ -629,6 +629,21 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   flex-direction: column;
   gap: var(--space-2);
 }
+/* "Open all" stands beside the heading, not on a line of its own. */
+.gm-board.columns .gm-characters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.gm-board.columns .gm-characters > * {
+  grid-column: 1 / -1;
+}
+.gm-board.columns .gm-characters > h2 {
+  grid-column: 1;
+}
+.gm-board.columns .gm-characters > .gm-all {
+  grid-area: 1 / 2;
+}
 .gm-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
@@ -857,6 +872,10 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
   }
   .gm-board.columns #gm-side-first {
     grid-area: 1 / 2;
+  }
+  /* With nothing above it the party starts where the other columns start. */
+  .gm-board.columns:has(#gm-side-first:empty) #panel-characters {
+    grid-row: 1 / 3;
   }
   .gm-board.columns #panel-characters {
     grid-area: 2 / 2;
