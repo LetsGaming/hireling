@@ -232,10 +232,10 @@ const recent = computed(() => {
     padding-block: var(--space-4);
   }
 }
-/* A wide window sets the chapters in columns. */
-@media (min-width: 120em) {
+/* With room the chapters stand in columns, so that the book is in sight at once. */
+@media (min-width: 68em) and (min-height: 40em) {
   .rules-main .rule-contents.big {
-    columns: 34rem;
+    columns: 24rem;
     column-gap: var(--space-8);
   }
   .rules-main .rule-contents.big > li {

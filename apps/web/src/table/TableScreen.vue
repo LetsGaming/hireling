@@ -454,6 +454,10 @@ watch(
 
 <style>
 /* A screen of one matter is one panel. The room it leaves goes under it, so that the foot stays at the bottom. */
+/* Wide enough for what it holds on a tablet and a laptop: a narrow column in a wide window wastes it. */
+.table-screen.one-panel {
+  --screen-max: 64rem;
+}
 .table-screen.one-panel > .screen-main {
   flex: 0 1 auto;
   margin-block: var(--space-3) auto;

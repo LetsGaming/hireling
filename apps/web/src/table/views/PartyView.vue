@@ -386,6 +386,14 @@ const subtitle = computed(() => {
 [data-part="invite"] .btn {
   align-self: flex-start;
 }
+/* With room the characters stand side by side. */
+@media (min-width: 48em) {
+  .mates {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+    gap: 0 var(--space-6);
+  }
+}
 .mates > li:last-child {
   border-bottom: 0;
 }
