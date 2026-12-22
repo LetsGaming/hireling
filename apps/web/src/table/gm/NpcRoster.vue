@@ -184,7 +184,7 @@ onUnmounted(() => {
       v-if="!npcs.length"
       class="sub"
     >
-      No enemies here yet.
+      No enemies in this scene. The ones you add stay with it when you change the scene.
     </p>
     <ul>
       <li

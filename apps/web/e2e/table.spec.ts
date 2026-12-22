@@ -152,7 +152,7 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   };
 
   await openCard("Wren");
-  await expect(onGm("Wren").getByText("Ana, on a phone")).toBeVisible();
+  await expect(onGm("Wren").getByText("Played by Ana")).toBeVisible();
 
   await wren.page.getByRole("button", { name: /Hurt.*Hit Points/ }).click();
   await expect(onGm("Wren").locator(".pool").first()).toContainText("1/8");

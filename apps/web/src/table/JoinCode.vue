@@ -125,7 +125,7 @@ const modules = computed(() => {
         class="btn line"
         @click="toggle(true)"
       >
-        Show to the table
+        Show the code full screen
       </button>
     </component>
   </div>

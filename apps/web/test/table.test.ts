@@ -3312,7 +3312,7 @@ describe("the GM table's tabs", () => {
     const characters = lobby().characters.map((c) => (c.id === "osk" ? { ...c, heldBy: null } : c));
     const { app } = await table("/gm", gmView(), lobby({ manages: true, mine: "seat-gm", characters }));
     expect(app.findAll(".gm-character")).toHaveLength(1);
-    const more = button(app, "1 unclaimed character");
+    const more = button(app, "1 character without a player");
     expect(more.attributes("aria-expanded")).toBe("false");
     await more.trigger("click");
     expect(app.findAll(".gm-character")).toHaveLength(2);
@@ -3680,11 +3680,11 @@ describe("the party", () => {
     const { app } = await open("/party");
     await arrive(bare());
     expect(app.findAll(".mates > li")).toHaveLength(1);
-    const more = button(app, "1 unclaimed character");
+    const more = button(app, "1 character without a player");
     expect(more.attributes("aria-expanded")).toBe("false");
     await more.trigger("click");
     const osk = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
-    expect(osk).toContain("Not on a phone yet");
+    expect(osk).toContain("No player yet");
     expect(osk).not.toContain("Private");
   });
 });
@@ -3764,6 +3764,16 @@ describe("what one tap and one key do", () => {
     expect(commands()[0]?.command).toEqual({ type: "npc.down", npc: "w1", down: false });
   });
 
+  test("marks a character whose player's phone is not connected", async () => {
+    const { app } = await asGm();
+    expect(app.find(".gm-away").exists()).toBe(false);
+    await arrive({ ...gmView(), connected: [] });
+    expect(app.get(".gm-character").text()).toContain("Not connected");
+    const seats = gmView().characters.map((c) => c.seat).filter((seat): seat is string => seat !== null);
+    await arrive({ ...gmView(), connected: seats });
+    expect(app.find(".gm-away").exists()).toBe(false);
+  });
+
   test("every card is shut at first, and one button opens and shuts them", async () => {
     const { app } = await asGm();
     const open_ = () => app.findAll(".gm-open").map((card) => card.attributes("aria-expanded"));
@@ -3838,7 +3848,7 @@ describe("what one tap and one key do", () => {
   test("Escape closes the big code first and the invitation after it", async () => {
     (window as unknown as { happyDOM: { setURL(url: string): void } }).happyDOM.setURL("http://table.lan:8080/");
     const { app } = await invited();
-    await button(app, "Show to the table").trigger("click");
+    await button(app, "Show the code full screen").trigger("click");
     await flushPromises();
     expect(app.find(".join-code.big").exists()).toBe(true);
     await app.get(".join-code").trigger("keydown", { key: "Escape" });

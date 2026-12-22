@@ -428,6 +428,8 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     shown.session = { number: 3, status: status ?? "open" };
     shown.resets = definition.pools.filter((pool) => pool.scope === "entity").map((pool) => pool.id);
     if (seat === "gm" || noGm) shown.scenes = SCENES;
+    // One player's phone is away, so that its mark is drawn at every size.
+    if (seat === "gm") shown.connected = ["seat-gm", "seat-osk"];
       if (running) {
         shown.scenes = SCENES.map((scene, index) => (index ? scene : { ...scene, source: "adventure:0" }));
         shown.facts.push({ id: "f2", text: WORDS, to: [], meant: "wren" });

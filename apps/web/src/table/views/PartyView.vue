@@ -50,7 +50,7 @@ function mate(character: CharacterView) {
     return { character, rows, sub: sharing.value, private: false, own: true, unclaimed: false };
   }
   const unclaimed = Boolean(store.lobby) && !player;
-  const who = unclaimed ? "Not on a phone yet" : (player ?? "");
+  const who = unclaimed ? "No player yet" : (player ?? "");
   // The GM receives everything, so what arrived says nothing about what is shared.
   const shares = !gm.value && shared.length ? `Shares ${list(shared)}` : "";
   return {
@@ -132,7 +132,7 @@ const subtitle = computed(() => {
           v-if="store.view && !store.view.hasGm"
           class="scene-line"
         >
-          <span>{{ scene ? `Scene: ${scene.name}` : "No scene yet" }}</span>
+          <span>{{ scene ? `Scene: ${scene.name}` : "No active scene" }}</span>
           <RouterLink
             class="link"
             to="/scenes"
@@ -200,7 +200,7 @@ const subtitle = computed(() => {
               <AppIcon
                 name="go"
                 :size="16"
-              />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
+              />{{ unclaimed.length }} {{ unclaimed.length === 1 ? "character" : "characters" }} without a player
             </button>
             <ul
               v-if="group.list.length"

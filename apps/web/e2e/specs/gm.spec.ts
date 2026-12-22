@@ -241,5 +241,5 @@ test("the GM sees that a player left the phone", async ({ browser }) => {
   await expect(list).toBeVisible();
   await expect(list).toContainText("Played by");
   await wren.context.request.post("/api/table/leave");
-  await expect(list).toContainText("Free seat", { timeout: 5000 });
+  await expect(list).toContainText("No player yet", { timeout: 5000 });
 });

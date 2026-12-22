@@ -138,6 +138,9 @@ export async function registerChannel(app: FastifyInstance, { sessions, member }
     const stop = await sessions.watch(seated.sessionId, push);
     if (closed) return stop();
     cleanups.push(stop);
+    const gone = await sessions.present(seated.sessionId, seated.viewer.seat);
+    if (closed) return gone();
+    cleanups.push(gone);
     push();
   });
 }

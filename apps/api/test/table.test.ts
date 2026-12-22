@@ -70,6 +70,7 @@ async function phone(cookie: string, headers: Record<string, string> = {}) {
     view: () => [...messages].reverse().find((m) => m.view)?.view as SessionView,
     until,
     raw: (text: string) => socket.send(text),
+    close: () => socket.close(),
     async send(command: Command, id: string = crypto.randomUUID()) {
       const from = messages.length;
       socket.send(JSON.stringify({ type: "command", id, command }));
@@ -164,6 +165,21 @@ test("each phone gets its own view, changes arrive, and hidden activity sends no
   expect((await wren.send({ type: "undo", event: first.events?.[0] as string })).type).toBe("ack");
   await wren.until(() => (wren.view().characters.find((c) => c.mine)?.pools["hit-points"]?.value === 0 ? true : undefined));
   expect(JSON.stringify(osk.messages)).not.toContain("THE-SECRET");
+});
+
+test("the GM's view names the seats whose phone is connected, and a player's view does not", async () => {
+  const { owner, roomCode } = await campaign();
+  await claim(owner, { gm: true });
+  const wrenCookie = await join(roomCode);
+  await claim(wrenCookie, newCharacter("Wren"));
+  const gm = await phone(owner);
+  const seat = gm.view().characters[0]?.seat as string;
+  expect(gm.view().connected).not.toContain(seat);
+  const wren = await phone(wrenCookie);
+  await gm.until(() => (gm.view().connected?.includes(seat) ? true : undefined));
+  expect(wren.view().connected).toBeUndefined();
+  wren.close();
+  await gm.until(() => (gm.view().connected?.includes(seat) ? undefined : true));
 });
 
 test("a session survives a server restart", async () => {

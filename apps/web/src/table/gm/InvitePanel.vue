@@ -7,7 +7,7 @@ import JoinCode from "../JoinCode.vue";
 /** The way in for players. It covers the whole screen, so that nothing of the table is shown to who scans it. */
 const { code, seats } = defineProps<{
   code: string;
-  seats: { id: string; name: string; player: string | null }[];
+  seats: { id: string; name: string; player: string | null; away: boolean }[];
 }>();
 const emit = defineEmits<{ close: [] }>();
 const heading = useId();
@@ -79,7 +79,7 @@ function keepInside(event: KeyboardEvent) {
           ><AppIcon
             :name="seat.player ? 'people' : 'paper'"
             :size="16"
-          />{{ seat.player ? `Played by ${seat.player}` : "Free seat" }}</span>
+          />{{ seat.player ? `Played by ${seat.player}${seat.away ? ", not connected" : ""}` : "No player yet" }}</span>
         </li>
       </ul>
     </div>

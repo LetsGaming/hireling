@@ -71,6 +71,8 @@ const characters = computed(() =>
   (store.view?.characters ?? []).map((character) => ({
     character,
     player: playerName(store.lobby, character.id),
+    // A view from before the server said who is connected says nothing of it.
+    away: Boolean(store.view?.connected && character.seat && !store.view.connected.includes(character.seat)),
     target: { kind: "character" as const, id: character.id },
     rows: store.definition
       ? poolItems(store.definition, character.pools, {
@@ -147,8 +149,15 @@ watch(
 
 /** While nobody has joined, the invitation is what the GM needs first. */
 const nobody = computed(() => !characters.value.some((c) => c.player));
-const seats = computed(() => characters.value.map((c) => ({ id: c.character.id, name: c.character.name, player: c.player ?? null })));
+const seats = computed(() =>
+  characters.value.map((c) => ({ id: c.character.id, name: c.character.name, player: c.player ?? null, away: c.away })),
+);
 const seated = computed(() => seats.value.filter((seat) => seat.player).length);
+/** The one filled button of the table: the next useful step. */
+const lead = computed(() => {
+  if (nobody.value) return "invite";
+  return store.view?.scenes.some((scene) => scene.current) ? "test" : "scene";
+});
 const openTests = computed(() => store.view?.tests.some((test) => !test.outcome) ?? false);
 
 watch(
@@ -201,7 +210,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
           class="gm-panel"
           aria-labelledby="scene"
         >
-          <SceneCard>
+          <SceneCard :lead="lead === 'scene'">
             <RouterLink
               v-if="adventure"
               class="link"
@@ -214,6 +223,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
         <!-- Pausing or ending the session is in the menu; a wide screen keeps it beside the actions. -->
         <GmActions
           v-if="roomy"
+          :lead="lead === 'test'"
           @declare="declaring = true"
         >
           <RouterLink
@@ -276,7 +286,8 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
               v-if="!store.online"
               class="sr"
             >Changes need a connection.</span>
-            <GmSeal label="Numbers: GM only" />
+            <!-- A phone has one line for the heading: the short form keeps the enemies above the dock. -->
+            <GmSeal :label="roomy ? 'Pools and conditions: GM only' : 'GM only'" />
           </div>
           <NpcRoster
             v-model:selected="picked"
@@ -341,17 +352,18 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
             <AppIcon
               name="go"
               :size="16"
-            />{{ unclaimed.length }} unclaimed {{ unclaimed.length === 1 ? "character" : "characters" }}
+            />{{ unclaimed.length }} {{ unclaimed.length === 1 ? "character" : "characters" }} without a player
           </button>
           <ul
             v-if="group.list.length"
             class="gm-cards"
           >
             <GmCharacter
-              v-for="{ character, player, target, rows } in group.list"
+              v-for="{ character, player, away, target, rows } in group.list"
               :key="character.id"
               :character="character"
               :player="player"
+              :away="Boolean(player) && away"
               :target="target"
               :rows="rows"
               :open="gmScreen.open.includes(character.id)"
@@ -519,6 +531,7 @@ const opened = (event: Event) => (event.target as HTMLDetailsElement).open;
         :class="{ tall: docked && gmScreen.tab === 'enemies' }"
       >
         <GmActions
+          :lead="lead === 'test'"
           :class="{ 'gm-behind': docked && ticked && gmScreen.tab === 'enemies' }"
           @declare="declaring = true"
         />
