@@ -287,7 +287,8 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
   await gm.page.getByRole("button", { name: /^Frightened/ }).click();
   await osk.page.locator(".sheet-strip").getByRole("link", { name: /^Frightened/ }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Frightened" })).toBeVisible();
-  await osk.page.getByRole("link", { name: /^Saving Throw/ }).click();
+  // The contents beside the page name the rule too.
+  await osk.page.getByRole("region", { name: "See also" }).getByRole("link", { name: /^Saving Throw/ }).click();
   await expect(osk.page.getByRole("heading", { level: 1, name: "Saving Throw" })).toBeVisible();
 
   // Playwright's WebKit cannot take a page offline and reload it, so the offline part runs elsewhere.

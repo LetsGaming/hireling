@@ -1752,6 +1752,30 @@ test("an import of a deleted profile is not named by its id", async () => {
   expect(app.get(".imports").text()).not.toMatch(/gone-book|older-book/);
 });
 
+test("a saved book's pictures are opened to readers without a campaign by a switch that says who answers", async () => {
+  const item = { id: "j1", profile: "synthetic", status: "done", createdAt: "2026-12-12T10:00:00Z", fileName: "b.pdf" };
+  const { app } = await open("/admin/import", {
+    ...signedIn,
+    "GET /api/admin/import/profiles": { body: [{ id: "synthetic", name: "Synthetic" }] },
+    "GET /api/admin/imports": {
+      body: [
+        { ...item, saved: true, pictures: 12, publicPictures: false },
+        { ...item, id: "j2", saved: false, pictures: 12, publicPictures: false },
+        { ...item, id: "j3", saved: true, pictures: 0, publicPictures: false },
+      ],
+    },
+    "PUT /api/admin/imports/j1/public-pictures": { status: 204 },
+  });
+  const boxes = app.findAll(".public-pictures input[type=checkbox]");
+  expect(boxes).toHaveLength(1);
+  expect(app.get(".public-pictures").text()).toContain("Show its 12 pictures without a campaign");
+  expect(app.get(".public-pictures").text()).toContain("only inside a campaign");
+  await boxes[0]?.setValue(true);
+  await flushPromises();
+  expect(json(sent("PUT", "/api/admin/imports/j1/public-pictures")[0])).toEqual({ on: true });
+  expect(app.get(".public-pictures").text()).toContain("Anyone who reaches this server sees them.");
+});
+
 test("one section is one section", async () => {
   const { app } = await open("/admin/campaigns/c1", {
     ...signedIn,

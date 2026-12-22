@@ -12,6 +12,66 @@ const drawn = (text: string) => {
   return page;
 };
 
+describe("links, cards and captions in a rule text", () => {
+  const linking = {
+    mentions: [
+      { id: "daze", title: "Daze" },
+      { id: "daze-above", title: "Daze above Poise" },
+      { id: "test", title: "Test" },
+      { id: "cost", title: "Vow (2 marks)" },
+      { id: "x", title: "at" },
+    ],
+    href: (id: string) => `/rules/${id}`,
+  };
+  const linked = (text: string) => {
+    const page = document.createElement("div");
+    page.innerHTML = renderRule(text, linking);
+    return [...page.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href"), a.dataset["rule"]]);
+  };
+
+  it("links the first place a text names another entry, the longest name first, whole words only", () => {
+    expect(linked("Dazed at once. A Daze above Poise hurts; Daze again, and a Daze.")).toEqual([
+      ["Daze above Poise", "/rules/daze-above", "daze-above"],
+      ["Daze", "/rules/daze", "daze"],
+    ]);
+    expect(linked("Two Dazes and a Vow.")).toEqual([
+      ["Daze", "/rules/daze", "daze"],
+      ["Vow", "/rules/cost", "cost"],
+    ]);
+  });
+
+  it("links a name only as it is written, and neither a label nor a heading", () => {
+    expect(linked("You test the door.\n\nMake a Test.")).toEqual([["Test", "/rules/test", "test"]]);
+    expect(linked("You test the door.")).toEqual([]);
+    expect(linked("**Test:** hard\n\n### Daze\n\nA Daze.")).toEqual([["Daze", "/rules/daze", "daze"]]);
+  });
+
+  it("takes no address from the text, and draws none without names to link", () => {
+    const page = drawn("[Daze](https://example.org) and Daze");
+    expect(page.querySelector("a")).toBeNull();
+    expect(linked('Daze" onmouseover="x')).toEqual([["Daze", "/rules/daze", "daze"]]);
+  });
+
+  it("draws a run of labelled lines as one block, with its links", () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderRule("Before.\n\n**Tier:** 2\n\n**Skills:** Daze 2\n\n**Gear:** <b>Lamp</b>\n\nAfter.", linking);
+    const block = page.querySelector("dl.stat-block");
+    expect([...(block?.querySelectorAll("dt") ?? [])].map((dt) => dt.textContent)).toEqual(["Tier", "Skills", "Gear"]);
+    expect(block?.querySelector("dd a")?.getAttribute("href")).toBe("/rules/daze");
+    expect(block?.querySelector("b")).toBeNull();
+    expect(block?.textContent).toContain("<b>Lamp</b>");
+    expect(page.querySelectorAll("p")).toHaveLength(2);
+    expect(drawn("**Tier:** 2\n\n**Skills:** none").querySelector("dl")).toBeNull();
+  });
+
+  it("makes a bold line above a table its caption", () => {
+    const page = drawn("**Ranged <weapons>**\n\n| A | B |\n| --- | --- |\n| 1 | 2 |");
+    expect(page.querySelector("caption")?.textContent).toBe("Ranged <weapons>");
+    expect(page.querySelector(".table-scroll")?.getAttribute("aria-label")).toBe("Ranged <weapons>");
+    expect(page.querySelector("p")).toBeNull();
+  });
+});
+
 describe("rule text", () => {
   it("draws no markup, link or image of its own", () => {
     const text = [

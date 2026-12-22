@@ -7,7 +7,9 @@ import BackButton from "../components/BackButton.vue";
 import GmSeal from "../components/GmSeal.vue";
 import { words } from "../table/api";
 import RuleArticle from "../table/RuleArticle.vue";
-import type { RuleView } from "../table/rules";
+import RuleReader from "../table/RuleReader.vue";
+import { pageOutline, type RuleView } from "../table/rules";
+import { useContents } from "../table/useContents";
 import { bookPath, entryPath, libraryApi, picturePath } from "./api";
 import ChaptersWarning from "./ChaptersWarning.vue";
 import { useBook } from "./useBook";
@@ -17,6 +19,11 @@ const route = useRoute();
 const system = computed(() => String(route.params["system"] ?? ""));
 const id = computed(() => String(route.params["id"] ?? ""));
 const { book } = useBook(() => system.value);
+const { contents } = useContents(
+  () => (system.value ? `library ${system.value} ${warned(system.value)}` : ""),
+  () => libraryApi.contents(system.value),
+);
+const home = computed(() => ({ title: book.value?.name ?? "Rulebook", to: bookPath(system.value) }));
 
 const entry = ref<RuleView | null>(null);
 const problem = ref("");
@@ -98,19 +105,29 @@ watch([system, id, () => warned(system.value)], load, { immediate: true });
         </RouterLink>
       </div>
     </template>
-    <RuleArticle
+    <RuleReader
       v-else-if="entry"
-      :entry="entry"
+      :contents="contents"
+      :book="book?.name"
       :link="link"
       :picture="picture"
-      :attribution="book?.attribution"
+      :current="entry.id"
+      :outline="pageOutline(entry)"
     >
-      <template
-        v-if="entry.audience === 'gm'"
-        #head
+      <RuleArticle
+        :entry="entry"
+        :link="link"
+        :picture="picture"
+        :attribution="book?.attribution"
+        :home="home"
       >
-        <span><GmSeal /></span>
-      </template>
-    </RuleArticle>
+        <template
+          v-if="entry.audience === 'gm'"
+          #head
+        >
+          <span><GmSeal /></span>
+        </template>
+      </RuleArticle>
+    </RuleReader>
   </AppScreen>
 </template>

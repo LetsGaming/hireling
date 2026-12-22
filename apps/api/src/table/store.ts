@@ -21,9 +21,11 @@ import {
   type RuleView,
   ruleView,
   searchRules,
+  type Contents,
+  contents,
 } from "../lookup/rules.js";
 import { type ReferenceDocument, SETTING_ID, withDocuments } from "../lookup/documents.js";
-import { campaignPicture, campaignPictures } from "../lookup/pictures.js";
+import { campaignPicture, campaignPicturesBy, withPicture } from "../lookup/pictures.js";
 import { everInSetting, playerBook } from "../lookup/setting.js";
 import type { JournalEntry } from "../session/journal.js";
 
@@ -448,9 +450,21 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       const view: RuleView = editor ? { ...found, audience: "player" } : found;
       const book = await playerBook(db, device.campaignId, device.seatId);
       // The players' copy of the book has no GM pages, so there is nothing to open for such an entry.
-      const held = entries.find((entry) => entry.id === id);
-      const pictures = held && picturesShown(held, gm) ? await campaignPictures(db, device.campaignId, id) : [];
-      return { ...view, pictures, book: view.audience !== "gm" && book !== null };
+      const shown = entries.filter(
+        (entry) => (entry.id === id || view.parts.some((part) => part.id === entry.id)) && picturesShown(entry, gm),
+      );
+      const pictures = await campaignPicturesBy(db, device.campaignId, shown.map((entry) => entry.id));
+      const parts = view.parts.map((part) => ({ ...part, pictures: pictures.get(part.id) ?? [] }));
+      return { ...view, parts, pictures: pictures.get(id) ?? [], book: view.audience !== "gm" && book !== null };
+    },
+
+    async contents(device: Device, warned = false): Promise<Contents> {
+      const { gm, entries } = await readableRules(device, warned);
+      const tree = contents(entries, gm);
+      const top = new Set(tree.sections.map((node) => node.id));
+      const shown = entries.filter((entry) => top.has(entry.id) && picturesShown(entry, gm)).map((entry) => entry.id);
+      const pictures = await campaignPicturesBy(db, device.campaignId, shown);
+      return { ...tree, sections: tree.sections.map((node) => withPicture(node, pictures)) };
     },
 
     /** Where the file of a picture is, for a reader who may see its entry. Otherwise there is none. */

@@ -41,6 +41,21 @@ async function load() {
 }
 
 const root = ref<HTMLElement>();
+/** The import whose switch is being sent, and the one whose switch could not be. */
+const sending = ref("");
+const refused = ref<{ id: string; words: string } | null>(null);
+
+async function show(item: ImportSummary, on: boolean) {
+  sending.value = item.id;
+  refused.value = null;
+  try {
+    await adminApi.showPictures(item.id, on);
+    item.publicPictures = on;
+  } catch (error) {
+    refused.value = { id: item.id, words: explain(error) };
+  }
+  sending.value = "";
+}
 
 async function drop(id: string) {
   imports.value = imports.value.filter((item) => item.id !== id);
@@ -98,6 +113,36 @@ onMounted(load);
           </template>
           <span class="sr">{{ item.fileName ?? "unnamed book" }}</span>
         </RouterLink>
+        <div
+          v-if="item.saved && item.pictures"
+          class="public-pictures"
+        >
+          <label class="check">
+            <input
+              type="checkbox"
+              :checked="item.publicPictures"
+              :disabled="sending === item.id"
+              :aria-describedby="`pictures-${item.id}`"
+              @change="show(item, ($event.target as HTMLInputElement).checked)"
+            >
+            Show its {{ item.pictures }} pictures without a campaign
+          </label>
+          <p
+            :id="`pictures-${item.id}`"
+            class="sub"
+          >
+            {{ item.publicPictures
+              ? "Anyone who reaches this server sees them."
+              : "They show only inside a campaign that uses this book." }}
+            Turn this on only if the book's licence allows it. That is yours to answer for.
+          </p>
+          <p
+            v-if="refused?.id === item.id"
+            role="alert"
+          >
+            Not changed. {{ refused.words }}
+          </p>
+        </div>
         <RemoveImport
           :id="item.id"
           :running="item.status === 'queued' || item.status === 'running'"
@@ -118,5 +163,11 @@ onMounted(load);
   gap: var(--space-1);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--rule);
+}
+.public-pictures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
 }
 </style>

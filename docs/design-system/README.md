@@ -89,6 +89,12 @@ On a short screen the boxes share a line with the step buttons, so that every po
 
 **Switched-off rules.** A rule turned off for the campaign is shown in `soot` with a struck-through title and the caption "Turned off by the group".
 
+**Rule page.** A rule is read like a page of the book. Above the text: the path from the book down to its section. In the text: the first place it names another rule is a link. Below it: its own sections, printed in full when they fit one page, then "See also" with the six likeliest rules, then the previous and the next section. A run of "Label: value" lines is one block under a heavy rule, label beside value. A bold line above a table is its caption.
+
+**Contents.** A book's contents are its chapters, each of which opens to its sections. On a phone they open over the page. From 64em they stand beside it with the place being read marked in `ink`, and from 82em the page's own sections are listed on the other side.
+
+**Plate.** A picture from a book is content. It has a hairline edge and stands on white in both themes, as it was printed. A tall first picture stands beside the text where the page is wide enough. A tap shows it larger.
+
 **Motion.** One signature: the reminder slip rises, 180ms, ease-out. Everything else changes instantly. With reduced motion the slip simply appears.
 
 ## Iconography

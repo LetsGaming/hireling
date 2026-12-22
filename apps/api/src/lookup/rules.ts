@@ -48,6 +48,36 @@ export interface RuleHit {
   source?: Source;
 }
 
+export interface Named {
+  id: string;
+  title: string;
+}
+
+/** A section shown inside the entry above it. */
+export interface RulePart extends RuleHit {
+  /** 1 for a section of the entry itself, 2 for a section of that, and so on. */
+  depth: number;
+  text?: string;
+  mentions: Named[];
+  pictures?: { id: string; width: number; height: number }[];
+}
+
+/** One line of a book's contents, with what lies below it. */
+export interface ContentsNode extends Named {
+  audience?: "gm";
+  page?: number;
+  /** The first picture of a chapter, where the reader may have it. */
+  picture?: { id: string; width: number; height: number };
+  children: ContentsNode[];
+}
+
+export interface Contents {
+  /** The book's sections in its own order. */
+  sections: ContentsNode[];
+  /** Entries that stand nowhere in the book's order, such as glossary terms, by name. */
+  terms: ContentsNode[];
+}
+
 export interface RuleView extends RuleHit {
   text?: string;
   /** The book's version of a changed entry. */
@@ -55,8 +85,17 @@ export interface RuleView extends RuleHit {
   pageEnd?: number;
   /** Told to the GM, who may change it. */
   audience?: RuleText["audience"];
-  partOf?: { id: string; title: string };
-  sections: { id: string; title: string }[];
+  partOf?: Named;
+  /** The sections this one lies in, from the outermost down to the one that holds it. */
+  path: Named[];
+  /** The neighbours at the same depth of the book, for reading on. */
+  previous?: Named;
+  next?: Named;
+  sections: Named[];
+  /** Everything below this entry in book order, to be read on the same page. Empty when that is too much. */
+  parts: RulePart[];
+  /** What the text names, for links in it. */
+  mentions: Named[];
   /** What this entry points to, and what points to it, by edge type, the likeliest wanted first. */
   connected: { type: EdgeType; direction: "to" | "from"; id: string; title: string }[];
   /** The book's pictures in this entry, where the reader may have them. */
@@ -243,6 +282,82 @@ function ranked(entry: LayeredEntry, visible: Map<string, LayeredEntry>, links: 
   return [...first, ...rest].flatMap(({ own }) => own);
 }
 
+/** More than this below one entry reads as a chapter, which lists its sections instead of printing them. */
+const MAX_PARTS = 40;
+const MAX_PART_TEXT = 30000;
+
+const nameOf = ({ id, title }: LayeredEntry): Named => ({ id, title });
+
+function childrenOf(visible: Map<string, LayeredEntry>): Map<string | undefined, LayeredEntry[]> {
+  const below = new Map<string | undefined, LayeredEntry[]>();
+  for (const entry of visible.values()) {
+    // A section whose own section is hidden stands at the top, so that it can still be found.
+    const parent = entry.parent !== undefined && visible.has(entry.parent) ? entry.parent : undefined;
+    const held = below.get(parent);
+    if (held) held.push(entry);
+    else below.set(parent, [entry]);
+  }
+  return below;
+}
+
+/** What an entry's own links name, each once. */
+function mentionsOf(entry: LayeredEntry, visible: Map<string, LayeredEntry>): Named[] {
+  const found = new Map<string, Named>();
+  for (const { to } of entry.edges) {
+    const target = visible.get(to);
+    if (target && to !== entry.id) found.set(to, nameOf(target));
+  }
+  return [...found.values()];
+}
+
+/** Every section below an entry in book order, or none when together they are too long for one page. */
+function partsOf(
+  entry: LayeredEntry,
+  below: Map<string | undefined, LayeredEntry[]>,
+  visible: Map<string, LayeredEntry>,
+  gm: boolean,
+): RulePart[] {
+  const parts: RulePart[] = [];
+  let length = 0;
+  const walk = (id: string, depth: number): boolean => {
+    for (const child of below.get(id) ?? []) {
+      length += (child.text ?? child.summary).length;
+      if (parts.length >= MAX_PARTS || length > MAX_PART_TEXT) return false;
+      parts.push({
+        ...hit(child, gm),
+        depth,
+        ...(child.text !== undefined ? { text: child.text } : {}),
+        mentions: mentionsOf(child, visible),
+      });
+      if (!walk(child.id, depth + 1)) return false;
+    }
+    return true;
+  };
+  return walk(entry.id, 1) ? parts : [];
+}
+
+/** The book as a tree, of what the viewer may know exists. */
+export function contents(entries: LayeredEntry[], gm: boolean): Contents {
+  const visible = new Map(visibleTo(entries, gm).map((entry) => [entry.id, entry]));
+  const below = childrenOf(visible);
+  const node = (entry: LayeredEntry): ContentsNode => ({
+    ...nameOf(entry),
+    ...(gm && entry.audience === "gm" ? { audience: "gm" as const } : {}),
+    ...(entry.page !== undefined ? { page: entry.page } : {}),
+    children: (below.get(entry.id) ?? []).map(node),
+  });
+  const top = below.get(undefined) ?? [];
+  // A term of the index has no page and nothing below it: it belongs to no place in the book.
+  const loose = (entry: LayeredEntry) => entry.page === undefined && !below.has(entry.id);
+  return {
+    sections: top.filter((entry) => !loose(entry)).map(node),
+    terms: top
+      .filter(loose)
+      .map(node)
+      .sort((a, b) => a.title.localeCompare(b.title)),
+  };
+}
+
 const withoutAudience = ({ title, summary, text }: RuleText) => ({
   title,
   summary,
@@ -266,11 +381,40 @@ export function ruleView(entries: LayeredEntry[], id: string, gm: boolean): Rule
   }
 
   const above = entry.parent === undefined ? undefined : visible.get(entry.parent);
+  const path: Named[] = [];
+  // A parent that names itself, or a ring of parents, ends the climb.
+  const climbed = new Set([id]);
+  for (let at = above; at && !climbed.has(at.id); at = at.parent === undefined ? undefined : visible.get(at.parent)) {
+    climbed.add(at.id);
+    path.unshift(nameOf(at));
+  }
+  const below = childrenOf(visible);
+  // A term of the index stands in no order.
+  const ordered = entry.page !== undefined || below.has(id);
+  const beside = (of: LayeredEntry, step: number): LayeredEntry | undefined => {
+    const parent = of.parent !== undefined && visible.has(of.parent) ? of.parent : undefined;
+    const row = below.get(parent) ?? [];
+    return row[row.indexOf(of) + step];
+  };
+  // Before the first section of a section comes the section itself; after its last, what follows the section.
+  const previous = ordered ? (beside(entry, -1) ?? above) : undefined;
+  let next = ordered ? beside(entry, 1) : undefined;
+  // Over the path, which holds each section once: a ring of parents cannot keep this going.
+  for (const step of ordered ? path.toReversed() : []) {
+    if (next) break;
+    const section = visible.get(step.id);
+    if (section) next = beside(section, 1);
+  }
   return {
     ...hit(entry, gm),
     ...(gm ? { audience: entry.audience } : {}),
-    ...(above ? { partOf: { id: above.id, title: above.title } } : {}),
-    sections: [...visible.values()].filter((e) => e.parent === id).map((e) => ({ id: e.id, title: e.title })),
+    ...(above ? { partOf: nameOf(above) } : {}),
+    path,
+    ...(previous ? { previous: nameOf(previous) } : {}),
+    ...(next ? { next: nameOf(next) } : {}),
+    sections: (below.get(id) ?? []).map(nameOf),
+    parts: partsOf(entry, below, visible, gm),
+    mentions: mentionsOf(entry, visible),
     ...(entry.text !== undefined ? { text: entry.text } : {}),
     ...(entry.pageEnd !== undefined ? { pageEnd: entry.pageEnd } : {}),
     ...(entry.original && (gm || entry.original.audience === "player")

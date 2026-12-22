@@ -3,6 +3,7 @@ import { computed, nextTick, useTemplateRef, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import LicenceNotice from "../../components/LicenceNotice.vue";
+import RuleContents from "../RuleContents.vue";
 import RuleHits from "../RuleHits.vue";
 import RuleRows from "../RuleRows.vue";
 import RuleSearchField from "../RuleSearchField.vue";
@@ -11,6 +12,7 @@ import { useGmPeek } from "../gmPeek";
 import { lookedUp, rulesApi, search } from "../rules";
 import { useRuleRights } from "../ruleRights";
 import { useSession } from "../session";
+import { useContents } from "../useContents";
 import { useRuleSearch } from "../useRuleSearch";
 
 const store = useSession();
@@ -27,9 +29,21 @@ const { asked, query, hits, problem, reload, stale, missing, announcement } = us
 watch(offline, (now) => {
   if (!now) void reload();
 });
+const { contents, load: readContents } = useContents(
+  () => {
+    const view = store.view;
+    if (offline.value || (!view && !peek.value)) return "";
+    return `table ${view ? `${view.me.seat}:${view.session.number}` : ""} ${peek.value?.campaign ?? ""}`;
+  },
+  rulesApi.contents,
+);
+const empty = computed(() => contents.value && !contents.value.sections.length && !contents.value.terms.length);
 watch(
   () => store.view?.revision,
-  () => void reload(),
+  () => {
+    void reload();
+    void readContents();
+  },
 );
 
 const field = useTemplateRef<InstanceType<typeof RuleSearchField>>("field");
@@ -141,29 +155,34 @@ const recent = computed(() => {
         aria-labelledby="browse"
       >
         <h2 id="browse">
-          Browse the book
+          Contents
         </h2>
         <p
-          v-if="stale"
+          v-if="!contents"
           class="sub"
           role="status"
         >
-          Searching.
+          Reading the contents.
         </p>
         <p
-          v-else-if="!hits.length"
+          v-else-if="empty"
           class="sub"
         >
           This rulebook has no rules in Hireling yet. The admin can upload the book.
         </p>
-        <RuleRows
+        <RuleContents
           v-else
-          :items="hits"
+          :contents="contents"
+          big
         />
       </section>
     </template>
 
-    <LicenceNotice :text="definition?.system.attribution" />
+    <!-- After the contents, which it stands under: put there first, it would be pushed down by them. -->
+    <LicenceNotice
+      v-if="contents || offline || asked()"
+      :text="definition?.system.attribution"
+    />
 
     <template
       v-if="may && !missing && !offline"

@@ -217,6 +217,22 @@ const ASSETS = [
   { kind: "enemy", name: "Toll hound", version: 1, pools: { vigour: 3 }, fromBook: true },
 ];
 
+const node = (id: string, title: string, children: object[] = [], more: object = {}) => ({ id, title, page: 112, children, ...more });
+/** A book's contents, with names too long for a line and a chapter that holds the entry being read. */
+const CONTENTS = {
+  sections: [
+    node("chapter", "Supercalifragilisticexpialidocious chapter of harm", [
+      node("harm", "Harm and recovery after a night on the causeway", [
+        node("daze", "Daze above the Poise of a creature that has walked the causeway", [node("above", "Daze above Poise")]),
+      ]),
+      node("spent", "Spent", [], { audience: "gm" }),
+    ]),
+    node("gear", "Gear", [node("lamp", "Lamp")], { audience: "gm", picture: { id: "00000000-0000-4000-8000-000000000001", width: 900, height: 600 } }),
+    node("alone", "A section that stands alone"),
+  ],
+  terms: [{ id: "zeal", title: "Zeal", children: [] }],
+};
+
 const ENTRY = {
   pictures: PICTURES,
   id: "daze",
@@ -236,6 +252,25 @@ const ENTRY = {
   source: { kind: "variant", name: "Supercalifragilisticexpialidocious".repeat(2).slice(0, 60), page: 112 },
   original: { title: "Daze", summary: WORDS, text: WORDS },
   partOf: { id: "harm", title: "Harm and recovery" },
+  path: [
+    { id: "chapter", title: "Supercalifragilisticexpialidocious chapter of harm" },
+    { id: "harm", title: "Harm and recovery" },
+  ],
+  previous: { id: "harm", title: "Harm and recovery after a night on the causeway" },
+  next: { id: "spent", title: "Supercalifragilisticexpialidocious" },
+  mentions: [{ id: "spent", title: "Roll" }],
+  parts: [
+    {
+      id: "above",
+      title: "Daze above the Poise of a creature that has walked the causeway",
+      summary: WORDS,
+      text: `${WORDS}\n\n**Tier:** 2\n\n**Keywords:** ${"Supercalifragilisticexpialidocious".repeat(2)}\n\n**Gear:** ${WORDS}`,
+      depth: 1,
+      mentions: [],
+      pictures: PICTURES,
+    },
+    { id: "deeper", title: "A deeper section", summary: WORDS, depth: 2, changed: true as const, mentions: [], pictures: [] },
+  ],
   sections: [{ id: "above", title: "Daze above Poise" }],
   connected: [
     { type: "modifies", direction: "from", id: "spent", title: "Spent" },
@@ -312,10 +347,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     // The library is read without a seat.
     if (path.includes("/pictures/")) return picture(route);
     if (path.startsWith("/api/library/")) {
+      if (path.endsWith("/contents")) return route.fulfill({ json: CONTENTS });
       const [, id] = path.split("/rules");
       if (id === "/hidden") return route.fulfill({ status: 404, json: { error: "Not found." } });
-      const { title, summary, text, page, partOf, sections, connected, pictures } = ENTRY;
-      if (id) return route.fulfill({ json: { id: "daze", title, summary, text, page, partOf, sections, connected, pictures, book: false } });
+      // The book as it is: nothing a campaign did to the entry.
+      const campaign = ["off", "changed", "source", "original"];
+      const read = Object.fromEntries(Object.entries(ENTRY).filter(([key]) => !campaign.includes(key)));
+      if (id) return route.fulfill({ json: { ...read, book: false } });
       const q = new URL(route.request().url()).searchParams.get("q");
       return route.fulfill({ json: q === "grapnel" ? [] : HITS.map(({ id, title, summary, page }) => ({ id, title, summary, page, audience: "gm" })) });
     }
@@ -351,6 +389,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       const q = new URL(route.request().url()).searchParams.get("q");
       return route.fulfill({ json: q === "grapnel" ? [] : HITS });
     }
+    if (path === "/api/table/contents") return route.fulfill({ json: CONTENTS });
     if (path.startsWith("/api/table/rules/")) return route.fulfill({ json: ENTRY });
     return route.fulfill({ status: 403, json: { error: "wrong-pin" } });
   });

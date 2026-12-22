@@ -209,11 +209,31 @@ export async function registerImportRoutes(app: FastifyInstance, options: Import
     }
     const { rows } = await db.query(
       `SELECT id, profile, profile_name AS "profileName", status, file_name AS "fileName", created_at AS "createdAt",
-         EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved
+         EXISTS (SELECT 1 FROM seeds s WHERE s.job_id = import_jobs.id) AS saved,
+         public_images AS "publicPictures",
+         (SELECT count(*)::int FROM book_pictures p WHERE p.job_id = import_jobs.id) AS pictures
        FROM import_jobs ORDER BY created_at DESC`,
     );
     return rows;
   });
+
+  /** The profile says what the licence allows; whoever runs the server may decide otherwise for it. */
+  app.put<{ Params: { id: string }; Body: { on: boolean } }>(
+    "/api/admin/imports/:id/public-pictures",
+    {
+      schema: {
+        params: { type: "object", properties: { id: { type: "string", format: "uuid" } } },
+        body: { type: "object", required: ["on"], properties: { on: { type: "boolean" } }, additionalProperties: false },
+      },
+    },
+    async (request, reply) => {
+      const { rows } = await db.query("UPDATE import_jobs SET public_images = $2 WHERE id = $1 RETURNING id", [
+        request.params.id,
+        request.body.on,
+      ]);
+      return rows.length ? reply.code(204).send() : reply.code(404).send({ error: "Not found." });
+    },
+  );
 
   /** Cancels or removes an import with its files and every rulebook saved from it. */
   app.delete<{ Params: { id: string } }>("/api/admin/imports/:id", async (request, reply) => {

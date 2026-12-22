@@ -154,6 +154,11 @@ export function registerTableRoutes(app: FastifyInstance, options: TableRouteOpt
     },
   );
 
+  app.get("/api/table/contents", async (request, reply) => {
+    const device = await seated(request, reply);
+    return device ? tables.contents(device, await acceptedWarning(auth, request, device)) : reply;
+  });
+
   app.get<{ Params: { id: string } }>("/api/table/rules/:id", async (request, reply) => {
     const device = await seated(request, reply);
     if (!device) return reply;

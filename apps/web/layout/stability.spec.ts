@@ -37,7 +37,7 @@ const LOADS: Record<string, Load> = {
   "GM table": { url: "/gm", table: { seat: "gm" }, sizes: [PHONE, LAPTOP], ready: synced },
   party: { url: "/party", table: {}, ready: synced },
   journal: { url: "/journal", table: {}, ready: (page) => page.getByText("Share or delete").first() },
-  rules: { url: "/rules", table: {}, ready: (page) => page.getByRole("link", { name: /Spent/ }).first() },
+  rules: { url: "/rules", table: {}, ready: (page) => page.getByRole("link", { name: "A section that stands alone" }) },
   "rule entry": { url: "/rules/daze", table: {}, ready: (page) => page.getByRole("heading", { name: /^Daze above/ }) },
   "admin checklist": { url: "/admin", admin: {}, ready: (page) => page.getByRole("link").first() },
   "campaign page": {
