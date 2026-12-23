@@ -404,3 +404,29 @@ test("what is hidden from the GM now stays hidden in the picks and lines from be
   expect(theirs).not.toContain("Debts");
   expect(JSON.stringify(record(plays, wren, prepare))).toContain("PICK-Debts");
 });
+
+test.each([
+  ["deleted", (hidden: { heading: string; text: string; gmHidden: true }[]) => hidden.slice(0, 0)],
+  ["renamed", (hidden: { heading: string; text: string; gmHidden: true }[]) => hidden.map((s) => ({ ...s, heading: "Other" }))],
+])("a pick stays hidden from the GM after its hidden block is %s", (_, after) => {
+  const debts = { heading: "Debts", text: "", choices: [{ text: "PICK-Debts", kept: true }] };
+  const save = (sections: object[]) =>
+    ({ type: "character.background", character: "wren", sections }) as Parameters<typeof run>[2];
+  const hidden = [{ ...debts, gmHidden: true as const }];
+  const prepare = (state: ReturnType<typeof newGame>) => {
+    const held = state.characters["wren"];
+    if (held) held.data.background = [{ ...debts, choices: [{ text: "PICK-Debts", kept: false }] }];
+  };
+  const theirs = JSON.stringify(
+    record(
+      [
+        [wren, 0, save([debts])],
+        [wren, 200, save(hidden)],
+        [wren, 400, save(after(hidden))],
+      ],
+      gm,
+      prepare,
+    ),
+  );
+  expect(theirs).not.toContain("PICK-Debts");
+});

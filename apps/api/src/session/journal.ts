@@ -82,9 +82,7 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
           .map(([id]) => id)
       : [],
   );
-  const hidden: Hidden = (character, section) =>
-    Boolean(section.gmHidden) ||
-    Boolean(own(now, character)?.data.background.some((s) => s.gmHidden && sameWords(s.heading, section.heading)));
+  const hidden = hiddenBlocks(events, now);
   for (const recorded of events) {
     const { id, at, actor, payload } = recorded;
     const event = payload as SessionEvent;
@@ -124,6 +122,35 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
     });
   }
   return combined.entries();
+}
+
+/**
+ * A block once hidden stays hidden unless the sheet holds it openly now: deleting or renaming it must
+ * not bring back what it said. A renamed block is known by its options.
+ */
+function hiddenBlocks(events: Recorded[], now: SessionState["characters"]): Hidden {
+  const key = (character: string, word: string) => `${character}|${word.trim().toLowerCase()}`;
+  const headings = new Set<string>();
+  const options = new Set<string>();
+  for (const { payload } of events) {
+    const event = payload as SessionEvent;
+    const [character, sections] =
+      event.type === "character-added"
+        ? [event.id, event.data.background]
+        : event.type === "background-set"
+          ? [event.character, event.sections]
+          : [undefined, []];
+    for (const section of character === undefined ? [] : sections.filter((s) => s.gmHidden)) {
+      headings.add(key(character as string, section.heading));
+      for (const choice of section.choices ?? []) options.add(key(character as string, choice.text));
+    }
+  }
+  return (character, section) => {
+    if (section.gmHidden) return true;
+    const held = own(now, character)?.data.background.find((s) => sameWords(s.heading, section.heading));
+    if (held) return Boolean(held.gmHidden);
+    return headings.has(key(character, section.heading)) || Boolean(section.choices?.some((c) => options.has(key(character, c.text))));
+  };
 }
 
 /** Whether a block of a character's background is kept from the GM, then or now. */
