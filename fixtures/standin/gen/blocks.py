@@ -6,6 +6,7 @@ from .page import (
     BOLD,
     BOX_TITLE,
     INK,
+    ITALIC,
     LEADING,
     PAPER,
     ROW,
@@ -122,13 +123,13 @@ def calling(flow: Flow, data: dict) -> None:
         flow.paragraph(text)
 
 
-def threat(flow: Flow, data: dict, shorts: list[str]) -> None:
+def threat(flow: Flow, data: dict, shorts: list[str], level: int = 3) -> None:
     width = flow.sheet.column_width
     step = width / len(shorts)
     attacks = [row for attack in data["attacks"] for row in wrap(attack, width - 8, SERIF, SMALL)]
     abilities = [row for ability in data["abilities"] for row in wrap(ability, width - 8, SERIF, SMALL)]
     height = 104 + (len(attacks) + len(abilities)) * CARD_LEADING + 26
-    flow.heading(3, data["name"])
+    flow.heading(level, data["name"])
     for text in data["text"]:
         flow.paragraph(text)
     flow.gap(10)
@@ -208,6 +209,8 @@ def draw(flow: Flow, block: dict, shorts: list[str]) -> None:
             flow.heading(4, data, style=ALTERNATIVE)
         case "p":
             flow.paragraph(data)
+        case "aloud":
+            flow.paragraph(data, ITALIC)
         case "bullets":
             for text in data:
                 flow.bullet(text)

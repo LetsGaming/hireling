@@ -340,7 +340,12 @@ class Writer:
 
     def sentence_of(self, voice: str) -> str:
         """Rules chapters mix rules into the lore; the Keeper's chapters mix in advice."""
-        mix = {"lore": (LORE,), "rules": (RULES, RULES, LORE), "advice": (ADVICE, LORE, RULES)}[voice]
+        mix = {
+            "lore": (LORE,),
+            "rules": (RULES, RULES, LORE),
+            "advice": (ADVICE, LORE, RULES),
+            "story": (ADVICE, LORE),
+        }[voice]
         return self.sentence(self.rng.choice(mix))
 
     def paragraph(self, words: int, voice: str = "lore") -> str:

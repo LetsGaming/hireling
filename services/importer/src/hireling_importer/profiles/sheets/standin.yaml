@@ -1,0 +1,45 @@
+# Profile of fixtures/standin/premade-characters.pdf: a landscape cover page and a sheet page per character.
+id: standin
+name: Stand-in premade characters (Emberdeep)
+format: premade-pdf
+test: true
+cover:
+  name: [0, 220, 330, 262]
+  fields:
+    box: [0, 268, 330, 340]
+    labels:
+      - { id: calling, label: "Calling:" }
+      - { id: guild, label: "Guild:" }
+      - { id: home, label: "Home:" }
+      - { id: tier, label: "Tier:" }
+      - { id: keywords, label: "Keywords:", many: true }
+  intro: { box: [0, 350, 330, 780], heading_size: 14 }
+  portrait: { box: [330, 90, 910, 770] }
+sheet:
+  attributes: [340, 116, 910, 166]
+  skills: { box: [340, 244, 620, 480] }
+  pools:
+    spark: { box: [640, 252, 770, 300] }
+    vigour: { box: [770, 252, 910, 300] }
+    daze: { box: [640, 322, 770, 370] }
+    ember: { box: [770, 336, 910, 370], label: EMBER, label_box: [770, 322, 910, 336], optional: true }
+  values:
+    guard: { box: [640, 204, 730, 230], label: GUARD, label_box: [640, 186, 730, 200] }
+    poise: { box: [730, 204, 820, 230], label: POISE, label_box: [730, 186, 820, 200] }
+    pace: { box: [820, 204, 910, 230], label: PACE, label_box: [820, 186, 910, 200] }
+  ability_names: [640, 404, 910, 500]
+  items:
+    - [340, 524, 620, 600]
+    - [340, 624, 620, 720]
+  columns:
+    - [0, 0, 320, 794]
+    - [930, 0, 1219, 794]
+  heading_size: 14
+  abilities_heading: ABILITIES AND TALENTS
+  entry_size: 8.25
+  bullet_fonts: [Dingbats]
+  choose:
+    - { heading: Connections, min: 1 }
+    - { heading: Secrets, min: 1 }
+    - { heading: Vows, min: 1, max: 1 }
+  gm_hidden: [Secrets]

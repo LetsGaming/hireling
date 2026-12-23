@@ -155,13 +155,13 @@ REACHES = ("Touch", "5 metres", "10 metres", "Sight", "The light of the lamp")
 
 
 class Bulk:
-    def __init__(self, writer: Writer, game: dict) -> None:
+    def __init__(self, writer: Writer, game: dict, first_picture: int = 1000) -> None:
         self.w, self.rng = writer, writer.rng
         self.attributes = [a["label"] for a in game["attributes"]]
         self.shorts = [a["short"] for a in game["attributes"]]
         self.skills = [s["label"] for s in game["skills"]]
         self.keywords = [k for k in game["keywords"] if k != "GUILD"]
-        self.pictures = 1000
+        self.pictures = first_picture
 
     def picture(self, height: int | None = None) -> dict:
         self.pictures += 1

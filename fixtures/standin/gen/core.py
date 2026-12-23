@@ -38,6 +38,38 @@ def _names(node, found: set[str]) -> set[str]:
     return found
 
 
+def fill_to(flow: Flow, shorts: list[str], page: int, more, tight: bool) -> None:
+    """Generated blocks up to a page, and with `tight` down to the foot of it."""
+    flow.bulk = True
+    fresh = True
+    while flow.number < page:
+        for block in more(None, fresh):
+            draw(flow, block, shorts)
+        fresh = False
+    while tight and (room := int((flow.space() - 120) * WORDS_PER_POINT)) > 12:
+        for block in more(room, fresh):
+            draw(flow, block, shorts)
+        fresh = False
+    flow.bulk = False
+    if tight:
+        flow.pad_to(page)
+
+
+def plain_filler(bulk: Bulk, voice: str, size: int = 160, pictures: bool = False):
+    """Sections of generated text under generated headings."""
+    calls = 0
+
+    def more(room: int | None, fresh: bool = False):
+        nonlocal calls
+        calls += 1
+        if room is None and (fresh or calls % 5 == 1):
+            yield {"h2": bulk.w.title()}
+        level = 4 if room is not None else 3
+        yield from bulk.section(min(room or size, size), voice, level, plain=room is not None or not pictures)
+
+    return more
+
+
 class Book:
     def __init__(self, game: dict, files: dict[str, dict], contents: list[Mark]) -> None:
         self.game, self.files, self.contents = game, files, contents
@@ -55,32 +87,10 @@ class Book:
             draw(self.flow, block, self.shorts)
 
     def fill(self, page: int, more, tight: bool) -> None:
-        """Generated blocks up to a page, and with `tight` down to the foot of it."""
-        flow = self.flow
-        flow.bulk = True
-        fresh = True
-        while flow.number < page:
-            self.draw(list(more(None, fresh)))
-            fresh = False
-        while tight and (room := int((flow.space() - 120) * WORDS_PER_POINT)) > 12:
-            self.draw(list(more(room, fresh)))
-            fresh = False
-        flow.bulk = False
-        if tight:
-            flow.pad_to(page)
+        fill_to(self.flow, self.shorts, page, more, tight)
 
     def plain(self, voice: str, size: int = 160):
-        calls = 0
-
-        def more(room: int | None, fresh: bool = False):
-            nonlocal calls
-            calls += 1
-            if room is None and (fresh or calls % 5 == 1):
-                yield {"h2": self.bulk.w.title()}
-            level = 4 if room is not None else 3
-            yield from self.bulk.section(min(room or size, size), voice, level, plain=room is not None)
-
-        return more
+        return plain_filler(self.bulk, voice, size)
 
     def front(self) -> None:
         flow = self.flow
