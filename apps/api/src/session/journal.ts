@@ -145,11 +145,14 @@ function hiddenBlocks(events: Recorded[], now: SessionState["characters"]): Hidd
       for (const choice of section.choices ?? []) options.add(key(character as string, choice.text));
     }
   }
+  const texts = (section: BackgroundSection) => JSON.stringify(section.choices?.map((c) => c.text) ?? []);
   return (character, section) => {
     if (section.gmHidden) return true;
-    const held = own(now, character)?.data.background.find((s) => sameWords(s.heading, section.heading));
-    if (held) return Boolean(held.gmHidden);
-    return headings.has(key(character, section.heading)) || Boolean(section.choices?.some((c) => options.has(key(character, c.text))));
+    const once = headings.has(key(character, section.heading)) || Boolean(section.choices?.some((c) => options.has(key(character, c.text))));
+    if (!once) return false;
+    // Opened again only if the same block stands openly, and nothing of that name is hidden.
+    const named = own(now, character)?.data.background.filter((s) => sameWords(s.heading, section.heading)) ?? [];
+    return named.some((s) => s.gmHidden) || !named.some((s) => texts(s) === texts(section));
   };
 }
 

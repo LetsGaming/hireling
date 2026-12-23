@@ -430,3 +430,28 @@ test.each([
   );
   expect(theirs).not.toContain("PICK-Debts");
 });
+
+test.each([
+  ["another block takes its heading", [{ heading: "Debts", text: "", choices: [{ text: "PICK-New", kept: false }] }]],
+  [
+    "an open block shares its heading",
+    [
+      { heading: "Debts", text: "" },
+      { heading: "Debts", text: "", gmHidden: true as const, choices: [{ text: "PICK-Debts", kept: true }] },
+    ],
+  ],
+])("a pick stays hidden from the GM when %s", (_, last) => {
+  const debts = { heading: "Debts", text: "", choices: [{ text: "PICK-Debts", kept: true }] };
+  const save = (sections: object[]) =>
+    ({ type: "character.background", character: "wren", sections }) as Parameters<typeof run>[2];
+  const prepare = (state: ReturnType<typeof newGame>) => {
+    const held = state.characters["wren"];
+    if (held) held.data.background = [{ ...debts, choices: [{ text: "PICK-Debts", kept: false }] }];
+  };
+  const plays: Play[] = [
+    [wren, 0, save([debts])],
+    [wren, 200, save([{ ...debts, gmHidden: true }])],
+    [wren, 400, save(last)],
+  ];
+  expect(JSON.stringify(record(plays, gm, prepare))).not.toContain("PICK-Debts");
+});
