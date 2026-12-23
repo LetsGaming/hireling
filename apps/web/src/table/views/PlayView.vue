@@ -543,12 +543,39 @@ const party = computed(() =>
   padding-block: 0;
 }
 /* A short phone gives every pixel to the pools, so that all of them stand above the dock. */
-@media (max-height: 41em) {
-  .sheet-pools.panel {
+@media (max-height: 41em) and (min-width: 20em) {
+  .sheet:not(.roomy) > .sheet-strip {
+    height: calc(2.75rem + 2 * var(--space-1) + 1px);
+    padding-block: var(--space-1);
+  }
+  .sheet-tabs [role="tab"] {
+    min-height: 2.75rem;
+  }
+  .sheet:not(.roomy) > .sheet-play {
+    padding-top: 0;
+  }
+  .sheet:not(.roomy) .sheet-pools.panel {
+    margin-top: var(--space-1);
     padding-block: 0;
   }
-  .sheet > .sheet-play {
-    padding-top: 0;
+  .sheet:not(.roomy) .pool .pool-num {
+    font-size: 1.5rem;
+  }
+  .screen:has(.sheet) .screen-head {
+    padding-block: var(--space-1);
+  }
+  .screen:has(.sheet) .dock {
+    --dock-pad: var(--space-1);
+  }
+  .title-link .title-name {
+    font-size: 1.0625rem;
+    line-height: 1.05;
+  }
+}
+@media (20em <= width < 22em) and (max-height: 41em) {
+  .title-link .title-name {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 }
 /* With room: the values across the top, under them what a turn needs, the skills and the kit. */

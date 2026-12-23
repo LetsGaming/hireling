@@ -160,7 +160,8 @@ def _items(
     entries: list[Entry], profile: Profile, keywords: dict[str, str], skills: dict[str, str]
 ) -> list[Found]:
     """Rows of the weapon, armour and gear tables of player chapters."""
-    used = {table.kind: skills[slug(table.skill)] for table in profile.tables if table.skill and slug(table.skill) in skills}
+    named = ((table.kind, slug(table.skill)) for table in profile.tables if table.skill)
+    used = {kind: skills[name] for kind, name in named if name in skills}
     traits = {column.casefold() for column in profile.item_trait_columns}
     found: list[Found] = []
     ids = Ids()

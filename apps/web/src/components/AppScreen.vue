@@ -241,6 +241,7 @@ function toPanel() {
   background: var(--paper);
 }
 html:has(.screen-head.sticky) {
+  --head-room: var(--head-height, 6rem);
   scroll-padding-top: 8rem;
 }
 /*
@@ -254,7 +255,9 @@ html:has(.screen-head.sticky) {
     z-index: 2;
     background: var(--paper);
   }
+  /* What else pins itself to the top stands under this. */
   html:has(.screen-head) {
+    --head-room: var(--head-height, 6rem);
     scroll-padding-top: calc(var(--head-height, 6rem) + var(--space-2));
   }
 }

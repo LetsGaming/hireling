@@ -1263,13 +1263,15 @@ onMounted(load);
 @media (min-height: 30em) and (min-width: 20em) {
   .step-entries {
     position: sticky;
-    top: 0;
+    top: var(--head-room, 0px);
     z-index: 1;
     padding-block: var(--space-2);
     background: var(--paper);
   }
   /* A control that takes the focus stops clear of it, in the page and in the pane of its own. */
-  html:has(.step-entries),
+  html:has(.step-entries) {
+    scroll-padding-top: calc(var(--head-room, 0px) + 5.5rem);
+  }
   .detail {
     scroll-padding-top: 5.5rem;
   }
@@ -1312,9 +1314,13 @@ onMounted(load);
   }
   .detail {
     position: sticky;
-    top: var(--space-4);
-    max-height: calc(100dvh - 2 * var(--space-4));
+    top: calc(var(--head-room, 0px) + var(--space-4));
+    max-height: calc(100dvh - var(--head-room, 0px) - 2 * var(--space-4));
     overflow: auto;
+  }
+  /* The pane scrolls by itself here, so the header is not above its own bar. */
+  .detail:not(:has(.save-bar)) .step-entries {
+    top: 0;
   }
   /* While a form is open the page scrolls it, so that its save bar stays at the foot of the window. */
   .detail:has(.save-bar) {
