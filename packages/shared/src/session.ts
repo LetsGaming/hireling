@@ -506,7 +506,17 @@ export interface PublicDefinition {
   /** Names, and the section that explains them: enough to pick or look one up, never its text or rules. */
   skills: { id: string; label: string; ruleEntry?: string }[];
   abilities: { id: string; label: string; ruleEntry?: string }[];
-  items: { id: string; label: string; ruleEntry?: string }[];
+  items: {
+    id: string;
+    label: string;
+    ruleEntry?: string;
+    /** What the book's table says of it, by column name. */
+    stats?: Record<string, string>;
+    /** Labels, not keyword ids. */
+    traits?: string[];
+    /** The skill a test with it uses. */
+    skill?: string;
+  }[];
   keywords: { id: string; label: string; ruleEntry?: string }[];
   cardFields: SystemDefinition["cardFields"];
   derived?: SystemDefinition["derived"];

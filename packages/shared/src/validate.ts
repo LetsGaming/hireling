@@ -182,7 +182,10 @@ function danglingReferences(definition: SystemDefinition): Issue[] {
     }
   }
 
-  for (const item of definition.items) for (const trait of item.traits) from("items", item.id)("keywords", trait);
+  for (const item of definition.items) {
+    for (const trait of item.traits) from("items", item.id)("keywords", trait);
+    if (item.skill) from("items", item.id)("skills", item.skill);
+  }
 
   for (const type of definition.entityTypes) {
     const need = from("entityTypes", type.id);

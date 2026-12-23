@@ -160,6 +160,8 @@ const Item = Type.Object(
     kind: Type.Optional(Label),
     traits: Type.Array(Id),
     stats: Type.Optional(Type.Record(Type.String(), Type.String())),
+    /** The skill a test with this item uses. */
+    skill: Type.Optional(Id),
     ruleEntry: Type.Optional(Id),
     setting: Setting,
   },

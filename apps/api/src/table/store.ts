@@ -330,7 +330,16 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       attributes: definition.attributes.map(linked),
       skills: definition.skills.map(named).map(linked),
       abilities: open(definition.abilities).map(named).map(linked),
-      items: open(definition.items).map(named).map(linked),
+      items: open(definition.items)
+        .map((item) => ({
+          ...named(item),
+          ...(item.stats ? { stats: item.stats } : {}),
+          ...(item.traits.length
+            ? { traits: item.traits.flatMap((id) => open(definition.keywords).find((k) => k.id === id)?.label ?? []) }
+            : {}),
+          ...(item.skill ? { skill: item.skill } : {}),
+        }))
+        .map(linked),
       keywords: open(definition.keywords).map(named).map(linked),
       pools: pools
         .map(({ thresholds, ...pool }) => ({

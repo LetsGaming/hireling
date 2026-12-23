@@ -47,6 +47,10 @@ function book(marked: boolean): SystemDefinition {
     conditions: fragment.conditions.map((condition) => ({ ...condition, ruleEntry: "marsh" })),
     pools: fragment.pools.map((pool, i) => (i === 0 ? { ...pool, ruleEntry: "tollgate" } : pool)),
     ruleEntries: marked ? entries : entries.map(unmarked),
+    items: [
+      { id: "warhook", label: "Warhook", kind: "weapon-melee", traits: [], stats: { Damage: "1d8" }, skill: "climb" },
+      { id: "fen-blade", label: "Fen blade", traits: [], stats: { Damage: "1d4" }, ...(marked ? { setting: true as const } : {}) },
+    ],
   };
 }
 
@@ -183,6 +187,8 @@ test("closed, no route tells a player anything of the setting chapter", async ()
   }
   const definition = await get("/api/table/definition", player);
   expect(definition.body).not.toMatch(HIDDEN);
+  // A table's numbers come with the item. An item of the closed chapter does not come at all.
+  expect(definition.json().items).toEqual([{ id: "warhook", label: "Warhook", stats: { Damage: "1d8" }, skill: "climb" }]);
   for (const url of ["/api/table", "/api/table/assets?q=a", "/api/table/journal"]) {
     expect((await get(url, player)).body, url).not.toMatch(HIDDEN);
   }
