@@ -58,7 +58,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       {
         path: "/character",
         redirect: () => {
-          sheetTab.tab = "skills";
+          sheetTab.tab = "play";
           return "/play";
         },
       },

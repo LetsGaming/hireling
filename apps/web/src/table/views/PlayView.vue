@@ -88,7 +88,6 @@ const abilities = computed<Ability[]>(() =>
 
 const TABS = [
   { id: "play", label: "Play" },
-  { id: "skills", label: "Skills" },
   { id: "kit", label: "Kit" },
   { id: "story", label: "Story" },
 ] as const;
@@ -269,10 +268,14 @@ const party = computed(() =>
             :target="{ kind: 'shared' }"
           />
         </div>
-        <SheetKit
+        <SheetSkills
           v-if="!roomy"
-          :weapons="weapons"
-          @item="(key) => (opened = { item: key })"
+          :scores="skills"
+        />
+        <SheetStats
+          v-if="!roomy"
+          :scores="attributes"
+          label="Attributes"
         />
         <SheetStats
           v-if="!roomy"
@@ -305,16 +308,9 @@ const party = computed(() =>
         </div>
       </div>
       <div
-        v-show="shown('skills')"
-        id="panel-skills"
+        v-if="roomy"
         class="sheet-side-skills"
-        v-bind="panel('skills')"
       >
-        <SheetStats
-          v-if="!roomy"
-          :scores="attributes"
-          label="Attributes"
-        />
         <SheetSkills :scores="skills" />
       </div>
       <div
@@ -349,7 +345,8 @@ const party = computed(() =>
           </RouterLink>
         </div>
         <SheetKit
-          :weapons="roomy ? weapons : []"
+          :weapons="weapons"
+          :table="roomy"
           :abilities="abilities"
           :gear="carried"
           @ability="(id) => (opened = { ability: id })"
@@ -578,19 +575,19 @@ const party = computed(() =>
     line-clamp: 2;
   }
 }
-/* With room: the values across the top, under them what a turn needs, the skills and the kit. */
+/* With room, as on a paper sheet: the numbers in a strip, pools and skills, the weapons across, the rest below. */
 .sheet.roomy {
   display: grid;
-  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   grid-template-areas:
     "top top"
     "strip skills"
     "play skills"
-    "play kit";
-  grid-template-rows: auto auto auto 1fr;
+    "kit kit";
+  grid-template-rows: auto auto 1fr auto;
   align-items: start;
   gap: var(--space-3) var(--space-4);
-  padding-block: var(--space-4);
+  padding-block: var(--space-3);
 }
 .sheet.roomy > .sheet-top {
   grid-area: top;
@@ -598,8 +595,11 @@ const party = computed(() =>
   flex-wrap: wrap;
   padding: 0;
 }
-.sheet.roomy > .sheet-top > * {
-  flex: 1 1 24rem;
+.sheet.roomy > .sheet-top > :first-child {
+  flex: 7 1 28rem;
+}
+.sheet.roomy > .sheet-top > :last-child {
+  flex: 6 1 24rem;
 }
 .sheet.roomy > .sheet-strip {
   grid-area: strip;
@@ -613,20 +613,52 @@ const party = computed(() =>
 .sheet.roomy > .sheet-play {
   grid-area: play;
 }
+/* The skills are a narrow column beside the pools, which are what is worked. */
 .sheet.roomy > .sheet-side-skills {
   grid-area: skills;
 }
+.sheet.roomy .sheet-skills ul {
+  columns: 2 8.5rem;
+}
+.sheet.roomy .sheet-skills .skill b {
+  font-size: 1.25rem;
+}
 .sheet.roomy > .sheet-side-kit {
   grid-area: kit;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
+.sheet.roomy > .sheet-side-kit > :is(.sheet-side-links, .sheet-weapons) {
+  grid-column: 1 / -1;
+}
+.sheet.roomy > .sheet-side-kit > .sheet-side-links {
+  order: 1;
+}
+/* With the width of a laptop the pools are large, to be read and pressed from where one sits. */
 @media (min-width: 68em) {
-  .sheet.roomy {
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr) minmax(0, 1.1fr);
-    grid-template-areas:
-      "top top top"
-      "strip skills kit"
-      "play skills kit";
-    grid-template-rows: auto auto 1fr;
+  .sheet.roomy .sheet-pools .pool {
+    padding-block: var(--space-2);
+  }
+  .sheet.roomy .sheet-pools .pool > .track {
+    margin-top: var(--space-1);
+  }
+  .sheet.roomy .pool .pool-name {
+    font-size: 1.375rem;
+  }
+  .sheet.roomy .pool .pool-num {
+    font-size: 2.5rem;
+  }
+  .sheet.roomy .pool .box {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .sheet.roomy .pool .boxes {
+    gap: var(--space-1);
+  }
+  .sheet.roomy .pool .step-btn {
+    min-width: 7rem;
+    font-size: 1.25rem;
   }
 }
 .sheet-actions > .open-entry {

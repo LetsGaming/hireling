@@ -33,12 +33,17 @@ const { scores, label } = defineProps<{ scores: Score[]; label: string }>();
 <style>
 .sheet-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 9rem));
-  justify-content: center;
-  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+  gap: var(--space-1);
+}
+/* A laptop has all of them in one line. */
+@media (min-width: 68em) {
+  .sheet-stats {
+    grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
+  }
 }
 .sheet-stats.panel {
-  padding: var(--space-2);
+  padding: var(--space-1);
 }
 .stat {
   display: flex;
@@ -56,8 +61,8 @@ const { scores, label } = defineProps<{ scores: Score[]; label: string }>();
   overflow-wrap: anywhere;
 }
 .stat b {
-  font-size: 1.375rem;
-  line-height: 1.5rem;
+  font-size: 1.25rem;
+  line-height: 1.25rem;
 }
 .stat span {
   color: var(--soot);
