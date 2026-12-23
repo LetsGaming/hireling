@@ -184,7 +184,7 @@ class Bulk:
             yield {"bullets": [self.w.sentence_of(voice) for _ in range(self.rng.randint(2, 4))]}
         elif roll < 0.11:
             yield {"box": {"title": self.w.title(), "text": [self.w.paragraph(45, voice)]}}
-        elif roll < 0.7:
+        elif roll < 0.76:
             yield self.picture()
 
     def talent(self) -> dict:

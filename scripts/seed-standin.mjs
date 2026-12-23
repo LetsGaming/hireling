@@ -1,14 +1,18 @@
 // Loads the invented books of fixtures/standin into a running stack: the core book as a system, then one
 // campaign with the adventure, the guide, the handouts and the six premade characters. Usage:
-//   ADMIN_PASSWORD=... node scripts/seed-standin.mjs http://localhost:8080
+//   ADMIN_PASSWORD=... CAMPAIGN_PASSWORD=... node scripts/seed-standin.mjs http://localhost:8080
 // A stack that was never set up also needs SETUP_CODE, the code the api prints when it first starts.
-// CAMPAIGN_PASSWORD sets the GM password of the campaign; without it the admin password is used.
+// CAMPAIGN_PASSWORD becomes the GM password of the campaign. Whoever runs the game gets it, so it must
+// not be the admin password.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const base = process.argv[2] ?? "http://localhost:8080";
 const password = process.env.ADMIN_PASSWORD;
 assert.ok(password, "ADMIN_PASSWORD is not set");
+const gmPassword = process.env.CAMPAIGN_PASSWORD;
+assert.ok(gmPassword, "CAMPAIGN_PASSWORD is not set");
+assert.notEqual(gmPassword, password, "CAMPAIGN_PASSWORD must differ from ADMIN_PASSWORD");
 const books = new URL("../fixtures/standin/", import.meta.url);
 let cookie = "";
 
@@ -60,7 +64,7 @@ const campaign = await (
   await call("POST", "/api/campaigns", {
     name: "The Watered Oil",
     systemId: seeded.systemId,
-    password: process.env.CAMPAIGN_PASSWORD ?? password,
+    password: gmPassword,
   })
 ).json();
 const place = `/api/admin/campaigns/${campaign.id}`;

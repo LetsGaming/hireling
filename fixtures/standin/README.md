@@ -21,10 +21,11 @@ work that needs real size: import time, the reader, search, a full character she
 
 ```sh
 docker compose up --build --detach --wait
-ADMIN_PASSWORD=... node scripts/seed-standin.mjs http://localhost:8080
+ADMIN_PASSWORD=... CAMPAIGN_PASSWORD=... node scripts/seed-standin.mjs http://localhost:8080
 ```
 
-A stack that was never set up also needs `SETUP_CODE`, which `docker compose logs api` shows. The script
+`CAMPAIGN_PASSWORD` becomes the GM password of the campaign and must differ from the admin password. A stack
+that was never set up also needs `SETUP_CODE`, which `docker compose logs api` shows. The script
 imports the core book as a system and creates the campaign "The Watered Oil" with the adventure, the guide,
 the handouts and the six characters. It prints the room code. It claims no seat and starts no session.
 

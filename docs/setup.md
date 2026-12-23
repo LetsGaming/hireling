@@ -166,11 +166,12 @@ The repository holds five invented books of real size in `fixtures/standin/`: a 
 setting guide, premade characters and handouts. With a clone of the repository and Node 24:
 
 ```sh
-ADMIN_PASSWORD=... node scripts/seed-standin.mjs http://localhost:8080
+ADMIN_PASSWORD=... CAMPAIGN_PASSWORD=... node scripts/seed-standin.mjs http://localhost:8080
 ```
 
-This reads the rulebook as a system and makes one campaign with everything attached. A server that was never
-set up also needs `SETUP_CODE`. See [fixtures/standin/README.md](../fixtures/standin/README.md).
+This reads the rulebook as a system and makes one campaign with everything attached. `CAMPAIGN_PASSWORD`
+becomes its GM password and must differ from the admin password. A server that was never set up also needs
+`SETUP_CODE`. See [fixtures/standin/README.md](../fixtures/standin/README.md).
 
 ## More
 
