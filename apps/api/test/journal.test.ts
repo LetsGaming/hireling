@@ -85,10 +85,8 @@ test("a test line names the skill it uses", () => {
     ...outcome,
   ].map((payload, i) => ({ id: `e${i}`, position: i, at: "2026-01-01T20:00:00Z", actor: wren.seat, payload }));
   const lines = journal(events, wren, { notes: new Set(), partyPools: new Set(), undo: () => false });
-  expect(lines.map((l) => [l.ref, l.skill, l.what])).toEqual([
-    ["skill-test", "climb", "declared"],
-    ["skill-test", "climb", "passed"],
-  ]);
+  expect(lines.map((l) => [l.ref, l.skill, l.what])).toEqual([["skill-test", "climb", "passed"]]);
+  expect(lines[0]?.steps?.map((step) => step.what)).toEqual(["declared", "passed"]);
 });
 
 test("sheet edits and added enemies can be taken back by who may, and only reach who may read them", () => {
@@ -116,7 +114,7 @@ test("sheet edits and added enemies can be taken back by who may, and only reach
   play(wren, { type: "character.background", ...target, sections: [{ heading: "Secrets", text: "NEW-SECRET" }] });
   play(wren, { type: "character.name", ...target, name: "Wren the Second" });
   play(gm, { type: "npc.add", label: "HIDDEN-FOE", count: 2, listed: true });
-  const recorded = events.map((payload, i) => ({ id: `e${i}`, position: i, at: "2026-01-01T20:00:00Z", actor: actors[i] ?? null, payload }));
+  const recorded = events.map((payload, i) => ({ id: `e${i}`, position: i, at: new Date(Date.UTC(2026, 0, 1, 20, i * 2)).toISOString(), actor: actors[i] ?? null, payload }));
   const lines = (viewer: typeof wren) =>
     journal(recorded, viewer, {
       notes: new Set(),
@@ -239,9 +237,221 @@ test("a background line names the changed blocks, once for a run of them, and ke
 
   expect(lines(wren).map((l) => [l.id, l.text])).toEqual([
     ["e1", expect.stringContaining("Aims")],
-    ["e3", "Aims"],
+    ["e2", "Aims"],
     ["e4", "HIDDEN-HEADING"],
   ]);
   expect(JSON.stringify(lines(gm))).not.toContain("HIDDEN-HEADING");
   expect(lines(osk)).toEqual([]);
+});
+
+type Play = [viewer: typeof wren, seconds: number, command: Parameters<typeof run>[2]];
+
+/** Commands run at the given seconds, then the record as one viewer reads it. */
+function record(plays: Play[], viewer = gm, prepare?: (state: ReturnType<typeof newGame>) => void) {
+  const state = newGame();
+  prepare?.(state);
+  const events: SessionEvent[] = Object.entries(state.characters).map(([id, c]) => ({
+    type: "character-added",
+    id,
+    seat: c.seat,
+    data: structuredClone(c.data),
+  }));
+  const actors: (string | null)[] = events.map(() => null);
+  const times: number[] = events.map(() => 0);
+  events.push({ type: "shared-pool-added", pool: "resolve-dice", value: 3, max: 5 });
+  actors.push(null);
+  times.push(0);
+  for (const [as, seconds, command] of plays) {
+    const made = run(state, as, command);
+    events.push(...made);
+    actors.push(...made.map(() => as.seat));
+    times.push(...made.map(() => seconds));
+  }
+  const recorded = events.map((payload, i) => ({
+    id: `e${i}`,
+    position: i + 1,
+    at: new Date(Date.UTC(2026, 0, 1, 20, 0, times[i])).toISOString(),
+    actor: actors[i] ?? null,
+    payload,
+  }));
+  return journal(recorded, viewer, {
+    notes: new Set(),
+    partyPools: new Set(["resolve-dice"]),
+    gm: gm.seat,
+    undo: undoRule(viewer, recorded, true),
+  });
+}
+
+const hp = (delta: number, character = "wren") =>
+  ({ type: "pool.change", target: { kind: "character", id: character }, pool: "hit-points", delta }) as const;
+const slot = (delta: number) =>
+  ({ type: "pool.change", target: { kind: "character", id: "wren" }, pool: "spell-slots", delta }) as const;
+
+test("a burst of changes to one pool is one line with its steps, each to be taken back", () => {
+  const [line, ...rest] = record([
+    [wren, 0, hp(1)],
+    [wren, 50, hp(1)],
+    [wren, 100, hp(1)],
+  ]);
+  expect(rest).toEqual([]);
+  expect(line).toMatchObject({ who: "Wren", amount: 3, at: "2026-01-01T20:01:40.000Z" });
+  expect(line?.undo).toBeUndefined();
+  expect(line?.steps?.map((s) => [s.amount, s.undo])).toEqual([
+    [1, true],
+    [1, true],
+    [1, true],
+  ]);
+});
+
+test("every change by that player keeps the burst open, and each thing has its own line", () => {
+  const lines = record([
+    [wren, 0, hp(1)],
+    [wren, 50, slot(-1)],
+    [wren, 100, hp(1)],
+  ]);
+  expect(lines.map((l) => [l.ref, l.amount])).toEqual([
+    ["spell-slots", -1],
+    ["hit-points", 2],
+  ]);
+});
+
+test("a minute of quiet, a session mark or another person starts a new line", () => {
+  expect(record([[wren, 0, hp(1)], [wren, 61, hp(-1)]]).map((l) => l.amount)).toEqual([1, -1]);
+  expect(record([[wren, 0, hp(1)], [gm, 1, { type: "session.pause" }], [wren, 2, hp(1)]]).map((l) => l.kind)).toEqual([
+    "pool",
+    "session",
+    "pool",
+  ]);
+  expect(record([[gm, 0, hp(2)], [wren, 1, hp(-1)]]).map((l) => l.amount)).toEqual([2, -1]);
+  expect(record([[gm, 0, hp(1)], [gm, 1, hp(1, "osk")]]).map((l) => l.who)).toEqual(["Wren", "Osk"]);
+});
+
+test("what cancels out leaves no line", () => {
+  expect(record([[wren, 0, hp(1)], [wren, 5, hp(-1)]])).toEqual([]);
+  expect(
+    record([
+      [wren, 0, { type: "attribute.set", character: "wren", attribute: "might", value: 4 }],
+      [wren, 5, { type: "attribute.set", character: "wren", attribute: "might", value: 3 }],
+    ]),
+  ).toEqual([]);
+  expect(
+    record([
+      [wren, 0, { type: "entry.add", character: "wren", kind: "item", label: "Grapnel" }],
+      [wren, 5, { type: "entry.remove", character: "wren", kind: "item", index: 1, label: "Grapnel" }],
+    ]),
+  ).toEqual([]);
+});
+
+test("only the latest of replaced values can be taken back", () => {
+  const set = (value: number) => ({ type: "attribute.set", character: "wren", attribute: "might", value }) as const;
+  const [line] = record([[wren, 0, set(4)], [wren, 5, set(5)]]);
+  expect(line).toMatchObject({ amount: 5 });
+  expect(line?.steps?.map((s) => [s.amount, s.undo])).toEqual([
+    [4, undefined],
+    [5, true],
+  ]);
+});
+
+test("a character's first choices are one line that says what was picked, to those who may read it", () => {
+  const blocks = (aims: boolean[], secret: boolean) => [
+    { heading: "Aims", text: "", choices: ["FIND-IT", "KEEP-IT"].map((text, i) => ({ text, kept: aims[i] ?? false })) },
+    { heading: "Debts", text: "", gmHidden: true as const, choices: [{ text: "OWES-GOLD", kept: secret }] },
+  ];
+  const pick = (aims: boolean[], secret: boolean) =>
+    ({ type: "character.background", character: "wren", sections: blocks(aims, secret) }) as const;
+  const plays: Play[] = [
+    [wren, 0, pick([true], false)],
+    [wren, 200, pick([false, true], false)],
+    [wren, 900, pick([false, true], true)],
+  ];
+  const prepare = (state: ReturnType<typeof newGame>) => {
+    const held = state.characters["wren"];
+    if (held) held.data.background = blocks([], false);
+  };
+  const [mine, ...others] = record(plays, wren, prepare);
+  expect(others).toEqual([]);
+  expect(mine).toMatchObject({ kind: "setup", who: "Wren" });
+  expect(mine?.steps?.map((s) => [s.text, s.picked, s.undo])).toEqual([
+    ["Aims", "KEEP-IT", undefined],
+    ["Debts", "OWES-GOLD", true],
+  ]);
+  const theirs = JSON.stringify(record(plays, gm, prepare));
+  expect(theirs).toContain("KEEP-IT");
+  expect(theirs).not.toMatch(/OWES-GOLD|Debts|FIND-IT/);
+  expect(record(plays, osk, prepare)).toEqual([]);
+});
+
+test("what is hidden from the GM now stays hidden in the picks and lines from before", () => {
+  const blocks = (kept: boolean, hidden: boolean) =>
+    ["Aims", "Debts"].map((heading) => ({
+      heading,
+      text: "",
+      ...(heading === "Debts" && hidden ? { gmHidden: true as const } : {}),
+      choices: [{ text: `PICK-${heading}`, kept }],
+    }));
+  const save = (kept: boolean, hidden: boolean) =>
+    ({ type: "character.background", character: "wren", sections: blocks(kept, hidden) }) as const;
+  const prepare = (state: ReturnType<typeof newGame>) => {
+    const held = state.characters["wren"];
+    if (held) held.data.background = blocks(false, false);
+  };
+  const plays: Play[] = [
+    [wren, 0, save(true, false)],
+    [wren, 200, save(true, true)],
+  ];
+  const theirs = JSON.stringify(record(plays, gm, prepare));
+  expect(theirs).toContain("PICK-Aims");
+  expect(theirs).not.toContain("Debts");
+  expect(JSON.stringify(record(plays, wren, prepare))).toContain("PICK-Debts");
+});
+
+test.each([
+  ["deleted", (hidden: { heading: string; text: string; gmHidden: true }[]) => hidden.slice(0, 0)],
+  ["renamed", (hidden: { heading: string; text: string; gmHidden: true }[]) => hidden.map((s) => ({ ...s, heading: "Other" }))],
+])("a pick stays hidden from the GM after its hidden block is %s", (_, after) => {
+  const debts = { heading: "Debts", text: "", choices: [{ text: "PICK-Debts", kept: true }] };
+  const save = (sections: object[]) =>
+    ({ type: "character.background", character: "wren", sections }) as Parameters<typeof run>[2];
+  const hidden = [{ ...debts, gmHidden: true as const }];
+  const prepare = (state: ReturnType<typeof newGame>) => {
+    const held = state.characters["wren"];
+    if (held) held.data.background = [{ ...debts, choices: [{ text: "PICK-Debts", kept: false }] }];
+  };
+  const theirs = JSON.stringify(
+    record(
+      [
+        [wren, 0, save([debts])],
+        [wren, 200, save(hidden)],
+        [wren, 400, save(after(hidden))],
+      ],
+      gm,
+      prepare,
+    ),
+  );
+  expect(theirs).not.toContain("PICK-Debts");
+});
+
+test.each([
+  ["another block takes its heading", [{ heading: "Debts", text: "", choices: [{ text: "PICK-New", kept: false }] }]],
+  [
+    "an open block shares its heading",
+    [
+      { heading: "Debts", text: "" },
+      { heading: "Debts", text: "", gmHidden: true as const, choices: [{ text: "PICK-Debts", kept: true }] },
+    ],
+  ],
+])("a pick stays hidden from the GM when %s", (_, last) => {
+  const debts = { heading: "Debts", text: "", choices: [{ text: "PICK-Debts", kept: true }] };
+  const save = (sections: object[]) =>
+    ({ type: "character.background", character: "wren", sections }) as Parameters<typeof run>[2];
+  const prepare = (state: ReturnType<typeof newGame>) => {
+    const held = state.characters["wren"];
+    if (held) held.data.background = [{ ...debts, choices: [{ text: "PICK-Debts", kept: false }] }];
+  };
+  const plays: Play[] = [
+    [wren, 0, save([debts])],
+    [wren, 200, save([{ ...debts, gmHidden: true }])],
+    [wren, 400, save(last)],
+  ];
+  expect(JSON.stringify(record(plays, gm, prepare))).not.toContain("PICK-Debts");
 });

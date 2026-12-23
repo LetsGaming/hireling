@@ -2664,6 +2664,30 @@ describe("closing the gaps", () => {
     expect(app.text()).not.toContain("Save to use again");
   });
 
+  test("opens a combined line to its steps, undoes one, and finds words inside them", async () => {
+    replies["GET /api/table/journal"] = {
+      body: [
+        line({
+          who: "Wren Aldous",
+          amount: 3,
+          steps: [line({ who: "Wren Aldous", undo: true }), line({ id: "e5", who: "Wren Aldous", amount: 2 })],
+        }),
+        line({ id: "e6", kind: "setup", who: "Wren Aldous", steps: [line({ id: "e6", kind: "sheet", part: "background", text: "Aims", picked: "Keep the lamp" })] }),
+      ],
+    };
+    const { app } = await asGm("/journal");
+    expect(app.text()).toContain("Wren Aldous: Vigour hurt 3");
+    expect(app.text()).toContain("2 changes");
+    expect(app.text()).toContain("Wren Aldous: Choices made");
+    expect(app.text()).toContain("Aims: Keep the lamp");
+    await button(app, "Undo: Vigour hurt 1").trigger("click");
+    await button(app, "Undo it").trigger("click");
+    expect(commands()[0]?.command).toEqual({ type: "undo", event: "e4" });
+    await app.find('.journal-search input').setValue("keep the lamp");
+    expect(app.find(".journal-log").text()).toContain("Choices made");
+    expect(app.find(".journal-log").text()).not.toContain("hurt 3");
+  });
+
   test("offers no undo for a line the server did not allow", async () => {
     replies["GET /api/table/journal"] = { body: [line({})] };
     const { app } = await open("/journal");
