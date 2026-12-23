@@ -18,7 +18,8 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `vite preview --port ${web} --strictPort`,
+      // Node asks for localhost at 127.0.0.1 first; Vite would listen only where the name resolves first.
+      command: `vite preview --host 127.0.0.1 --port ${web} --strictPort`,
       url: `http://localhost:${web}/`,
       env: { API_URL: `http://127.0.0.1:${api}` },
       reuseExistingServer: false,
