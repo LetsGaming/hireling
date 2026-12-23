@@ -88,7 +88,7 @@ test("a test carries a name only the GM gives and reads", () => {
     ...run(state, wren, { type: "test.outcome", declared, outcome: "passed" }),
   ].map((payload, i) => ({ id: `e${i}`, position: i, at: "2026-01-01T20:00:00Z", actor: gm.seat, payload }));
   const may = { notes: new Set<string>(), partyPools: new Set<string>(), gm: gm.seat, undo: () => false };
-  expect(journal(events, gm, may).map((line) => line.name)).toEqual(["NAMED-DREAD", "NAMED-DREAD"]);
+  expect(journal(events, gm, may).map((line) => line.name)).toEqual(["NAMED-DREAD"]);
   expect(JSON.stringify(journal(events, wren, may))).not.toContain("NAMED-DREAD");
 });
 

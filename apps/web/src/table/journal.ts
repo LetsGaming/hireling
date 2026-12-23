@@ -8,6 +8,14 @@ import type { ShownView } from "./store";
 export type Note = ShownView["notes"][number];
 
 /** An entry of the record, or a note; a note the server has not recorded yet has no time. */
+/** One of the changes a line was gathered from. */
+export interface Step {
+  id: string;
+  at: string;
+  text: string;
+  undo?: string;
+}
+
 export interface Line {
   key: string;
   session: number;
@@ -16,6 +24,9 @@ export interface Line {
   note?: Note;
   /** The position this viewer may take back. */
   undo?: string;
+  steps?: Step[];
+  /** The steps are what was picked for a character, not a run of changes. */
+  setup?: true;
   /** An enemy that left the table, which can still be saved. */
   npc?: string;
 }
@@ -104,6 +115,8 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
       }
       case "sheet":
         return edit();
+      case "setup":
+        return "Choices made";
       case "scene":
         return `Scene ${entry.what}: ${entry.text}`;
       case "reveal": {
@@ -116,6 +129,16 @@ export function sentence(entry: JournalEntry, definition: PublicDefinition | nul
   const whole = entry.kind === "pool" || entry.kind === "condition";
   const said = entry.kind === "note" || !entry.who || whole ? body() : `${entry.who}: ${body()}`;
   return entry.by ? `${said} (by ${entry.by})` : said;
+}
+
+/** A step under its line, which already says whom it happened to. */
+function stepOf(entry: JournalEntry, definition: PublicDefinition | null, view: ShownView | null): Step {
+  const rest = { ...entry };
+  delete rest.who;
+  delete rest.by;
+  const { picked } = entry;
+  const text = picked !== undefined ? `${entry.text ?? "Choice"}: ${picked}` : sentence(rest, definition, view);
+  return { id: entry.id, at: entry.at, text, ...(entry.undo ? { undo: entry.id } : {}) };
 }
 
 /**
@@ -155,7 +178,12 @@ export function useJournal() {
     const recorded = (entries.value ?? []).flatMap((entry): Line[] => {
       const base = { key: `${entry.id}:${entry.kind}:${entry.who ?? ""}`, session: entry.session, at: entry.at };
       if (entry.kind !== "note") {
-        const more = { ...(entry.undo ? { undo: entry.id } : {}), ...(entry.npc ? { npc: entry.npc } : {}) };
+        const more = {
+          ...(entry.undo ? { undo: entry.id } : {}),
+          ...(entry.npc ? { npc: entry.npc } : {}),
+          ...(entry.steps ? { steps: entry.steps.map((step) => stepOf(step, store.definition, view)) } : {}),
+          ...(entry.kind === "setup" ? { setup: true as const } : {}),
+        };
         return [{ ...base, ...more, key: `${base.key}:${entry.npc ?? ""}`, text: sentence(entry, store.definition, view) }];
       }
       // The record names no note, so the two are paired by their words, in the order written.

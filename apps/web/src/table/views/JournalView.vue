@@ -47,7 +47,9 @@ const past = computed(() =>
 );
 const found = computed(() => {
   const words = query.value.trim().toLowerCase();
-  return words ? lines.value.filter((line) => line.text.toLowerCase().includes(words)).reverse() : [];
+  return words ? lines.value
+        .filter((line) => [line, ...(line.steps ?? [])].some((part) => part.text.toLowerCase().includes(words)))
+        .reverse() : [];
 });
 const state = computed(() => ({ open: "", paused: ", paused", ended: ", ended" })[store.view?.session.status ?? "open"]);
 

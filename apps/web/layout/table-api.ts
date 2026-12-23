@@ -186,6 +186,27 @@ const JOURNAL = [
   { id: "e10", at, session: 3, kind: "sheet", part: "score", who: LONG, text: "Standing with the ferry families", amount: 3 },
   { id: "e11", at, session: 3, kind: "npc", text: LONG, what: "added", undo: true },
   { id: "e12", at, session: 3, kind: "test", who: LONG, ref: "skill-test", skill: "rowing", what: "declared" },
+  {
+    id: "e13",
+    at,
+    session: 3,
+    kind: "pool",
+    who: LONG,
+    ref: "vigour",
+    amount: 3,
+    steps: [
+      { id: "e13", at, session: 3, kind: "pool", who: LONG, ref: "vigour", amount: 1, undo: true },
+      { id: "e14", at, session: 3, kind: "pool", who: LONG, ref: "vigour", amount: 2, undo: true },
+    ],
+  },
+  {
+    id: "e15",
+    at,
+    session: 3,
+    kind: "setup",
+    who: LONG,
+    steps: [{ id: "e15", at, session: 3, kind: "sheet", part: "background", who: LONG, text: "Secrets", picked: WORDS }],
+  },
   { id: "e7", at, session: 2, kind: "damage", text: "Toll keeper", amount: 3 },
 ];
 

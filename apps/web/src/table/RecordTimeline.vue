@@ -42,7 +42,8 @@ async function askUndo(key: string) {
 }
 
 /** One event can fill several lines, and they all go together. */
-const together = (event: string) => lines.filter((line) => line.undo === event);
+const together = (event: string) =>
+  lines.flatMap((line) => [line, ...(line.steps ?? [])]).filter((line) => line.undo === event);
 
 function undo(event: string) {
   undoing.value = "";
@@ -130,6 +131,61 @@ function remove(note: Note) {
           Undo
         </button>
       </div>
+      <details
+        v-if="row.steps"
+        class="details"
+      >
+        <summary>{{ row.setup ? "What was picked" : `${row.steps.length} changes` }}</summary>
+        <ul class="steps">
+          <li
+            v-for="step in row.steps"
+            :key="step.id"
+          >
+            <div class="entry">
+              <span class="sub entry-time">{{ timeOf(step.at) }}</span>
+              <div>
+                <p>{{ step.text }}</p>
+              </div>
+              <button
+                v-if="step.undo !== undefined && undoing !== step.id"
+                type="button"
+                class="link entry-undo"
+                :disabled="!store.online"
+                data-undo
+                :aria-label="`Undo: ${step.text}`"
+                @click="askUndo(step.id)"
+              >
+                Undo
+              </button>
+            </div>
+            <div
+              v-if="step.undo !== undefined && undoing === step.id"
+              class="confirm"
+              role="group"
+              aria-label="Undo this?"
+            >
+              <p>Undo {{ step.text }}? This cannot be redone.</p>
+              <button
+                type="button"
+                class="btn destructive"
+                :disabled="!store.online"
+                data-undo-yes
+                @click="undo(step.undo)"
+              >
+                Undo it
+              </button>
+              <button
+                type="button"
+                class="btn line"
+                data-keep
+                @click="undoing = ''"
+              >
+                Keep it
+              </button>
+            </div>
+          </li>
+        </ul>
+      </details>
       <template v-if="row.npc">
         <p
           v-if="saved[row.npc]"
@@ -249,6 +305,13 @@ function remove(note: Note) {
 .entry > div {
   flex: 1 1 10rem;
   min-width: 0;
+}
+.entries .steps {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--rule);
+}
+.entries .steps > li {
+  padding-block: var(--space-2);
 }
 .entry-time,
 .entry-undo {

@@ -393,6 +393,7 @@ const journalOf = async (cookie: string) =>
     kind: string;
     by?: string;
     undo?: true;
+    steps?: { id: string; kind: string; by?: string; undo?: true }[];
   }[];
 
 test("a removed note's words leave the event log, whether removed or undone", async () => {
@@ -491,14 +492,17 @@ test("an earlier change is undone from the journal: any by the GM, a player only
   await gm.send(hit(1));
   await wren.send(hit(1));
 
-  const mine = (await journalOf(player)).filter((line) => line.kind === "pool");
-  expect(mine.map((line) => line.undo ?? false)).toEqual([true, false, true]);
-  expect(mine.map((line) => line.by)).toEqual([undefined, "GM", undefined]);
-  expect((await wren.send({ type: "undo", event: mine[1]?.id as string }))?.type).toBe("refused");
+  // The player's two hits are one line, which opens to both.
+  const steps = async (cookie: string) =>
+    (await journalOf(cookie)).filter((line) => line.kind === "pool").flatMap((line) => line.steps ?? [line]);
+  const mine = await steps(player);
+  expect(mine.map((line) => line.undo ?? false)).toEqual([false, true, true]);
+  expect(mine.map((line) => line.by)).toEqual(["GM", undefined, undefined]);
+  expect((await wren.send({ type: "undo", event: mine[0]?.id as string }))?.type).toBe("refused");
 
-  const earliest = (await journalOf(owner)).filter((line) => line.kind === "pool");
+  const earliest = await steps(owner);
   expect(earliest.every((line) => line.undo)).toBe(true);
-  expect((await gm.send({ type: "undo", event: earliest[0]?.id as string }))?.type).toBe("ack");
+  expect((await gm.send({ type: "undo", event: earliest[1]?.id as string }))?.type).toBe("ack");
   await wren.until(() => (wren.view().characters[0]?.pools["hit-points"]?.value === 2 ? true : undefined));
 });
 

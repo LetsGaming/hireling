@@ -16,7 +16,7 @@ export interface JournalEntry {
   id: string;
   at: string;
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet" | "goal";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet" | "goal" | "setup";
   part?: "entry" | "attribute" | "skill" | "derived" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   who?: string;
   ref?: string;
@@ -29,6 +29,10 @@ export interface JournalEntry {
   npc?: string;
   by?: string;
   undo?: true;
+  /** What was picked, on a step of a character's setup. */
+  picked?: string;
+  /** What this line was gathered from, oldest first. */
+  steps?: JournalEntry[];
 }
 
 /** The shape `GET /api/table/assets` answers with. */
