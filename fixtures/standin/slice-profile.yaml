@@ -1,0 +1,136 @@
+id: standin
+name: Stand-in rules book
+test: true
+page_offset: 1
+layout:
+  bottom: 706
+  right: 570
+  furniture:
+    - { font: Helvetica-Bold, size: 14 }
+  bullet_fonts: [ZapfDingbats]
+headings:
+  - { font: Helvetica-Bold, size: 26, level: 1 }
+  - { font: Helvetica-Bold, size: 22, level: 2 }
+  - { font: Helvetica-Bold, size: 19, level: 3 }
+  - { font: Helvetica-Bold, size: 18, level: 3 }
+  - { font: Helvetica-Bold, size: 16, level: 4 }
+  - { font: Times-BoldItalic, size: 13, level: 4 }
+  - { font: Times-Bold, size: 12, level: 5 }
+box_headings:
+  - { font: Helvetica-Bold, size: 18 }
+bookmark_min_size: 10.5
+player_pages: [[2, 3], [27, 27]]
+chapters_named: true
+chapters:
+  - { number: 3, title: Callings, pages: [4, 6], audience: player }
+  - { number: 4, title: Attributes and Skills, pages: [7, 9], audience: player }
+  - { number: 5, title: Talents, pages: [10, 11], audience: player }
+  - { number: 7, title: Rules, pages: [12, 15], audience: player }
+  - { number: 9, title: Kit, pages: [16, 19], audience: player }
+  - { number: 10, title: Lamp Rites, pages: [20, 21], audience: player }
+  - { number: 11, title: The Saltmarsh, pages: [22, 23], audience: player, setting: true }
+  - { number: 12, title: The Keeper, pages: [24, 24], audience: gm }
+  - { number: 13, title: Foes, pages: [25, 26], audience: gm }
+formats:
+  - kind: talent
+    labels: ["Cost:", "Needs:", "Effect:"]
+  - kind: rite
+    labels: ["Cost:", "Mark:", "Kindling:", "Lasts:", "Reach:", "Keywords:", "Effect:", "Fed:"]
+  - kind: gear
+    labels: ["Effect:", "Price:", "Scarcity:", "Keywords:"]
+  - kind: calling
+    labels: ["TIER", "KEYWORDS:", "ATTRIBUTES:", "SKILLS:", "CALLING ABILITY:", "KIT:"]
+terms:
+  capitalized: true
+  keyword: { font: Times-Bold, size: 10 }
+  page_reference: '\(p\.\s?(\d+)\)'
+vocabulary:
+  - list: attributes
+    pages: [7, 7]
+    title: '^(?P<label>.+?) \((?P<short>[A-Z]{3})\)$'
+  - list: skills
+    pages: [8, 9]
+    title: '^(?P<label>.+?) \((?P<attribute>[A-Z]{3})\)$'
+  - { list: conditions, pages: [12, 15], heading: Conditions, level: 3 }
+  - { list: pools, pages: [12, 15], names: [Vigour, Daze, Spark, Ember, Tide, Gloom, Dread] }
+  - list: testCategories
+    pages: [12, 15]
+    title: '(?i)^(?P<label>[a-z ]+ test)s$'
+  - { list: keywords, pages: [28, 28] }
+pool_rules:
+  Vigour: { scope: entity, role: harm, mark: slash, value_word: lost, reset: rest }
+  Daze: { scope: entity, role: harm, mark: cross, value_word: taken, reset: rest }
+  Spark: { scope: entity, role: own, value_word: held, reset: session-start }
+  Ember: { scope: entity, role: own, value_word: held, reset: session-start }
+  Tide: { scope: party, role: party, value_word: held, max: 6, reset: session-start }
+  Gloom: { scope: gm, role: gm, value_word: held, reset: session-start }
+  Dread: { scope: entity, role: own, value_word: gained, max: 20, reset: none, start: empty }
+test_rules:
+  Skill Test: { picks_skill: true }
+  Nerve Test: { attribute: nerve }
+templates:
+  ability:
+    requires: ["Cost:", "Effect:"]
+    unless: ["Kindling:"]
+    skip_titles: [Talent Format]
+  power:
+    requires: ["Kindling:"]
+  item:
+    requires: ["Price:", "Scarcity:"]
+  preset:
+    format: calling
+    entity_type: { id: calling, label: Calling }
+    ability: "CALLING ABILITY:"
+    attributes: "ATTRIBUTES:"
+    keywords: "KEYWORDS:"
+  statblock:
+    entity_type: { id: foe, label: Foe }
+    keywords: "Keywords:"
+    pools: { VIGOUR: vigour, DAZE: daze }
+    name_banner: { font: Helvetica-Bold, size: 10, color: 16777215 }
+edge_patterns:
+  - { type: prerequisite, before: '^Needs:[^.]*$' }
+  - { type: triggers, before: '(?i)\b(when|whenever|each time|if) you [^.;:]{0,40}$' }
+  - { type: modifies, before: '(?i)(\bdice (to|on)|\+\S+ (to|on)) [^.;:]{0,30}$' }
+item_trait_columns: [TRAITS, Keywords]
+quick_reference: QUICK REFERENCE GUIDE
+tables:
+  - { kind: weapon-ranged, columns: [NAME, HARM, PIERCE, VOLLEY], skill: Shoot }
+  - { kind: weapon-ranged, columns: [NAME, HARM, "REACH SHORT"], skill: Shoot }
+  - { kind: weapon-melee, columns: [NAME, HARM, PIERCE, REACH], skill: Brawl }
+  - { kind: armour, columns: [NAME, WARD] }
+  - { kind: gear, columns: [STORES, PRICE, SCARCITY] }
+glossary:
+  index: { pages: [29, 29], note_font: Italic }
+  keyword_list:
+    pages: [28, 28]
+    term: { font: Times-Bold, size: 10 }
+card_fields:
+  - { id: portrait, label: Portrait, kind: image }
+  - { id: calling, label: Calling, kind: text }
+  - { id: guild, label: Guild, kind: text }
+  - { id: home, label: Home, kind: text }
+  - { id: tier, label: Tier, kind: text }
+  - { id: keywords, label: Keywords, kind: list }
+  - { id: introduction, label: Introduction, kind: intro }
+derived:
+  - { id: guard, label: Guard, formula: { terms: [{ attribute: nimbleness }], plus: -1 } }
+  - { id: poise, label: Poise, formula: { terms: [{ attribute: nerve }, { field: tier }] } }
+  - { id: pace, label: Pace }
+  - id: max-vigour
+    label: Maximum Vigour
+    pool: vigour
+    formula: { terms: [{ field: tier, factor: 2 }, { attribute: grit }] }
+  - id: max-daze
+    label: Maximum Daze
+    pool: daze
+    formula: { terms: [{ attribute: nerve }, { field: tier }] }
+goal:
+  label: Vow
+  block: Vows
+  pool: spark
+  amount: 1
+  die: 6
+  field: guild
+  tables: { roll: d6 Roll, text: Vow }
+  values: [Lamp Wardens, Ferry Guild, Reed Cutters]

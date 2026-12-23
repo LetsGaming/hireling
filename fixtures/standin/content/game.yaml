@@ -1,0 +1,33 @@
+# The frame of the invented game. Everything here is made up for this repository.
+name: Emberdeep
+tabs: [RULES, KIT, FOES]
+attributes:
+  - { label: Might, short: MIG, text: "Strength of limb and back. Might hauls the ferry rope and breaks the door." }
+  - { label: Nimbleness, short: NIM, text: "Quickness of hand and foot on wet planks." }
+  - { label: Grit, short: GRT, text: "Staying power through cold, hunger and long watches." }
+  - { label: Wit, short: WIT, text: "Keenness of thought, memory and reckoning." }
+  - { label: Nerve, short: NRV, text: "Calm when the lamp gutters and the water moves." }
+  - { label: Sense, short: SNS, text: "How much of the marsh you notice before it notices you." }
+  - { label: Presence, short: PRS, text: "The weight your word carries on the quay." }
+  - { label: Craft, short: CRF, text: "Skill of the hands with rope, wick, wood and iron." }
+skills:
+  - { label: Brawl, attribute: MIG, text: "Fighting at arm's length with fists, tools and hand arms." }
+  - { label: Climb, attribute: MIG, text: "Going up piles, walls and rigging." }
+  - { label: Haul, attribute: MIG, text: "Lifting, dragging and holding fast." }
+  - { label: Row, attribute: NIM, text: "Handling a punt or skiff in channel and tide." }
+  - { label: Shoot, attribute: NIM, text: "Slings, crossbows and anything thrown." }
+  - { label: Sneak, attribute: NIM, text: "Moving unseen and unheard." }
+  - { label: Endure, attribute: GRT, text: "Bearing cold water, foul air and long marches." }
+  - { label: Forage, attribute: GRT, text: "Finding food, fuel and dry ground." }
+  - { label: Deep Lore, attribute: WIT, text: "What the old rolls say about the drowned country." }
+  - { label: Reckon, attribute: WIT, text: "Tides, tallies, distances and debts." }
+  - { label: Steel, attribute: NRV, text: "Standing your ground when others run." }
+  - { label: Listen, attribute: SNS, text: "Hearing what moves beyond the lamplight." }
+  - { label: Track, attribute: SNS, text: "Following a trail over mud and reed." }
+  - { label: Watch, attribute: SNS, text: "Keeping a lookout and reading weather." }
+  - { label: Command, attribute: PRS, text: "Giving orders that are followed." }
+  - { label: Parley, attribute: PRS, text: "Bargaining, pleading and calming." }
+  - { label: Lampcraft, attribute: CRF, text: "Trimming, feeding and reading a lamp." }
+  - { label: Mend, attribute: CRF, text: "Repairing boats, ropes, tools and people." }
+pools: [Vigour, Daze, Spark, Ember, Tide, Gloom, Dread]
+guilds: [Lamp Wardens, Ferry Guild, Reed Cutters, Bell Ringers, Salt Factors, Tallow Chandlers]
