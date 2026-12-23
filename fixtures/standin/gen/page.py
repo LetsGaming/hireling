@@ -76,6 +76,7 @@ class Flow:
     ornaments: tuple[tuple[tuple[float, float, float, float], bytes], ...] = ()
     bulk: bool = False
     shift: int = 0
+    hold: bool = False
     page: pymupdf.Page | None = None
     column: int = 0
     y: float = 0
@@ -121,7 +122,9 @@ class Flow:
             self.new_page()
         while self.y + height > self.sheet.bottom and (self.y > self.sheet.top or self.column):
             self.lowest = max(self.lowest, self.y)
-            if self.column + 1 < len(self.sheet.columns):
+            # Before a block as wide as the page, text does not run on into the next column: the block
+            # would go to the next page and leave a column of a line or two, which no reader takes for one.
+            if self.column + 1 < len(self.sheet.columns) and not self.hold:
                 self.column += 1
                 self.y = self.band
             else:

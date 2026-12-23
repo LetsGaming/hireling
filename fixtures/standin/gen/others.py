@@ -4,7 +4,7 @@ import re
 
 import pymupdf
 
-from .blocks import draw, threat
+from .blocks import draw, draw_all, threat
 from .bulk import Bulk
 from .core import NIGHT, SEED, fill_to, plain_filler
 from .page import BODY, BOLD, ITALIC, SANS_BOLD, SERIF, TALL, Flow
@@ -75,8 +75,7 @@ def adventure(game: dict, files: dict[str, dict]) -> pymupdf.Document:
     more = _under(plain_filler(bulk, "story", 150, pictures=True))
 
     def show(blocks: list[dict]) -> None:
-        for block in blocks:
-            draw(flow, block, shorts)
+        draw_all(flow, blocks, shorts)
 
     _cover(flow, data["title"], "An adventure for a new company", 31)
     flow.new_page()
@@ -181,8 +180,13 @@ def handouts(game: dict, files: dict[str, dict]) -> pymupdf.Document:
     flow, bulk, shorts = _book(game, files, SEED + 3, 7000)
     flow.new_page()
     flow.heading(2, data["title"])
-    for number, block in enumerate(_lower(data["blocks"])):
+    blocks = _lower(data["blocks"])
+    for number, block in enumerate(blocks):
+        flow.hold = (
+            any("table" in later for later in blocks[number + 1 : number + 3]) and "table" not in block
+        )
         draw(flow, block, shorts)
+        flow.hold = False
         if "h3" in block or "h4" in block:
             box = (flow.x - 18, flow.y - 22, flow.x - 4, flow.y - 8)
             flow.page.insert_image(box, stream=picture(7100 + number, 14, 14))

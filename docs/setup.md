@@ -160,6 +160,18 @@ docker compose exec api node dist/reset-admin.js
 
 It removes the admin and all admin sessions, and prints a new one-time setup code. Open `/admin` and choose a new password. Campaigns, characters and books stay.
 
+## Try it without a book of your own
+
+The repository holds five invented books of real size in `fixtures/standin/`: a rulebook, an adventure, a
+setting guide, premade characters and handouts. With a clone of the repository and Node 24:
+
+```sh
+ADMIN_PASSWORD=... node scripts/seed-standin.mjs http://localhost:8080
+```
+
+This reads the rulebook as a system and makes one campaign with everything attached. A server that was never
+set up also needs `SETUP_CODE`. See [fixtures/standin/README.md](../fixtures/standin/README.md).
+
 ## More
 
 - [Add a system](adding-a-system.md)

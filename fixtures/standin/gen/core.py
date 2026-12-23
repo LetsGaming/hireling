@@ -2,7 +2,7 @@
 
 import pymupdf
 
-from .blocks import draw
+from .blocks import draw, draw_all
 from .book import filler, segments
 from .bulk import Bulk
 from .page import BODY, BOLD, BOOK, INDEX, ITALIC, SANS_BOLD, SERIF, Flow, Mark, wrap
@@ -83,8 +83,7 @@ class Book:
         self.flow = Flow(pymupdf.open(), BOOK, offset=1, tabs=tuple(game["tabs"]), ornaments=ornaments)
 
     def draw(self, blocks: list[dict]) -> None:
-        for block in blocks:
-            draw(self.flow, block, self.shorts)
+        draw_all(self.flow, blocks, self.shorts)
 
     def fill(self, page: int, more, tight: bool) -> None:
         fill_to(self.flow, self.shorts, page, more, tight)

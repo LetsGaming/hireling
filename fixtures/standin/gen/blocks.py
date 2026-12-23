@@ -200,6 +200,14 @@ def figure(flow: Flow, data: dict) -> None:
     flow.y += height + 8
 
 
+def draw_all(flow: Flow, blocks: list[dict], shorts: list[str]) -> None:
+    """Draws blocks in order and keeps what stands right before a table on the table's side of a break."""
+    for index, block in enumerate(blocks):
+        flow.hold = any("table" in later for later in blocks[index + 1 : index + 3]) and "table" not in block
+        draw(flow, block, shorts)
+    flow.hold = False
+
+
 def draw(flow: Flow, block: dict, shorts: list[str]) -> None:
     ((kind, data),) = block.items()
     match kind:
