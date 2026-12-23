@@ -1,0 +1,87 @@
+# Pieces of the core book that belong to no other file.
+front:
+  - { h2: Welcome to the Marches }
+  - { p: "Emberdeep is a game about the people who keep the lamps of a drowned country alight. One of you is the Keeper, who describes the marsh and speaks for everyone in it. The rest of you play lampfolk: wardens, ferriers, cutters and ringers who walk the causeways between dusk and dawn." }
+  - { p: "You need this book, some six-sided dice, pencils and a sheet for each character. A session lasts an evening." }
+  - { picture: { seed: 1, height: 120 } }
+  - { h3: What the Dice Do }
+  - { p: "When the outcome of an action is in doubt, you gather a handful of dice and roll them. Each die that shows a four or more is a light. Enough lights and the action succeeds." }
+  - { h3: How to Use This Book }
+  - { p: "Players read the chapters up to and including the Saltmarsh. The last two chapters are for the Keeper alone. Reading them spoils surprises and helps nobody." }
+glance:
+  - { h2: At a Glance }
+  - table:
+      heading: Quick Reference
+      ruled: true
+      columns: [IN SHORT, MEANING]
+      widths: [150, 375]
+      rows:
+        - [Light, A die that shows 4 or more.]
+        - [Mark, The number of lights a test needs.]
+        - [Steady Breath, A moment of calm that removes 1 Daze.]
+        - [Breather, An hour of rest that removes all Daze.]
+        - [Down, At 0 Vigour. You cannot act.]
+        - [Spent, More Daze than Poise.]
+  - { h4b: A Word on Fairness }
+  - { p: "The Keeper rolls in the open. A night on the causeway is frightening enough without hidden dice." }
+rites:
+  - { h3: Dread Tests }
+  - { p: "A rite that fails by 3 or more lights calls for a Dread Test from the one who asked. The lamp does not forgive a careless question." }
+  - bullets: ["A rite may be asked once in a scene.", "A rite asked of a lamp that is out has no effect and still costs its Ember."]
+# Keywords beyond those of game.yaml that only the generated parts of the books use.
+keywords:
+  TOLLGATE: Of the toll town on the black piles.
+  QUAY: Of Saltmarsh Quay and its landings.
+  REEDHOLM: Of the cutters' town in the reed beds.
+  GULLMOOT: Of the meeting ground on the outer bank.
+  FENWICK: Of Fenwick Landing.
+  SALTERN: Of the salt pans and the row beside them.
+  BEACON: Of the Seven Beacons.
+  CAUSEWAY: Built on piles above the water.
+  OAR: Moved by rowing or poling.
+  NET: Made to catch and hold.
+  ROPE: Made of twisted fibre.
+  WICK: Burns slowly and must be trimmed.
+  OIL: Feeds a flame.
+  TALLOW: Rendered from fat.
+  REED: Cut from the shallows.
+  EEL: Long, quick and hard to hold.
+  HERON: Stands still and strikes once.
+  GULL: Follows boats and steals.
+  PILE: Driven into the mud to bear weight.
+  PLANK: Laid to be walked on.
+  SLUICE: Holds water back or lets it go.
+  TOLL: Owed for passage.
+  LEDGER: Written down and kept.
+  DEBT: Owed and remembered.
+  OATH: Sworn before witnesses.
+  VIGIL: Kept through the night.
+  DAWN: Belongs to first light.
+  DUSK: Belongs to the lighting hour.
+  NIGHT: Belongs to the dark hours.
+  STORM: Comes with wind and high water.
+  FROST: Comes with the cold months.
+  EBB: Belongs to the falling tide.
+  FLOOD: Belongs to the rising tide.
+  MUD: Soft ground that holds what steps in it.
+  STILT: Raised above the water on legs.
+  HORN: Sounds a single note.
+  SIGNAL: Meant to be seen or heard from far off.
+  PILOT: Knows the channels.
+  WATCH: Stays awake so that others may sleep.
+  TALLY: Counted and marked.
+  CHARTER: Granted in writing by a guild.
+  SMUGGLER: Carries what pays no toll.
+  WRECKER: Lives on what the water brings.
+  HERMIT: Lives alone by choice.
+  ELDER: Old enough to remember the last great flood.
+  CHILD: Too young to swear a vow.
+  STRANGER: Not of the marsh.
+  SICK: Weakened by fever or foul water.
+  SWORN: Bound by a vow that is still unpaid.
+  CURSED: Marked by the dark.
+  HOLLOW: Empty where something should be.
+  SUNKEN: Lies under the water.
+  ANCIENT: Older than the guilds.
+  SILENT: Makes no sound at all.
+  WAKEFUL: Does not sleep.

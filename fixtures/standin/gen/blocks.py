@@ -69,10 +69,10 @@ def gear(flow: Flow, data: dict) -> None:
         flow,
         data["name"],
         [
-            ("Effect:", data.get("effect")),
             ("Price:", str(data["price"])),
             ("Scarcity:", data["scarcity"]),
             ("Keywords:", ", ".join(data["keywords"])),
+            ("Effect:", data.get("effect")),
         ],
         data.get("text"),
     )
@@ -170,7 +170,7 @@ def table(flow: Flow, data: dict) -> None:
     top = flow.across(height)
     x = flow.sheet.columns[0]
     if heading:
-        flow.marks.append(Mark(3, heading, flow.number))
+        flow.marks.append(Mark(3, heading, flow.number, flow.bulk, flow.shift))
         flow.text(x, top + 18, heading, *BOX_TITLE)
         top += 26
     if data.get("ruled"):
@@ -229,6 +229,12 @@ def draw(flow: Flow, block: dict, shorts: list[str]) -> None:
             goals(flow, data)
         case "picture":
             figure(flow, data)
+        case "banner":
+            top = flow.across(data["height"])
+            left, width = flow.sheet.columns[0], flow.sheet.full_width
+            image = picture(data["seed"], width, data["height"])
+            flow.page.insert_image((left, top, left + width, top + data["height"]), stream=image)
+            flow.below(top + data["height"])
         case "page":
             flow.new_page()
         case "column":

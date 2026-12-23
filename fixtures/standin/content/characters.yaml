@@ -1,0 +1,189 @@
+characters:
+  - name: Hesper Lowbank
+    calling: Lamp Keeper
+    guild: Lamp Wardens
+    home: Long Causeway
+    tier: 1
+    keywords: [WARDEN, FOLK]
+    heading: The Old Walker
+    intro: "You have walked the planks for longer than most of your company has been alive. Your knees complain and your eyes are slower than they were. Your hands still know a wick in the dark. You do not hurry and you do not boast. When a young one asks how you stay so calm, you hand them the oil can and tell them to hold it level."
+    quote: "Trim first. Worry after."
+    attributes: { Might: 3, Nimbleness: 2, Grit: 3, Wit: 2, Nerve: 3, Sense: 2, Presence: 2, Craft: 2 }
+    skills: { Lampcraft: 2, Watch: 1, Listen: 1, Haul: 1, Mend: 1 }
+    pools: { spark: 2, vigour: 5, daze: 4, ember: 2 }
+    values: { guard: 1, poise: 4, pace: 6 }
+    talents: [Light Sleeper, Throw the Line]
+    rites: [Steadfast Wick]
+    weapons: [Cudgel]
+    gear: [Tin Lantern, Oiled coat, Rope Coil, Wick Shears]
+    background: "You are sixty three. You took your first stretch after your brother failed to come home along it. For twenty years you hoped to find some sign of him. Then you stopped hoping and kept walking, because the lamps needed it. You have trained six young wardens. Four still walk. The guild wants you to take a chair by the oil store and count jars. You have said that you will think about it, and you have been thinking for three winters."
+    connections:
+      - "Annet Sorrow taught you to count piles by touch, and you still follow her out on the worst nights."
+      - "Ivet Sedge once shared a fire with you when your flint was wet, and you have watched over the young cutter since."
+      - "Wren Oakum makes your wick, and you pretend not to notice that it is the best you have ever had."
+    secrets:
+      - "Your sight is failing at the edges, and on two nights this autumn you walked past a dark lamp."
+    vows:
+      - "Light every lamp you pass."
+      - "Hold a line that others leave."
+      - "Walk one stretch alone."
+    keepsake:
+      title: A Brass Button
+      text:
+        - "It came from your brother's coat. You found it on the planks the morning after he was lost, two lamps further on than he should have been. You rub it with your thumb while the wick catches. It has lost all its pattern."
+  - name: Rafe Quillin
+    calling: Channel Pilot
+    guild: Ferry Guild
+    home: Fenwick Landing
+    tier: 2
+    keywords: [FERRY, FOLK]
+    heading: The Eager Pilot
+    intro: "You are quick, loud and very good, and you would like people to notice all three. You won your hull mark younger than anyone at your landing and you have not stopped mentioning it. The water is the one thing you do not argue with. When the channel changes, you feel it through the pole before you see it, and then you go very quiet."
+    quote: "There is always a way through before the ebb."
+    attributes: { Might: 2, Nimbleness: 4, Grit: 2, Wit: 2, Nerve: 3, Sense: 3, Presence: 2, Craft: 2 }
+    skills: { Row: 3, Reckon: 1, Watch: 1, Haul: 1, Parley: 1, Steel: 1 }
+    pools: { spark: 3, vigour: 6, daze: 5 }
+    values: { guard: 3, poise: 5, pace: 6 }
+    talents: [Read the Ripple, Throw the Line]
+    rites: []
+    weapons: [Long knife]
+    gear: [Punt, Sounding Pole, Oilskin Sack]
+    background: "You are twenty four and grew up under the boat sheds, where your mother mended hulls. You bailed for a year, poled for one more and took your licence before the older crews had finished laughing. Last spring you raced the tide with a full load and lost a passenger's chest to the mud. Nobody was hurt. The Quaymaster did not shout, which was far worse, and you have been trying to earn back that silence ever since."
+    connections:
+      - "Brannoc Two Oars signed your licence and has one notch on his stick with your name beside it."
+      - "Osric Varn paid for your new pole and expects his cargo to be first ashore."
+      - "You ferried Maudry Tollan through a blind fog while their bell kept you off the rocks."
+    secrets:
+      - "The lost chest was not lost. You saw where it sank and have not told its owner."
+    vows:
+      - "Beat the tide to a landing."
+      - "Carry a secret across."
+    keepsake:
+      title: The Painted Chip
+      text:
+        - "A flake of blue wood from the first hull you painted with your own mark, a heron standing on one leg. The boat broke up in a winter flood. You keep the chip in a twist of cloth and show it only when you have had too much to drink."
+  - name: Ivet Sedge
+    calling: Sheaf Cutter
+    guild: Reed Cutters
+    home: Reedholm
+    tier: 1
+    keywords: [CUTTER, FOLK]
+    heading: The Quiet Binder
+    intro: "You say little and you see a great deal. You have just earned your own sickle, and it still feels too fine for your hand. Towns are loud and their walkways are too narrow. Out in the beds you know which clump will hold you and which will not. When other people panic in the mud, you simply stop, look and then step."
+    quote: "Not that tuft. This one."
+    attributes: { Might: 3, Nimbleness: 3, Grit: 3, Wit: 2, Nerve: 2, Sense: 3, Presence: 2, Craft: 2 }
+    skills: { Haul: 2, Forage: 2, Sneak: 1, Brawl: 1, Track: 1 }
+    pools: { spark: 2, vigour: 5, daze: 3 }
+    values: { guard: 2, poise: 3, pace: 6 }
+    talents: [Dry Ground Finder, Sure Footing]
+    rites: []
+    weapons: [Reed sickle]
+    gear: [Reed mat coat, Rope Coil, Mud Boards]
+    background: "You are nineteen. Your parents cut in the same gang, and the Weather Aunt taught you your letters with a stick in wet silt. This was your first full harvest. In the last week of it you heard someone calling from beyond the marked stakes, in a voice you half knew. You did not go. You told the Reeve it was a bird. The gang moved to another bed the next morning, and nobody has asked you why you no longer sleep well."
+    connections:
+      - "Tamsin Mudfoot is your mother's cousin, and you are the one they send when a stranger asks for help."
+      - "Hesper Lowbank gave you a dry blanket and asked no questions, which you have not forgotten."
+    secrets:
+      - "The voice beyond the stakes used your childhood name, which only your dead grandmother used."
+    vows:
+      - "Share a fire."
+      - "Find dry ground for another."
+      - "Bring a sheaf home."
+    keepsake:
+      title: A Plaited Ring
+      text:
+        - "Your grandmother twisted it from the first reed you ever cut, badly, at five years old. It has gone brown and brittle. You carry it in a little bark tube on a cord and check by touch that it is still whole."
+  - name: Maudry Tollan
+    calling: Fog Crier
+    guild: Bell Ringers
+    home: Saltmarsh Quay
+    tier: 2
+    keywords: [RINGER, FOLK]
+    heading: The Voice Outside
+    intro: "You are the one who goes out when everyone else comes in. You have a big laugh, a bigger voice and a habit of feeding people before asking their business. Fear does not leave you. You have only learned to sing over it. You know every door on the quay and who behind it walks in their sleep. In fog, people hold still until they hear you."
+    quote: "I hear you, love. Stay put and talk to me."
+    attributes: { Might: 2, Nimbleness: 2, Grit: 2, Wit: 2, Nerve: 4, Sense: 3, Presence: 3, Craft: 2 }
+    skills: { Command: 2, Steel: 2, Endure: 1, Listen: 2, Parley: 1 }
+    pools: { spark: 3, vigour: 6, daze: 6 }
+    values: { guard: 1, poise: 6, pace: 6 }
+    talents: [Iron Ears, Light Sleeper]
+    rites: []
+    weapons: [Cudgel]
+    gear: [Hand Bell, Oiled coat, Fog Whistle, Tin Lantern]
+    background: "You are forty one with two grown children and a third who is not yours by blood. You came late to the guild, after a night when you stood on your own step and called a neighbour's boy out of the channel by voice alone. The tower heard you and asked you up. You prefer the walkways. The Voice says you could lead a tower one day. You like the thought less than you let people think."
+    connections:
+      - "Corin Vale took you on, and you still wince at that early third stroke without ever saying so."
+      - "Rafe Quillin brought you home through a fog, talking the whole way to hide that they were frightened."
+      - "Wren Oakum lodged with you for a winter and you still send round soup."
+    secrets:
+      - "One foggy night you heard a second voice calling your names door by door, and it sounded exactly like you."
+    vows:
+      - "Answer a bell you hear."
+      - "Sit with someone who is afraid."
+    keepsake:
+      title: A Child's Spoon
+      text:
+        - "A small horn spoon with tooth marks on the bowl. It belonged to the boy you called out of the channel. His family gave it to you when they moved inland, having nothing else to give. You tap it against your bell for luck."
+  - name: Osric Varn
+    calling: Salt Broker
+    guild: Salt Factors
+    home: Saltern Row
+    tier: 2
+    keywords: [FACTOR, FOLK]
+    heading: The Careful Broker
+    intro: "You know what everything costs, including your own good name. You are neat, courteous and patient, and you never raise your voice over a price. People think you are cold. You let them, since a soft broker is soon a poor one. You listen more than you speak, and you remember who was kind to you when you had nothing to offer."
+    quote: "Let us write it down, so we remain friends."
+    attributes: { Might: 2, Nimbleness: 2, Grit: 2, Wit: 3, Nerve: 3, Sense: 3, Presence: 4, Craft: 2 }
+    skills: { Parley: 3, Reckon: 2, Watch: 1, Deep Lore: 1, Row: 1 }
+    pools: { spark: 3, vigour: 6, daze: 5 }
+    values: { guard: 1, poise: 5, pace: 6 }
+    talents: [Ledger Memory, Light Sleeper]
+    rites: []
+    weapons: [Long knife]
+    gear: [Salt Pouch, Tide Glass, Tally Stick, Oilskin Sack]
+    background: "You are fifty two and were once heir to a small house of your own. A rotten store floor and one wet spring ruined it. Since then you have bought and sold for larger houses, with great care and no mistakes worth naming. You have nearly saved enough to hang your own sign again. Every journey is a sum worked against that day, and you are beginning to doubt that you will like what you have become when it arrives."
+    connections:
+      - "Isolde Crake holds your half of a tally stick from the year your store failed, and has never mentioned it."
+      - "Rafe Quillin carries your salt, and you overpay them a little while complaining about the fare."
+      - "Hobb the Younger owes you for three casks of fat and keeps offering you shares in his discoveries."
+    secrets:
+      - "You have been skimming a little from your present house to rebuild your own."
+    vows:
+      - "Honour a price once spoken."
+      - "Forgive one small debt."
+      - "Bring salt to a hungry house."
+    keepsake:
+      title: The Small Weight
+      text:
+        - "A brass weight no bigger than a plum stone, the last thing left of your family's scales. It is very slightly light. You discovered this after the house fell, and you have never decided whether your father knew."
+  - name: Wren Oakum
+    calling: Wick Twister
+    guild: Tallow Chandlers
+    home: Low Chandlery
+    tier: 1
+    keywords: [CHANDLER, FOLK]
+    heading: The Restless Maker
+    intro: "You cannot leave a thing as you found it. You pull threads apart, sniff unfamiliar oils and ask why until someone throws a rag at you. Your wicks are very fine when you are paying attention. The dark frightens you more than you admit, which is why you care so much about how a flame behaves. You talk fast when nervous, and you are often nervous."
+    quote: "No, wait, I think I can make it burn longer."
+    attributes: { Might: 2, Nimbleness: 3, Grit: 2, Wit: 2, Nerve: 3, Sense: 2, Presence: 2, Craft: 3 }
+    skills: { Lampcraft: 2, Mend: 2, Shoot: 1, Sneak: 1, Reckon: 1 }
+    pools: { spark: 2, vigour: 4, daze: 4, ember: 2 }
+    values: { guard: 2, poise: 4, pace: 6 }
+    talents: [Rendered Stock, Light Sleeper]
+    rites: [Kindred Spark]
+    weapons: [Sling]
+    gear: [Wick Shears, Tallow Candle, Tin Lantern, Flint Box]
+    background: "You are sixteen and in the fifth of your seven winters. You were left on the chandlery steps as a baby and the workshop raised you by turns. You learned to sling stones at gulls that stole suet. This autumn you changed the recipe for a batch of wick without asking. It burned beautifully for half the night and then went out. Your Master has sent you away for a season to learn what a lamp is for."
+    connections:
+      - "Hobb the Younger lets you help with experiments that no sensible Master would allow."
+      - "Hesper Lowbank buys your wick and has promised to show you a night on the planks."
+      - "Maudry Tollan took you in one winter, and theirs is the door you run to."
+    secrets:
+      - "You threw out the failed batch without counting it, and one bundle may have gone to the wardens."
+    vows:
+      - "Waste nothing that will burn."
+      - "Give a candle to a dark house."
+    keepsake:
+      title: The Wrapping Cloth
+      text:
+        - "A square of grey wool with a mended corner, the cloth you were found in. The mend is done with a knot that no chandler uses. You have shown it to cutters and ferriers and factors, and so far not one of them will say they know it."

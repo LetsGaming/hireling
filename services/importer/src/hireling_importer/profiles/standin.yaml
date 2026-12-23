@@ -1,5 +1,6 @@
+# Profile of fixtures/standin/core-book.pdf, an invented book of the size of a real rulebook.
 id: standin
-name: Stand-in rules book
+name: Stand-in rules book (Emberdeep)
 test: true
 page_offset: 1
 layout:
@@ -19,18 +20,23 @@ headings:
 box_headings:
   - { font: Helvetica-Bold, size: 18 }
 bookmark_min_size: 10.5
-player_pages: [[2, 3], [27, 27]]
+# Welcome pages and the blank sheets. The contents, keyword roll and index name material of the Keeper.
+player_pages: [[6, 15], [375, 377]]
 chapters_named: true
 chapters:
-  - { number: 3, title: Callings, pages: [4, 6], audience: player }
-  - { number: 4, title: Attributes and Skills, pages: [7, 9], audience: player }
-  - { number: 5, title: Talents, pages: [10, 11], audience: player }
-  - { number: 7, title: Rules, pages: [12, 15], audience: player }
-  - { number: 9, title: Kit, pages: [16, 19], audience: player }
-  - { number: 10, title: Lamp Rites, pages: [20, 21], audience: player }
-  - { number: 11, title: The Saltmarsh, pages: [22, 23], audience: player, setting: true }
-  - { number: 12, title: The Keeper, pages: [24, 24], audience: gm }
-  - { number: 13, title: Foes, pages: [25, 26], audience: gm }
+  - { number: 1, title: Making a Character, pages: [16, 44], audience: player }
+  - { number: 2, title: Guilds, pages: [45, 86], audience: player }
+  - { number: 3, title: Callings, pages: [87, 118], audience: player }
+  - { number: 4, title: Attributes and Skills, pages: [119, 130], audience: player }
+  - { number: 5, title: Talents, pages: [131, 150], audience: player }
+  - { number: 6, title: Growth, pages: [151, 158], audience: player }
+  - { number: 7, title: Rules, pages: [159, 176], audience: player }
+  - { number: 8, title: Conflict, pages: [177, 206], audience: player }
+  - { number: 9, title: Kit, pages: [207, 252], audience: player }
+  - { number: 10, title: Lamp Rites, pages: [253, 294], audience: player }
+  - { number: 11, title: The Saltmarsh, pages: [295, 314], audience: player, setting: true }
+  - { number: 12, title: The Keeper, pages: [315, 324], audience: gm }
+  - { number: 13, title: Foes, pages: [325, 374], audience: gm }
 formats:
   - kind: talent
     labels: ["Cost:", "Needs:", "Effect:"]
@@ -46,17 +52,17 @@ terms:
   page_reference: '\(p\.\s?(\d+)\)'
 vocabulary:
   - list: attributes
-    pages: [7, 7]
+    pages: [119, 123]
     title: '^(?P<label>.+?) \((?P<short>[A-Z]{3})\)$'
   - list: skills
-    pages: [8, 9]
+    pages: [124, 130]
     title: '^(?P<label>.+?) \((?P<attribute>[A-Z]{3})\)$'
-  - { list: conditions, pages: [12, 15], heading: Conditions, level: 3 }
-  - { list: pools, pages: [12, 15], names: [Vigour, Daze, Spark, Ember, Tide, Gloom, Dread] }
+  - { list: conditions, pages: [159, 176], heading: Conditions, level: 3 }
+  - { list: pools, pages: [159, 176], names: [Vigour, Daze, Spark, Ember, Tide, Gloom, Dread] }
   - list: testCategories
-    pages: [12, 15]
+    pages: [159, 176]
     title: '(?i)^(?P<label>[a-z ]+ test)s$'
-  - { list: keywords, pages: [28, 28] }
+  - { list: keywords, pages: [378, 380] }
 pool_rules:
   Vigour: { scope: entity, role: harm, mark: slash, value_word: lost, reset: rest }
   Daze: { scope: entity, role: harm, mark: cross, value_word: taken, reset: rest }
@@ -68,6 +74,7 @@ pool_rules:
 test_rules:
   Skill Test: { picks_skill: true }
   Nerve Test: { attribute: nerve }
+  Grit Test: { attribute: grit }
 templates:
   ability:
     requires: ["Cost:", "Effect:"]
@@ -101,9 +108,9 @@ tables:
   - { kind: armour, columns: [NAME, WARD] }
   - { kind: gear, columns: [STORES, PRICE, SCARCITY] }
 glossary:
-  index: { pages: [29, 29], note_font: Italic }
+  index: { pages: [381, 384], note_font: Italic }
   keyword_list:
-    pages: [28, 28]
+    pages: [378, 380]
     term: { font: Times-Bold, size: 10 }
 card_fields:
   - { id: portrait, label: Portrait, kind: image }
@@ -133,4 +140,4 @@ goal:
   die: 6
   field: guild
   tables: { roll: d6 Roll, text: Vow }
-  values: [Lamp Wardens, Ferry Guild, Reed Cutters]
+  values: [Lamp Wardens, Ferry Guild, Reed Cutters, Bell Ringers, Salt Factors, Tallow Chandlers]

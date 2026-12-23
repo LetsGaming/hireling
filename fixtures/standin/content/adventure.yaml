@@ -1,0 +1,288 @@
+title: "The Watered Oil"
+intro:
+  - "The lamps on the reed causeway between Fenwick Landing and Reedholm have started to fail. They burn well for half the night and then spit, shrink and die. Two cutters have been found on the flats at dawn, alive but silent. The town says the Tallow Chandlers are selling short, and the Chandlers say the town is careless with its wicks. Both are wrong."
+  - "The oil is good when it leaves the rafts. Somewhere between the rafts and the posts, part of each barrel is drawn off and marsh water is poured in. Oil floats, so a dipping rod finds a full barrel and the first cups burn clean. The man who does this is Oswin Reke, the ferrier who carries the barrels. He is not greedy. His small daughter Nell drowned in the autumn and has come back as a Silt Child. He keeps a great lamp burning at his window so that she can find her way home."
+  - "Warden Brida Sallow wants the stretch lit before the next market. Chandler Odo Ferrin wants the guild cleared. Factor Aldous Quell holds Oswin's debt, has guessed the secret and takes a share of the stolen oil for his silence. Oswin wants one more night, and then one more after that."
+  - "The company is hired by Brida at dusk on Fenwick Landing. Any lampfolk may be there for reasons of their own: a guild errand, a debt, a late ferry. The pay is 4 coins each, a flask of honest oil and a dry bed. The first evening ends in the reed lanes. The second ends at the tide post."
+background:
+  - h2: "What Happened Before"
+  - p: "Oswin Reke has poled oil and passengers along the reed causeway for eighteen years. His house stands on short piles below the walkway, halfway to Reedholm. In the autumn his daughter Nell, who was seven, went down the steps at low water to fetch a float and did not come back up. He searched for nine nights and found nothing."
+  - p: "On the tenth night he heard her call him from the steps. She was grey with silt and could not say where she had been. She ran from his arms when the lamp burned low and came back when it burned high. Since that night he has taken oil from every barrel he carries."
+  - h2: "The Truth"
+  - p: "Oswin draws off a third of each barrel through a bung in the underside and tops it up from the channel. Most goes to his window lamp. A jug in each load goes to Aldous Quell, who has the debt on Oswin's punt and calls the oil interest. Quell sells it on through a thief called Cotter Vane, who camps on a raft in the reeds."
+  - p: "Nell is real, and she is not cruel. She is also not safe. Where a Silt Child calls, others of the drowned learn the way, and the dark stretch gives them a road to the walkway. Every night the big lamp burns, more of the causeway is left unlit."
+  - h2: "How to Use It"
+  - p: "Twelve scenes fill two evenings of about three hours each. Run the first six on the first evening and stop when the company finds the empty hut. After the second scene the company chooses between the Factor's book and the ferrier's night punt. Both roads lead to the reed lanes. A bold company may split up; if so, cut between the two every few minutes."
+  - p: "No single test closes the road. If the company misses a clue, let a worried neighbour, a wet bung or a trail of oil rainbows on the water give it to them. Spend Gloom to shorten wicks and to bring fog. Let players meet Oswin early and like him. The last evening only works if they do."
+  - h3: "The Bell in This Tale"
+  - p: "During the tenth scene a bell is heard through the water. It is the bell under Tollgate, far off. It frightens the drowned and brings the tide early for one night. Describe it and move on. The company cannot find it, raise it or learn what it means here, and no person in this adventure knows."
+  - h2: "Rewards"
+  - p: "Give 3 XP for each evening and 2 XP when the stretch is lit again. Add 2 XP if a vow was kept at a cost, and 1 XP if Nell was sent to rest without violence. Brida pays the coins and oil. Odo Ferrin, once cleared, gives each character two Tallow Candles. The people of Reedholm remember a company that walked their lanes at night."
+scenes:
+  - title: "Dusk at Fenwick"
+    read_aloud: "The evening tide slaps under Fenwick jetty. Down the reed causeway the lamps come alight one by one, small and yellow. Then, far out, one of them turns blue, spits and goes dark. A woman with a warden's shears on her belt watches it without a word. She counts on her fingers, turns to you and asks whether you are looking for work."
+    text:
+      - "Warden Brida Sallow is tired and plain spoken. For six nights the far posts have died before morning. She trims them herself and finds nothing wrong with the wicks. She offers 4 coins each, a flask of oil and a dry bed to anyone who will find the cause before market day, three nights from now."
+      - "Ferriers are tying up for the night. Oswin Reke, a broad and quiet man, is one of them. He offers the company hot eel broth from his pot, asks after their road and says the oil has been poor all winter. He is kind. He also leaves early, though the tide will not serve for hours."
+      - "Folk on the jetty blame the Chandlers. A new barrel stands roped beside the tide post, and Odo Ferrin of the Chandlers is being shouted at beside it."
+      - "If a player asks around, a net mender says that the lamps nearest town still hold and the far ones fail first. A boy says that he saw a light under the walkway, brighter than any warden would burn."
+    tests:
+      - "Mark 2 Parley Test to calm the crowd around Odo"
+      - "Mark 3 Watch Test to see Oswin slip away with a covered jug"
+    foes: []
+    box:
+      title: "The Night Count"
+      text:
+        - "Brida makes the company count itself at the first lamp. Ask each player for a last word. Use the words again later."
+    next: "Go on to The Short Barrel."
+  - title: "The Short Barrel"
+    read_aloud: "The barrel stands on two planks, sweating in the cold. Odo Ferrin, sleeves rolled and face red, plunges a notched rod to the bottom and draws it up wet to the top mark. Full measure, they say, and holds it high so the whole jetty can see. Behind them a lamp that was filled from the same barrel begins to crackle."
+    text:
+      - "Odo is honest, proud and close to tears. They rendered this oil themself on the Low Chandlery rafts and sealed the barrel. If the company lets them, they will help with anything that proves it."
+      - "A careful look shows the trick. A cup drawn from the low tap comes out brown and smells of the channel. Turning the barrel over shows a second bung, freshly waxed, where no cooper would put one. The wax holds a thumb print with a rope burn across it."
+      - "Once water is found, two trails open. The barrel was counted at the Factor's shed on the jetty, where every load is written down. It was also carried here by night punt, and Oswin's boat leaves again soon. The company may take either trail or split up."
+      - "Do not let the crowd settle the matter. Odo is near to being shoved off the jetty, and a company that stands beside them earns a friend who will remember it on the last morning."
+    tests:
+      - "Mark 2 Lampcraft Test to prove there is water under the oil"
+      - "Mark 3 Mend Test to find the waxed bung and read the tool marks"
+    foes: []
+    next: "Follow the paper to The Factor's Book or the ferrier to The Night Punt."
+  - title: "The Factor's Book"
+    read_aloud: "The counting shed smells of damp paper and very good lamp oil. A small clean man sits behind a plank desk under a flame that does not flicker once. He smiles, turns a page with one finger and says that every barrel is accounted for. He would be glad to show you, when the office is open. It is not open now."
+    text:
+      - "Factor Aldous Quell is never loud. He will talk if offered a reason that serves him: a threat to take the matter to Gullmoot, a better bargain or a promise to keep his name out. A Salt Bruiser sits on a cask by the door and stirs if anyone touches the book."
+      - "The book shows that Oswin carries every short barrel. It also shows that his punt is pledged against a debt of 14 coins, and that interest is marked each week with a small drawing of a jug instead of a number. A second mark, a moth, stands beside a place in the reeds."
+      - "A company may get in without Quell. The back shutter is loose and the Bruiser sleeps after the midnight count. If it comes to blows, Quell hides under the desk and the Bruiser stops as soon as his master cries out."
+      - "Whatever happens here, Quell does not name Oswin as a thief. He says only that a ferrier with a heavy debt has few choices."
+    tests:
+      - "Mark 3 Reckon Test to read the jug marks in the book"
+      - "Mark 3 Parley Test to make Quell admit what he takes"
+      - "Mark 3 Sneak Test to reach the book by the back shutter"
+    foes:
+      - "Salt Bruiser"
+    next: "Go on to Red Cloth Lanes."
+  - title: "The Night Punt"
+    read_aloud: "Oswin poles without a light, and he does not need one. He knows every pile. Low in the punt sits a row of stone jugs under sacking. Somewhere ahead the reeds close over the channel. Behind you the last lamp of the Landing shrinks to a spark, and something under your own hull knocks twice against the planks."
+    text:
+      - "The company may follow in a borrowed punt or walk the causeway above and keep pace. Either way they must stay unseen and stay afloat. Oswin stops at his house below the walkway, carries jugs inside and comes out with one. That one he takes to a knot in a mooring post, where a moth is scratched, and leaves it."
+      - "Mudjaw Pike hunt this stretch and strike at trailing hands and oars. If the company loses Oswin, the oil leaves a thin rainbow on the water that leads both to the house and to the post."
+      - "A great warm light shows in the window of the house. A man's voice inside is singing a counting song to an empty room. If the company knocks now, Oswin puts them off with talk of fever and will not open. Point them to the jug and the moth."
+      - "Keep the pace slow and quiet. Let the players hear the pole drip and the reed scrape, and ask who is watching the water while the others watch the man."
+    tests:
+      - "Mark 3 Row Test to follow without splashing"
+      - "Mark 3 Track Test to pick up the oil on the water"
+    foes:
+      - "Mudjaw Pike x2"
+    box:
+      title: "A Ferrier's Habit"
+      text:
+        - "Oswin touches two fingers to each post he passes. Ferriers do this for someone they have lost."
+    next: "Go on to Red Cloth Lanes."
+  - title: "Red Cloth Lanes"
+    read_aloud: "The moth marks lead into the cutting lines, where the reed stands higher than your heads. A strip of red cloth hangs from a post. Beyond it the stems are pale and old, and no bird moves in them. The causeway lamp behind you gives one long hiss and drops to a blue bead."
+    text:
+      - "Both trails meet here. Cutters mark stalker ground with red cloth, and Cotter Vane camps past it because nobody will follow. The short way crosses the ground. The long way round costs an hour, and the lamp on that side is out."
+      - "Mab Tenter, a young cutter, is mending a lane nearby. Mab knows the ring: walk close, blades out and nobody at the back. If treated well they will lead it. They have seen Oswin's jugs go by and heard a child calling near his house, and it has kept them awake."
+      - "A Reed Stalker follows any company that walks in a line. It will not enter strong lamplight. A company that lights its own lamps and keeps a ring may cross without a fight at all, with only the sound of stems bending beside them."
+      - "If the fight goes badly, the stalker drops its prey when a lamp is brought close. Mab will say so at once, loudly, and expect to be obeyed."
+    tests:
+      - "Mark 2 Nerve Test to hold the ring when the reeds move"
+      - "Mark 3 Listen Test to hear which side the stalker is on"
+    foes:
+      - "Reed Stalker"
+    next: "Go on to The Thief's Raft."
+  - title: "The Thief's Raft"
+    read_aloud: "A raft of lashed casks rocks in a hidden pool. There is a reed shelter, a smoking pot and row upon row of stone jugs, each with a wax stopper. Somebody inside is humming. A string of empty tins runs from the nearest stem to the shelter, just at the height of a shin."
+    text:
+      - "Cotter Vane sells what Quell passes to them. They are quick, frightened and much in need of money. Caught, they offer to tell everything for a promise of no rope and no moot. They know the jugs come from Fenwick barrels and that Quell sets the price. They know too that Oswin keeps most of the oil for himself."
+      - "Fight or flight comes easily to Cotter. If the tins rattle, they snuff their lamp and slip into the water. A Fen Hound sleeps on the casks and wakes at strange smells. Food settles it."
+      - "Twelve jugs are left, enough to fill the dead posts for one night. Cotter says one more thing before the company goes: they will not moor near Reke's house, because the little one stands on the steps and asks anyone who passes to take her home."
+      - "The company may take the jugs, pay for them or leave them. Whatever they choose, Quell hears of it by morning."
+    tests:
+      - "Mark 3 Sneak Test to cross the tin line without a sound"
+      - "Mark 2 Parley Test to get the whole story from Cotter"
+    foes:
+      - "Lamp Thief"
+      - "Fen Hound"
+    box:
+      title: "End of the First Evening"
+      text:
+        - "Stop here or after the next scene. Ask each player what their character thinks Oswin is doing with so much light."
+    next: "Go on to The Empty Hut."
+  - title: "The Empty Hut"
+    read_aloud: "The refuge hut at the middle of the reed causeway is cold. The hearth is grey and the oil flask on its shelf holds brown water. Small wet footprints cross the floor, circle the bench and go out again. Fog is coming off the flats, and something tall stands in it, just past the reach of your light."
+    text:
+      - "This is a place to rest, and the company will want one. A Breather by a fire removes all Daze. Building the fire takes dry fuel, which must be found in the thatch or cut from the benches."
+      - "A Mist Walker paces the fog outside. It has learned the dark stretch and grows bold where the posts have failed. It cannot act inside lamplight, so a company that uses Cotter's jugs to relight the hut lamp is safe while the flame holds."
+      - "The footprints are a child's and lead along the walkway toward Reke's house. They stop at each dead post and go round each live one. Cut on the underside of the bench is a row of seven notches and the letter N. A company that asks Brida or Mab later learns that the ferrier's daughter used to wait here for his punt."
+      - "Leave room here for talk. The company now holds most of the pieces and may want to argue about what they owe the ferrier."
+    tests:
+      - "Mark 2 Forage Test to find dry fuel for the hearth"
+      - "Mark 3 Track Test to follow the small footprints in the fog"
+    foes:
+      - "Mist Walker"
+    next: "Go on to Steps at Low Water."
+  - title: "Steps at Low Water"
+    read_aloud: "The tide has drawn back and left the flats shining. Green steps lead down from the walkway to the mud. On the lowest sits a small figure, grey from hair to heel, holding a cork float in her lap. She looks up at the sound of your boots and asks, quite politely, whether you have come to take her home."
+    text:
+      - "This is Nell. She knows her own name, her father's song and little else. She wants to go up to the house with the bright window, but she dares it only while the flame stands high, and tonight it keeps dipping. She does not understand why."
+      - "She weeps if refused, and hearers must make the Nerve Test or become Shaken. She slips into the mud if anyone grabs for her. Blows are possible and should cost the company dear in the telling. Kindness gets further. A company that sings, counts or gives a last word as in the night count will find that she joins in."
+      - "Mud Spawn rise around the foot of the steps while the talk goes on. They have followed her up from below. She does not notice them, and if one of the company is pulled down she laughs, thinking it a game. She does not mean any harm by it."
+    tests:
+      - "Mark 2 Dread Test on seeing what sits on the steps"
+      - "Mark 3 Parley Test to learn her name and what she wants"
+    foes:
+      - "Silt Child"
+      - "Mud Spawn x2"
+    next: "Go on to The Lit Window."
+  - title: "The Lit Window"
+    read_aloud: "Inside the little house the light is so strong that you squint. A lamp as big as a cook pot roars on the sill. There are two bowls on the table and a small dry dress on a peg. Oswin Reke stands between you and the flame with a boat hook in both hands, and his hands are shaking."
+    text:
+      - "Oswin does not want to fight. He believes that the company has come to put out the lamp, and that if it goes out she will never find him again. Let him speak. He will confess the bung, the water and the jugs as soon as anyone speaks of Nell by name. He did not know that cutters were lost on the dark stretch, and it breaks him."
+      - "He asks the company for one more night. They may give it, refuse it or offer something better: taking Nell's name to the tide post, laying her float in a lit boat, or sharing the watch so that the causeway stays lit while he says goodbye."
+      - "If they force him, he fights until first hurt and then sits down on the floor. If they offer him a way to see her once more without robbing the posts, he takes it and helps with everything after."
+    tests:
+      - "Mark 3 Parley Test to make Oswin lower the hook"
+      - "Mark 3 Deep Lore Test to recall how drowned folk are laid to rest"
+    foes: []
+    box:
+      title: "Laying to Rest"
+      text:
+        - "The old rolls ask three things for a drowned one: the name spoken at home, a thing they loved set on the water, and a light that goes with it instead of calling it back."
+        - "No test replaces these. Tests only help the company to find them and to hold their nerve."
+    next: "Go on to One Flat Note."
+  - title: "One Flat Note"
+    read_aloud: "The bowls on the table begin to hum. You feel it in your teeth before you hear it: one slow flat note that comes up through the piles from very far off. Oswin's face goes white. The mud outside, which was bare a moment ago, is moving, and the water is coming back hours before its time."
+    text:
+      - "The bell sounds once and does not sound again. The tide runs in fast. The punt drags at its line, the lower steps vanish and the floor of the house will be awash within the scene. The great lamp on the sill starts to spit, for its last jug came from a watered barrel."
+      - "Nell runs from the note and hides under the house among the piles. Someone must get her out, or at least keep her in the light, while others save the lamp, the punt and the jugs. Give every character one urgent task."
+      - "Failure costs time and dry clothes, not the story: a lost jug, a Drenched character, a punt that must be swum for. Oswin does whatever the company tells them."
+      - "Nobody here knows why the bell rang. Ringers who are asked later say that no flood followed, and then change the subject. Do not explain it."
+    tests:
+      - "Mark 2 Grit Test to wade the rising water under the house"
+      - "Mark 3 Lampcraft Test to keep the flame alive on bad oil"
+      - "Mark 3 Haul Test to hold the punt against the tide"
+    foes:
+      - "Mud Spawn x3"
+    next: "Go on to The Dark Stretch."
+  - title: "The Dark Stretch"
+    read_aloud: "Between Oswin's house and the next live lamp lie five black posts. The water laps over the planks. Out on the flats, shapes are standing up that were not there before. One carries a swollen sack on its back. One holds a rusted halberd and calls, in a wet voice, for you to stand and give your names."
+    text:
+      - "The posts must burn again before anything can be laid to rest, or the drowned will follow the child all the way into town. Each post takes one jug and a Lampcraft test to light. A character relighting a post cannot attack that round."
+      - "A Marsh Wight keeps its old watch and challenges all comers. Answer with a name and a fair reason and it waits one round. A Sunken Porter walks toward the lit house and tramples whatever stands in the way. Neither can be argued with for long. Lamplight and good footing matter more than steel."
+      - "Count the posts aloud as they light. If Brida, Mab and Odo were won over earlier, they come along the walkway with shears and a full flask and light two posts themselves. If the company made enemies of them, they are alone."
+      - "Oswin, if reconciled, poles beside the walkway and calls each gap. If not, he stays at his window."
+    tests:
+      - "Mark 2 Lampcraft Test to light a post with wet hands"
+      - "Mark 2 Steel Test to hold the walkway while others work"
+    foes:
+      - "Marsh Wight"
+      - "Sunken Porter"
+    next: "Go on to Full Measure."
+  - title: "Full Measure"
+    read_aloud: "Grey light comes over the reeds. The tide has turned and the causeway steams. All along it the lamps burn steady and small. At the Landing a crowd has gathered round the tide post, and Brida Sallow waits there with the slate. She asks you what she should write, and every face turns to hear."
+    text:
+      - "First, finish with Nell if it has not been done. A float set on the water with a candle stub, her name said at the door and her father's own voice bidding her go will let her rest. She drifts out with the ebb and is gone before the flame is. If the company chooses otherwise, she stays on the steps, and someone must keep watch on her."
+      - "Then comes the telling. The company may name Oswin, Quell and Cotter, shield one of them or take the whole matter to Gullmoot. Odo must be cleared, or the Chandlers will send no more oil to Fenwick this season. Quell will pay back quietly to stay out of the telling."
+      - "Whatever is said, the town decides what work Oswin owes. A good plea from the company can turn a year on the worst stretch into a winter of trimming it himself, with a neighbour beside him."
+    tests:
+      - "Mark 2 Command Test to hold the crowd until the story is told"
+      - "Mark 3 Parley Test to plead for Oswin before the town"
+    foes: []
+    next: "The adventure ends here."
+people:
+  - name: "Brida Sallow"
+    text:
+      - "A warden of the reed causeway who has not slept a full night in a week. Brisk, fair and short of patience for guesses. She blames herself for the two cutters."
+    tier: 2
+    keywords: [WARDEN, FOLK]
+    attributes: { MIG: 3, NIM: 4, GRT: 5, WIT: 3, NRV: 5, SNS: 4, PRS: 4, CRF: 4 }
+    guard: 3
+    poise: 7
+    vigour: 9
+    daze: 7
+    attacks:
+      - "Wick shears: 3+1d"
+    abilities:
+      - "Night Trim: she relights a post without a test."
+  - name: "Odo Ferrin"
+    text:
+      - "A Chandler who seals every barrel with their own thumb. Loud, honest and easily wounded. They will not forgive anyone who calls their oil thin."
+    tier: 1
+    keywords: [CHANDLER, FOLK]
+    attributes: { MIG: 4, NIM: 2, GRT: 4, WIT: 3, NRV: 3, SNS: 3, PRS: 3, CRF: 5 }
+    guard: 2
+    poise: 4
+    vigour: 6
+    daze: 4
+    attacks:
+      - "Dipping rod: 3+1d, Blunt"
+    abilities:
+      - "Good Nose: Odo knows watered or spoiled oil by smell."
+  - name: "Oswin Reke"
+    text:
+      - "A ferrier with big scarred hands and a soft voice. He shares his broth with strangers and has robbed every lamp on his route. Both are true of him."
+    tier: 2
+    keywords: [FERRY, FOLK]
+    attributes: { MIG: 5, NIM: 4, GRT: 5, WIT: 3, NRV: 3, SNS: 4, PRS: 2, CRF: 3 }
+    guard: 3
+    poise: 5
+    vigour: 9
+    daze: 5
+    attacks:
+      - "Boat hook: 4+2d, Reach"
+    abilities:
+      - "Every Pile: in his own channel he gains 1 die on Row."
+      - "Broken Heart: hearing Nell named, he stops fighting."
+  - name: "Aldous Quell"
+    text:
+      - "A Factor's agent who keeps a clean desk and a very bright lamp. He never calls it theft. To him it is interest, fairly written down."
+    tier: 2
+    keywords: [FACTOR, FOLK]
+    attributes: { MIG: 2, NIM: 2, GRT: 3, WIT: 6, NRV: 4, SNS: 4, PRS: 5, CRF: 2 }
+    guard: 2
+    poise: 6
+    vigour: 7
+    daze: 6
+    attacks:
+      - "Paper knife: 2+1d, Quiet"
+    abilities:
+      - "Fine Print: add 2 dice when he bargains over debt."
+  - name: "Cotter Vane"
+    text:
+      - "A thin raft dweller who sells oil by the jug and asks no questions. Cowardly by habit, but not wicked, and they sleep badly near the ferrier's house."
+    tier: 1
+    keywords: [OUTLAW, FOLK, QUIET]
+    attributes: { MIG: 2, NIM: 5, GRT: 3, WIT: 4, NRV: 2, SNS: 4, PRS: 2, CRF: 3 }
+    guard: 4
+    poise: 3
+    vigour: 5
+    daze: 3
+    attacks:
+      - "Gutting knife: 3+1d"
+    abilities:
+      - "Over the Side: they flee into water without a test."
+  - name: "Mab Tenter"
+    text:
+      - "A young reed cutter who works the lanes beside the stalker ground. Watchful and dry of speech. They want someone else to hear the child too."
+    tier: 1
+    keywords: [CUTTER, FOLK]
+    attributes: { MIG: 3, NIM: 4, GRT: 4, WIT: 3, NRV: 4, SNS: 5, PRS: 2, CRF: 3 }
+    guard: 3
+    poise: 5
+    vigour: 6
+    daze: 5
+    attacks:
+      - "Reed sickle: 4+1d"
+    abilities:
+      - "Ring Walker: allies in Mab's ring gain 1 die on Steel."
+aftermath:
+  - h2: "If the Child Rests"
+  - p: "The posts burn clean from Fenwick to Reedholm and the two silent cutters begin to speak again within the week. Oswin takes down the small dress and gives it to a neighbour with a daughter. He still touches two fingers to each pile. He will carry the company anywhere on the reed channels and will not hear of a fare."
+  - p: "Cutters say a cork float was seen far out on the ebb, riding against the current for a moment before it went on. Nobody asks Oswin whether he saw it."
+  - h2: "If the Child Stays"
+  - p: "Someone must feed the window lamp, honestly this time, and someone must watch the steps. Oswin can afford it only with help. Each new moon Brida finds one more small set of wet footprints on the walkway, and once two sets. Within the season other drowned learn the way. The company may be asked back."
+  - h2: "Debts and Grudges"
+  - p: "A Quell who was named before the town loses his desk and remembers who did it. A Quell who was shielded pays promptly and expects a favour in return. Odo Ferrin, cleared, sends word to every raft that the company may be trusted with a sealed barrel. Cotter Vane, spared, turns up again with news of a lamp that someone else has been drawing from."
+  - h3: "What the Ringers Say"
+  - p: "Three days later a Bell Ringer arrives and asks, very casually, what hour the note was heard and how long the tide stayed high. They write nothing down. If the company asks why it matters, the Ringer thanks them for their trouble, leaves a coin for the oil and takes the long road home."

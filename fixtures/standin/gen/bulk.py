@@ -6,7 +6,7 @@ from .words import ADJECTIVES, NOUNS, ROLES, Writer
 
 TALENT_HEADS = tuple(word.title() for word in ADJECTIVES)
 TALENT_TAILS = (
-    "Hands",
+    "Fingers",
     "Eye",
     "Footing",
     "Breath",
@@ -165,22 +165,26 @@ class Bulk:
 
     def picture(self, height: int | None = None) -> dict:
         self.pictures += 1
-        return {"picture": {"seed": self.pictures, "height": height or self.rng.choice((70, 90, 110, 140))}}
+        return {
+            "picture": {"seed": self.pictures, "height": height or self.rng.choice((120, 150, 180, 210, 240))}
+        }
 
-    def section(self, words: int, voice: str, level: int = 3) -> Iterator[dict]:
-        """A heading with its paragraphs, now and then with a list, a box or a picture."""
+    def section(self, words: int, voice: str, level: int = 3, plain: bool = False) -> Iterator[dict]:
+        """A heading with its paragraphs, and unless it is plain now and then a list, a box or a picture."""
         yield {f"h{level}": self.w.title()}
         left = words
         while left > 0:
             size = min(left, self.rng.randint(35, 80))
             yield {"p": self.w.paragraph(size, voice)}
             left -= size
+        if plain:
+            return
         roll = self.rng.random()
-        if roll < 0.08:
+        if roll < 0.06:
             yield {"bullets": [self.w.sentence_of(voice) for _ in range(self.rng.randint(2, 4))]}
-        elif roll < 0.14:
+        elif roll < 0.11:
             yield {"box": {"title": self.w.title(), "text": [self.w.paragraph(45, voice)]}}
-        elif roll < 0.3:
+        elif roll < 0.7:
             yield self.picture()
 
     def talent(self) -> dict:

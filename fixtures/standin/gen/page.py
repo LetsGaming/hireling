@@ -6,7 +6,7 @@ import pymupdf
 
 SERIF, BOLD, ITALIC, BOLD_ITALIC = "tiro", "tibo", "tiit", "tibi"
 SANS_BOLD, BULLET = "hebo", "zadb"
-BODY, LEADING = 9.5, 12
+BODY, LEADING = 10, 13
 SMALL = 8
 HEADINGS = {1: (SANS_BOLD, 26), 2: (SANS_BOLD, 22), 3: (SANS_BOLD, 19), 4: (SANS_BOLD, 16), 5: (BOLD, 12)}
 ALTERNATIVE = (BOLD_ITALIC, 13)
@@ -35,6 +35,7 @@ class Sheet:
 
 
 BOOK = Sheet(609, 765, 60, 700, (38, 323), 240, 718, 575)
+INDEX = Sheet(609, 765, 60, 700, (38, 218, 398), 165, 718, 575)
 TALL = Sheet(609, 794, 60, 728, (38, 323), 240, 748, 575)
 
 
@@ -61,6 +62,8 @@ class Mark:
     level: int
     title: str
     page: int
+    bulk: bool = False
+    shift: int = 0
 
 
 @dataclass
@@ -70,6 +73,9 @@ class Flow:
     offset: int = 0
     tabs: tuple[str, ...] = ()
     marks: list[Mark] = field(default_factory=list)
+    ornaments: tuple[tuple[tuple[float, float, float, float], bytes], ...] = ()
+    bulk: bool = False
+    shift: int = 0
     page: pymupdf.Page | None = None
     column: int = 0
     y: float = 0
@@ -88,6 +94,8 @@ class Flow:
         sheet = self.sheet
         self.page = self.doc.new_page(width=sheet.width, height=sheet.height)
         if furniture:
+            for rect, image in self.ornaments:
+                self.page.insert_image(rect, stream=image, keep_proportion=False)
             printed = self.number - self.offset
             if printed > 0:
                 self.text(sheet.columns[0], sheet.number_y, str(printed), *FURNITURE)
@@ -119,6 +127,11 @@ class Flow:
             else:
                 self.new_page()
 
+    def space(self) -> float:
+        """Points of column height left on the page."""
+        columns_after = len(self.sheet.columns) - 1 - self.column
+        return self.sheet.bottom - self.y + columns_after * (self.sheet.bottom - self.band)
+
     def gap(self, height: float) -> None:
         if self.y > self.band:
             self.y += height
@@ -132,8 +145,8 @@ class Flow:
             self.y += leading
 
     def paragraph(self, text: str, font: str = SERIF, size: float = BODY, indent: float = 0) -> None:
-        self.gap(7)
-        self.rows(wrap(text, self.sheet.column_width - indent, font, size), font, size, size + 2.5, indent)
+        self.gap(9)
+        self.rows(wrap(text, self.sheet.column_width - indent, font, size), font, size, size + 4.5, indent)
 
     def bullet(self, text: str) -> None:
         self.gap(4)
@@ -150,7 +163,7 @@ class Flow:
         self.gap(16 if level <= 3 else 12)
         self.room(len(rows) * (size + 1) + 3 * LEADING)
         if mark:
-            self.marks.append(Mark(level, title, self.number))
+            self.marks.append(Mark(level, title, self.number, self.bulk, self.shift))
         for row in rows:
             self.text(self.x, self.y + size, row, font, size)
             self.y += size + 1
