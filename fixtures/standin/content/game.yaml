@@ -30,4 +30,56 @@ skills:
   - { label: Lampcraft, attribute: CRF, text: "Trimming, feeding and reading a lamp." }
   - { label: Mend, attribute: CRF, text: "Repairing boats, ropes, tools and people." }
 pools: [Vigour, Daze, Spark, Ember, Tide, Gloom, Dread]
-guilds: [Lamp Wardens, Ferry Guild, Reed Cutters, Bell Ringers, Salt Factors, Tallow Chandlers]
+conditions: [Spent, Drenched, Snared, Shaken, Blinded, Burning, Lost, Hushed]
+tests: [Skill Test, Nerve Test, Grit Test, Dread Test]
+scarcities: [Common, Uncommon, Rare, Singular]
+guilds:
+  - { name: Lamp Wardens, keyword: WARDEN }
+  - { name: Ferry Guild, keyword: FERRY }
+  - { name: Reed Cutters, keyword: CUTTER }
+  - { name: Bell Ringers, keyword: RINGER }
+  - { name: Salt Factors, keyword: FACTOR }
+  - { name: Tallow Chandlers, keyword: CHANDLER }
+# Every keyword a text may use. "[GUILD]" stands for the keyword of a character's guild.
+keywords:
+  WARDEN: Sworn to the Lamp Wardens, who keep the causeway lamps.
+  FERRY: Works the channels for the Ferry Guild.
+  CUTTER: One of the Reed Cutters, who harvest the shallows.
+  RINGER: One of the Bell Ringers, who warn of flood and fog.
+  FACTOR: Trades for the Salt Factors.
+  CHANDLER: One of the Tallow Chandlers, who make oil, wick and candle.
+  GUILD: Stands for the keyword of a character's own guild.
+  FOLK: An ordinary person of the marsh.
+  OUTLAW: Lives outside guild law.
+  BEAST: An animal of the marsh, natural or not.
+  SWARM: Many small creatures that act as one.
+  UNDEAD: Has died once already.
+  DROWNED: Taken by the water and changed by it.
+  SPIRIT: Has no body of its own.
+  MARSH: Born of the drowned flats.
+  DEEP: Comes from below the old country.
+  LAMP: Bound to a kept lamp.
+  WARD: Keeps something out.
+  FIRE: Burns, and sets things burning.
+  TIDE: Moves with the water.
+  BELL: Works through sound.
+  SALT: Preserves, cleanses and binds.
+  FOG: Hides and misleads.
+  BLADE: Cuts.
+  BLUNT: Breaks.
+  BOW: Looses a missile.
+  THROWN: Leaves the hand.
+  TOOL: Made for work, not for war.
+  BOAT: Floats and carries.
+  ARMOUR: Worn against harm.
+  LIGHT: Gives light without being a kept lamp.
+  QUIET: Makes little sound.
+  LOUD: Heard far off.
+  HEAVY: A burden to carry.
+  RELIC: Made before the flood.
+# Items every book may name. kit.yaml must define each one.
+core_items:
+  weapons: [Cudgel, Long knife, Billhook, Boat hook, Reed sickle, Sling, Hand crossbow, Fowling piece, Javelin, Bola, Fire pot]
+  armour: [Oiled coat, Ring shirt, Lamp plate, Reed mat coat]
+  gear: [Tin Lantern, Sounding Pole, Wardens Horn, Tide Glass, Salt Pouch, Wick Shears, Rope Coil, Hand Bell, Tallow Candle, Punt]
+places: [Tollgate, Saltmarsh Quay, Seven Beacons, Long Causeway, Drowned Bell, Reedholm, Cinder Stair, Fenwick Landing, Black Piles, Gullmoot, Low Chandlery, Saltern Row]
