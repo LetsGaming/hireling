@@ -36,8 +36,6 @@ const adding = ref<Target[] | null>(null);
 const declaring = ref(false);
 const columns = useMedia(COLUMNS);
 const docked = useMedia(DOCKED);
-/** A window wide enough for the party to have a column of its own. */
-const spacious = useMedia("(min-width: 120em) and (min-height: 40em)");
 /** While enemies are ticked, their bar stands in the dock in place of the actions. */
 const ticked = ref(0);
 const picked = ref<string[]>([]);
@@ -139,19 +137,8 @@ watch(
   () => store.lobby?.campaign.roomCode,
   (code) => {
     if (!code || code === gmScreen.campaign) return;
-    if (gmScreen.campaign) Object.assign(gmScreen, { tab: "enemies", open: [], reveal: false, seen: false });
+    if (gmScreen.campaign) Object.assign(gmScreen, { tab: "enemies", open: [], reveal: false });
     gmScreen.campaign = code;
-  },
-  { immediate: true },
-);
-
-/** In a column of its own the party is shown open, once: after that the cards are as the GM leaves them. */
-watch(
-  () => Boolean(store.view && store.lobby),
-  (known) => {
-    if (!known || gmScreen.seen) return;
-    gmScreen.seen = true;
-    if (spacious.value) gmScreen.open = characters.value.map((c) => c.character.id);
   },
   { immediate: true },
 );

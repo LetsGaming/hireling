@@ -134,6 +134,18 @@ for (const seat of ["gm", "player"] as const) {
   }
 }
 
+for (const size of [PHONE, LAPTOP]) {
+  test(`the header stays in view while a rule page scrolls, ${size.name}`, async ({ page }) => {
+    await mockTableApi(page, {});
+    await open(page, "/rules/daze", { ...size, height: 700 });
+    await expect(page.getByRole("button", { name: /^Search/ })).toBeVisible();
+    await page.mouse.wheel(0, 2000);
+    await page.waitForFunction(() => scrollY > 100);
+    await expect(page.locator(".screen-head")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: /^Search/ })).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test(`changing the tab moves nothing of the GM table's frame, ${PHONE.name}`, async ({ page }) => {
   await mockTableApi(page, { seat: "gm", npcs: 3 });
   await open(page, "/gm", PHONE);

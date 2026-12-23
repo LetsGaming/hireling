@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, useId, watch } from "vue";
+import { computed, onMounted, onUnmounted, provide, useId, useTemplateRef, watch } from "vue";
 import { modalPanel } from "./modal";
 
 const {
@@ -42,6 +42,22 @@ watch(
   { immediate: true, flush: "post" },
 );
 
+/** What sticks between the header and the foot needs to know how high they are. */
+const head = useTemplateRef<HTMLElement>("head");
+const foot = useTemplateRef<HTMLElement>("foot");
+let sizes: ResizeObserver | undefined;
+onMounted(() => {
+  if (typeof ResizeObserver === "undefined") return;
+  sizes = new ResizeObserver((entries) => {
+    for (const { target, borderBoxSize } of entries) {
+      const name = target === head.value ? "--head-height" : "--foot-height";
+      document.documentElement.style.setProperty(name, `${borderBoxSize[0]?.blockSize ?? 0}px`);
+    }
+  });
+  for (const part of [head.value, foot.value]) if (part) sizes.observe(part);
+});
+onUnmounted(() => sizes?.disconnect());
+
 const panel = useId();
 provide(
   modalPanel,
@@ -73,6 +89,7 @@ function toPanel() {
       @click.prevent="toPanel"
     >{{ skipLabel }}</a>
     <header
+      ref="head"
       class="screen-head"
       :class="{ sticky: stickyHead, stacked: longTitle }"
       :inert="modal"
@@ -113,7 +130,10 @@ function toPanel() {
       />
       <slot />
     </main>
-    <div class="screen-foot">
+    <div
+      ref="foot"
+      class="screen-foot"
+    >
       <div
         class="dockwrap"
         :class="{ covered: $slots.overlay }"
@@ -222,6 +242,21 @@ function toPanel() {
 }
 html:has(.screen-head.sticky) {
   scroll-padding-top: 8rem;
+}
+/*
+ * The header stays in view, so that the way back, the search and the menu are always one tap away.
+ * On a low or a very narrow window it scrolls with the page: there it would take the screen.
+ */
+@media (min-height: 38em) and (min-width: 20em) {
+  .screen-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--paper);
+  }
+  html:has(.screen-head) {
+    scroll-padding-top: calc(var(--head-height, 6rem) + var(--space-2));
+  }
 }
 .screen-titles {
   /* The viewport share keeps the title beside Back under enlarged text. */
