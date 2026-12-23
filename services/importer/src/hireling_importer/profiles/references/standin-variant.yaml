@@ -1,0 +1,19 @@
+# Profile of fixtures/standin/handouts.pdf.
+id: standin-variant
+name: Stand-in rule variant (Emberdeep)
+test: true
+kind: variant
+pages: [[1, 4]]
+max_pages: 4
+tables: true
+layout:
+  bottom: 734
+  right: 570
+  furniture:
+    - { font: Helvetica-Bold, size: 14 }
+  bullet_fonts: [ZapfDingbats]
+headings:
+  - { font: Helvetica-Bold, size: 22, level: 2 }
+  - { font: Helvetica-Bold, size: 19, level: 3 }
+  - { font: Helvetica-Bold, size: 18, level: 3 }
+  - { font: Helvetica-Bold, size: 16, level: 4 }

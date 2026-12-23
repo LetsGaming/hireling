@@ -1,0 +1,57 @@
+sections:
+  - h2: "Running a Night"
+  - p: "A session of Emberdeep has a simple shape. It begins at dusk with a job: a lamp to relight, a boat to find, a debt to carry across the flats. It ends when the job is done or abandoned and the company sits somewhere dry. Open with one clear want and one clear obstacle. Do not explain the whole marsh first. Let the players learn it by walking it."
+  - p: "Ask what each character does while the others act. A quiet player often has a good idea and no gap to say it in. Make the gap."
+  - h2: "Spending Gloom"
+  - p: "Gloom is your way of saying that the night has noticed. Spend it where the players can see it, and say what it does. Gloom can bring a change of weather, a second foe, a wick that burns short or a plank that gives way. Spend it on things the company could have guarded against, so that the loss teaches them something."
+  - p: "Do not hoard it for one great blow. A pool that only grows makes players timid. Small, steady spending keeps them alert without crushing them."
+  - box:
+      title: "Ways to Spend Gloom"
+      text:
+        - "1 Gloom: the fog thickens, or a sound comes from where nobody is standing."
+        - "2 Gloom: a lamp on the route gutters, or a foe moves before the company does."
+        - "3 Gloom: the tide turns early and the way back is cut."
+  - h2: "Pacing"
+  - p: "Watch the table more than the clock. When players lean in, slow down and give detail. When they reach for their phones, cut to the next choice. A night works well with three or four scenes: an arrival, a discovery, a trouble and a way home. Not every one needs a fight. End while the players still want one more lamp."
+  - h3: "Quiet Scenes"
+  - p: "After a hard scene, give the company a fire. Let them take a Breather, share food and argue about what they saw. Ask one character what they are afraid of. These minutes are when the players decide what the story is about, and they will tell you what to do next if you listen. Do not hurry them on. Silence is fine."
+  - h2: "Describing the Marsh"
+  - p: "Use what can be heard, smelled and felt before what can be seen. Water slapping under a plank says more than a long speech about darkness. Name the thing the company stands on, the thing that is moving and the thing that is wrong. Then stop and ask what they do."
+  - p: "Keep the lamps in every picture. How far does the light reach? Which way is the next post? A player who can answer those two questions is already afraid of the right thing."
+  - h3: "Folk of the Causeways"
+  - p: "Give each person you play a trade, a worry and a habit. A salt factor who keeps counting on their fingers is remembered. Most folk help a stranger at dusk, because they may need the same help by morning. Cruelty should have a reason that the company can find. Let some of them be wrong about what they know. That too is useful."
+  - h2: "Making Foes"
+  - p: "Start from what the thing wants, then give it numbers. A foe of the first tier keeps most attributes low and needs little more than one attack and one ability. Each higher tier adds a little Vigour, a second trick and a reason to plan ahead. A foe should have one strength the players can learn and one weakness they can use."
+  - p: "Many weak foes are more dangerous than one strong one. If you are unsure, field fewer and let Gloom bring the rest."
+  - h3: "When Foes Give Up"
+  - p: "Few things fight to the end. Beasts flee from fire and pain. Folk bargain, lie or run. The drowned stop when what they remember is answered. Decide before the fight what would end it early, and let a good Parley or a sharp memory count for as much as a blade. A foe that leaves may come back with a grudge."
+  - h2: "Rewards"
+  - p: "Pay the company in three coins: XP, goods and standing. XP comes at the end of each session. Goods should be useful and plain, such as a flask of good oil or a sound rope. Standing is a door that opens: a ferry that waits, a factor who extends credit, a village that keeps a bed free for them. Say aloud why each reward was earned."
+  - table:
+      heading: "XP Awards"
+      ruled: true
+      columns:
+        - "DEED"
+        - "XP"
+      rows:
+        - - "The company came to the table and played the night"
+          - 3
+        - - "The job was finished"
+          - 2
+        - - "A vow was kept at a cost"
+          - 2
+        - - "Something true was learned about the drowned country"
+          - 1
+        - - "A foe was ended without bloodshed"
+          - 1
+  - h2: "Secrets and Slow Truths"
+  - p: "A secret is only useful if it can be found. For each one, place three clues in three different places, so that a missed test never closes the road. Let old rolls, a child's rhyme and a mark on a pile all point the same way. Reveal in pieces. The players should be able to guess before you tell them."
+  - h2: "The Drowned Bell"
+  - p: "The rest of this part is for the Keeper alone. Players should stop reading here. The bell beneath Tollgate sounds before each great flood, and the Bell Ringers claim that one of their lost keepers pulls the rope. No one pulls it. The bell hangs free in a flooded tower and the rising deep water swings it. It is not a warning sent in kindness. It is the first motion of the thing that drowned the country."
+  - box:
+      title: "Keeper Only"
+      text:
+        - "The Bell Ringers have guessed part of this and say nothing, for their whole standing rests on the bell being a friend."
+        - "If the bell is silenced, the next flood comes with no warning at all. If it is raised, the deep loses its sign that someone above is listening."
+  - h3: "Using the Bell"
+  - p: "Do not spend this truth early. Let the bell be a comfort for several nights, and let folk set their lives by it. Then give the company a small doubt: a ringing with no flood, or a flood that a diver says began below the tower. When they reach the rope and find it rotted through, let the silence do the work."

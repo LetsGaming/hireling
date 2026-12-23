@@ -1,0 +1,21 @@
+# Profile of fixtures/standin/guide.pdf.
+id: standin-setting
+name: Stand-in setting guide (Emberdeep)
+test: true
+kind: setting
+pages: [[3, 64]]
+layout:
+  bottom: 734
+  right: 570
+  furniture:
+    - { font: Helvetica-Bold, size: 14 }
+  bullet_fonts: [ZapfDingbats]
+headings:
+  - { font: Helvetica-Bold, size: 34, level: 1 }
+  - { font: Helvetica-Bold, size: 22, level: 2 }
+  - { font: Helvetica-Bold, size: 19, level: 3 }
+  - { font: Helvetica-Bold, size: 16, level: 4 }
+box_headings:
+  - { font: Helvetica-Bold, size: 18 }
+  # The name printed on a statblock.
+  - { font: Helvetica-Bold, size: 10, color: 16777215 }

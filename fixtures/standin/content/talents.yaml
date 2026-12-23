@@ -1,0 +1,91 @@
+groups:
+  - title: General Talents
+    intro:
+      - "Anyone in the marsh may learn these. They are the habits of people who have come home wet more than once and mean to come home again."
+      - "None of them asks for a guild. A few ask for a certain strength of body or mind before they can be bought."
+    entries:
+      - { name: Second Wind, cost: 20, needs: "Grit 3", effect: "Once in a scene, spend 1 Spark to remove all Daze from yourself." }
+      - { name: Sure Footing, cost: 15, effect: "When you fail a Skill Test to Climb, you do not fall. You stay where you were." }
+      - { name: Tide Sense, cost: 25, needs: "Reckon 2", effect: "You always know how long remains until the tide turns. When you act on that knowledge, add 1 die to Tide." }
+      - { name: Thick Skin, cost: 30, needs: "Grit 4", effect: "Your maximum Vigour rises by 2. When you finish a Breather, you also regain 1 Vigour." }
+      - { name: Cool Head, cost: 25, needs: "Nerve 3", effect: "Your Poise rises by 1. You gain +1 die on Steel." }
+      - { name: Borrowed Luck, cost: 20, effect: "When an ally within reach fails a Skill Test, you may spend 1 Spark. They roll the test again and keep the second result." }
+      - { name: Light Sleeper, cost: 10, effect: "You wake at the first strange sound. You gain +2 dice on Listen while you rest, and you are never Lost when you first wake." }
+      - { name: Shoulder to Shoulder, cost: 30, needs: "Might 3", effect: "While an ally stands within 2 metres of you, neither of you can be made Shaken." }
+      - { name: Wade Right In, cost: 15, needs: "Endure 1", effect: "Shallow water does not reduce your Pace. When you become Drenched, you may spend 1 Spark to shrug it off at once." }
+      - { name: Last Ditch Grip, cost: 35, needs: "Haul 2", effect: "When a blow would take you to 0 Vigour, spend 2 Spark to stay at 1 Vigour instead. You may do this once in a session." }
+  - title: Warden Talents
+    intro:
+      - "The Lamp Wardens teach their sworn members on the causeway, at night, one lamp at a time. What they teach is mostly patience and partly how to keep a flame where the wind does not want it."
+      - "Each talent here asks that you carry the keyword of the guild."
+    entries:
+      - { name: Lamplight Vow, cost: 30, needs: "Keyword WARDEN", effect: "Allies within 10 metres of a lamp you tend gain +2 dice on Dread Tests." }
+      - { name: Trimmed Wick, cost: 20, needs: "Keyword WARDEN", effect: "A lamp you tend burns through the night on half the usual oil. You gain +1 die on Lampcraft." }
+      - { name: Standing Watch, cost: 15, needs: "Keyword WARDEN", effect: "Whenever you keep watch beside a lit lamp, gain +2 dice on Watch. You cannot be made Blinded by darkness while that lamp burns." }
+      - { name: Ember Keeper, cost: 40, needs: "Keyword WARDEN", effect: "Whenever you gain Ember from a lamp, gain 1 more. This happens at most once in a scene." }
+      - { name: Relight the Dark, cost: 25, needs: "Keyword WARDEN", effect: "You may light a gutted lamp as part of moving, without a test. Each ally who can see it removes 1 Daze." }
+      - { name: Warding Stance, cost: 30, needs: "Keyword WARDEN", effect: "While you stand beside a lit lamp and do not move, your Guard rises by 1." }
+      - { name: Name the Night, cost: 35, needs: "Keyword WARDEN", effect: "When you succeed at a Mark 3 Lampcraft Test on a kept lamp, the Keeper loses 1 Gloom. You may try this once in a scene." }
+      - { name: Causeway Voice, cost: 20, needs: "Keyword WARDEN", effect: "Your shouted warnings carry from lamp to lamp. As an action, call out, and every ally who hears you is no longer Shaken." }
+      - { name: Steady Flame, cost: 45, needs: "Lampcraft 3", effect: "Wind, rain and spray cannot put out a lamp in your hand. When a creature tries to snuff it, you may spend 1 Ember to stop it." }
+      - { name: Last Lamp Standing, cost: 60, needs: "Keyword WARDEN", effect: "While yours is the only light in the scene, you gain 2 dice on Nerve Tests and Grit Tests, and Dread Tests cannot make you Shaken." }
+  - title: Ferry Talents
+    intro:
+      - "Ferry hands learn the water by falling in it. The Ferry Guild licenses pilots, but it cannot license the feel of a channel through the soles of the feet, and that is what these talents are."
+      - "Most of them work from a punt or skiff, or beside one."
+    entries:
+      - { name: Punt Dancer, cost: 20, needs: "Keyword FERRY", effect: "You may move from one end of a boat to the other without a test, even in a fight. Attacks do not knock you overboard." }
+      - { name: Silent Oar, cost: 25, needs: "Row 2", effect: "When you Row slowly, the boat makes no sound. The company gains +2 dice on Sneak while aboard." }
+      - { name: Read the Ripple, cost: 20, needs: "Keyword FERRY", effect: "Make a Mark 2 Watch Test to learn whether something larger than a dog moves under the water within 20 metres." }
+      - { name: Sounding Hand, cost: 15, needs: "Keyword FERRY", effect: "With a pole you can find the bottom, the drop and any snag. A boat you steer is never Snared by weed." }
+      - { name: Passenger Care, cost: 30, needs: "Keyword FERRY", effect: "Whenever a passenger aboard your boat would take Daze, you may take it in their place. You may do this even after the dice are rolled." }
+      - { name: Hard Against Tide, cost: 35, needs: "Might 3", effect: "You may roll Might instead of Nimbleness to Row. When you do, you take 1 Daze and the boat gains 3 metres of Pace." }
+      - { name: Landfall Instinct, cost: 25, needs: "Keyword FERRY", effect: "You are never Lost on water. When the company is Lost on land near a channel, a Mark 3 Reckon Test finds the way back." }
+      - { name: Throw the Line, cost: 10, needs: "Haul 1", effect: "You may throw a rope to someone within 10 metres as part of another action. A Drenched ally who catches it is hauled to your side." }
+      - { name: Gaff and Drag, cost: 40, needs: "Row 3", effect: "When you hit with a boat hook or sounding pole from a boat, the target is Snared until it moves away or you let go." }
+      - { name: Ferry Songs, cost: 30, needs: "Keyword FERRY", effect: "On a crossing of an hour or more, you lead the singing. Each companion aboard removes 1 Daze and you add 1 die to Tide." }
+  - title: Cutter and Ringer Talents
+    intro:
+      - "Reed Cutters work low and quiet in the shallows. Bell Ringers work high up and make as much noise as a town can bear. The two guilds marry into each other more often than either will admit."
+      - "A talent here asks for one keyword or the other, or for a skill that both trades share."
+    entries:
+      - { name: Sickle Sweep, cost: 35, needs: "Keyword CUTTER", effect: "When your reed sickle or billhook takes a foe to 0 Vigour, you may make one more attack against another foe within reach." }
+      - { name: Reed Ghost, cost: 30, needs: "Keyword CUTTER", effect: "While standing still among reeds, you cannot be seen beyond 5 metres. You gain +2 dice on Sneak in reedbeds." }
+      - { name: Dry Ground Finder, cost: 15, needs: "Keyword CUTTER", effect: "A Mark 2 Forage Test finds a patch of dry ground big enough for the company to take a Breather." }
+      - { name: Bind the Sheaf, cost: 20, needs: "Craft 3", effect: "With cut reed and a little time you make a mat, a float or a splint. A splint restores 2 Vigour to one hurt companion, once each day." }
+      - { name: Sharp Before Dawn, cost: 25, needs: "Keyword CUTTER", effect: "After a Breather spent with a whetstone, your blades gain Pierce 1 until the end of the next scene." }
+      - { name: Flood Peal, cost: 40, needs: "Keyword RINGER", effect: "Ring a hand bell and spend 1 Spark. Every ally who hears it may at once move up to their Pace, out of the usual order of the round." }
+      - { name: Iron Ears, cost: 20, needs: "Keyword RINGER", effect: "Loud noise never gives you Daze. You gain +2 dice on Listen to tell where a sound comes from." }
+      - { name: Muffled Clapper, cost: 15, needs: "Keyword RINGER", effect: "You can send a signal with a bell so soft that only your company hears it. Creatures that hunt by sound take no notice." }
+      - { name: Toll of Warning, cost: 30, needs: "Watch 2", effect: "When foes would take the company by surprise, make a Mark 3 Watch Test. On a success nobody is surprised and you add 1 die to Tide." }
+      - { name: Break the Hush, cost: 45, needs: "Keyword RINGER", effect: "Strike your bell to end the Hushed condition on every creature within 15 metres. Each SPIRIT foe that hears it takes 2 Daze." }
+  - title: Trade Talents
+    intro:
+      - "Salt Factors and Tallow Chandlers seldom walk the outer causeways for pleasure. When they do, they bring what they know: the price of everything, the worth of most people, and how to get a flame out of very poor fat."
+      - "Some talents here ask for a guild keyword. Others ask only for a head for figures or a steady pair of hands."
+    entries:
+      - { name: Fair Weight, cost: 15, needs: "Keyword FACTOR", effect: "You can tell the weight and worth of goods by handling them. You gain +2 dice on Parley when you bargain over them." }
+      - { name: Ledger Memory, cost: 20, needs: "Wit 3", effect: "You forget no debt, tally or face. When you call in an old favour, gain +2 dice on Parley." }
+      - { name: Salt Circle, cost: 35, needs: "Keyword FACTOR", effect: "Spend a salt pouch to draw a ring 3 metres across. UNDEAD creatures must win a Mark 3 Nerve Test to cross it, until the scene ends." }
+      - { name: Open Purse, cost: 25, needs: "Keyword FACTOR", effect: "Once in a session, you find that you know someone who will sell what you need tonight, even if it is Rare." }
+      - { name: Debt of Honour, cost: 40, needs: "Parley 3", effect: "When you strike a bargain in good faith, name its terms aloud. The first time the other party thinks of breaking them, they must win a Mark 4 Nerve Test." }
+      - { name: Rendered Stock, cost: 10, needs: "Keyword CHANDLER", effect: "From fish scraps and an hour by a fire you make one flask of lamp oil or three tallow candles." }
+      - { name: Scented Tallow, cost: 20, needs: "Keyword CHANDLER", effect: "You pour candles that calm the mind. A Breather beside one also lets each companion regain 1 Spark, once in a session." }
+      - { name: Flash of Fat, cost: 30, needs: "Keyword CHANDLER", effect: "Throw a ladle or flask of hot fat with a Skill Test to Shoot. On a hit the target is Burning." }
+      - { name: Wax and Seal, cost: 15, needs: "Craft 2", effect: "You can seal a box, a letter or a wound against water. A sealed wound lets its bearer regain 1 Vigour, once each day." }
+      - { name: Haggler of Last Resort, cost: 50, needs: "Keyword FACTOR", effect: "When a thinking foe is about to strike, offer terms and spend 2 Spark. It must hear you out until the end of the next round unless it is harmed." }
+  - title: Marsh Talents
+    intro:
+      - "Some things are learned only from the marsh itself. Nobody teaches them, and those who have them do not always like to say how they came by them."
+      - "Anyone who has met the marsh on its own terms may buy these. The stronger ones leave their mark."
+    entries:
+      - { name: Mud Reader, cost: 15, needs: "Track 1", effect: "You can tell how old a trail is and how heavy its maker was. You gain +2 dice on Track in wet ground." }
+      - { name: Eel Slip, cost: 20, needs: "Nimbleness 3", effect: "When you are Snared, you may free yourself without a test by spending 1 Spark." }
+      - { name: Cold Blooded, cost: 30, needs: "Endure 2", effect: "Cold water gives you no Daze. You ignore the loss of Vigour from being Drenched." }
+      - { name: Fog Walker, cost: 25, needs: "Sense 3", effect: "Fog and mist never make you Blinded or Lost. You gain +1 die on Sneak while inside them." }
+      - { name: Bitter Draught, cost: 20, needs: "Forage 2", effect: "You brew a foul tea from marsh roots. Whoever drinks it during a Breather gains +2 dice on the next Grit Test." }
+      - { name: Heron Patience, cost: 25, effect: "If you wait a full round without moving, your next attack or Skill Test to Shoot gains 2 dice." }
+      - { name: Marsh Whisper, cost: 35, needs: "Listen 3", effect: "At night you may ask the Keeper one question about what moves nearby and get a true answer. Then the Keeper adds 1 to Gloom." }
+      - { name: Dread Acquaintance, cost: 45, needs: "Steel 3", effect: "You have seen worse. When you fail a Dread Test, you may take 2 Daze instead of gaining 1 Dread." }
+      - { name: Drowned Breath, cost: 40, needs: "Grit 4", effect: "You can stay under water for as long as a full scene. Make a Mark 3 Grit Test to stay longer." }
+      - { name: Friend of the Deep, cost: 55, needs: "Deep Lore 3", effect: "Once in a session, speak the old greeting to a DEEP or DROWNED creature. It will not attack you or your company unless you strike first." }

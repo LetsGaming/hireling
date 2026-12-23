@@ -1,0 +1,194 @@
+core:
+  - { h2: "The Flood" }
+  - { p: "Nobody alive saw the water come. The old rolls say it rose over several winters and not in a single night, taking the low fields first, then the mills, then the roads that joined one valley to the next. People moved their beds to the upper floor, then to the roof, and at last to whatever would float." }
+  - { p: "What is left is the Saltmarsh. The tall hills are now mud banks, and ploughed land lies under a span of brown water or a fathom of it. In a dry season a ferrier may pole over a gatepost or a chimney and give it a polite nod, as if it were a neighbour." }
+  - { p: "The marsh folk do not mourn the old country much. They argue about it, mostly when a punt strikes something that should not be there." }
+  - { h2: "Planks and Piles" }
+  - { p: "A causeway is a plank road laid on piles of tarred timber, with a rope or rail on the weather side and a lamp post at every bend. The oldest run on stone footings that nobody now knows how to lay. The newest are reed bundles and hurdles that must be renewed each spring." }
+  - { p: "Each town keeps the stretch nearest to it and grumbles about its neighbour's share. Where two shares meet there is often a gap, a rotten plank or a lamp that each side believes the other one fills. Wise travellers cross those places in daylight and in company." }
+  - { p: "Good causeway manners are simple. Keep to the middle, give way to the one who carries the heavier load, and never step past a dark lamp without calling out." }
+  - { h2: "The Lamps" }
+  - { p: "A kept lamp is more than a light. While its wick is trimmed and its oil is sweet, the dark things of the marsh hang back beyond its ring. When it gutters they come closer, and when it goes out they remember that the road was theirs." }
+  - { p: "The Lamp Wardens walk the posts each evening with shears, flask and tinder. They are trusted by every village they pass and paid late by most of them. A warden will tell you that the lamp does the work and the warden only keeps faith with it." }
+  - { p: "Children learn early to judge a flame. Tall and yellow is well. Short and blue is a warning. A flame that leans against the wind is a reason to go home." }
+  - { h2: "The Towns on Stilts" }
+  - { p: "Marsh towns stand on piles, with houses joined by gangways and ladders that can be drawn up at night. Saltmarsh Quay is the largest and the loudest. Tollgate sits where the channels narrow and takes a fee from nearly everything that passes. Reedholm smells of drying stems, and Gullmoot is where quarrels between towns are heard." }
+  - { p: "Space is dear, so households share hearths, and a family's wealth shows in the thickness of its piles and the dryness of its floor. Every town has a flood mark cut into one post, and every old resident can tell you the year the water passed it." }
+  - { p: "Strangers are fed once and watched closely. A second meal means they have been useful." }
+  - { h2: "The Six Guilds" }
+  - { p: "Few people can live alone on the marsh, and so most belong to a guild or depend on one. The Lamp Wardens keep the lights. The Ferry Guild carries people and goods. The Reed Cutters harvest the shallows for thatch, matting and fuel. The Bell Ringers warn of flood and fog." }
+  - { p: "The Salt Factors trade, lend and keep tallies, and the Tallow Chandlers render the fat and oil that every lamp drinks. Each guild has vows, a hall or at least a table in a tavern, and a long memory for slights done to its members." }
+  - { p: "A child is often promised to a guild before they can walk. Those who refuse are not cast out, but they must find their own fire in winter." }
+  - { h2: "Travelling the Marsh" }
+  - { p: "There are two ways to go anywhere: by plank or by punt. The causeway is slower to bend but faster to walk, and it has lamps. The channel is shorter, carries more, and changes its mind with every tide." }
+  - { p: "A sensible company asks three things before it sets out: when the tide turns, which lamps are lit and who came along that road last. The answers cost a drink, and they are worth it. A sounding pole, a rope coil and a spare wick weigh little against the trouble they save." }
+  - { p: "Night travel is for those who have no choice, and for those who are paid well enough to pretend they have none." }
+  - { h2: "Law and Custom" }
+  - { p: "There is no king and no single law. Each town holds a moot, and the moot decides what a theft is worth and who must mend what was broken. Guild rules bind guild members wherever they walk, and where guild and town disagree the quarrel goes to Gullmoot." }
+  - { p: "Some offences are the same everywhere. Putting out a lamp on purpose is the worst of them. Cutting a mooring line comes close behind, and so does ringing a false bell. The usual sentence is work, on the worst stretch of causeway, in the worst month." }
+  - { p: "Those who flee a sentence become OUTLAW folk. They live in the far reeds, and not all of them are wicked." }
+  - { h2: "Trade and Debt" }
+  - { p: "The marsh grows little and keeps less. Reed, eel, salt fish, tallow and timber move from town to town by punt, and grain comes down from the dry margins at whatever price the Salt Factors can bear to name. Coin is scarce in the smaller places, where much is paid in oil or in promises." }
+  - { p: "Every Factor keeps a tally stick or a book, and a debt recorded at Saltern Row is remembered at Fenwick Landing. Debts pass to kin unless they are forgiven, and forgiving one is thought a little showy." }
+  - { p: "Lamp oil is the one thing no town will haggle over for long. A trader who waters it will not find a second buyer." }
+  - { h2: "Weather and Tides" }
+  - { p: "The tide comes twice a day and does not ask leave. At low water the flats lie open, shining and treacherous, and channels shrink to ditches. At high water the lower planks of an old causeway may be ankle deep, and boats float where carts once stood." }
+  - { p: "Fog is the commonest weather and the most feared. It swallows sound, doubles distance and makes one lamp look like another. Wind off the sea brings salt that crusts the glass, and autumn storms pull piles out of the mud like bad teeth." }
+  - { p: "A good Watch Test tells a traveller what the sky means to do. A tide glass tells them how long they have left to do something about it." }
+  - { h3: "Bells and Signals" }
+  - { p: "Sound carries where sight cannot, so the Bell Ringers hang their bells on towers and posts from one end of the marsh to the other. Three slow strokes mean fog. A quick peal means water rising. A single stroke, then silence, means that someone is lost and others should listen." }
+  - { p: "Households keep a hand bell by the door for smaller troubles. It is bad manners to ring it for a lost cat, and worse manners to ignore it." }
+  - { p: "Under Tollgate, people say, a bell rings that no ringer hangs. Ringers will not discuss it." }
+  - { h2: "What People Fear" }
+  - { p: "Ask on any quay and the first answer is drowning. The second is what comes after it. The DROWNED walk the flats with their lamps unlit, and some of them remember their own doors well enough to knock at them." }
+  - { p: "There are other fears. Reed stalkers that take the last in line. Lights out on the water where no causeway runs. Voices in fog that use a dead friend's name. Deeper still are the things that rise from below the old country, which have no good names because nobody has stayed long enough to give one." }
+  - { p: "The marsh folk answer all of it in the same way. They trim the wick, they count their company and they do not go alone." }
+  - { h3: "Living With Dread" }
+  - { p: "Fear that passes is ordinary. Dread stays. Those who have seen too much grow quiet, sit with their backs to the wall and wake to check the flame. At its worst they walk out to the flats one night and do not come back." }
+  - { p: "Their neighbours do what they can. They share a fire, give them dry work and do not ask what was seen. A warden who has carried much is often given a short stretch near town." }
+  - { p: "Nobody calls this weakness. Everybody knows their own turn may come." }
+guide:
+  - title: "The Quays"
+    intro:
+      - "A quay is where the marsh comes indoors. Goods are landed, news is traded and strangers are weighed up before they have tied their lines. These five places and customs show how a town faces the water."
+    entries:
+      - title: "Saltmarsh Quay"
+        text:
+          - "The largest town of the marsh stands on a forest of piles, three walkways deep in places. The lowest is for boats and fish, the middle for trade and the highest for anyone who can pay to sleep away from the smell. Ladders between them are steep, greasy and always crowded."
+          - "All six guilds keep a hall here. Their members share taverns and seldom share tables. A company looking for work need only sit near the tide post at dusk, where those with trouble come to find those who will take it on."
+      - title: "Fenwick Landing"
+        text:
+          - "Fenwick is a narrow town strung along one long jetty, with a ferry at each end. It exists to move people and cargo from the eastern channels to the causeway, and it does so briskly. Nobody stays without a reason."
+          - "The landing is run by two households of ferriers who have not agreed on anything in living memory. Each insists that its own boat leaves first. Passengers who know this can get a low fare by standing exactly halfway and looking undecided, though not too long, for the night boats charge double and take no complaints."
+      - title: "Saltern Row"
+        text:
+          - "Where the salt pans lie, the Salt Factors have built a single straight street of weighing sheds and counting rooms. White crust covers every rail. The air stings the eyes and keeps the meat."
+          - "The Factors are courteous and exact. They will lend to almost anyone and write it down in a small clear hand. Visitors notice that the Row has more locked doors than any other town, and more lamps. When asked why a counting house needs a light burning in the cellar, the clerks change the subject to the price of fish."
+      - title: "The Tide Post"
+        text:
+          - "Every quay has one: a stout timber, notched with old flood marks and hung with a slate. The slate gives the hours of the tide, the lamps reported dark and the names of boats that are late. A ringer or a warden writes it up each evening."
+          - "Wiping a name from the slate is the finder's right, and it is done with the sleeve. If a name stays seven nights, the household lights a candle beneath the post. If the boat comes in after that, the crew must drink with the mourners and pay for every cup."
+      - title: "Guest Right"
+        text:
+          - "A stranger who steps onto a quay after dark may claim one bowl, one dry corner and the light until morning. The house that is asked may not refuse, and it may not demand a name before the bowl is empty."
+          - "In return the guest keeps their weapons wrapped, takes their turn at the wick and tells truly what they saw on the road. A guest who lies about a dark lamp forfeits the right in that town for ever. The custom is older than the guilds, and even OUTLAW folk are said to honour it, more faithfully than some who sit on a moot."
+  - title: "The Causeways"
+    intro:
+      - "The causeways hold the marsh together. They are never finished and never wholly safe. Here are the roads and habits that a walker will meet between one town and the next."
+    entries:
+      - title: "Long Causeway"
+        text:
+          - "The longest road on the marsh runs from Tollgate to the dry margins, a day and a night of planks for a fit walker with a light pack. Its footings are older than any guild, and in places the stone shows carved faces worn smooth by the water."
+          - "There are refuge huts at long intervals, each with a hearth, a bench and a flask of oil that must be replaced by whoever uses it. The stretch beyond the fourth hut has a bad name. Lamps there burn low without cause, and walkers report footsteps that stop a moment after their own."
+      - title: "Black Piles"
+        text:
+          - "Outside Tollgate the causeway crosses a field of timbers, tarred so often that they shine. Some carry the road. Many carry nothing, and stand in rows where a district of houses once stood before it burned."
+          - "Children dare each other to walk the bare tops at low water. Their elders pretend not to know, having done it too. At high tide the piles sit just under the surface, and a pilot who does not know the gaps will leave the bottom of the punt on one of them. Salt is scattered at the first post of the field, and nobody can say who began it."
+      - title: "Cinder Stair"
+        text:
+          - "Here the causeway climbs over a bank of old kiln waste by a flight of broad, black steps. From the top a traveller can see four towns on a clear day and nothing at all on most days."
+          - "The Stair is a good place to rest and a bad place to sleep. The clinker holds warmth, which draws crawling things, and a camp there often wakes to find boots full of them. Wardens keep two lamps at the summit. They say one is for the road and the other is for the Stair itself, and they will not let either fall below half oil."
+      - title: "Toll Ropes"
+        text:
+          - "Where one town's stretch ends, a rope is often slung across the planks at waist height. A keeper of the rope takes a small fee, in coin or oil or a short job of mending, and lets it drop."
+          - "Stepping over is not theft, but it is remembered. The next time a walker's lamp fails on that stretch, help comes slowly. Ropes are raised for the dead as a courtesy: a body carried home pays nothing, and the bearers are given water. Some ropes are kept by children, who drive the hardest bargains on the marsh."
+      - title: "The Night Count"
+        text:
+          - "A company on the causeway counts itself at every lamp. The leader says one, the next says two, and so on to the last, who adds a word of their own choosing. The word changes each night."
+          - "The custom guards against two dangers. Somebody may fall without a splash in fog. Worse, the count may run one too high. When that happens nobody turns round. The leader calls for the words again from the front, trims the lamp until it flares and waits for the voice that does not know what was said."
+  - title: "The Beacons"
+    intro:
+      - "Beacons are the great lamps. They stand on towers and mounds, burn by the barrel and can be seen across half the marsh. Keeping one alight is the hardest work a warden can be given."
+    entries:
+      - title: "Seven Beacons"
+        text:
+          - "A ring of towers once closed the Saltmarsh in light. Four still burn. The other three stand black against the sky, and each has its own story of how it failed: fire, debt and a keeper who simply walked away."
+          - "Between the living towers the lines of sight cross, and pilots steer by them. Where a dark tower breaks the ring there is a wide sector of water that boats avoid. Every few years someone proposes to relight one. The guilds agree that it should be done, then spend the winter arguing over who must buy the oil."
+      - title: "The Mother Flame"
+        text:
+          - "In a stone room under the southern beacon a small lamp burns that has not been out since before the guilds. New posts are lit from tapers carried from it, and a warden taking vows lights their first wick there."
+          - "It is not large or bright. Visitors are often disappointed. The warden on duty will let them look for the space of ten breaths and no longer. Whether a flame carried from it is truly stronger is argued in taverns. Wardens do not argue. They carry their tapers in horn boxes, wrapped in wool, and walk very carefully."
+      - title: "Oil Days"
+        text:
+          - "Twice a year every town sends oil to the nearest beacon. The barrels travel by punt in a slow line, hung with rags of dyed cloth, and each household adds a cupful as the line passes its door."
+          - "A town that sends short measure is not punished. Its share is simply written on the tide post for all to read, which is worse. The Tallow Chandlers attend with dipping rods to test each barrel. The evening ends with eel pie and singing, unless the oil is found to be watered, in which case it ends with someone in the channel."
+      - title: "Widow Lantern"
+        text:
+          - "The nearest of the dark towers leans on its mound north of Gullmoot. Its stair is sound for two thirds of the way and a matter of faith after that. The lamp bowl at the top is green with age and large enough to bathe in."
+          - "Folk say that on foggy nights a small light moves up the stair and stops short of the top. Some hold that it is the last keeper still trying. Others hold that it is bait. Salvagers have gone to strip the brass fittings. A few came back with them, and none of those few would go again."
+      - title: "Smoke Speech"
+        text:
+          - "By day a beacon can talk. Damp reed laid on the fire makes white smoke, pitch makes black, and a wet hide dropped and lifted breaks either into puffs. Each tower keeps a board that says what the patterns mean."
+          - "The code is short, for long messages get garbled between towers. It can report flood, fire, sickness, a wanted boat and a death in a guild. There is no pattern for good news. A keeper at the eastern tower once invented one to announce a birth, and three towns turned out armed with boat hooks."
+  - title: "The Reedlands"
+    intro:
+      - "North and west of the channels the water is shallow and the reed grows higher than a punt pole. The living here is steady, the paths are few and it is very easy to vanish."
+    entries:
+      - title: "Reedholm"
+        text:
+          - "Reedholm is a town of thatch and matting on low piles, where even the walls creak. In the cutting season it doubles in size, and in the thaw it shrinks to those who mend blades and tie hurdles."
+          - "Fire is the great dread. No open flame is allowed outside a clay hearth, and every lamp has a horn or glass guard. The town bell for fire is louder than the one for flood. Visitors who light a pipe on the walkway will be put in the water before they have drawn on it twice, and then offered a blanket."
+      - title: "The Cutting Lines"
+        text:
+          - "Reed is cut in long straight lanes, each held by a family for as long as it keeps cutting. The lanes are marked with knotted cords. From a tower they look like the ruled lines in a tally book."
+          - "A lane left uncut for two seasons passes to whoever asks first, so sick cutters are covered by their neighbours and no one mentions it. Cutters work in pairs and whistle to each other all day. A whistle that goes unanswered stops every reed sickle within earshot, and the whole line wades across to look."
+      - title: "Eel Weirs"
+        text:
+          - "Where the reedlands drain into deeper water, the cutters set fences of woven withy that steer eels into long traps. A good weir feeds a household through the winter. A neglected one fills with mud in a month."
+          - "Lifting the traps is cold, slow work done at the turn of the tide. Sometimes a trap holds more than eel: a buckle, a child's shoe, a coin from before the flood. A RELIC is sold to the Factors with few questions. Anything that is still warm goes back into the water, trap and all."
+      - title: "Stalker Ground"
+        text:
+          - "Some stretches of reed are left alone by agreement. The stems there are pale and old, and the birds do not settle in them. Cutters tie a strip of red cloth to the nearest post and go the long way round."
+          - "The reed stalker lies flat and still in such places and takes the last in line. Cutters who must cross walk in a ring with blades outward and nobody at the back. They light what lamps they have, even at noon. It is said a stalker will not break a ring, though it may follow one for an entire afternoon."
+      - title: "The Mat Makers"
+        text:
+          - "Much of the marsh is clothed and floored by the old folk of Reedholm, who sit in doorways plaiting. They make floor mats, sail cloth, baskets and the thick reed mat coat that turns a light knock."
+          - "Each family works a border of its own. A practised eye can tell from a scrap which house made it and sometimes in which year. This has settled inheritances and convicted a thief. It once named a body taken from the channel after nine days, when nothing else about them could be known, and their sister still makes the same border."
+  - title: "The Deep Channels"
+    intro:
+      - "Past the pole's reach the old valleys lie under dark water. The channels carry the heaviest cargo and the oldest secrets. Ferriers cross them because they must and do not look down for long."
+    entries:
+      - title: "The Drowned Bell"
+        text:
+          - "Somewhere below the channel by Tollgate a bell sounds before great floods. It is heard through the hull of a boat more than through the air, a slow flat note that sets the teeth on edge."
+          - "Ringers will not say whose it is. Their rolls list every bell the guild has cast or lost, and none matches. Divers have followed the sound down on a rope and found the note no louder at the bottom. One surfaced to report a tower with its door open. They have since moved to the dry margins and do not receive visitors."
+      - title: "Gullmoot"
+        text:
+          - "Gullmoot is built on the only hilltop that stayed above water, a hump of real rock in the middle of the deep channels. Its moot hall has a stone floor, and people take off their boots to feel it."
+          - "Quarrels between towns or guilds are heard here by twelve speakers chosen by lot from those present. Judgments are cut into roof beams. The hall has been re-roofed many times, and the old beams are kept, so that a long memory and a tall ladder can find a ruling on almost anything."
+      - title: "Low Chandlery"
+        text:
+          - "The Tallow Chandlers render their fat where the smell can offend nobody, on a cluster of rafts moored far out. The vats never cool. At night the whole station glows orange and can be found by nose from a long way downwind."
+          - "The work is hot and dangerous, and the Chandlers are a close, cheerful, scarred people. They buy anything that will render and do not ask much about it. Their one rule is that nothing taken DROWNED goes in the vat. A lamp fed with such fat burns green and calls instead of warding."
+      - title: "The Slack Hour"
+        text:
+          - "Between ebb and flood there is a space when the water stands still. Ferriers call it the slack hour, though it is often much shorter. The surface goes smooth, the weed hangs straight down and sound travels a great distance."
+          - "It is the best time to cross and the worst time to speak. Old hands ship their oars, let the punt drift and will not answer a hail from any boat they cannot name. Passengers who chatter are given a crust to chew. When the flood begins to push again the whole crew breathes out at once."
+      - title: "Sunken Steeples"
+        text:
+          - "In the widest channel a line of spires stands up from the deep, weed to the waterline and white with birds above it. Pilots use them as marks and give each one a name, usually a rude one."
+          - "Salvage is forbidden by moot ruling and practised all the same. The bells are long gone, but lead, iron and carved wood remain. A salvager ties on to the spire, goes in through a window and works by feel. The rope is watched by a partner who has been told what to do if it pulls three times, and then goes slack."
+  - title: "People of Note"
+    intro:
+      - "A company will hear these names long before it meets their owners. Each of them can offer work, a warning or a debt. None of them is as simple as the tavern tales make out."
+    entries:
+      - title: "Mother Ysolt Crane"
+        text:
+          - "The eldest of the Lamp Wardens walks with two sticks and has not trimmed a wick in some years. She sits in the warden hall at Saltmarsh Quay and knows every post by its number and most by their faults."
+          - "Young wardens fear her questions. She asks what colour the flame was, and then what colour it was really. She is not unkind. She has buried many who answered carelessly. A company that brings her an honest report of a dark stretch will find oil, a bed and a quiet word with those who pay."
+      - title: "Corm Abery"
+        text:
+          - "A channel pilot of great skill and greater thirst, Corm can take a loaded punt through the Black Piles at night. They have done it for a wager, twice, and once for a midwife without asking a fee."
+          - "Corm owes money in every town with a counting house. They are generally found where the creditors are not. Their passengers arrive on time and somewhat shaken. There is one channel Corm will not enter at any price, and when pressed they order another drink and talk about a partner they no longer row with."
+      - title: "Factor Hesper Lusk"
+        text:
+          - "Hesper Lusk keeps the largest book on Saltern Row. Soft spoken and well shod, they have never been heard to threaten anyone. They merely mention the sum, the date and the health of your relations."
+          - "Lusk hires companies for errands that a guild would refuse, and pays on the day, in full. This makes them popular with the desperate. They also send oil to three failing lamps at their own cost and do not let it be known. Whether that is charity or whether they know what waits beyond those posts is not clear."
+      - title: "Old Brannoc Teal"
+        text:
+          - "Brannoc rang the flood bell at Tollgate for most of their life, until the night they rang it and no flood came. Half the town spent the night on the roofs in sleet. Brannoc was put off the tower in the morning."
+          - "They live now in a hut under the walkway and mend nets for bread. They insist that they heard the water and that it has only been delayed. Children mock them. Ringers do not, and one of them brings soup on cold nights and stays to listen with an ear to the pile."
+      - title: "The Candle Child"
+        text:
+          - "No town will say where the child came from. They were found on a refuge hut bench beside a burning stub of tallow, unharmed, at the far end of a causeway that had been dark for a week."
+          - "The child is perhaps ten now and lives among the Chandlers, pouring candles with great care. A candle of their pouring is said to burn twice as long. Several people would like to own that gift. The Chandlers have politely refused them all, and since the last refusal somebody keeps watch at the raft moorings every night."

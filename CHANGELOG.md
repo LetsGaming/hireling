@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Five invented books of real size in `fixtures/standin/` (a rulebook of 385 pages, an adventure, a setting guide, premade characters and handouts) with their import profiles, for development, demos and tests without a publisher's book. `scripts/seed-standin.mjs` loads them into a running server.
+
 ### Changed
 
 - The table screens use raised panels at every size, on a phone as on a laptop.

@@ -1,9 +1,9 @@
-// Fails when a PDF outside the synthetic fixtures, or anything private, is tracked.
+// Fails when a PDF outside the invented fixtures, or anything private, is tracked.
 import { execFileSync } from "node:child_process";
 
 const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
 const bad = tracked.filter(
-  (file) => file.startsWith("docs/private/") || (/\.pdf$/i.test(file) && !file.startsWith("fixtures/synthetic/")),
+  (file) => file.startsWith("docs/private/") || (/\.pdf$/i.test(file) && !/^fixtures\/(synthetic|standin)\//.test(file)),
 );
 
 if (bad.length > 0) {
