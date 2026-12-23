@@ -191,30 +191,30 @@ const party = computed(() =>
           defer
           :disabled="!roomy"
         >
-        <!-- Below the pools: a line that appears or goes moves none of them. -->
-        <div class="play-lines panel">
-          <PlayLine
-            v-if="goal"
-            class="goal-line"
-            :label="goal"
-            :words="goalWords"
-            :to="pickGoal ? '/choices' : undefined"
-            @open="line = 'goal'"
-          />
-          <PlayLine
-            v-if="toChoose"
-            label="Open"
-            :words="`Choices: ${toChoose} still open`"
-            to="/choices"
-          />
-          <PlayLine
-            v-if="zones.length"
-            class="place-line"
-            label="Place"
-            :words="place?.name ?? 'No place picked'"
-            @open="line = 'place'"
-          />
-        </div>
+          <!-- Below the pools: a line that appears or goes moves none of them. -->
+          <div class="play-lines panel">
+            <PlayLine
+              v-if="goal"
+              class="goal-line"
+              :label="goal"
+              :words="goalWords"
+              :to="pickGoal ? '/choices' : undefined"
+              @open="line = 'goal'"
+            />
+            <PlayLine
+              v-if="toChoose"
+              label="Open"
+              :words="`Choices: ${toChoose} still open`"
+              to="/choices"
+            />
+            <PlayLine
+              v-if="zones.length"
+              class="place-line"
+              label="Place"
+              :words="place?.name ?? 'No place picked'"
+              @open="line = 'place'"
+            />
+          </div>
         </Teleport>
       </div>
       <aside

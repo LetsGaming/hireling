@@ -123,7 +123,8 @@ function keepInside(event: KeyboardEvent) {
 .invite-in .join-code:not(.big) svg {
   grid-area: 1 / 1 / span 4;
   width: 12rem;
-  max-width: none;
+  /* Enlarged text makes 12rem wider than a phone's card. */
+  max-width: 100%;
 }
 .invite-in .join-code:not(.big) .unreachable {
   grid-column: 1 / -1;
@@ -131,7 +132,8 @@ function keepInside(event: KeyboardEvent) {
 .invite-in .join-code:not(.big) .room {
   display: block;
   padding-top: var(--space-1);
-  font: 700 2.25rem/1.1 ui-monospace, Consolas, monospace;
+  /* The code stays on one line on a narrow phone with enlarged text. */
+  font: 700 min(2.25rem, 11vw)/1.1 ui-monospace, Consolas, monospace;
   letter-spacing: 0.12em;
 }
 /* A phone has the code to scan first and the rest under it. */
