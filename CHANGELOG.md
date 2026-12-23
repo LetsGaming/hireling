@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The table screens use raised panels at every size, on a phone as on a laptop.
+- The journal combines changes. One person's changes within a minute of each other make one line per thing, and what cancels out leaves none. A test and its result are one line, and so are a character's first choices. A combined line opens to its steps.
 - On a laptop the sections stand in a rail at the window's left edge, and a wide window uses its whole width.
 - The game master's table puts the scene first, with its places and the party as cards.
 - The character sheet puts what a turn needs in front, as a paper sheet does: pools, weapons, skills and abilities. With room the pools are large, the skills a narrow column beside them, the weapons a table below, and abilities and gear at the bottom. On a phone pools and skills stand on the tab Play, the rest behind Kit and Story.

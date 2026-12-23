@@ -1,4 +1,5 @@
-import type { BackgroundSection, SystemDefinition, Target } from "@hireling/shared";
+import type { BackgroundSection, CharacterData, SystemDefinition, Target } from "@hireling/shared";
+import { combiner, type Merge } from "./combine.js";
 import { hiddenFromGm } from "./goals.js";
 import { apply, type DeclaredTest, emptyState, own, ownSkill, replay, type SessionEvent, type SessionState } from "./state.js";
 import type { Viewer } from "./project.js";
@@ -9,7 +10,7 @@ export interface JournalEntry {
   at: string;
   /** The number of the session it happened in. */
   session: number;
-  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet" | "goal";
+  kind: "session" | "pool" | "condition" | "test" | "damage" | "note" | "npc" | "scene" | "reveal" | "sheet" | "goal" | "setup";
   /** Which part of a sheet was edited. What was written there is not repeated. */
   part?: "entry" | "attribute" | "skill" | "derived" | "score" | "maximum" | "pool" | "name" | "field" | "intro" | "background";
   /** Who it happened to, by name. Absent for the table as a whole. */
@@ -32,6 +33,10 @@ export interface JournalEntry {
   by?: string;
   /** This viewer may take it back. */
   undo?: true;
+  /** What was picked, on a step of a character's setup. */
+  picked?: string;
+  /** What this line was gathered from, oldest first. */
+  steps?: JournalEntry[];
 }
 
 export interface Recorded {
@@ -42,7 +47,7 @@ export interface Recorded {
   payload: unknown;
 }
 
-type Line = Omit<JournalEntry, "id" | "at" | "session" | "by" | "undo">;
+type Line = Omit<JournalEntry, "id" | "at" | "session" | "by" | "undo" | "picked" | "steps">;
 
 export interface May {
   /** Notes the viewer can read now: one taken back or removed is gone from the journal too. */
@@ -63,7 +68,10 @@ export interface May {
 export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEntry[] {
   const state = emptyState();
   const gm = viewer.kind === "gm";
-  const entries: JournalEntry[] = [];
+  const combined = combiner();
+  /** The session in which each character first chose something; later ones are ordinary changes. */
+  const setups = new Map<string, number>();
+  const chosen = new Set<string>();
   // What is hidden from the GM now stays hidden in the lines from before it was.
   const { goal } = may;
   const unread = new Set(
@@ -79,27 +87,153 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
     // Read before applying: a removed condition is named by what was there.
     const lines = read(event, state, viewer, gm, may, unread);
     const author = actor === null ? undefined : actor === may.gm ? "GM" : nameAt(state, actor);
+    const merges = lines.map((line, index) => mergeOf(event, line, index, state, viewer, actor));
     apply(state, event);
-    for (const line of lines) {
-      // Ticking through the options of one block is one thing to read: the last of a run stands for it.
-      const last = entries.at(-1);
-      if (line.part === "background" && last?.part === "background" && last.who === line.who && last.text === line.text) {
-        entries.pop();
-      }
+    if (event.type.startsWith("session-")) combined.boundary();
+    if (event.type === "goal-achieved" || event.type === "goal-allowed") chosen.add(event.character);
+    lines.forEach((line, index) => {
       // A note is signed where it is shown, and a change to one's own sheet needs no name.
       const by = line.kind !== "note" && author !== line.who ? author : undefined;
-      entries.push({
-        id,
-        at,
-        session: state.session.number,
-        ...line,
-        ...(by !== undefined ? { by } : {}),
-        // Notes, reveals and scenes are taken back only right after they were done, not from the record.
-        ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(recorded) ? { undo: true as const } : {}),
-      });
-    }
+      let merge = merges[index]?.(state);
+      const character = "character" in event ? event.character : undefined;
+      if (typeof character === "string" && merge?.how === "value" && merge.choice !== undefined) {
+        const first = setups.get(character) ?? state.session.number;
+        setups.set(character, first);
+        if (first === state.session.number && !chosen.has(character)) {
+          const thing = `setup:${character}`;
+          if (line.part === "background") combined.replaced(thing, "background");
+          merge = { how: "setup", thing, ...merge.choice };
+        }
+      }
+      combined.add(
+        {
+          id,
+          at,
+          session: state.session.number,
+          ...line,
+          ...(by !== undefined ? { by } : {}),
+          // Notes, reveals and scenes are taken back only right after they were done, not from the record.
+          ...(line.kind !== "note" && line.kind !== "reveal" && line.kind !== "scene" && may.undo(recorded) ? { undo: true as const } : {}),
+        },
+        merge,
+      );
+    });
   }
-  return entries;
+  return combined.entries();
+}
+
+type Choice = { block: string; picked: string };
+type Found = (Extract<Merge, { how: "value" }> & { choice?: Choice }) | Exclude<Merge, { how: "value" }>;
+
+/**
+ * How a line may join others. Called before the event is applied, to hold what was there; the
+ * function it returns is called after, with what is there then.
+ */
+function mergeOf(
+  event: SessionEvent,
+  line: Line,
+  index: number,
+  state: SessionState,
+  viewer: Viewer,
+  actor: string | null,
+): (after: SessionState) => Found | undefined {
+  const of = (target: Target) => (target.kind === "shared" ? "shared" : `${target.kind}:${target.id}`);
+  const sum = (about: string, thing: string, amount: number) => {
+    const burst = `${actor}|${about}`;
+    return () => ({ how: "sum" as const, burst, thing: `${burst}|${thing}`, amount });
+  };
+  /** A value of one character's sheet, read before and after. */
+  const value = (character: string, thing: string, held: (data: CharacterData) => unknown, choice?: (data: CharacterData) => Choice) => {
+    const read = (from: SessionState) => {
+      const data = own(from.characters, character)?.data;
+      return JSON.stringify(data ? (held(data) ?? null) : null);
+    };
+    const before = read(state);
+    const burst = `${actor}|character:${character}`;
+    return (after: SessionState): Found => {
+      const data = own(after.characters, character)?.data;
+      return {
+        how: "value",
+        burst,
+        thing: `${burst}|${thing}`,
+        before,
+        after: read(after),
+        ...(choice && data ? { choice: choice(data) } : {}),
+      };
+    };
+  };
+  const alone = () => undefined;
+
+  switch (event.type) {
+    case "pool-changed":
+      return sum(of(event.target), `pool:${event.pool}`, event.delta);
+    case "condition-added":
+    case "condition-removed":
+      return sum(of(event.target), `condition:${line.ref ?? line.text}`, event.type === "condition-added" ? 1 : -1);
+    case "entry-added":
+    case "entry-removed":
+      return sum(`character:${event.character}`, `entry:${event.kind}:${event.label}`, event.type === "entry-added" ? 1 : -1);
+    case "pool-added":
+    case "pool-removed":
+      return sum(`character:${event.character}`, `own-pool:${event.pool}`, event.type === "pool-added" ? 1 : -1);
+    case "attribute-set":
+      return value(event.character, `attribute:${event.attribute}`, (data) => data.attributes[event.attribute]);
+    case "skill-set":
+      return value(event.character, `skill:${event.skill}`, (data) => data.skills?.[event.skill]);
+    case "derived-set":
+      return value(event.character, `derived:${event.id}`, (data) => data.derived?.[event.id]);
+    case "own-added":
+    case "own-set":
+      return value(event.character, `own:${event.id}`, (data) => data.own?.find((entry) => entry.id === event.id)?.value);
+    case "pool-max-set":
+      return value(event.character, `maximum:${event.pool}`, (data) => data.pools[event.pool]?.max);
+    case "character-renamed":
+      return value(event.character, "name", (data) => data.name);
+    case "field-set":
+      return value(event.character, `field:${event.field}`, (data) => data.fields[event.field]);
+    case "intro-set":
+      return value(event.character, "intro", (data) => data.intro);
+    case "background-set": {
+      const before = own(state.characters, event.character)?.data.background ?? [];
+      const headings = line.text?.split(", ") ?? [];
+      // Compared only, never sent: a change to what this viewer may not read still counts as one.
+      const held = (sections: BackgroundSection[]) => (headings.length ? sections.filter((s) => headings.includes(s.heading)) : sections);
+      const was = new Map(before.map((s) => [s.heading, JSON.stringify(s)]));
+      const changed = event.sections.filter((s) => was.get(s.heading) !== JSON.stringify(s));
+      // Only a tick in a block of options is a choice; writing in one is an edit.
+      const chose = changed.length > 0 && changed.every((s) => s.choices);
+      const mine = own(state.characters, event.character)?.seat === viewer.seat;
+      return value(
+        event.character,
+        `background:${line.text}`,
+        (data) => held(data.background),
+        chose
+          ? () => ({
+              block: changed.map((s) => s.heading).join(", "),
+              picked: changed
+                .filter((s) => mine || !s.gmHidden)
+                .flatMap((s) => s.choices?.filter((c) => c.kept).map((c) => c.text) ?? [])
+                .join("; "),
+            })
+          : undefined,
+      );
+    }
+    case "goal-set":
+    case "goal-picked": {
+      const burst = `${actor}|character:${event.character}`;
+      const choice = { block: "goal", picked: "" };
+      return () => ({ how: "value", burst, thing: `${burst}|goal`, before: "", after: event.text, choice });
+    }
+    case "tests-declared": {
+      // In the order of the lines `read` made of them.
+      const test = event.tests.filter((t) => viewer.kind === "gm" || own(state.characters, t.character)?.seat === viewer.seat || t.by === viewer.seat)[index];
+      return test ? () => ({ how: "test", thing: `test:${test.id}` }) : alone;
+    }
+    case "test-outcome":
+      return () => ({ how: "test", thing: `test:${event.declared}` });
+    default:
+      return alone;
+  }
 }
 
 const tested = (state: SessionState, declared: DeclaredTest, gm: boolean) => {
