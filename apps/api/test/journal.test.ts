@@ -380,3 +380,27 @@ test("a character's first choices are one line that says what was picked, to tho
   expect(theirs).not.toMatch(/OWES-GOLD|Debts|FIND-IT/);
   expect(record(plays, osk, prepare)).toEqual([]);
 });
+
+test("what is hidden from the GM now stays hidden in the picks and lines from before", () => {
+  const blocks = (kept: boolean, hidden: boolean) =>
+    ["Aims", "Debts"].map((heading) => ({
+      heading,
+      text: "",
+      ...(heading === "Debts" && hidden ? { gmHidden: true as const } : {}),
+      choices: [{ text: `PICK-${heading}`, kept }],
+    }));
+  const save = (kept: boolean, hidden: boolean) =>
+    ({ type: "character.background", character: "wren", sections: blocks(kept, hidden) }) as const;
+  const prepare = (state: ReturnType<typeof newGame>) => {
+    const held = state.characters["wren"];
+    if (held) held.data.background = blocks(false, false);
+  };
+  const plays: Play[] = [
+    [wren, 0, save(true, false)],
+    [wren, 200, save(true, true)],
+  ];
+  const theirs = JSON.stringify(record(plays, gm, prepare));
+  expect(theirs).toContain("PICK-Aims");
+  expect(theirs).not.toContain("Debts");
+  expect(JSON.stringify(record(plays, wren, prepare))).toContain("PICK-Debts");
+});

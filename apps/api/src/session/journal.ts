@@ -1,6 +1,6 @@
 import type { BackgroundSection, CharacterData, SystemDefinition, Target } from "@hireling/shared";
 import { combiner, type Merge } from "./combine.js";
-import { hiddenFromGm } from "./goals.js";
+import { hiddenFromGm, sameWords } from "./goals.js";
 import { apply, type DeclaredTest, emptyState, own, ownSkill, replay, type SessionEvent, type SessionState } from "./state.js";
 import type { Viewer } from "./project.js";
 
@@ -74,20 +74,24 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   const chosen = new Set<string>();
   // What is hidden from the GM now stays hidden in the lines from before it was.
   const { goal } = may;
+  const now = replay(events.map((event) => event.payload as SessionEvent)).characters;
   const unread = new Set(
     goal
-      ? Object.entries(replay(events.map((event) => event.payload as SessionEvent)).characters)
+      ? Object.entries(now)
           .filter(([, character]) => character.seat !== viewer.seat && hiddenFromGm(character, goal))
           .map(([id]) => id)
       : [],
   );
+  const hidden: Hidden = (character, section) =>
+    Boolean(section.gmHidden) ||
+    Boolean(own(now, character)?.data.background.some((s) => s.gmHidden && sameWords(s.heading, section.heading)));
   for (const recorded of events) {
     const { id, at, actor, payload } = recorded;
     const event = payload as SessionEvent;
     // Read before applying: a removed condition is named by what was there.
-    const lines = read(event, state, viewer, gm, may, unread);
+    const lines = read(event, state, viewer, gm, may, unread, hidden);
     const author = actor === null ? undefined : actor === may.gm ? "GM" : nameAt(state, actor);
-    const merges = lines.map((line, index) => mergeOf(event, line, index, state, viewer, actor));
+    const merges = lines.map((line, index) => mergeOf(event, line, index, state, viewer, actor, hidden));
     apply(state, event);
     if (event.type.startsWith("session-")) combined.boundary();
     if (event.type === "goal-achieved" || event.type === "goal-allowed") chosen.add(event.character);
@@ -122,6 +126,8 @@ export function journal(events: Recorded[], viewer: Viewer, may: May): JournalEn
   return combined.entries();
 }
 
+/** Whether a block of a character's background is kept from the GM, then or now. */
+type Hidden = (character: string, section: BackgroundSection) => boolean;
 type Choice = { block: string; picked: string };
 type Found = (Extract<Merge, { how: "value" }> & { choice?: Choice }) | Exclude<Merge, { how: "value" }>;
 
@@ -136,6 +142,7 @@ function mergeOf(
   state: SessionState,
   viewer: Viewer,
   actor: string | null,
+  hidden: Hidden,
 ): (after: SessionState) => Found | undefined {
   const of = (target: Target) => (target.kind === "shared" ? "shared" : `${target.kind}:${target.id}`);
   const sum = (about: string, thing: string, amount: number) => {
@@ -211,7 +218,7 @@ function mergeOf(
           ? () => ({
               block: changed.map((s) => s.heading).join(", "),
               picked: changed
-                .filter((s) => mine || !s.gmHidden)
+                .filter((s) => mine || !hidden(event.character, s))
                 .flatMap((s) => s.choices?.filter((c) => c.kept).map((c) => c.text) ?? [])
                 .join("; "),
             })
@@ -257,6 +264,7 @@ function read(
   gm: boolean,
   may: May,
   unread: ReadonlySet<string>,
+  hidden: Hidden,
 ): Line[] {
   const mine = (character: string) => gm || own(state.characters, character)?.seat === viewer.seat;
   const name = (character: string) => own(state.characters, character)?.data.name;
@@ -393,7 +401,7 @@ function read(
       // Headings only, and of a block kept from the GM only for its owner.
       const owns = own(state.characters, event.character)?.seat === viewer.seat;
       const readable = (sections: BackgroundSection[]) =>
-        new Map(sections.filter((s) => owns || !s.gmHidden).map((s) => [s.heading, JSON.stringify(s)]));
+        new Map(sections.filter((s) => owns || !hidden(event.character, s)).map((s) => [s.heading, JSON.stringify(s)]));
       const before = readable(sheet(event.character)?.background ?? []);
       const after = readable(event.sections);
       const changed = [...new Set([...before.keys(), ...after.keys()])].filter((h) => before.get(h) !== after.get(h));
