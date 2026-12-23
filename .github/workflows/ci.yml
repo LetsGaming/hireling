@@ -14,7 +14,56 @@ permissions:
   contents: read
 
 jobs:
-  typescript:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:repo
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm lint
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @hireling/shared build
+      - run: pnpm --filter @hireling/shared test
+      - run: pnpm --filter @hireling/web test
+
+  # The API tests on PostgreSQL compiled to WebAssembly, as a developer runs them. That engine is slow, so
+  # the test files are split across jobs.
+  api:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: api (${{ matrix.shard }}/3)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @hireling/shared build
+      - run: pnpm --filter @hireling/api test --shard=${{ matrix.shard }}/3
+
+  api-postgres:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -33,18 +82,40 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check:repo
-      - run: pnpm build
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
+      - run: pnpm --filter @hireling/shared build
       - name: API tests against a real PostgreSQL server
         run: pnpm --filter @hireling/api test
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
 
+  # The accessibility checks cost a runner more than the others, so they have shards of their own.
+  accessibility:
+    runs-on: ubuntu-latest
+    # The image holds the browser of this Playwright version with its system packages and fonts. Its tag
+    # follows the version of @playwright/test in apps/web/package.json.
+    container: mcr.microsoft.com/playwright:v1.66.0-resolute
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    name: accessibility (${{ matrix.shard }}/5)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @hireling/shared build
+      - name: Accessibility checks, one fifth of the tests
+        run: pnpm --filter @hireling/web test:layout a11y.spec.ts --shard=${{ matrix.shard }}/5 --workers=4
+
   layout:
     runs-on: ubuntu-latest
+    # The image holds the browser of this Playwright version with its system packages and fonts. Its tag
+    # follows the version of @playwright/test in apps/web/package.json.
+    container: mcr.microsoft.com/playwright:v1.66.0-resolute
     strategy:
       fail-fast: false
       matrix:
@@ -59,21 +130,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @hireling/shared build
-      - name: Cache the browser
-        id: browser
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @hireling/web exec playwright install --with-deps chromium
-        if: steps.browser.outputs.cache-hit != 'true'
-      - run: pnpm --filter @hireling/web exec playwright install-deps chromium
-        if: steps.browser.outputs.cache-hit == 'true'
-      - name: Layout checks, one sixth of the tests
-        run: pnpm --filter @hireling/web test:layout --shard=${{ matrix.shard }}/6
+      - name: Layout checks but the accessibility ones, one sixth of the tests
+        run: pnpm --filter @hireling/web test:layout --grep-invert "a11y\.spec\.ts" --shard=${{ matrix.shard }}/6 --workers=4
 
   e2e:
     runs-on: ubuntu-latest
+    # The image holds the browser of this Playwright version with its system packages and fonts. Its tag
+    # follows the version of @playwright/test in apps/web/package.json.
+    container: mcr.microsoft.com/playwright:v1.66.0-resolute
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -83,16 +147,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Cache the browser
-        id: browser
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - run: pnpm --filter @hireling/web exec playwright install --with-deps chromium
-        if: steps.browser.outputs.cache-hit != 'true'
-      - run: pnpm --filter @hireling/web exec playwright install-deps chromium
-        if: steps.browser.outputs.cache-hit == 'true'
       - name: End to end, one GM and two players against the real API
         run: pnpm --filter @hireling/web test:e2e
 

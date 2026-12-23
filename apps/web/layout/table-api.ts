@@ -338,6 +338,16 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       return free;
     });
   }
+  /**
+   * The offline scenario loses its connection once the phone has its view. A phone asks the lobby when it
+   * starts and again when a view arrives, shows the view only after that second answer, and drops a view
+   * whose connection closes before it. So the view waits for the first answer, and the connection for the
+   * one after the view.
+   */
+  let answered = false;
+  let held: (() => void) | undefined;
+  let lose: (() => void) | undefined;
+  let losing: ReturnType<typeof setTimeout> | undefined;
   await serveByNetworkName(page);
   await page.route("**/api/**", async (route) => {
     if (delay?.rest) await sleep(delay.rest);
@@ -367,7 +377,16 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
       return route.fulfill({ json: q === "grapnel" ? [] : HITS.map(({ id, title, summary, page }) => ({ id, title, summary, page, audience: "gm" })) });
     }
     if (seat === "unjoined") return route.fulfill({ status: 401, json: { error: "Join with a room code first." } });
-    if (path === "/api/table") return route.fulfill({ json: table });
+    if (path === "/api/table") {
+      clearTimeout(losing);
+      await route.fulfill({ json: table });
+      answered = true;
+      const send = held;
+      held = undefined;
+      if (send) send();
+      else if (lose) losing = setTimeout(lose, 200);
+      return;
+    }
     if (path === "/api/table/draft") {
       const sent = route.request().method() === "PUT" ? (route.request().postDataJSON() as object) : null;
       // As the server does, a new draft holds only what was sent.
@@ -461,9 +480,15 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     const first = () => {
       current = { socket, view: shown };
       socket.send(JSON.stringify({ type: "view", revision: 1, view: shown }));
-      if (offline) setTimeout(() => void socket.close(), 200);
+      if (offline) {
+        lose = () => {
+          lose = undefined;
+          void socket.close();
+        };
+      }
     };
     if (delay?.socket) setTimeout(first, delay.socket);
+    else if (offline && !answered) held = first;
     else first();
   });
   return { push, drop };
