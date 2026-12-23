@@ -8,7 +8,7 @@ import { entryOf, rulePath } from "./rules";
 import { itemNote, ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
-const { character, label, level = 3, open = false, noCard = false, noGoal = false, cards = false } = defineProps<{
+const { character, label, level = 3, open = false, noCard = false, noGoal = false, cards = false, story = false } = defineProps<{
   character: CharacterView;
   label: string;
   /** Shown as a page of its own instead of folded away. */
@@ -21,6 +21,8 @@ const { character, label, level = 3, open = false, noCard = false, noGoal = fals
   noGoal?: boolean;
   /** Each part is a card of its own, set in columns, where the screen has the room. */
   cards?: boolean;
+  /** Only who the character is: the card, the introduction and the background. */
+  story?: boolean;
 }>();
 const sheet = useSheetWriter();
 
@@ -56,7 +58,7 @@ function remindersOf(ability: string): string[] {
 
 /** What is looked up most during play comes first. */
 const groups = computed(() =>
-  [
+  (story ? [] : [
     {
       title: "Attributes",
       rows: scores(sheet.definition?.attributes ?? [], character.attributes, "attribute"),
@@ -95,7 +97,7 @@ const groups = computed(() =>
         }),
       ),
     },
-  ].filter((group) => group.rows.length),
+  ]).filter((group) => group.rows.length),
 );
 
 const portrait = computed(() => ownPicture(character.portrait));

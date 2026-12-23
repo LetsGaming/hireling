@@ -510,6 +510,8 @@ export interface PublicDefinition {
     id: string;
     label: string;
     ruleEntry?: string;
+    /** Which of the book's tables it is from, such as "weapon-melee". */
+    kind?: string;
     /** What the book's table says of it, by column name. */
     stats?: Record<string, string>;
     /** Labels, not keyword ids. */

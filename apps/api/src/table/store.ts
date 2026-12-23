@@ -331,15 +331,19 @@ export function createTables(db: Db, sessions: Sessions, now: () => Date = () =>
       skills: definition.skills.map(named).map(linked),
       abilities: open(definition.abilities).map(named).map(linked),
       items: open(definition.items)
-        .map((item) => ({
-          ...named(item),
-          ...(item.stats ? { stats: item.stats } : {}),
-          ...(item.traits.length
-            ? { traits: item.traits.flatMap((id) => open(definition.keywords).find((k) => k.id === id)?.label ?? []) }
-            : {}),
-          ...(item.skill ? { skill: item.skill } : {}),
-        }))
-        .map(linked),
+        .map((item) => {
+          // What an item's section says goes only to who may read that section.
+          if (item.ruleEntry !== undefined && !readable.has(item.ruleEntry)) return linked(named(item));
+          return linked({
+            ...named(item),
+            ...(item.kind ? { kind: item.kind } : {}),
+            ...(item.stats ? { stats: item.stats } : {}),
+            ...(item.traits.length
+              ? { traits: item.traits.flatMap((id) => open(definition.keywords).find((k) => k.id === id)?.label ?? []) }
+              : {}),
+            ...(item.skill ? { skill: item.skill } : {}),
+          });
+        }),
       keywords: open(definition.keywords).map(named).map(linked),
       pools: pools
         .map(({ thresholds, ...pool }) => ({
