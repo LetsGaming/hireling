@@ -146,6 +146,23 @@ for (const size of [PHONE, LAPTOP]) {
   });
 }
 
+test("choosing a chapter moves nothing of the rulebook, laptop", async ({ page }) => {
+  await mockTableApi(page);
+  await open(page, "/rules", LAPTOP);
+  const chapters = page.locator(".chapter-list a[href*=chapter]");
+  const parts = { chapter: page.locator(".chapter-list a"), search: page.getByRole("searchbox"), head: page.locator(".screen-head") };
+  const panel = page.locator(".chapter-sections");
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  for (const at of [(await chapters.count()) - 1, 0]) {
+    await expectStill(page, parts, async () => {
+      await chapters.nth(at).click();
+      await expect(chapters.nth(at)).toHaveAttribute("aria-current", "true");
+    });
+    expect(await panel.boundingBox()).toEqual(box);
+  }
+});
+
 test(`changing the tab moves nothing of the GM table's frame, ${PHONE.name}`, async ({ page }) => {
   await mockTableApi(page, { seat: "gm", npcs: 3 });
   await open(page, "/gm", PHONE);

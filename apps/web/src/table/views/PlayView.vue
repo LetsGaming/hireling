@@ -113,7 +113,7 @@ const openItem = computed(() => {
   const lines = [found.note, ...stats, found.traits.join(", ")].filter((line): line is string => Boolean(line));
   return { title: found.label, lines, rule: found.rule };
 });
-const open_ = computed(() => openAbility.value ?? openItem.value);
+const openLine = computed(() => openAbility.value ?? openItem.value);
 watch(
   () => character.value?.id,
   () => ((opened.value = undefined), (story.value = false)),
@@ -431,7 +431,7 @@ const party = computed(() =>
     </template>
 
     <template
-      v-if="adding || listing || declaring || line || open_ || story"
+      v-if="adding || listing || declaring || line || openLine || story"
       #overlay
     >
       <DeclarePanel
@@ -463,22 +463,22 @@ const party = computed(() =>
         />
       </SidePanel>
       <SidePanel
-        v-else-if="open_"
-        :title="open_.title"
+        v-else-if="openLine"
+        :title="openLine.title"
         close-label="Close"
         @close="opened = undefined"
       >
         <p
-          v-for="(words, at) in open_.lines"
+          v-for="(words, at) in openLine.lines"
           :key="at"
           class="written"
         >
           {{ words }}
         </p>
         <RouterLink
-          v-if="open_.rule"
+          v-if="openLine.rule"
           class="btn line"
-          :to="rulePath(open_.rule)"
+          :to="rulePath(openLine.rule)"
         >
           Open the rule
         </RouterLink>

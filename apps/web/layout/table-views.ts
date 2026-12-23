@@ -59,7 +59,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/books/demo",
     scenario: unjoined,
     act: async (page) => {
-      await page.locator(".rule-contents summary").first().click();
+      await page.locator(".chapter-list a[href*=chapter]").first().click();
       await expect(page.getByRole("link", { name: /^Start of the chapter/ })).toBeVisible();
     },
   },
