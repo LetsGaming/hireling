@@ -11,6 +11,7 @@ import ChangeStrip from "./ChangeStrip.vue";
 import DroppedNote from "./DroppedNote.vue";
 import HeaderTools from "./HeaderTools.vue";
 import { useGmPeek } from "./gmPeek";
+import { LAPTOP, useMedia } from "./media";
 import ReminderList from "./ReminderList.vue";
 import ResultPanel from "./ResultPanel.vue";
 import SessionChoices from "./SessionChoices.vue";
@@ -34,6 +35,7 @@ const {
   longTitle = false,
   quietSubtitle = false,
   pending = false,
+  panel = false,
 } = defineProps<{
   title: string;
   subtitle?: string | undefined;
@@ -51,8 +53,12 @@ const {
   quietSubtitle?: boolean;
   /** The screen's own data is still on its way. */
   pending?: boolean;
+  /** A screen of one matter, such as a form or a list: all of it is one panel. */
+  panel?: boolean;
 }>();
 
+/** A laptop keeps the sections beside every screen of the table, also one that is under none of them. */
+const laptop = useMedia(LAPTOP);
 const store = useSession();
 const router = useRouter();
 const route = useRoute();
@@ -101,6 +107,8 @@ const items = computed<NavItem[]>(() => [
   { id: "journal", label: "Journal", href: "/journal", icon: "log" },
 ]);
 
+const more: NavItem[] = [{ id: "help", label: "Help", href: "/help", icon: "query" }];
+
 /** A second tap on a button that has just taken the person here lands on the navigation under it. */
 // Only when this screen was reached from another one of the app: opened or reloaded, nothing was tapped before.
 const arrivedAt = arrival.inApp ? Date.now() : 0;
@@ -110,7 +118,7 @@ function go(id: string, event: MouseEvent) {
   if (event.ctrlKey || event.metaKey) return;
   event.preventDefault();
   if (Date.now() - arrivedAt < SETTLE_MS) return;
-  void router.push(items.value.find((item) => item.id === id)?.href ?? "/play");
+  void router.push([...items.value, ...more].find((item) => item.id === id)?.href ?? "/play");
 }
 
 const status = computed(() => {
@@ -201,7 +209,7 @@ watch(
 <template>
   <AppScreen
     class="table-screen"
-    :class="{ quiet: quietSubtitle && !covered }"
+    :class="{ quiet: quietSubtitle && !covered, 'one-panel': panel && !waiting && !unseated }"
     :title="heading"
     :subtitle="unseated ? undefined : covered ? coveredSubtitle : subtitle"
     :wide="wide"
@@ -429,12 +437,15 @@ watch(
       <slot name="cover" />
     </template>
     <template
-      v-if="current && atTable"
+      v-if="(current || laptop) && atTable"
       #nav
     >
       <BottomNav
         :items="items"
-        :current="current"
+        :current="current ?? (route.path === '/help' ? 'help' : '')"
+        :rail="laptop"
+        brand="Hireling"
+        :more="more"
         @select="go"
       />
     </template>
@@ -442,8 +453,31 @@ watch(
 </template>
 
 <style>
+/* A screen of one matter is one panel. The room it leaves goes under it, so that the foot stays at the bottom. */
+/* Wide enough for what it holds on a tablet and a laptop: a narrow column in a wide window wastes it. */
+.table-screen.one-panel {
+  --screen-max: 64rem;
+}
+.table-screen.one-panel > .screen-main {
+  flex: 0 1 auto;
+  margin-block: var(--space-3) auto;
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper-raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lift);
+}
+@media (max-width: 40em) {
+  .table-screen.one-panel > .screen-main {
+    margin-inline: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+}
 .action-hold {
   min-height: 3.25rem;
+}
+/* The tools stand at the top of the header whatever stands beside them, so that they are in one place on every screen. */
+.screen-status > .head-tools {
+  align-self: flex-start;
 }
 .screen-status {
   display: flex;

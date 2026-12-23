@@ -2,7 +2,15 @@
 import AppIcon from "./AppIcon.vue";
 import type { NavItem } from "./types";
 
-const { items, current, label = "Sections" } = defineProps<{ items: NavItem[]; current: string; label?: string }>();
+const { items, current, label = "Sections", rail = false, brand = undefined, more = [] } = defineProps<{
+  items: NavItem[];
+  current: string;
+  label?: string;
+  /** Drawn as a rail at the side: then it also carries the brand and the further links. */
+  rail?: boolean;
+  brand?: string | undefined;
+  more?: NavItem[];
+}>();
 const emit = defineEmits<{ select: [id: string, event: MouseEvent] }>();
 </script>
 
@@ -11,6 +19,10 @@ const emit = defineEmits<{ select: [id: string, event: MouseEvent] }>();
     class="bottom-nav"
     :aria-label="label"
   >
+    <span
+      v-if="rail && brand"
+      class="nav-brand"
+    >{{ brand }}</span>
     <a
       v-for="item in items"
       :key="item.id"
@@ -23,6 +35,20 @@ const emit = defineEmits<{ select: [id: string, event: MouseEvent] }>();
         :size="22"
       /><span>{{ item.label }}</span>
     </a>
+    <template v-if="rail">
+      <a
+        v-for="(item, at) in more"
+        :key="item.id"
+        :href="item.href"
+        :class="{ 'nav-more': at === 0 }"
+        @click="emit('select', item.id, $event)"
+      >
+        <AppIcon
+          :name="item.icon"
+          :size="22"
+        /><span>{{ item.label }}</span>
+      </a>
+    </template>
   </nav>
 </template>
 
@@ -84,6 +110,14 @@ const emit = defineEmits<{ select: [id: string, event: MouseEvent] }>();
   }
   .bottom-nav a[aria-current="page"] {
     border-left-color: var(--ink);
+  }
+  .nav-brand {
+    padding: 0 var(--space-4) var(--space-4);
+    font: 700 1.25rem/1.5rem var(--font-serif);
+  }
+  /* The further links stand at the foot of the rail. */
+  .bottom-nav a.nav-more {
+    margin-top: auto;
   }
 }
 @media (forced-colors: active) {

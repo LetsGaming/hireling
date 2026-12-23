@@ -21,6 +21,7 @@ function added() {
 
 <template>
   <TableScreen
+    panel
     title="Add enemies"
     :subtitle="scene ? `Scene: ${scene}` : undefined"
     :anchor-bottom="false"

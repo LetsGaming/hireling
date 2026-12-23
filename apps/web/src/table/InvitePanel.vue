@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, useId } from "vue";
-import AppIcon from "../../components/AppIcon.vue";
-import { useCloseOnBack } from "../../components/close-on-back";
-import JoinCode from "../JoinCode.vue";
+import AppIcon from "../components/AppIcon.vue";
+import { useCloseOnBack } from "../components/close-on-back";
+import JoinCode from "./JoinCode.vue";
 
 /** The way in for players. It covers the whole screen, so that nothing of the table is shown to who scans it. */
 const { code, seats } = defineProps<{
@@ -50,19 +50,10 @@ function keepInside(event: KeyboardEvent) {
     @keydown.esc="emit('close')"
     @keydown.tab="keepInside"
   >
-    <div class="invite-in">
-      <div class="panel-head">
-        <h2 :id="heading">
-          Invite players
-        </h2>
-        <button
-          type="button"
-          class="btn line"
-          @click="emit('close')"
-        >
-          Close
-        </button>
-      </div>
+    <section class="invite-in panel">
+      <h2 :id="heading">
+        Invite players
+      </h2>
       <JoinCode :code="code" />
       <ul
         v-if="seats.length"
@@ -82,7 +73,16 @@ function keepInside(event: KeyboardEvent) {
           />{{ seat.player ? `Played by ${seat.player}${seat.away ? ", not connected" : ""}` : "No player yet" }}</span>
         </li>
       </ul>
-    </div>
+      <div class="invite-foot">
+        <button
+          type="button"
+          class="btn primary"
+          @click="emit('close')"
+        >
+          Done
+        </button>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -96,14 +96,57 @@ function keepInside(event: KeyboardEvent) {
   padding: var(--space-4);
   background: var(--paper);
 }
+/* A card in the middle of the cover: the code to scan at the left, the room code and what to do with it at the right. */
 .invite-in {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   width: 100%;
-  max-width: 34rem;
+  max-width: 38rem;
   margin: auto;
-  min-width: 0;
+  padding: var(--space-4) var(--space-6);
   overflow-wrap: anywhere;
+}
+.invite-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.invite-in .join-code:not(.big) {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3) var(--space-6);
+}
+.invite-in .join-code:not(.big) > * {
+  grid-column: 2;
+}
+.invite-in .join-code:not(.big) svg {
+  grid-area: 1 / 1 / span 4;
+  width: 12rem;
+  /* Enlarged text makes 12rem wider than a phone's card. */
+  max-width: 100%;
+}
+.invite-in .join-code:not(.big) .unreachable {
+  grid-column: 1 / -1;
+}
+.invite-in .join-code:not(.big) .room {
+  display: block;
+  padding-top: var(--space-1);
+  /* The code stays on one line on a narrow phone with enlarged text. */
+  font: 700 min(2.25rem, 11vw)/1.1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.12em;
+}
+/* A phone has the code to scan first and the rest under it. */
+@media (max-width: 34em) {
+  .invite-in {
+    padding: var(--space-3) var(--space-4);
+  }
+  .invite-in .join-code:not(.big) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .invite-in .join-code:not(.big) > *,
+  .invite-in .join-code:not(.big) svg {
+    grid-area: auto;
+  }
 }
 </style>

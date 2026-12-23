@@ -17,6 +17,8 @@ export interface TableScenario {
   offline?: boolean;
   /** The server refuses every command. */
   refuse?: boolean;
+  /** A new table: nobody has joined, and there is no scene, enemy or test yet. */
+  empty?: boolean;
   /** Further untouched entries in the GM's roster. */
   npcs?: number;
   /** Keeps only so many of the player's conditions. */
@@ -305,7 +307,7 @@ export const DRAFT = {
   pools: { vigour: { value: 0, max: 8 }, "own-2": { value: 2, max: 2, label: "Favours owed by the ferry families" } },
 };
 
-export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false, draft = false, goal, delay }: TableScenario = {}) {
+export async function mockTableApi(page: Page, { seat = "player", offline = false, refuse = false, npcs = 0, conditions, more = 0, fresh = false, status, noGm = false, gmTaken = false, manages = false, running = false, openTest = false, several = false, draft = false, empty = false, goal, delay }: TableScenario = {}) {
   const table = lobby(
     seat === "gm"
       ? { manages: true, mine: "seat-gm" }
@@ -329,6 +331,13 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
           }
         : {},
   );
+  if (empty) {
+    table.characters = table.characters.map((character) => {
+      const free = { ...character, heldBy: null };
+      delete free.mine;
+      return free;
+    });
+  }
   /**
    * The offline scenario loses its connection once the phone has its view. A phone asks the lobby when it
    * starts and again when a view arrives, shows the view only after that second answer, and drops a view
@@ -465,6 +474,7 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     for (let n = 1; n <= npcs; n++) {
       shown.npcs.push({ id: `x${n}`, label: `Extra ${n}`, listed: false, pools: { vigour: { value: 0, max: 6 } }, conditions: [] });
     }
+    if (empty) Object.assign(shown, { scenes: [], npcs: [], zones: [], tests: [], connected: ["seat-gm"] });
     for (let n = 1; n <= more; n++) mine?.conditions?.push({ instance: `more${n}`, text: `Condition number ${n}` });
     if (goal) withGoal(shown, goal, seat === "gm" ? "gm" : "player");
     const first = () => {

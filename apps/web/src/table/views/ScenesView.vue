@@ -64,6 +64,7 @@ function remove(scene: { id: string; name: string }) {
 
 <template>
   <TableScreen
+    panel
     title="Scenes"
     subtitle="One is running at a time"
     :anchor-bottom="false"

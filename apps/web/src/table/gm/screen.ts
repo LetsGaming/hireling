@@ -8,8 +8,9 @@ export const gmScreen = reactive({
   tab: "enemies",
   /** Characters whose card is open. */
   open: [] as string[],
-  unclaimed: false,
   reveal: false,
+  /** The table was shown once since this campaign was opened. */
+  seen: false,
 });
 
 /** A laptop shows the enemies beside the rail, without tabs. */

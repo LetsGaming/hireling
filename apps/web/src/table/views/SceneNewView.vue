@@ -32,6 +32,7 @@ function add() {
 
 <template>
   <TableScreen
+    panel
     title="New scene"
     subtitle="Only the name is needed"
   >

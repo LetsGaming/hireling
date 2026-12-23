@@ -164,31 +164,41 @@ function toPanel() {
  */
 @media (min-width: 68em) and (min-height: 40em) {
   /*
-   * One frame for every section, wide or not, so that the rail, the title and the tools stand in one
-   * place from section to section. A screen for reading keeps its narrow column inside that frame.
+   * One frame for every screen of the table: the rail at the window's left edge and the content in all
+   * the room beside it, with a gutter between them. The rail, the title and the tools stand in one place
+   * from screen to screen. A screen for reading or filling in keeps its column, in the middle of that room.
    */
   .screen:has(.bottom-nav) {
     --rail: 12rem;
-    --frame: 80rem;
-    max-width: calc(var(--frame) + var(--rail));
-    padding-left: var(--rail);
+    --gutter: var(--space-2);
+    max-width: none;
+    margin: 0;
+    padding-left: calc(var(--rail) + var(--gutter));
+    padding-right: var(--gutter);
   }
   .screen:has(.bottom-nav) .screen-nav {
     position: fixed;
     top: 0;
     bottom: 0;
-    left: max(0px, calc((100vw - var(--frame) - var(--rail)) / 2));
+    left: 0;
     width: var(--rail);
   }
-  /* A rule page lays out its own columns: it takes the frame's width, whatever width it asks for without the rail. */
+  /* A rule page lays out its own columns in that room, whatever width it asks for without the rail. */
   .screen:has(.bottom-nav):has(.rule-reader) {
-    max-width: calc(var(--frame) + var(--rail));
+    max-width: none;
   }
   .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-main,
   .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) > .screen-wait,
   .screen:has(.bottom-nav):not(.wide, :has(.rule-reader)) .dockwrap {
     width: 100%;
     max-width: var(--screen-max);
+    margin-inline: auto;
+  }
+}
+/* A wide window keeps the content clear of the rail and of its own edge. */
+@media (min-width: 100em) and (min-height: 40em) {
+  .screen:has(.bottom-nav) {
+    --gutter: var(--space-6);
   }
 }
 .screen-head {

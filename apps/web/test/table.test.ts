@@ -135,14 +135,15 @@ async function offline() {
 }
 
 describe("the sheet", () => {
-  test("a laptop shows the whole sheet beside the pools", async () => {
+  test("with room the parts of the sheet stand as cards beside the pools", async () => {
     const real = window.matchMedia.bind(window);
     vi.stubGlobal("matchMedia", (query: string) =>
-      query.includes("68em") ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query),
+      query.includes("68em") || query.includes("48em") ? { matches: true, addEventListener() {}, removeEventListener() {} } : real(query),
     );
     const { app } = await open("/play");
     await arrive(playerView());
-    expect(app.find(".sheet-side .details").exists()).toBe(true);
+    expect(app.findAll(".sheet-side .sheet-part.panel").length).toBeGreaterThan(1);
+    expect(app.find(".sheet-side .play-lines").exists()).toBe(true);
     expect(app.findAll("a").map((a) => a.text())).not.toContain("Skills and gear");
     expect(app.findAll(".sheet-side a").map((a) => a.text())).toContain("Change the sheet");
   });
@@ -376,7 +377,7 @@ describe("the GM view", () => {
     expect(app.get(".invite-cover .table-list").text()).toContain("Played by");
     expect(app.find(".invite-cover .join-code svg").exists()).toBe(true);
     expect(app.get(".invite-cover .join-code").text()).toContain("ABC234");
-    await button(app, "Close").trigger("click");
+    await button(app, "Done").trigger("click");
     expect(app.find(".invite-cover").exists()).toBe(false);
   });
 
@@ -2830,6 +2831,8 @@ describe("choices", () => {
   };
 
   test("have an entry on the sheet, marked while one is still to be made", async () => {
+    // On a phone: with room, the sheet beside the pools has its own way to the choices.
+    narrow();
     const { app, router } = await open("/play");
     await arrive(withBlocks([aims(false)]));
     const entry = app.get('a[href="/choices"]');
@@ -3112,6 +3115,8 @@ describe("goals", () => {
   });
 
   test("send a pre-made with none picked from the line to the picking, and count it once", async () => {
+    // On a phone: with room, the sheet beside the pools has its own way to the choices.
+    narrow();
     const { app, router } = await open("/play");
     await arrive(sheetOf({ origin: "imported", background: [vows] }));
     expect(app.get(".goal-line").attributes("href")).toBe("/choices");
@@ -3320,14 +3325,14 @@ describe("the GM table's tabs", () => {
     expect(app.get("#scene").element.closest('[role="tabpanel"]')).toBeNull();
   });
 
-  test("hide unclaimed characters behind a count", async () => {
-    const characters = lobby().characters.map((c) => (c.id === "osk" ? { ...c, heldBy: null } : c));
+  test("list every character as a card, those without a player last", async () => {
+    const characters = lobby().characters.map((c) => (c.id === "wren" ? { ...c, heldBy: null } : c));
     const { app } = await table("/gm", gmView(), lobby({ manages: true, mine: "seat-gm", characters }));
-    expect(app.findAll(".gm-character")).toHaveLength(1);
-    const more = button(app, "1 character without a player");
-    expect(more.attributes("aria-expanded")).toBe("false");
-    await more.trigger("click");
-    expect(app.findAll(".gm-character")).toHaveLength(2);
+    const cards = app.findAll(".gm-character").map((card) => card.text());
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toContain("Played by Mira");
+    expect(cards[1]).toContain("Wren Aldous");
+    expect(cards[1]).toContain("No player yet");
   });
 
   test("keep Reveal folded", async () => {
@@ -3687,17 +3692,25 @@ describe("the party", () => {
     expect(osk).not.toContain("Shares nothing");
   });
 
-  test("keeps unclaimed characters behind a count", async () => {
+  test("lists a character without a player after the others, as a card of its own", async () => {
     replies["GET /api/table"] = { body: nobodyElse() };
     const { app } = await open("/party");
     await arrive(bare());
-    expect(app.findAll(".mates > li")).toHaveLength(1);
-    const more = button(app, "1 character without a player");
-    expect(more.attributes("aria-expanded")).toBe("false");
-    await more.trigger("click");
-    const osk = app.findAll(".mates > li").slice(1).map((li) => li.text()).join(" ");
-    expect(osk).toContain("No player yet");
-    expect(osk).not.toContain("Private");
+    const cards = app.findAll(".mates > li");
+    expect(cards).toHaveLength(2);
+    expect(cards[1]?.classes()).toContain("free");
+    expect(cards[1]?.text()).toContain("No player yet");
+    expect(cards[1]?.text()).not.toContain("Private");
+  });
+
+  test("invites players on a cover over the whole screen", async () => {
+    const { app } = await open("/party");
+    await arrive(playerView());
+    expect(app.find(".join-code").exists()).toBe(false);
+    await button(app, "Invite players").trigger("click");
+    expect(app.get(".invite-cover .join-code").text()).toContain("ABC234");
+    await button(app, "Done").trigger("click");
+    expect(app.find(".invite-cover").exists()).toBe(false);
   });
 });
 
@@ -3851,7 +3864,7 @@ describe("what one tap and one key do", () => {
     socket().receive({ type: "view", revision: 2, view: { ...gmView(), revision: 2 } });
     await flushPromises();
     expect(app.get(".invite-cover .table-list").text()).toContain("Played by");
-    await button(app, "Close").trigger("click");
+    await button(app, "Done").trigger("click");
     await flushPromises();
     expect(app.find(".invite-cover").exists()).toBe(false);
     expect(document.querySelector('[data-part="codes"] .btn.primary')).toBeNull();
@@ -3878,7 +3891,7 @@ describe("what one tap and one key do", () => {
     await press("a");
     expect(selected(app)).toBe("Enemies");
     expect(router.currentRoute.value.path).toBe("/gm");
-    await button(app, "Close").trigger("click");
+    await button(app, "Done").trigger("click");
     await press("3");
     expect(selected(app)).toBe("Tools");
   });

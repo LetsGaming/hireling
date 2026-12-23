@@ -75,6 +75,7 @@ const subtitle = computed(() =>
 
 <template>
   <TableScreen
+    panel
     :title="character ? step.label : 'Change the sheet'"
     :subtitle="subtitle"
     :anchor-bottom="false"

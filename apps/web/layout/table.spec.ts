@@ -41,6 +41,28 @@ for (const size of TABLETS) {
   }
 }
 
+// The look is the same at every size: what a laptop draws as a panel, a phone draws as a panel too.
+for (const [name, url, scenario, part] of [
+  ["the sheet's pools", "/play", {}, ".sheet-pools"],
+  ["the GM's enemies", "/gm", { seat: "gm" }, '[data-part="enemies"]'],
+  ["the party's characters", "/party", {}, '[data-part="party"]'],
+] as const) {
+  test(`${name} stand in a panel on a phone`, async ({ page }) => {
+    await mockTableApi(page, scenario);
+    await open(page, url, { width: 390, height: 844, text: 16 });
+    await expect(page.getByText("Synced", { exact: true })).toBeVisible();
+    const look = await page.locator(part).first().evaluate((element) => {
+      const panel = element.closest(".panel");
+      const style = panel ? getComputedStyle(panel) : null;
+      return style ? { radius: parseFloat(style.borderTopLeftRadius), shadow: style.boxShadow !== "none", ground: style.backgroundColor } : null;
+    });
+    const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(look?.radius).toBeGreaterThan(4);
+    expect(look?.shadow).toBe(true);
+    expect(look?.ground).not.toBe(ground);
+  });
+}
+
 // A small phone has to reach every step button of every pool without the dock cutting one off.
 test("every pool is above the dock at 320 by 640", async ({ page }) => {
   await mockTableApi(page, { conditions: 1 });
@@ -203,6 +225,8 @@ test("the party pool stays put when the damage panel opens", async ({ page }) =>
   await mockTableApi(page);
   await open(page, "/party", { width: 390, height: 844, text: 16 });
   const step = page.getByRole("button", { name: "Resolve dice: one more" });
+  // The party may be longer than the screen: the tap itself must not be what scrolls it.
+  await page.getByRole("button", { name: "Hurt", exact: true }).scrollIntoViewIfNeeded();
   const before = await step.boundingBox();
   await page.getByRole("button", { name: "Hurt", exact: true }).click();
   await expect(page.locator(".over")).toBeVisible();

@@ -8,7 +8,7 @@ import { entryOf, rulePath } from "./rules";
 import { itemNote, ownPicture, skillsOf } from "./sheet";
 
 /** The written parts of a sheet. A part the viewer may not see is not in the data. */
-const { character, label, level = 3, open = false, noCard = false, noGoal = false } = defineProps<{
+const { character, label, level = 3, open = false, noCard = false, noGoal = false, cards = false } = defineProps<{
   character: CharacterView;
   label: string;
   /** Shown as a page of its own instead of folded away. */
@@ -19,6 +19,8 @@ const { character, label, level = 3, open = false, noCard = false, noGoal = fals
   noCard?: boolean;
   /** The goal is shown elsewhere. */
   noGoal?: boolean;
+  /** Each part is a card of its own, set in columns, where the screen has the room. */
+  cards?: boolean;
 }>();
 const sheet = useSheetWriter();
 
@@ -140,14 +142,16 @@ const any = computed(
     :is="open ? 'div' : 'details'"
     v-if="any"
     class="details"
-    :class="{ open }"
+    :class="{ open, cards }"
   >
     <summary v-if="!open">
       {{ label }}
     </summary>
-    <template
+    <section
       v-for="group in groups"
       :key="group.title"
+      class="sheet-part"
+      :class="{ panel: cards }"
     >
       <component :is="`h${level}`">
         {{ group.title }}
@@ -195,8 +199,12 @@ const any = computed(
           </p>
         </li>
       </ul>
-    </template>
-    <template v-if="card">
+    </section>
+    <section
+      v-if="card"
+      class="sheet-part"
+      :class="{ panel: cards }"
+    >
       <component :is="`h${level}`">
         Card
       </component>
@@ -237,16 +245,24 @@ const any = computed(
           </dd>
         </div>
       </dl>
-    </template>
-    <template v-if="character.intro && !noCard">
+    </section>
+    <section
+      v-if="character.intro && !noCard"
+      class="sheet-part"
+      :class="{ panel: cards }"
+    >
       <component :is="`h${level}`">
         {{ introLabel }}
       </component>
       <p class="written">
         {{ character.intro }}
       </p>
-    </template>
-    <template v-if="aim">
+    </section>
+    <section
+      v-if="aim"
+      class="sheet-part"
+      :class="{ panel: cards }"
+    >
       <component :is="`h${level}`">
         {{ aim.label }}
       </component>
@@ -259,8 +275,12 @@ const any = computed(
       >
         Achieved.
       </p>
-    </template>
-    <template v-if="background.length">
+    </section>
+    <section
+      v-if="background.length"
+      class="sheet-part"
+      :class="{ panel: cards }"
+    >
       <component :is="`h${level}`">
         Background
       </component>
@@ -273,7 +293,7 @@ const any = computed(
           {{ part.choices ? part.text || "Nothing picked yet." : part.text }}
         </p>
       </div>
-    </template>
+    </section>
   </component>
   <!-- With the card shown elsewhere there is something to read, and the rest may only be hidden. -->
   <p v-else-if="open && !noCard">
@@ -299,8 +319,25 @@ const any = computed(
   margin: var(--space-8) 0 var(--space-1);
   font: var(--text-heading);
 }
-.details.open > :is(h2, h3, h4):first-child {
+.details.open > .sheet-part:first-child > :is(h2, h3, h4) {
   margin-top: 0;
+}
+/* As cards the parts run in columns and fill them from the top: a short part leaves no hole beside a long one. */
+.details.cards {
+  display: block;
+  columns: 19rem;
+  column-gap: var(--space-4);
+  padding-top: 0;
+}
+.details.cards > .sheet-part {
+  break-inside: avoid;
+  margin-bottom: var(--space-4);
+}
+.details.cards > .sheet-part > :is(h2, h3, h4) {
+  margin-top: 0;
+}
+.details.cards .sheet-line:last-child {
+  border-bottom: 0;
 }
 .written {
   white-space: pre-line;

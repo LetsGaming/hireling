@@ -4,11 +4,14 @@ import { computed, nextTick, onUnmounted, ref, useId, useTemplateRef, watch } fr
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import { focusNextScreen } from "./focus";
+import { LAPTOP, useMedia } from "./media";
 import { search } from "./rules";
 import { mayRun, sessionAction } from "./running";
 import { useSession } from "./session";
 
 /** Search and Menu, in the header of every screen of a seated phone. */
+/** A laptop has the room to say what each tool is, and for the session beside them. */
+const laptop = useMedia(LAPTOP);
 const router = useRouter();
 const store = useSession();
 const session = computed(() =>
@@ -89,8 +92,18 @@ function left(event: FocusEvent) {
       <AppIcon
         name="search"
         :size="22"
-      /><span>Search</span>
+      /><span>{{ laptop ? "Search rules" : "Search" }}</span>
     </button>
+    <RouterLink
+      v-if="laptop && session"
+      class="head-btn"
+      to="/session"
+    >
+      <AppIcon
+        name="clock"
+        :size="22"
+      /><span>Session</span>
+    </RouterLink>
     <span
       ref="root"
       class="head-menu"

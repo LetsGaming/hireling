@@ -54,7 +54,7 @@ function go(id: string) {
   <div class="rule-reader">
     <nav
       v-if="contents"
-      class="reader-contents"
+      class="reader-contents panel"
       aria-label="Contents"
     >
       <p class="sub reader-book">
@@ -79,12 +79,14 @@ function go(id: string) {
       >
         <AppIcon name="menu" />Contents
       </button>
-      <slot />
+      <div class="reader-text panel">
+        <slot />
+      </div>
     </div>
 
     <nav
       v-if="outline.length > 1"
-      class="reader-outline"
+      class="reader-outline panel"
       aria-labelledby="reader-outline"
     >
       <h2 id="reader-outline">
@@ -148,8 +150,13 @@ function go(id: string) {
 }
 .reader-open {
   align-self: flex-end;
-  margin-top: var(--space-2);
-  margin-bottom: calc(-1 * var(--space-2));
+  margin-block: var(--space-2);
+}
+.reader-text {
+  min-width: 0;
+}
+.rule-reader {
+  padding-bottom: var(--space-4);
 }
 .reader-sheet {
   /* Of the page, not of the window: a scrollbar takes its share of the window. */
@@ -190,17 +197,26 @@ function go(id: string) {
   }
   .rule-reader {
     grid-template-columns: 17rem minmax(0, 1fr);
-    column-gap: var(--space-8);
+    column-gap: var(--space-4);
+    padding-top: var(--space-4);
   }
+  /* A panel of its own beside the text, with its own scroll: a long chapter does not carry the page away. */
   .reader-contents {
     display: block;
     position: sticky;
-    top: 0;
+    top: var(--space-4);
     align-self: start;
-    max-height: 100dvh;
-    padding: var(--space-4) var(--space-3) var(--space-8) 0;
-    border-right: 1px solid var(--rule);
+    max-height: calc(100dvh - var(--space-8));
     overflow-y: auto;
+  }
+  /* Beside the rail of the table the header is the frame's, and the three parts stand in the middle of the room. */
+  .screen:has(.bottom-nav):has(.rule-reader) .screen-head {
+    margin-inline: 0;
+  }
+  .screen:has(.bottom-nav) .rule-reader {
+    width: 100%;
+    max-width: 100rem;
+    margin-inline: auto;
   }
   .reader-book {
     padding-bottom: var(--space-2);

@@ -14,6 +14,7 @@ const character = computed(() => store.view?.characters.find((c) => c.mine));
 
 <template>
   <TableScreen
+    panel
     title="Skills and gear"
     :subtitle="character?.name"
     :anchor-bottom="false"

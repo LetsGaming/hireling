@@ -34,6 +34,7 @@ function end() {
 
 <template>
   <TableScreen
+    panel
     :title="`End session ${number}?`"
     :subtitle="`${characters} ${characters === 1 ? 'character' : 'characters'}`"
   >

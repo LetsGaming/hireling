@@ -26,6 +26,7 @@ const subtitle = computed(() => {
 
 <template>
   <TableScreen
+    panel
     :title="session ? `Session ${session.number}` : 'Session'"
     :subtitle="subtitle"
   >

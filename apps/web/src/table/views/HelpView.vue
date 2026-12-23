@@ -109,6 +109,7 @@ const tasks = computed(() => [...TASKS[gm.value ? "gm" : "player"], ...BOTH]);
 
 <template>
   <TableScreen
+    panel
     title="Help"
     :anchor-bottom="false"
   >

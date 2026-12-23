@@ -13,13 +13,13 @@ import SheetDetails from "../SheetDetails.vue";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
-import { LAPTOP, useMedia } from "../media";
+import { ROOMY, useMedia } from "../media";
 import { useSession } from "../session";
 import { choiceBlocks, goalToPick, picksGoal, poolItems, tagline } from "../sheet";
 import { testName } from "../tests";
 
-/** A laptop has the room for the whole sheet beside the pools. */
-const laptop = useMedia(LAPTOP);
+/** From a tablet on there is room for the whole sheet beside the pools, each part a card. */
+const roomy = useMedia(ROOMY);
 const store = useSession();
 const adding = ref(false);
 const listing = ref(false);
@@ -102,7 +102,7 @@ const party = computed(() =>
     quiet-subtitle
     current="sheet"
     home
-    :wide="laptop"
+    wide
   >
     <template
       v-if="character"
@@ -123,7 +123,7 @@ const party = computed(() =>
     <div
       v-if="character"
       class="sheet-cols"
-      :class="{ laptop }"
+      :class="{ roomy }"
     >
       <div class="sheet-main">
         <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
@@ -174,7 +174,7 @@ const party = computed(() =>
             Set the pools
           </RouterLink>
         </p>
-        <div class="sheet-pools">
+        <div class="sheet-pools panel">
           <PoolBlock
             :rows="own"
             :target="target"
@@ -185,36 +185,44 @@ const party = computed(() =>
             :target="{ kind: 'shared' }"
           />
         </div>
-        <!-- Below the pools: a line that appears or goes moves none of them. -->
-        <div class="play-lines">
-          <PlayLine
-            v-if="goal"
-            class="goal-line"
-            :label="goal"
-            :words="goalWords"
-            :to="pickGoal ? '/choices' : undefined"
-            @open="line = 'goal'"
-          />
-          <PlayLine
-            v-if="toChoose"
-            label="Open"
-            :words="`Choices: ${toChoose} still open`"
-            to="/choices"
-          />
-          <PlayLine
-            v-if="zones.length"
-            class="place-line"
-            label="Place"
-            :words="place?.name ?? 'No place picked'"
-            @open="line = 'place'"
-          />
-        </div>
+        <!-- With room beside the pools, the lines stand there as cards. -->
+        <Teleport
+          to="#sheet-lines"
+          defer
+          :disabled="!roomy"
+        >
+          <!-- Below the pools: a line that appears or goes moves none of them. -->
+          <div class="play-lines panel">
+            <PlayLine
+              v-if="goal"
+              class="goal-line"
+              :label="goal"
+              :words="goalWords"
+              :to="pickGoal ? '/choices' : undefined"
+              @open="line = 'goal'"
+            />
+            <PlayLine
+              v-if="toChoose"
+              label="Open"
+              :words="`Choices: ${toChoose} still open`"
+              to="/choices"
+            />
+            <PlayLine
+              v-if="zones.length"
+              class="place-line"
+              label="Place"
+              :words="place?.name ?? 'No place picked'"
+              @open="line = 'place'"
+            />
+          </div>
+        </Teleport>
       </div>
       <aside
-        v-if="laptop"
+        v-if="roomy"
         class="sheet-side"
         aria-label="Skills and gear"
       >
+        <div id="sheet-lines" />
         <div class="sheet-side-links">
           <RouterLink
             v-if="choiceBlocks(character).length"
@@ -235,6 +243,7 @@ const party = computed(() =>
           label="Character details"
           :level="2"
           open
+          cards
         />
       </aside>
     </div>
@@ -263,7 +272,7 @@ const party = computed(() =>
           {{ openLabel }}
         </button>
         <RouterLink
-          v-if="!laptop"
+          v-if="!roomy"
           class="btn line"
           to="/character"
         >
@@ -347,27 +356,60 @@ const party = computed(() =>
 .sheet-main {
   display: contents;
 }
-/* A laptop: the pools at the left, the whole sheet at the right, each a panel. */
-.sheet-cols.laptop {
+/* With room: the pools at the left, and beside them the goal, the place and every part of the sheet as cards. */
+.sheet-cols.roomy {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
   align-items: start;
   gap: var(--space-4);
   padding-block: var(--space-4);
 }
-.sheet-cols.laptop > .sheet-main,
-.sheet-cols.laptop > .sheet-side {
+.sheet-cols.roomy > .sheet-main,
+.sheet-cols.roomy > .sheet-side {
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
   min-width: 0;
+}
+.sheet-cols.roomy .sheet-pools.panel {
+  margin-top: 0;
+}
+/* The lines are cards of their own here, not rows of one panel. */
+.sheet-side .play-lines.panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.sheet-side .play-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1) var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--paper-raised);
+  border: 0;
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-lift);
 }
-.sheet-cols.laptop .play-lines {
-  margin-bottom: 0;
+.sheet-side .play-line-label {
+  max-width: none;
+  color: var(--ink);
+  font: var(--text-heading);
+}
+.sheet-side .play-line-words {
+  grid-area: 2 / 1;
+}
+.sheet-side .play-line > .icon {
+  grid-area: 1 / 2;
+  align-self: center;
+}
+#sheet-lines:empty {
+  display: none;
 }
 .sheet-side-links {
   display: flex;
@@ -394,6 +436,21 @@ const party = computed(() =>
   flex: 1 1 8rem;
   padding-inline: var(--space-2);
   text-align: center;
+}
+/* The pools and the lines are two panels with a little room between them. */
+.sheet-pools.panel {
+  margin-top: var(--space-2);
+}
+.play-lines.panel {
+  margin-top: var(--space-2);
+  padding-block: 0;
+}
+/* A short phone gives every pixel to the pools, so that all of them stand above the dock. */
+@media (max-height: 41em) {
+  .sheet-pools.panel {
+    margin-top: 0;
+    padding-block: 0;
+  }
 }
 /* The dock has its own edge: the last line needs no room of its own above it. */
 .play-lines {

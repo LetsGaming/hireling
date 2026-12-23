@@ -231,11 +231,12 @@ const mark = (id: string) => (id === current ? "page" : undefined);
 .rule-contents a:is(.depth-2, .depth-3, .depth-4) {
   color: var(--soot);
 }
-/* The current tab is ink with a bar, as elsewhere: not the action colour. */
+/* The current entry is ink on a ground of its own. The bar is the rail's mark, and one bar is enough on a screen. */
 .rule-contents a[aria-current] {
   color: var(--ink);
   font-weight: 700;
-  box-shadow: inset 3px 0 0 var(--ink);
+  background: var(--paper-sunken);
+  border-radius: var(--radius-control);
 }
 .rule-contents a:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
