@@ -96,6 +96,8 @@ def _references(definition: dict) -> Iterator[tuple[str, str, str]]:
     for item in definition["items"]:
         for trait in item["traits"]:
             yield f"item {item['id']}", "keywords", trait
+        if "skill" in item:
+            yield f"item {item['id']}", "skills", item["skill"]
     for kind in definition["entityTypes"]:
         for name in ("attributes", "pools"):
             for value in kind[name]:

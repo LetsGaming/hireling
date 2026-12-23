@@ -38,9 +38,7 @@ const next = computed(() => steps[at.value + 1]);
 /** Where the steps were opened from. */
 const origin = computed(() => {
   if (gm.value) return { path: "/gm", back: "Back to the table" };
-  return route.query["from"] === "character"
-    ? { path: "/character", back: "Back to skills and gear" }
-    : { path: "/play", back: "Back to sheet" };
+  return { path: "/play", back: "Back to sheet" };
 });
 
 const commits = new Set<() => void>();

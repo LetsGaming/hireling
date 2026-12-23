@@ -6,7 +6,7 @@ import AppScreen from "../components/AppScreen.vue";
 import LicenceNotice from "../components/LicenceNotice.vue";
 import ScreenDock from "../components/ScreenDock.vue";
 import RuleHits from "../table/RuleHits.vue";
-import RuleContents from "../table/RuleContents.vue";
+import ChapterBrowser from "../table/ChapterBrowser.vue";
 import RuleSearchField from "../table/RuleSearchField.vue";
 import { useContents } from "../table/useContents";
 import { useRuleSearch } from "../table/useRuleSearch";
@@ -147,12 +147,11 @@ function again() {
         >
           This rulebook has no rules in Hireling yet.
         </p>
-        <RuleContents
+        <ChapterBrowser
           v-else
           :contents="contents"
           :link="link"
           :picture="picture"
-          big
         />
       </section>
       <!-- After the contents, which it stands under: put there first, it would be pushed down by them. -->

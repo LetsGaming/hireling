@@ -219,6 +219,7 @@ class TableKind(Section):
 
     kind: str
     columns: list[str] = Field(min_length=1)
+    skill: str | None = Field(None, description="The skill a test with an item of such a table uses.")
 
 
 class GoalTables(Section):

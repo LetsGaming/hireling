@@ -204,9 +204,9 @@ function go(id: string) {
   .reader-contents {
     display: block;
     position: sticky;
-    top: var(--space-4);
+    top: calc(var(--head-height, 0px) + var(--space-4));
     align-self: start;
-    max-height: calc(100dvh - var(--space-8));
+    max-height: calc(100dvh - var(--head-height, 0px) - var(--foot-height, 0px) - var(--space-8));
     overflow-y: auto;
   }
   /* Beside the rail of the table the header is the frame's, and the three parts stand in the middle of the room. */
@@ -238,9 +238,9 @@ function go(id: string) {
   .reader-outline {
     display: block;
     position: sticky;
-    top: var(--space-4);
+    top: calc(var(--head-height, 0px) + var(--space-4));
     align-self: start;
-    max-height: calc(100dvh - var(--space-8));
+    max-height: calc(100dvh - var(--head-height, 0px) - var(--foot-height, 0px) - var(--space-8));
     overflow-y: auto;
   }
   .reader-outline h2 {

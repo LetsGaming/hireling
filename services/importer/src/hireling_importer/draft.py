@@ -156,8 +156,12 @@ def _keywords(glossary: list[Term], gm_only: set[str]) -> list[Found]:
     ]
 
 
-def _items(entries: list[Entry], profile: Profile, keywords: dict[str, str]) -> list[Found]:
+def _items(
+    entries: list[Entry], profile: Profile, keywords: dict[str, str], skills: dict[str, str]
+) -> list[Found]:
     """Rows of the weapon, armour and gear tables of player chapters."""
+    named = ((table.kind, slug(table.skill)) for table in profile.tables if table.skill)
+    used = {kind: skills[name] for kind, name in named if name in skills}
     traits = {column.casefold() for column in profile.item_trait_columns}
     found: list[Found] = []
     ids = Ids()
@@ -187,6 +191,8 @@ def _items(entries: list[Entry], profile: Profile, keywords: dict[str, str]) -> 
                     "traits": list(dict.fromkeys(known)),
                     "stats": {column: value for column, value in row.items() if column != table.columns[0]},
                 }
+                if table.kind in used:
+                    record["skill"] = used[table.kind]
                 found.append(Found("items", record, table.page))
     return found
 
@@ -370,7 +376,8 @@ def build_draft(
             item.record["abilities"] = [ability["id"] for ability in item.record["abilities"]]
     entities = [f for f in templated if f.list_name == "entities"]
     _drop_unknown_pools(entities, {f.id for f in found if f.list_name == "pools"})
-    items = _items(entries, profile, known)
+    skills = {slug(f.record["label"]): f.id for f in found if f.list_name == "skills"}
+    items = _items(entries, profile, known, skills)
     found += [
         *templated,
         *_entity_types(entities, profile),

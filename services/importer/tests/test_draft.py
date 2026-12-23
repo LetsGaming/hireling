@@ -88,6 +88,8 @@ def test_items_come_from_the_tables_of_player_chapters(definition) -> None:
     assert len(items) == 11
     assert items["sling"]["kind"] == "weapon-ranged"
     assert items["sling"]["stats"]["HARM"] == "3+1d"
+    assert items["sling"]["skill"] == "climb"
+    assert "skill" not in next(item for item in items.values() if item["kind"] == "armour")
 
 
 def test_keywords_of_the_gamemaster_alone_are_kept_from_players(definition) -> None:

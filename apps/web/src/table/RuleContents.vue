@@ -3,22 +3,18 @@ import { reactive, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../components/AppIcon.vue";
 import GmSeal from "../components/GmSeal.vue";
-import { picturePath, rulePath, type Contents, type ContentsNode } from "./rules";
+import { below } from "./contentsTree";
+import { rulePath, type Contents, type ContentsNode } from "./rules";
 
 const {
   contents,
   link = rulePath,
-  picture = picturePath,
   current = "",
-  big = false,
 } = defineProps<{
   contents: Contents;
   link?: (id: string) => string;
-  picture?: (id: string) => string;
   /** The entry being read, which is marked and whose chapter stands open. */
   current?: string;
-  /** The contents as a page of their own: chapters with their page and picture. */
-  big?: boolean;
 }>();
 
 const TERMS = "\0terms";
@@ -42,22 +38,12 @@ function toggled(id: string, event: Event) {
   else open.delete(id);
 }
 
-/** Everything below a chapter in order, each with how deep it lies. */
-function below(node: ContentsNode, depth = 1): { node: ContentsNode; depth: number }[] {
-  return node.children.flatMap((child) => [{ node: child, depth }, ...below(child, depth + 1)]);
-}
-const count = (node: ContentsNode): number => node.children.reduce((sum, child) => sum + 1 + count(child), 0);
-const sections = (node: ContentsNode) => {
-  const all = count(node);
-  return `${all} ${all === 1 ? "section" : "sections"}${node.page === undefined ? "" : `, from page ${node.page}`}`;
-};
 const mark = (id: string) => (id === current ? "page" : undefined);
 </script>
 
 <template>
   <ul
     class="rule-contents"
-    :class="{ big }"
   >
     <li
       v-for="chapter in contents.sections"
@@ -71,21 +57,8 @@ const mark = (id: string) => (id === current ? "page" : undefined);
         <summary>
           <span class="chapter-name">
             <span class="chapter-title">{{ chapter.title }}</span>
-            <span
-              v-if="big"
-              class="sub"
-            >{{ sections(chapter) }}</span>
           </span>
           <GmSeal v-if="chapter.audience === 'gm'" />
-          <img
-            v-if="big && chapter.picture"
-            class="chapter-picture"
-            :src="picture(chapter.picture.id)"
-            :width="chapter.picture.width"
-            :height="chapter.picture.height"
-            alt=""
-            loading="lazy"
-          >
           <AppIcon
             class="chapter-turn"
             name="go"
@@ -134,10 +107,6 @@ const mark = (id: string) => (id === current ? "page" : undefined);
         <summary>
           <span class="chapter-name">
             <span class="chapter-title">Terms and keywords</span>
-            <span
-              v-if="big"
-              class="sub"
-            >{{ contents.terms.length }} short entries, by name</span>
           </span>
           <AppIcon
             class="chapter-turn"
@@ -244,26 +213,5 @@ const mark = (id: string) => (id === current ? "page" : undefined);
 .rule-contents details > ul {
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--rule);
-}
-.rule-contents.big summary {
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-}
-.rule-contents.big .chapter-title {
-  font: var(--text-title);
-}
-.rule-contents.big .chapter-picture {
-  flex: none;
-  width: 4.5rem;
-  height: 3.5rem;
-  object-fit: cover;
-  border: 1px solid var(--rule);
-  background: #fff;
-}
-.rule-contents.big details > ul > li + li {
-  border-top: 1px solid var(--rule);
-}
-.rule-contents.big a {
-  font-size: 1.125rem;
 }
 </style>

@@ -106,8 +106,8 @@ edge_patterns:
 item_trait_columns: [Keywords, Traits]
 quick_reference: QUICK REFERENCE GUIDE
 tables:
-  - { kind: weapon-ranged, columns: [Name, Damage, AP, Salvo] }
-  - { kind: weapon-melee, columns: [Name, Damage, AP, Range] }
+  - { kind: weapon-ranged, columns: [Name, Damage, AP, Salvo], skill: Ballistic Skill }
+  - { kind: weapon-melee, columns: [Name, Damage, AP, Range], skill: Weapon Skill }
   - { kind: armour, columns: [Name, AR] }
   - { kind: gear, columns: [Ammo, Value, Rarity] }
 glossary:

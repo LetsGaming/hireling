@@ -46,8 +46,8 @@ vocabulary:
   - { list: pools, pages: [1, 2], names: [Vigour, Daze] }
   - { list: keywords, pages: [6, 6] }
 tables:
-  - { kind: weapon-ranged, columns: [NAME, HARM, "REACH SHORT"] }
-  - { kind: weapon-ranged, columns: [NAME, HARM, REACH] }
+  - { kind: weapon-ranged, columns: [NAME, HARM, "REACH SHORT"], skill: Climb }
+  - { kind: weapon-ranged, columns: [NAME, HARM, REACH], skill: Climb }
   - { kind: armour, columns: [NAME, WARD] }
 glossary:
   index: { pages: [7, 7], note_font: Italic }

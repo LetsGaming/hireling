@@ -3,7 +3,7 @@ import { computed, nextTick, useTemplateRef, watch } from "vue";
 import { RouterLink } from "vue-router";
 import AppIcon from "../../components/AppIcon.vue";
 import LicenceNotice from "../../components/LicenceNotice.vue";
-import RuleContents from "../RuleContents.vue";
+import ChapterBrowser from "../ChapterBrowser.vue";
 import RuleHits from "../RuleHits.vue";
 import RuleRows from "../RuleRows.vue";
 import RuleSearchField from "../RuleSearchField.vue";
@@ -176,10 +176,9 @@ const recent = computed(() => {
             >
               This rulebook has no rules in Hireling yet. The admin can upload the book.
             </p>
-            <RuleContents
+            <ChapterBrowser
               v-else
               :contents="contents"
-              big
             />
           </section>
         </template>
@@ -232,14 +231,10 @@ const recent = computed(() => {
     padding-block: var(--space-4);
   }
 }
-/* With room the chapters stand in columns, so that the book is in sight at once. */
-@media (min-width: 68em) and (min-height: 40em) {
-  .rules-main .rule-contents.big {
-    columns: 24rem;
-    column-gap: var(--space-8);
-  }
-  .rules-main .rule-contents.big > li {
-    break-inside: avoid;
+/* A phone's chapter is a page of its own. */
+@media (width < 48em) {
+  .rules-columns:has(.chapter-browser.reading) [data-part="recent"] {
+    display: none;
   }
 }
 </style>

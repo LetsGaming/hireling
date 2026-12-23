@@ -226,17 +226,35 @@ test("the contents stand beside a rule with its place marked, and list the page'
   expect(app.get(".reader-open").text()).toBe("Contents");
 });
 
-test("the book page lists chapters that open, and the terms by themselves", async () => {
+test("the book page keeps the chapters and shows the sections of the chosen one beside them", async () => {
   replies["/api/library/demo/contents"] = { body: tree };
-  const { app } = await open("/books/demo");
-  const chapter = app.get(".rule-contents details");
-  expect(chapter.get("summary").text()).toContain("Weather");
-  expect(chapter.get("summary").text()).toContain("3 sections, from page 3");
-  expect(chapter.find("a").exists()).toBe(false);
-  (chapter.element as HTMLDetailsElement).open = true;
-  await chapter.trigger("toggle");
-  expect(chapter.findAll("a").map((a) => a.text())).toEqual(["Start of the chapter: Weather", "Soaked", "Wet feet", "Drying off"]);
-  expect(app.findAll(".rule-contents summary").at(-1)?.text()).toContain("Terms and keywords");
+  const { app, router } = await open("/books/demo");
+  const chapters = app.findAll(".chapter-list a");
+  expect(chapters.map((a) => a.find(".chapter-title").text())).toEqual(["Weather", "Terms and keywords"]);
+  expect(chapters[0]?.text()).toContain("3 sections, from page 3");
+  // With room the first chapter's sections are there without a press.
+  const lines = () => app.findAll(".chapter-sections li a").map((a) => a.text());
+  expect(lines()).toEqual(["Start of the chapter: Weather", "Soaked", "Wet feet", "Drying off"]);
+  await chapters[1]?.trigger("click");
+  await flushPromises();
+  expect(router.currentRoute.value.query["chapter"]).toBe("*terms");
+  expect(lines()).toEqual(["Zeal"]);
+  expect(app.findAll(".chapter-list a")).toHaveLength(2);
+});
+
+test("on a phone a chapter of the book is a page with a way back", async () => {
+  (window as unknown as { happyDOM: { setViewport(size: object): void } }).happyDOM.setViewport({ width: 390, height: 844 });
+  replies["/api/library/demo/contents"] = { body: tree };
+  const { app, router } = await open("/books/demo");
+  expect(app.find(".chapter-sections").exists()).toBe(false);
+  await app.get(".chapter-list a").trigger("click");
+  await flushPromises();
+  expect(app.find(".chapter-list").exists()).toBe(false);
+  expect(app.get(".chapter-sections h3").text()).toBe("Weather");
+  await app.get(".chapter-back").trigger("click");
+  await flushPromises();
+  expect(router.currentRoute.value.query["chapter"]).toBeUndefined();
+  expect(app.find(".chapter-list").exists()).toBe(true);
 });
 
 test("an entry kept from before the reader knew of paths still opens", async () => {

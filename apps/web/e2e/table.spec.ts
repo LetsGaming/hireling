@@ -71,16 +71,16 @@ async function takeGmSeat(page: Page, name: string) {
   await page.getByRole("button", { name: "Take the GM seat" }).click();
 }
 
-/** A laptop has the whole sheet beside the pools. A phone has it behind a link, on a screen of its own. */
+/** A laptop has the whole sheet at once. A phone has its parts behind tabs, of which the skills have the values. */
 async function toDetails(page: Page) {
   await expect(page.locator(".sheet-strip")).toBeVisible();
-  const link = page.getByRole("link", { name: "Skills and gear" });
-  if (await link.count()) await link.click();
-  await expect(page.locator(".details").first()).toBeVisible();
+  const tab = page.getByRole("tab", { name: "Skills" });
+  if (await tab.count()) await tab.click();
+  await expect(page.locator(".sheet-skills")).toBeVisible();
 }
 async function fromDetails(page: Page) {
-  const back = page.getByRole("link", { name: "Back to sheet" });
-  if (await back.count()) await back.click();
+  const tab = page.getByRole("tab", { name: "Play" });
+  if (await tab.count()) await tab.click();
 }
 
 test("a second phone runs the game with the GM password, and leaving a seat keeps that", async ({ browser }) => {
@@ -144,9 +144,12 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
     await wren.page.getByLabel("New text").fill(PRIVATE);
   });
   await toDetails(wren.page);
-  for (const written of ["Lamp Warden", "Climb", "Night Eyes", "Coil of rope", PRIVATE]) {
-    await expect(wren.page.locator(".details")).toContainText(written);
-  }
+  for (const written of ["Climb", "Night Eyes", "Coil of rope"]) await expect(wren.page.locator(".sheet")).toContainText(written);
+  // Who the character is stands behind Story: a tab on a phone, a panel over the sheet with room.
+  await wren.page.getByRole("tab", { name: "Story" }).or(wren.page.getByRole("button", { name: "Story", exact: true })).click();
+  for (const written of ["Lamp Warden", PRIVATE]) await expect(wren.page.locator(".details:visible")).toContainText(written);
+  const panelled = wren.page.getByRole("dialog");
+  if (await panelled.count()) await panelled.getByRole("button", { name: "Close" }).click();
   await fromDetails(wren.page);
 
   // Every step can be skipped.
@@ -224,6 +227,8 @@ test("a GM and two players share a table", async ({ browser, browserName }) => {
 
   // An ability written down at the table, with a reminder, is told to its owner on a declaration.
   await toDetails(wren.page);
+  const story = wren.page.getByRole("tab", { name: "Story" });
+  if (await story.count()) await story.click();
   await wren.page.getByRole("link", { name: "Change the sheet" }).click();
   await wren.page.getByRole("button", { name: /^Step 4\s*:\s*Abilities/ }).click();
   await wren.page.getByLabel("New ability").fill("Lamp Vigil");

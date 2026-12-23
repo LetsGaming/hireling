@@ -59,7 +59,7 @@ export const TABLE_VIEWS: Record<string, TableView> = {
     url: "/books/demo",
     scenario: unjoined,
     act: async (page) => {
-      await page.locator(".rule-contents summary").first().click();
+      await page.locator(".chapter-list a[href*=chapter]").first().click();
       await expect(page.getByRole("link", { name: /^Start of the chapter/ })).toBeVisible();
     },
   },
@@ -317,7 +317,11 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await click(page, "Menu");
     },
   },
-  "sheet with what is written on it": { url: "/character", act: synced },
+  "sheet, its skills": { url: "/character", act: synced },
+  "sheet, its story": {
+    url: "/play",
+    act: (page) => page.getByRole("tab", { name: "Story" }).or(page.getByRole("button", { name: "Story", exact: true })).click(),
+  },
   "adventure scenes": { url: "/adventure", scenario: gm, act: synced },
   "adventure scene": { url: "/adventure/0", scenario: gm, act: synced },
   "adventure scene just opened": {

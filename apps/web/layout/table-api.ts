@@ -51,6 +51,12 @@ export interface TableScenario {
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const LONG = "Wren Aldous-Carrow of the Seventh Stair";
+/** Two weapons, so that the sheet's table of them is drawn with the numbers a book gives. */
+const armed = (item: { id: string; label: string }) =>
+  item.id === "boat-hook"
+    ? { ...item, kind: "weapon-melee", stats: { Damage: "3+1d", AP: "0", Range: "1" }, traits: ["Hooking", "Two-handed"], skill: "rowing" }
+    : item;
+const SLING = { id: "sling", label: "Sling", kind: "weapon-ranged", stats: { Damage: "2+1d", AP: "0", Salvo: "1" }, skill: "rowing" };
 const WORDS = "A keeper of the causeway lamps who has a great deal to say about each one of them and will not stop.";
 
 const GOAL = { label: "Vow", block: "Vows", pool: "spark", amount: 1, die: 20, field: "calling" };
@@ -109,7 +115,7 @@ function view(seat: "player" | "gm"): SessionView {
           },
         ],
         sharing: seat === "player" ? { "pool:vigour": "party" } : {},
-        items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }],
+        items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }, { id: "boat-hook", label: "Boat hook" }, { label: "Sling" }],
         skills: { rowing: 2 },
         derived: { pace: 6, guard: 4 },
         own: [
@@ -299,7 +305,7 @@ export const DRAFT = {
   skills: { rowing: 2 },
   own: [{ id: "own-1", kind: "attribute", label: "Standing with the ferry families", value: 2 }],
   abilities: [{ id: "free-1", label: "Lamplight Vow", text: WORDS }],
-  items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }],
+  items: [{ label: "Brass lamp with a shutter that sticks in wet weather", note: "3" }, { id: "boat-hook", label: "Boat hook" }, { label: "Sling" }],
   background: [
     { heading: "Secrets", text: WORDS },
     { heading: "Bonds", text: "", choose: 1, most: 1, choices: [{ text: WORDS, kept: false }] },
@@ -399,7 +405,10 @@ export async function mockTableApi(page: Page, { seat = "player", offline = fals
     if (path === "/api/table/definition") {
       const presets = [{ id: "reed", label: "Supercalifragilisticexpialidocious reed walker of the causeway" }];
       const goals = goal ? { goal: GOAL, goalTables: GOAL_TABLES } : {};
-      return route.fulfill({ json: { ...definition, ...goals, presets, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } } });
+      const items = [...definition.items.map(armed), SLING];
+      return route.fulfill({
+        json: { ...definition, ...goals, items, presets, derived: DERIVED, system: { ...definition.system, attribution: NOTICE } },
+      });
     }
     if (path === "/api/table/journal") return route.fulfill({ json: JOURNAL });
     if (path === "/api/table/adventure") {

@@ -9,7 +9,7 @@ import { closeGmPeek } from "./table/gmPeek";
 import AddView from "./table/views/AddView.vue";
 import AdventureSceneView from "./table/views/AdventureSceneView.vue";
 import AdventureView from "./table/views/AdventureView.vue";
-import CharacterSheetView from "./table/views/CharacterSheetView.vue";
+import { sheetTab } from "./table/sheetTab";
 import ChoicesView from "./table/views/ChoicesView.vue";
 import ClaimView from "./table/views/ClaimView.vue";
 import EditView from "./table/views/EditView.vue";
@@ -55,7 +55,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: "/campaigns/:id", name: "manage", component: () => import("./campaign/CampaignView.vue"), props: (to) => ({ id: to.params["id"], admin: false }), meta: { screen: "campaign-manage", title: "Prepare your campaign" } },
       { path: "/campaigns/:id/characters", name: "campaign-characters", component: () => import("./campaign/CharactersView.vue"), props: (to) => ({ fixed: to.params["id"] }), meta: { screen: "campaign-characters", title: "Add pre-made characters" } },
       { path: "/play", component: PlayView, meta: { screen: "play", seat: "player", title: "Sheet" } },
-      { path: "/character", component: CharacterSheetView, meta: { screen: "character", seat: "player", title: "Skills and gear" } },
+      {
+        path: "/character",
+        redirect: () => {
+          sheetTab.tab = "skills";
+          return "/play";
+        },
+      },
       { path: "/choices", component: ChoicesView, meta: { screen: "choices", seat: "player", title: "Choices" } },
       { path: "/party", component: PartyView, meta: { screen: "party", title: "Party" } },
       { path: "/rules", component: RulesView, meta: { screen: "rules", gmPeek: true, title: "Rules" } },

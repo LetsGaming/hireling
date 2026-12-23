@@ -70,6 +70,7 @@ const emit = defineEmits<{ open: [] }>();
   }
   .play-line-label {
     flex-basis: 100%;
+    max-width: none;
   }
 }
 </style>

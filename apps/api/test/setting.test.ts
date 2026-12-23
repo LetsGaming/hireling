@@ -41,12 +41,18 @@ function book(marked: boolean): SystemDefinition {
     ),
     lore("marsh", "Marsh", { edges: [{ type: "modifies", to: "frightened" }] }),
     lore("tollgate", "Tollgate", { parent: "marsh", edges: [{ type: "reference", to: "saving-throw-rule" }] }),
+    lore("bog-secret", "Bog secret", { audience: "gm" }),
   ];
   return {
     ...fragment,
     conditions: fragment.conditions.map((condition) => ({ ...condition, ruleEntry: "marsh" })),
     pools: fragment.pools.map((pool, i) => (i === 0 ? { ...pool, ruleEntry: "tollgate" } : pool)),
     ruleEntries: marked ? entries : entries.map(unmarked),
+    items: [
+      { id: "warhook", label: "Warhook", kind: "weapon-melee", traits: [], stats: { Damage: "1d8" }, skill: "climb" },
+      { id: "fen-blade", label: "Fen blade", traits: [], stats: { Damage: "1d4" }, ...(marked ? { setting: true as const } : {}) },
+      { id: "bog-knife", label: "Bog knife", traits: [], stats: { Damage: "1d6" }, ruleEntry: "bog-secret" },
+    ],
   };
 }
 
@@ -183,6 +189,13 @@ test("closed, no route tells a player anything of the setting chapter", async ()
   }
   const definition = await get("/api/table/definition", player);
   expect(definition.body).not.toMatch(HIDDEN);
+  // A table's numbers come with the item. An item of the closed chapter does not come at all.
+  // Of an item whose section only the game master reads, only the name arrives.
+  expect(definition.json().items).toEqual([
+    { id: "warhook", label: "Warhook", kind: "weapon-melee", stats: { Damage: "1d8" }, skill: "climb" },
+    { id: "bog-knife", label: "Bog knife" },
+  ]);
+  expect((await get("/api/table/definition", gm)).body).toContain('"Damage":"1d6"');
   for (const url of ["/api/table", "/api/table/assets?q=a", "/api/table/journal"]) {
     expect((await get(url, player)).body, url).not.toMatch(HIDDEN);
   }
