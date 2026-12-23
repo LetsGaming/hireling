@@ -1,0 +1,276 @@
+intro:
+  - { h2: What You Carry }
+  - { p: "Kit is what you carry. The marsh is hard on iron and harder on leather, so most of it is simple. It is the sort of thing a smith or a cooper can make and a tired person can mend by a fire." }
+  - { p: "Prices run from 1 to 20. Scarcity says how hard a thing is to find. Common goods are on any quay, Uncommon goods need asking around, Rare goods need patience, and a Singular thing exists only once." }
+  - { p: "The tables that follow give weapons, armour and stores. After them come the tools, lights and boats that keep a company alive between one lamp and the next." }
+tables:
+  ranged:
+    - [Sling, 3+1d, 0, 1, 8, 16, 24, 1, 1, 2, Common, Quiet]
+    - [Hand crossbow, 6+1d, -1, 1, 12, 24, 36, 1, 2, 6, Uncommon, Rewind]
+    - [Fowling piece, 7+2d, 0, 2, 10, 20, 30, 2, 3, 9, Rare, "Loud, Spread"]
+    - [Fire pot, 8+2d, 0, 1, 6, 12, 18, 1, 1, 4, Uncommon, "Burst 3, Fire"]
+    - [Staff sling, 4+1d, 0, 1, 12, 24, 40, 2, 1, 3, Common, Slow]
+    - [Shepherd sling, 3+1d, 0, 1, 10, 20, 30, 1, 1, 2, Common, Quiet]
+    - [Pellet bow, 3+1d, 0, 1, 10, 18, 28, 2, 1, 3, Common, "Quiet, Blunt"]
+    - [Reed bow, 4+1d, 0, 1, 14, 28, 42, 2, 1, 4, Common, Quiet]
+    - [Ash bow, 5+2d, 0, 1, 18, 36, 54, 2, 1, 7, Uncommon, "Quiet, Heavy"]
+    - [Eel bow, 4+2d, 0, 1, 8, 16, 24, 2, 2, 5, Uncommon, Tether]
+    - [Light crossbow, 6+1d, -1, 1, 16, 32, 48, 2, 2, 7, Common, Rewind]
+    - [Heavy crossbow, 8+2d, -2, 1, 20, 40, 60, 2, 3, 11, Uncommon, "Rewind, Slow"]
+    - [Quay crossbow, 9+2d, -2, 1, 24, 48, 72, 2, 4, 14, Rare, "Heavy, Braced"]
+    - [Twin crossbow, 6+1d, -1, 2, 10, 20, 30, 2, 3, 12, Rare, Rewind]
+    - [Duck gun, 8+2d, 0, 2, 14, 28, 42, 2, 4, 13, Rare, "Loud, Braced"]
+    - [Short piece, 6+2d, 0, 2, 5, 10, 15, 1, 3, 10, Rare, "Loud, Spread"]
+    - [Bolas sling, 2+1d, 0, 1, 10, 18, 26, 1, 2, 4, Uncommon, Snare]
+    - [Line crossbow, 3+1d, 0, 1, 10, 20, 30, 2, 3, 8, Uncommon, "Tether, Rewind"]
+  close:
+    - [Billhook, 5+2d, 0, 2, Reach]
+    - [Cudgel, 3+1d, 0, 1, Quiet]
+    - [Long knife, 4+1d, 0, 1, "Quiet, Parry"]
+    - [Boat hook, 4+1d, 0, 3, "Reach, Snare"]
+    - [Reed sickle, 4+2d, 0, 1, Quiet]
+    - [Gutting knife, 3+1d, 0, 1, "Quiet, Small"]
+    - [Hand axe, 5+1d, 0, 1, Cleave]
+    - [Felling axe, 7+2d, -1, 2, "Slow, Heavy"]
+    - [Maul, 7+1d, -1, 2, "Slow, Stun"]
+    - [Belaying pin, 3+1d, 0, 1, Parry]
+    - [Peat spade, 5+1d, 0, 2, Slow]
+    - [Eel spear, 5+1d, -1, 2, Reach]
+    - [Marsh fork, 4+2d, 0, 2, "Reach, Pin"]
+    - [Ice pick, 4+1d, -2, 1, Quiet]
+    - [Punt pole, 3+1d, 0, 3, "Reach, Push"]
+    - [Iron bar, 5+1d, -1, 2, "Heavy, Pry"]
+    - [Weighted rope, 2+1d, 0, 2, Snare]
+    - [Hewing knife, 5+2d, 0, 1, Parry]
+  thrown:
+    - [Javelin, 5+1d, 10, 20, Quiet]
+    - [Bola, 2+1d, 8, 16, Snare]
+    - [Throwing knife, 3+1d, 6, 12, "Quiet, Small"]
+    - [Throwing axe, 5+1d, 6, 12, Cleave]
+    - [Weighted net, 0+1d, 4, 8, "Snare, Wide"]
+    - [Salt sack, 2+1d, 6, 10, Blinding]
+  armour:
+    - [Oiled coat, 1, Quiet]
+    - [Ring shirt, 2, Loud]
+    - [Lamp plate, 4, "Loud, Slow"]
+    - [Reed mat coat, 1, Buoyant]
+    - [Padded jerkin, 1, Warm]
+    - [Eelskin vest, 1, "Quiet, Supple"]
+    - [Boiled leather, 2, Stiff]
+    - [Scale apron, 2, Heavy]
+    - [Cork harness, 1, Floats]
+    - [Bargeman mail, 3, "Loud, Heavy"]
+  stores:
+    - [Lamp oil (flask), 1, Common]
+    - [Dry tinder, 1, Common]
+    - [Salt pork (week), 2, Common]
+    - [Smoked eel, 2, Common]
+    - [Hard biscuit, 1, Common]
+    - [Peat bricks, 1, Common]
+    - [Tarred cord, 1, Common]
+    - [Wick bundle, 1, Common]
+    - [Sweet water cask, 2, Common]
+    - [Pitch pot, 3, Common]
+    - [Crossbow bolts, 2, Common]
+    - [Sling stones, 1, Common]
+    - [Shot and powder, 6, Rare]
+    - [Linen bandage, 2, Common]
+    - [Fever bark, 5, Uncommon]
+    - [Marsh salve, 4, Uncommon]
+    - [Dried reed root, 1, Common]
+    - [Boat nails, 2, Common]
+    - [Barley sack, 3, Common]
+    - [White lamp oil, 8, Rare]
+gear:
+  - title: Tools of the Trade
+    intro:
+      - "Each guild has its own things, and each thing has its place on a belt or a hook. Most are made to be mended by the person who carries them."
+    entries:
+      - name: Wardens Horn
+        text: "A cow horn with a brass mouthpiece."
+        effect: "Heard for a league over open marsh."
+        price: 5
+        scarcity: Uncommon
+        keywords: [WARDEN]
+      - name: Wick Shears
+        text: "Short iron shears with blunt tips and a loop for the thumb."
+        effect: "When you tend a lamp with them, gain +1 die on Lampcraft."
+        price: 2
+        scarcity: Common
+        keywords: [TOOL, LAMP]
+      - name: Rope Coil
+        text: "Twenty metres of tarred hemp, coiled and tied off with a short lanyard."
+        effect: "Gain +1 die on Climb when the rope is made fast above you."
+        price: 2
+        scarcity: Common
+        keywords: [TOOL]
+      - name: Hand Bell
+        text: "A small bronze bell with a wooden grip and a leather tongue strap."
+        effect: "When you ring it, everyone within 100 metres knows where you stand."
+        price: 4
+        scarcity: Common
+        keywords: [BELL, LOUD]
+      - name: Salt Pouch
+        text: "A waxed leather pouch of coarse grey salt, tied at the neck."
+        effect: "When you scatter it across a doorway, a creature of the drowned kind must halt there for one round."
+        price: 3
+        scarcity: Common
+        keywords: [SALT, WARD]
+      - name: Tide Glass
+        text: "A sealed glass of green water in which a float rises and falls with the far tide."
+        effect: "Gain +2 dice on Reckon when you work out the turn of the tide."
+        price: 11
+        scarcity: Rare
+        keywords: [TIDE]
+      - name: Mending Roll
+        text: "A canvas roll holding needles, awls, twine and a lump of wax."
+        effect: "Gain +1 die on Mend when you repair cloth, rope or leather."
+        price: 3
+        scarcity: Common
+        keywords: [TOOL]
+      - name: Cutters Stone
+        text: "A flat grey whetstone worn hollow by years of reed blades."
+        effect: "Whenever you spend a Breather with it, one blade gains +1 harm die for its next blow."
+        price: 2
+        scarcity: Common
+        keywords: [CUTTER, TOOL]
+      - name: Tally Stick
+        text: "A notched stick of pale wood, split so that buyer and seller each keep half."
+        effect: "Gain +1 die on Parley when you settle a debt that is cut into it."
+        price: 1
+        scarcity: Common
+        keywords: [FACTOR]
+      - name: Candle Mould
+        text: "A hinged tin mould that casts six candles at once."
+        effect: "Given tallow, wick and a fire, you make six candles during a Breather."
+        price: 6
+        scarcity: Uncommon
+        keywords: [CHANDLER, TOOL]
+  - title: Lamps and Lights
+    intro:
+      - "A light is the first thing a company checks before it leaves the stilts. Carry two ways to make one, and keep the second dry."
+    entries:
+      - name: Tin Lantern
+        text: "A shuttered lantern of beaten tin with a horn window."
+        effect: "Lights 10 metres. Burns one flask of oil in a night."
+        price: 3
+        scarcity: Common
+        keywords: [LAMP]
+      - name: Tallow Candle
+        text: "A thick yellow candle that smells faintly of mutton and smoke."
+        effect: "Lights 3 metres and burns for two hours in still air."
+        price: 1
+        scarcity: Common
+        keywords: [LIGHT]
+      - name: Storm Lamp
+        text: "A squat lamp with a thick glass chimney and a wire cage."
+        effect: "Wind and rain do not put it out."
+        price: 7
+        scarcity: Uncommon
+        keywords: [LAMP]
+      - name: Pole Lantern
+        text: "A small lamp that hangs from a crook at the head of a long staff."
+        effect: "You may hold its light 3 metres ahead of you, beyond a gap or over water."
+        price: 5
+        scarcity: Common
+        keywords: [LAMP]
+      - name: Flint Box
+        text: "A tin box with flint, steel and a nest of charred linen."
+        effect: "You can light a fire in the wet after one minute of work."
+        price: 2
+        scarcity: Common
+        keywords: [TOOL, FIRE]
+      - name: Reed Torch
+        text: "A bundle of dried reed bound tight and dipped in pitch."
+        effect: "Lights 8 metres for half an hour and then gutters out."
+        price: 1
+        scarcity: Common
+        keywords: [LIGHT, FIRE]
+      - name: Shuttered Eye
+        text: "A black iron lantern with a single lens and a sliding shutter."
+        effect: "When you open the shutter, it throws a narrow beam 30 metres long."
+        price: 9
+        scarcity: Rare
+        keywords: [LAMP, QUIET]
+      - name: Glowmoss Jar
+        text: "A stoppered jar packed with damp moss that gives off a weak green shine."
+        effect: "It lights your hands and feet and cannot be seen from more than 20 metres."
+        price: 4
+        scarcity: Uncommon
+        keywords: [LIGHT, QUIET]
+      - name: Oil Horn
+        text: "A capped horn with a narrow spout for filling a lamp in the dark."
+        effect: "You can refill a lamp without putting it out."
+        price: 2
+        scarcity: Common
+        keywords: [TOOL, LAMP]
+      - name: Elder Wick
+        text: "A grey plaited wick, made before the flood, that never seems to shorten."
+        effect: "A lamp fitted with it cannot be put out by wind or spray."
+        price: 20
+        scarcity: Singular
+        keywords: [RELIC, LAMP]
+  - title: Boats and Travel
+    intro:
+      - "The causeways do not go everywhere, and they do not always hold. These things get a company across water, mud and long wet miles."
+    entries:
+      - name: Sounding Pole
+        text: "Three metres of ash, marked in hand spans."
+        effect: "Add 1 die to Skill Tests to Row in shallow water."
+        price: 2
+        scarcity: Common
+        keywords: [FERRY]
+      - name: Punt
+        text: "A flat boat of tarred planks with a square end and a long pole."
+        effect: "It carries four people and their packs through water too shallow for a skiff."
+        price: 12
+        scarcity: Uncommon
+        keywords: [BOAT, FERRY]
+      - name: Reed Skiff
+        text: "A light boat of bound reeds over a willow frame, small enough to carry."
+        effect: "Two people can lift it and walk with it across dry ground."
+        price: 8
+        scarcity: Common
+        keywords: [BOAT]
+      - name: Mud Boards
+        text: "A pair of broad wooden soles that strap under the boots."
+        effect: "Gain +1 die on Endure when you march across soft mud."
+        price: 2
+        scarcity: Common
+        keywords: [TOOL]
+      - name: Grapnel Hook
+        text: "A three pronged iron hook with a ring for a line."
+        effect: "When you throw it on a rope, you can catch a rail or gunwale within 10 metres."
+        price: 4
+        scarcity: Common
+        keywords: [TOOL]
+      - name: Oilskin Sack
+        text: "A stitched sack of oiled cloth with a rolled and tied mouth."
+        effect: "Whatever you pack inside stays dry, even if you fall in."
+        price: 3
+        scarcity: Common
+        keywords: [TOOL]
+      - name: Way Staff
+        text: "A shoulder high staff shod with iron and notched at the grip."
+        effect: "Gain +1 die on Watch when you test the planks ahead for rot."
+        price: 2
+        scarcity: Common
+        keywords: [TOOL]
+      - name: Mooring Stake
+        text: "A sharpened oak stake with an iron cap and a loop of cord."
+        effect: "A boat tied to it does not drift when the tide turns."
+        price: 1
+        scarcity: Common
+        keywords: [BOAT, TOOL]
+      - name: Fog Whistle
+        text: "A bone whistle with two notes, one high and one low."
+        effect: "Gain +1 die on Command when you call to your company through fog."
+        price: 3
+        scarcity: Uncommon
+        keywords: [RINGER, LOUD]
+      - name: Causeway Chart
+        text: "A roll of waxed cloth that shows the piles, gaps and safe landings of one stretch."
+        effect: "Gain +2 dice on Track and Reckon along the stretch it shows."
+        price: 10
+        scarcity: Rare
+        keywords: [FERRY]

@@ -1,4 +1,4 @@
-"""Builds the core book: front matter, chapters, the party sheet, the keyword list and the index."""
+"""Builds the core book: front matter, chapters, the company sheet, the keyword list and the index."""
 
 import pymupdf
 
@@ -39,7 +39,7 @@ def _chapter(
 def _keyword_list(flow: Flow, keywords: dict[str, str], pages: tuple[int, int]) -> None:
     flow.pad_to(pages[0] - 1)
     flow.new_page()
-    flow.heading(2, "List of Keywords")
+    flow.heading(2, "Keyword Roll")
     for name, meaning in sorted(keywords.items()):
         rows = wrap(meaning, flow.sheet.column_width, SERIF, KEYWORD_SIZE)
         flow.gap(8)
@@ -80,7 +80,7 @@ def _cover(flow: Flow, game: dict) -> None:
     flow.text(62, 700, "Invented content for testing. Not a published game.", SERIF, BODY, (1, 1, 1))
 
 
-def _party_sheet(flow: Flow, game: dict, page: int) -> None:
+def _company_sheet(flow: Flow, game: dict, page: int) -> None:
     flow.pad_to(page - 1)
     flow.new_page()
     flow.heading(2, "Company Sheet", mark=False)
@@ -103,7 +103,7 @@ def build(game: dict, content: dict, plan: dict) -> pymupdf.Document:
     flow.pad_to(last)
     for number, blocks in sorted(content["chapters"].items()):
         _chapter(flow, game, number, content["titles"][number], blocks, plan[number])
-    _party_sheet(flow, game, plan["sheet"])
+    _company_sheet(flow, game, plan["sheet"])
     _keyword_list(flow, content["keywords"], plan["keywords"])
     _index(flow, content.get("index_notes", {}), plan["index"])
     flow.pad_to(plan["back"] - 1)

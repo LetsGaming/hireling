@@ -1,0 +1,640 @@
+groups:
+  - title: "The Drowned"
+    intro:
+      - "The water does not always keep what it takes. Some come back with the night tide, still wearing the clothes they went under in."
+      - "Most of them remember one thing from their lives and cling to it. A company that learns what it is may not need to fight at all."
+    entries:
+      - name: "Marsh Wight"
+        text:
+          - "A drowned watchman that still walks its old stretch of causeway and still challenges those it meets."
+        tier: 1
+        keywords: [UNDEAD, MARSH]
+        attributes: { MIG: 4, NIM: 2, GRT: 5, WIT: 1, NRV: 3, SNS: 2, PRS: 1, CRF: 1 }
+        guard: 3
+        poise: 9
+        vigour: 7
+        daze: 4
+        attacks:
+          - "Rusted halberd: 5+2d, Reach"
+        abilities:
+          - "Cold Grip: a creature it hits takes 1 Daze."
+      - name: "Sunken Porter"
+        text:
+          - "A carrier who went through a rotten plank with a full load on their back. The load is still there, swollen with water."
+          - "It walks towards the nearest lit door and tries to set its burden down. Anyone in the way is simply walked over."
+        tier: 1
+        keywords: [DROWNED, UNDEAD]
+        attributes: { MIG: 5, NIM: 2, GRT: 5, WIT: 1, NRV: 2, SNS: 1, PRS: 1, CRF: 1 }
+        guard: 3
+        poise: 6
+        vigour: 9
+        daze: 4
+        attacks:
+          - "Sodden sack: 4+1d, Blunt"
+          - "Grab: the target is Snared."
+        abilities:
+          - "Old Load: it cannot be pushed or knocked down."
+      - name: "Pale Ferryman"
+        text:
+          - "A ferry hand that poles a boat with no bottom. It calls out crossing prices that nobody has charged in sixty years."
+        tier: 2
+        keywords: [DROWNED, UNDEAD, FERRY]
+        attributes: { MIG: 4, NIM: 4, GRT: 5, WIT: 2, NRV: 4, SNS: 5, PRS: 2, CRF: 2 }
+        guard: 4
+        poise: 8
+        vigour: 11
+        daze: 6
+        attacks:
+          - "Punt pole: 4+2d, Reach"
+          - "Drag under: the target is Drenched."
+        abilities:
+          - "Fare: it stops fighting a creature that pays 1 coin."
+          - "Sure Keel: it never loses footing on a boat."
+      - name: "Weed Bride"
+        text:
+          - "A figure in a gown of green weed that stands waist deep beside the causeway. It asks passers by for a hand up."
+        tier: 2
+        keywords: [DROWNED, SPIRIT]
+        attributes: { MIG: 3, NIM: 6, GRT: 4, WIT: 3, NRV: 4, SNS: 5, PRS: 6, CRF: 1 }
+        guard: 5
+        poise: 8
+        vigour: 9
+        daze: 7
+        attacks:
+          - "Trailing hair: 3+2d, Snare"
+        abilities:
+          - "Sweet Call: a hearer makes a Nerve Test or walks closer."
+          - "Salt Shy: salt halves her Vigour loss to nothing."
+      - name: "Silt Child"
+        text:
+          - "A small shape of grey silt that sits on the steps at low water and cries for someone by name."
+          - "It is seldom cruel. It wants to be taken home, and it does not understand that home is under three metres of water."
+        tier: 1
+        keywords: [DROWNED, UNDEAD, QUIET]
+        attributes: { MIG: 1, NIM: 5, GRT: 3, WIT: 2, NRV: 4, SNS: 4, PRS: 3, CRF: 1 }
+        guard: 5
+        poise: 5
+        vigour: 5
+        daze: 5
+        attacks:
+          - "Small cold hands: 2+1d"
+        abilities:
+          - "Weeping: hearers make a Nerve Test or become Shaken."
+          - "Slip Away: it moves through mud without a track."
+      - name: "Drowned Ringer"
+        text:
+          - "A bell keeper who stayed at the rope while the water rose. The bell is still in their arms, green and split."
+        tier: 3
+        keywords: [DROWNED, UNDEAD, BELL]
+        attributes: { MIG: 4, NIM: 3, GRT: 6, WIT: 3, NRV: 6, SNS: 6, PRS: 5, CRF: 2 }
+        guard: 5
+        poise: 10
+        vigour: 14
+        daze: 8
+        attacks:
+          - "Cracked bell: 6+2d, Blunt, Loud"
+        abilities:
+          - "Toll: all who hear it take 1 Daze."
+          - "Warning: other drowned within earshot act at once."
+      - name: "Causeway Reeve"
+        text:
+          - "A toll officer of the old country, still counting heads at a gate that has long since fallen into the channel."
+          - "It deals fairly by rules that nobody living knows. A keen reader of old rolls may find the right words to send it off."
+        tier: 3
+        keywords: [UNDEAD, WARDEN]
+        attributes: { MIG: 6, NIM: 3, GRT: 7, WIT: 3, NRV: 6, SNS: 5, PRS: 6, CRF: 3 }
+        guard: 5
+        poise: 10
+        vigour: 17
+        daze: 8
+        attacks:
+          - "Tally staff: 6+2d, Reach"
+          - "Arrest: the target is Snared."
+        abilities:
+          - "Old Law: a lawful reason makes it pause one round."
+          - "Ledger: it knows the name of all who owe a toll."
+      - name: "Tide Sovereign"
+        text:
+          - "The eldest of the drowned, crowned with barnacles and old iron. Where it walks the tide comes in early and does not leave."
+        tier: 4
+        keywords: [DROWNED, UNDEAD, TIDE]
+        attributes: { MIG: 7, NIM: 4, GRT: 8, WIT: 5, NRV: 7, SNS: 7, PRS: 7, CRF: 3 }
+        guard: 6
+        poise: 13
+        vigour: 28
+        daze: 10
+        attacks:
+          - "Anchor flail: 8+2d, Reach"
+          - "Surge: each creature nearby is Drenched."
+        abilities:
+          - "Rising Water: the ground floods a metre each round."
+          - "Court: drowned near it gain 1 die on attacks."
+  - title: "Beasts of the Reeds"
+    intro:
+      - "The reed beds feed everything that lives in the marsh, and some of what lives there is large. Cutters work in pairs for good reason."
+    entries:
+      - name: "Reed Stalker"
+        text:
+          - "A long grey hunter that lies in the cut reeds and takes the last in line."
+        tier: 2
+        keywords: [BEAST, MARSH]
+        attributes: { MIG: 5, NIM: 6, GRT: 4, WIT: 2, NRV: 4, SNS: 6, PRS: 1, CRF: 1 }
+        guard: 5
+        poise: 8
+        vigour: 10
+        daze: 5
+        attacks:
+          - "Bite: 6+2d"
+          - "Drag: the target is Snared."
+        abilities:
+          - "Stillness: it cannot be seen in reeds until it moves."
+          - "Lamp-shy: it will not enter lamplight unless hurt."
+      - name: "Mudjaw Pike"
+        text:
+          - "A pike as long as a child that waits under the planks. It takes fingers, ducks and anything that trails in the water."
+        tier: 1
+        keywords: [BEAST, TIDE]
+        attributes: { MIG: 4, NIM: 5, GRT: 3, WIT: 1, NRV: 2, SNS: 4, PRS: 1, CRF: 1 }
+        guard: 4
+        poise: 6
+        vigour: 6
+        daze: 3
+        attacks:
+          - "Snapping jaws: 5+1d"
+        abilities:
+          - "Lunge: it strikes from water up to 3 metres away."
+      - name: "Eel Knot"
+        text:
+          - "Hundreds of black eels that move as one rope. They climb piles at night and pour across a deck looking for warmth."
+        tier: 2
+        keywords: [BEAST, SWARM]
+        attributes: { MIG: 3, NIM: 5, GRT: 5, WIT: 1, NRV: 3, SNS: 4, PRS: 1, CRF: 1 }
+        guard: 5
+        poise: 7
+        vigour: 12
+        daze: 5
+        attacks:
+          - "Many mouths: 4+1d"
+          - "Coil: the target is Snared."
+        abilities:
+          - "Swarm: single blows lose 2 harm against it."
+          - "Fire Shy: flame scatters it for one round."
+      - name: "Salt Boar"
+        text:
+          - "A heavy pig gone wild on the salt flats, with a hide caked white and hard. It does not like to be surprised."
+        tier: 2
+        keywords: [BEAST, SALT]
+        attributes: { MIG: 7, NIM: 3, GRT: 6, WIT: 2, NRV: 3, SNS: 4, PRS: 1, CRF: 1 }
+        guard: 4
+        poise: 9
+        vigour: 13
+        daze: 4
+        attacks:
+          - "Tusks: 6+2d"
+          - "Charge: 7+1d, only after a run of 5 metres."
+        abilities:
+          - "Crusted Hide: it has Ward 1."
+      - name: "Wader Shrike"
+        text:
+          - "A tall grey bird that stands on one leg and watches. When it takes offence it stabs for the eyes and screams."
+        tier: 1
+        keywords: [BEAST]
+        attributes: { MIG: 2, NIM: 6, GRT: 3, WIT: 1, NRV: 3, SNS: 6, PRS: 1, CRF: 1 }
+        guard: 6
+        poise: 5
+        vigour: 5
+        daze: 3
+        attacks:
+          - "Spear beak: 4+1d"
+        abilities:
+          - "Alarm Cry: all nearby know where the company is."
+          - "Flight: it moves over water without a test."
+      - name: "Fen Hound"
+        text:
+          - "A lean, web footed dog, once bred by cutters and since gone to anyone who will feed it."
+        tier: 1
+        keywords: [BEAST, OUTLAW]
+        attributes: { MIG: 4, NIM: 5, GRT: 4, WIT: 1, NRV: 3, SNS: 6, PRS: 1, CRF: 1 }
+        guard: 4
+        poise: 6
+        vigour: 7
+        daze: 4
+        attacks:
+          - "Bite: 4+2d"
+        abilities:
+          - "Pack: it gains 1 die when another hound is near."
+          - "Nose: it follows a trail even across shallow water."
+      - name: "Lantern Moth"
+        text:
+          - "Pale moths the width of a hand, arriving in a soft cloud. They want the flame and will put it out by sheer weight."
+        tier: 2
+        keywords: [BEAST, SWARM, FOG]
+        attributes: { MIG: 1, NIM: 6, GRT: 3, WIT: 2, NRV: 5, SNS: 5, PRS: 1, CRF: 1 }
+        guard: 6
+        poise: 7
+        vigour: 8
+        daze: 5
+        attacks:
+          - "Choking dust: 2+2d, ignores Ward"
+        abilities:
+          - "Smother: a lamp it covers goes dim after one round."
+          - "Dust: a creature it hits is Blinded for a round."
+      - name: "Bog Aurochs"
+        text:
+          - "A wild ox of great size that browses the flooded meadows. Left alone it is harmless. Startled, it breaks causeways."
+        tier: 3
+        keywords: [BEAST, HEAVY]
+        attributes: { MIG: 8, NIM: 2, GRT: 8, WIT: 2, NRV: 3, SNS: 4, PRS: 1, CRF: 1 }
+        guard: 4
+        poise: 11
+        vigour: 24
+        daze: 5
+        attacks:
+          - "Horns: 8+2d, Reach"
+          - "Trample: 6+2d, against those who are down."
+        abilities:
+          - "Thick Hide: it has Ward 2."
+          - "Sink: on soft ground it must test or be Snared."
+  - title: "Things of the Deep"
+    intro:
+      - "Under the silt lies the old country, and under that lies something older. Some nights a thing from there finds its way up."
+      - "These foes are rare. Let the company find signs of them long before it meets one."
+    entries:
+      - name: "Blind Lurker"
+        text:
+          - "A white, eyeless thing that hangs head down in flooded wells and taps the stone as it listens."
+        tier: 2
+        keywords: [DEEP, QUIET]
+        attributes: { MIG: 5, NIM: 5, GRT: 5, WIT: 2, NRV: 3, SNS: 6, PRS: 1, CRF: 1 }
+        guard: 5
+        poise: 8
+        vigour: 11
+        daze: 5
+        attacks:
+          - "Hooked limb: 5+2d, Reach"
+        abilities:
+          - "Feels Steps: it hunts by sound and ignores darkness."
+          - "Still Prey: it cannot find a creature that holds still."
+      - name: "Silt Mother"
+        text:
+          - "A mound of living mud with a slow, wet breath. She settles in a channel and begins to fill it with young."
+        tier: 3
+        keywords: [DEEP, MARSH]
+        attributes: { MIG: 6, NIM: 3, GRT: 8, WIT: 4, NRV: 6, SNS: 5, PRS: 4, CRF: 1 }
+        guard: 4
+        poise: 12
+        vigour: 21
+        daze: 8
+        attacks:
+          - "Heavy arm: 6+2d, Blunt"
+          - "Engulf: the target is Snared and Drenched."
+        abilities:
+          - "Brood: at the end of a round a Mud Spawn may rise."
+          - "Soft Body: blunt blows lose 2 harm against her."
+      - name: "Mud Spawn"
+        text:
+          - "Hand sized lumps with mouths, rolling over one another. Each alone is nothing. A bucketful can pull a grown person down."
+        tier: 1
+        keywords: [DEEP, SWARM]
+        attributes: { MIG: 3, NIM: 4, GRT: 4, WIT: 1, NRV: 2, SNS: 3, PRS: 1, CRF: 1 }
+        guard: 3
+        poise: 5
+        vigour: 6
+        daze: 3
+        attacks:
+          - "Clinging mass: 3+1d"
+        abilities:
+          - "Cling: a creature it hits moves half as far."
+      - name: "Chain Crawler"
+        text:
+          - "Something with many legs that has dressed itself in the chains and grapnels of sunken boats."
+        tier: 3
+        keywords: [DEEP, HEAVY]
+        attributes: { MIG: 7, NIM: 3, GRT: 7, WIT: 2, NRV: 4, SNS: 5, PRS: 2, CRF: 1 }
+        guard: 5
+        poise: 10
+        vigour: 18
+        daze: 6
+        attacks:
+          - "Iron claw: 7+2d, Pierce 1"
+          - "Winch: the target is pulled 4 metres."
+        abilities:
+          - "Armoured: it has Ward 3."
+          - "Weed Choked: fire burns off 1 Ward for the scene."
+      - name: "Glass Angler"
+        text:
+          - "A clear bodied hunter that dangles a yellow glow above the water, just like a lamp on a far post."
+        tier: 2
+        keywords: [DEEP, LIGHT]
+        attributes: { MIG: 4, NIM: 4, GRT: 4, WIT: 3, NRV: 5, SNS: 5, PRS: 2, CRF: 1 }
+        guard: 4
+        poise: 8
+        vigour: 12
+        daze: 6
+        attacks:
+          - "Needle teeth: 6+1d"
+        abilities:
+          - "False Lamp: viewers make a Nerve Test or approach."
+          - "Frail: it loses 1 extra Vigour to any blunt blow."
+      - name: "Well Listener"
+        text:
+          - "A presence in deep water that learns voices. It calls to the company in the words they spoke an hour before."
+        tier: 3
+        keywords: [DEEP, SPIRIT, QUIET]
+        attributes: { MIG: 2, NIM: 4, GRT: 5, WIT: 4, NRV: 8, SNS: 7, PRS: 4, CRF: 2 }
+        guard: 7
+        poise: 12
+        vigour: 12
+        daze: 10
+        attacks:
+          - "Stolen breath: 3+2d, ignores Ward"
+        abilities:
+          - "Echo: it speaks in the voice of anyone it has heard."
+          - "Hush: a creature it touches is Hushed."
+      - name: "Tar Serpent"
+        text:
+          - "A serpent as thick as a pile, slick and black. It surfaces beside a causeway and looks along it for a long while before it strikes."
+        tier: 4
+        keywords: [DEEP, TIDE]
+        attributes: { MIG: 8, NIM: 6, GRT: 8, WIT: 4, NRV: 6, SNS: 6, PRS: 1, CRF: 1 }
+        guard: 6
+        poise: 12
+        vigour: 32
+        daze: 8
+        attacks:
+          - "Maw: 9+2d, Pierce 1"
+          - "Lash: 6+2d, Reach"
+          - "Coil: the target is Snared."
+        abilities:
+          - "Black Skin: it has Ward 2."
+          - "Burning Oil: while Burning it must dive or flee."
+      - name: "Undertow Maw"
+        text:
+          - "A round mouth wider than a skiff, opening in the channel floor. The water turns towards it long before anyone sees why."
+        tier: 4
+        keywords: [DEEP, TIDE, HEAVY]
+        attributes: { MIG: 8, NIM: 3, GRT: 8, WIT: 3, NRV: 5, SNS: 5, PRS: 1, CRF: 1 }
+        guard: 3
+        poise: 13
+        vigour: 36
+        daze: 9
+        attacks:
+          - "Swallow: 8+2d, ignores Ward"
+          - "Pull: all in the water move 3 metres closer."
+        abilities:
+          - "Vast: it cannot be Snared."
+          - "Gullet: a swallowed creature may cut its way out."
+  - title: "Outlaws and Folk"
+    intro:
+      - "Not every danger is strange. Hunger, debt and fear make hard people, and the marsh has plenty of all three."
+      - "Folk want to live. Most will run or bargain once the fight turns against them."
+    entries:
+      - name: "Toll Cutpurse"
+        text:
+          - "A quick hand who works the crowds at the toll gates and runs along the under beams where grown folk fear to follow."
+        tier: 1
+        keywords: [OUTLAW, FOLK]
+        attributes: { MIG: 3, NIM: 6, GRT: 3, WIT: 3, NRV: 4, SNS: 4, PRS: 3, CRF: 2 }
+        guard: 5
+        poise: 5
+        vigour: 6
+        daze: 4
+        attacks:
+          - "Long knife: 4+1d, Quiet"
+        abilities:
+          - "Snatch: instead of harm it takes one small item."
+      - name: "Reed Bandit"
+        text:
+          - "A cutter who lost their beds to debt and now takes their share from travellers. They know every side path."
+        tier: 1
+        keywords: [OUTLAW, CUTTER]
+        attributes: { MIG: 4, NIM: 4, GRT: 4, WIT: 3, NRV: 3, SNS: 4, PRS: 2, CRF: 3 }
+        guard: 4
+        poise: 6
+        vigour: 8
+        daze: 4
+        attacks:
+          - "Reed sickle: 4+2d"
+          - "Sling: 3+1d, Quiet"
+        abilities:
+          - "Ambush: add 1 die when it attacks from hiding."
+      - name: "Salt Bruiser"
+        text:
+          - "A large and patient person hired to see that debts are paid. They take no pleasure in it and no days off."
+        tier: 2
+        keywords: [FACTOR, FOLK]
+        attributes: { MIG: 6, NIM: 3, GRT: 5, WIT: 2, NRV: 4, SNS: 3, PRS: 2, CRF: 1 }
+        guard: 3
+        poise: 8
+        vigour: 12
+        daze: 4
+        attacks:
+          - "Cudgel: 4+1d, Quiet"
+          - "Shove: the target is moved 2 metres."
+        abilities:
+          - "Paid Muscle: it flees if its master falls."
+      - name: "Wrecker Chief"
+        text:
+          - "The leader of a band that moves the lamps on foul nights and waits for boats to strike."
+          - "They keep a careful book of what they take and share it out fairly, which is why their people stay loyal."
+        tier: 3
+        keywords: [OUTLAW, FOLK, FOG]
+        attributes: { MIG: 5, NIM: 4, GRT: 5, WIT: 4, NRV: 6, SNS: 5, PRS: 6, CRF: 4 }
+        guard: 5
+        poise: 10
+        vigour: 15
+        daze: 7
+        attacks:
+          - "Boat hook: 5+2d, Reach"
+          - "Hand crossbow: 6+1d, Pierce 1"
+        abilities:
+          - "Orders: one ally acts again, once a round."
+          - "False Lights: in fog, strangers to the site are Lost."
+      - name: "Smuggler Pilot"
+        text:
+          - "A boatman who carries untaxed salt by night. Friendly to those who keep quiet, ruthless to those who will not."
+        tier: 2
+        keywords: [OUTLAW, FERRY, BOAT]
+        attributes: { MIG: 3, NIM: 6, GRT: 4, WIT: 4, NRV: 5, SNS: 5, PRS: 3, CRF: 4 }
+        guard: 5
+        poise: 7
+        vigour: 9
+        daze: 6
+        attacks:
+          - "Javelin: 5+1d, Quiet"
+          - "Oar swing: 3+1d, Blunt"
+        abilities:
+          - "Hidden Ways: it can lead a boat through any fog."
+      - name: "Lamp Thief"
+        text:
+          - "A thief who sells stolen oil and wicks. They care little who is left in the dark behind them."
+        tier: 1
+        keywords: [OUTLAW, FOLK, QUIET]
+        attributes: { MIG: 2, NIM: 7, GRT: 3, WIT: 4, NRV: 3, SNS: 5, PRS: 1, CRF: 4 }
+        guard: 6
+        poise: 5
+        vigour: 6
+        daze: 5
+        attacks:
+          - "Wick shears: 3+1d"
+        abilities:
+          - "Snuff: it can put out a lamp within reach at once."
+          - "Light Step: it gains 1 die on Sneak."
+      - name: "Guild Turncoat"
+        text:
+          - "A sworn hand who broke a vow and cannot go back. They still wear the badge when it is useful."
+        tier: 3
+        keywords: [OUTLAW, FOLK]
+        attributes: { MIG: 4, NIM: 5, GRT: 5, WIT: 5, NRV: 7, SNS: 5, PRS: 6, CRF: 5 }
+        guard: 5
+        poise: 11
+        vigour: 14
+        daze: 8
+        attacks:
+          - "Billhook: 5+2d, Reach"
+          - "Fire pot: 8+2d, Fire"
+        abilities:
+          - "Insider: it knows the signals and watch hours."
+          - "Cornered: below half Vigour it gains 1 die to attack."
+      - name: "Flood Preacher"
+        text:
+          - "A wandering voice who says the water is owed the rest of the land and should be given it. Some have begun to listen."
+        tier: 2
+        keywords: [OUTLAW, FOLK, LOUD]
+        attributes: { MIG: 3, NIM: 3, GRT: 4, WIT: 4, NRV: 6, SNS: 5, PRS: 7, CRF: 1 }
+        guard: 3
+        poise: 9
+        vigour: 9
+        daze: 9
+        attacks:
+          - "Iron staff: 4+1d, Blunt"
+        abilities:
+          - "Rouse: nearby followers cannot be Shaken."
+          - "Doom Talk: hearers make a Nerve Test or take 2 Daze."
+  - title: "Spirits of the Fog"
+    intro:
+      - "Fog comes off the flats without warning and things move inside it. They have no bodies to speak of, so steel does little."
+      - "Light, salt, song and a clear head serve better. Give the company a way to learn which one."
+    entries:
+      - name: "Mist Walker"
+        text:
+          - "A tall blur that keeps pace with travellers just beyond the lamps. It steps closer each time they look away."
+        tier: 1
+        keywords: [SPIRIT, FOG]
+        attributes: { MIG: 1, NIM: 4, GRT: 3, WIT: 2, NRV: 5, SNS: 5, PRS: 3, CRF: 1 }
+        guard: 5
+        poise: 6
+        vigour: 6
+        daze: 5
+        attacks:
+          - "Chill touch: 2+2d, ignores Ward"
+        abilities:
+          - "Thin: blades and blows lose 2 harm against it."
+          - "Lamp Fade: it cannot act inside lamplight."
+      - name: "Fog Shepherd"
+        text:
+          - "A stooped shape with a long crook that gathers wanderers as a herder gathers sheep, and walks them towards deep water."
+        tier: 2
+        keywords: [SPIRIT, FOG]
+        attributes: { MIG: 3, NIM: 4, GRT: 4, WIT: 4, NRV: 7, SNS: 6, PRS: 5, CRF: 1 }
+        guard: 4
+        poise: 10
+        vigour: 10
+        daze: 8
+        attacks:
+          - "Crook of mist: 4+1d, Reach"
+        abilities:
+          - "Herding: the company must test to Watch or be Lost."
+      - name: "Bell Wraith"
+        text:
+          - "The angry echo of a warning that nobody heeded. It is heard before it is seen, and it is always very loud."
+        tier: 3
+        keywords: [SPIRIT, BELL, UNDEAD]
+        attributes: { MIG: 2, NIM: 5, GRT: 5, WIT: 4, NRV: 8, SNS: 7, PRS: 6, CRF: 2 }
+        guard: 6
+        poise: 12
+        vigour: 12
+        daze: 10
+        attacks:
+          - "Ringing blow: 5+2d, ignores Ward"
+        abilities:
+          - "Din: a creature near it cannot hear spoken orders."
+          - "Silenced: it cannot attack while a bell is muffled."
+      - name: "Candle Shade"
+        text:
+          - "A small flickering figure that gathers where cheap tallow burns. It envies the living their warm rooms."
+        tier: 1
+        keywords: [SPIRIT, FIRE]
+        attributes: { MIG: 1, NIM: 5, GRT: 2, WIT: 3, NRV: 5, SNS: 6, PRS: 3, CRF: 1 }
+        guard: 6
+        poise: 6
+        vigour: 5
+        daze: 6
+        attacks:
+          - "Wax burn: 3+1d, Fire"
+        abilities:
+          - "Gutter: each flame near it burns low and smoky."
+          - "Kindred: it flees from a freshly trimmed lamp."
+      - name: "Grief Keeper"
+        text:
+          - "A spirit that sits in empty huts and holds on to whatever sadness was left there. Visitors find it hard to leave."
+        tier: 2
+        keywords: [SPIRIT, MARSH]
+        attributes: { MIG: 2, NIM: 3, GRT: 5, WIT: 4, NRV: 6, SNS: 6, PRS: 7, CRF: 1 }
+        guard: 5
+        poise: 10
+        vigour: 9
+        daze: 9
+        attacks:
+          - "Heavy sorrow: 3+2d, ignores Ward"
+        abilities:
+          - "Weight: a creature it hits cannot spend Spark."
+          - "Named: speaking its lost kin aloud ends the fight."
+      - name: "Rime Lantern"
+        text:
+          - "A lamp that no hand holds, burning blue above the frozen reeds. Old keepers say it was once one of theirs."
+        tier: 3
+        keywords: [SPIRIT, LAMP, FOG]
+        attributes: { MIG: 3, NIM: 4, GRT: 6, WIT: 4, NRV: 7, SNS: 7, PRS: 5, CRF: 2 }
+        guard: 6
+        poise: 11
+        vigour: 13
+        daze: 9
+        attacks:
+          - "Frost flare: 6+1d, Pierce 2"
+        abilities:
+          - "Cold Light: those lit by it take 1 Daze each round."
+          - "Glass Heart: a blow to its lantern does double harm."
+      - name: "Hollow Choir"
+        text:
+          - "A cluster of open mouths in the fog, singing a ferry song with the words all slightly wrong."
+        tier: 3
+        keywords: [SPIRIT, SWARM, BELL]
+        attributes: { MIG: 1, NIM: 6, GRT: 5, WIT: 5, NRV: 8, SNS: 7, PRS: 7, CRF: 3 }
+        guard: 7
+        poise: 12
+        vigour: 16
+        daze: 10
+        attacks:
+          - "Dirge: 4+2d, ignores Ward"
+        abilities:
+          - "Many Voices: it acts twice each round."
+          - "Counter Song: a loud song stops one of its actions."
+      - name: "Grey Widow"
+        text:
+          - "The oldest thing in the fog, veiled from crown to water. Every other spirit of the flats goes quiet when she passes."
+          - "She searches for someone who drowned before the first causeway was built. She has not yet accepted any answer."
+        tier: 4
+        keywords: [SPIRIT, FOG, DEEP]
+        attributes: { MIG: 3, NIM: 6, GRT: 7, WIT: 6, NRV: 8, SNS: 8, PRS: 7, CRF: 3 }
+        guard: 7
+        poise: 13
+        vigour: 22
+        daze: 12
+        attacks:
+          - "Shroud: the target is Blinded and Lost."
+          - "Cold kiss: 7+2d, ignores Ward"
+        abilities:
+          - "Endless Fog: no lamp reaches beyond 3 metres."
+          - "Unmoored: she cannot be harmed until named."
+          - "Gathering: fog spirits near her gain 1 die."

@@ -1,0 +1,116 @@
+intro:
+  - "A calling is the work your character was raised to. It gives a first set of numbers, two keywords, a little kit and one ability that nobody else has. Choose the work your character did yesterday, before trouble found them."
+  - "Each guild offers two callings. One is a common start and the other shows a different side of the trade. The keyword marked GUILD stands for the keyword of your own guild, so rules that name it always apply to your own people."
+callings:
+  - name: Lamp Keeper
+    tier: 1
+    keywords: [WARDEN, "[GUILD]"]
+    attributes: { Might: 3, Nerve: 2, Craft: 2 }
+    skills: { Lampcraft: 2, Watch: 1 }
+    ability: { name: Night Watch, text: "You never fall asleep on a causeway, and you wake at once when a lamp near you goes out." }
+    kit: [Cudgel, Tin Lantern, Oiled coat]
+    text:
+      - "A keeper walks the causeway from dusk until the last lamp is out. Keepers are trusted by every village they pass and paid by none of them."
+  - name: Causeway Sentry
+    tier: 2
+    keywords: [WARDEN, "[GUILD]"]
+    attributes: { Might: 3, Grit: 3, Nerve: 3 }
+    skills: { Brawl: 2, Steel: 2, Listen: 1 }
+    ability: { name: Stand the Planks, text: "While you stand on a causeway, gain +1 die on Brawl, and a foe cannot move past you without winning a Skill Test to Climb." }
+    kit: [Boat hook, Lamp plate, Wardens Horn]
+    text:
+      - "Some stretches need more than oil. A sentry is posted where lamps have been broken or walkers have not come back, and stands there until morning or relief."
+      - "Sentries speak little on duty. They listen for the sound of wet feet on wood."
+  - name: Channel Pilot
+    tier: 2
+    keywords: [FERRY, "[GUILD]"]
+    attributes: { Nimbleness: 3, Sense: 3, Wit: 2 }
+    skills: { Row: 3, Reckon: 1, Watch: 1 }
+    ability: { name: Read the Water, text: "When you make a Skill Test to Row, you may roll it again once and keep the second result." }
+    kit: [Long knife, Sounding Pole, Punt]
+    text:
+      - "A pilot knows where the channel was yesterday and guesses where it will be tomorrow. The Ferry Guild licenses them, and fines the ones who guess wrong."
+  - name: Night Ferrier
+    tier: 1
+    keywords: [FERRY, "[GUILD]"]
+    attributes: { Nimbleness: 3, Grit: 2 }
+    skills: { Row: 2, Sneak: 2, Parley: 1 }
+    ability: { name: Muffled Oars, text: "Whenever you move a boat by night, you and everyone aboard gain +1 die on Sneak." }
+    kit: [Punt, Sling, Oiled coat]
+    text:
+      - "A night ferrier takes the fares that will not wait for daylight. Midwives, runaways and worried traders all come to the dark end of the landing and ask no more than they are asked."
+  - name: Sheaf Cutter
+    tier: 1
+    keywords: [CUTTER, "[GUILD]"]
+    attributes: { Might: 3, Grit: 3 }
+    skills: { Haul: 2, Forage: 2 }
+    ability: { name: Waist Deep, text: "When you make a Grit Test against cold or water, add 2 dice." }
+    kit: [Reed sickle, Reed mat coat, Rope Coil]
+    text:
+      - "A sheaf cutter spends the daylight hours bent over the water, cutting, binding and carrying. The work makes strong backs and short tempers."
+      - "Every gang counts its heads at dusk and counts them again at the fire."
+  - name: Marsh Guide
+    tier: 3
+    keywords: [CUTTER, "[GUILD]"]
+    attributes: { Sense: 4, Grit: 3, Wit: 2 }
+    skills: { Track: 3, Forage: 2, Sneak: 2, Watch: 1 }
+    ability: { name: Firm Footing Found, text: "Your company cannot gain the Lost condition from mud, reed or fog while you lead them on foot." }
+    kit: [Billhook, Sounding Pole, Bola, Reed mat coat]
+    text:
+      - "A guide is a cutter who has been further out than the beds require and has come back often enough to be trusted. Guides read bent stems, bird calls and the colour of the mud."
+  - name: Tower Watcher
+    tier: 1
+    keywords: [RINGER, "[GUILD]"]
+    attributes: { Sense: 3, Nerve: 3 }
+    skills: { Watch: 2, Listen: 2 }
+    ability: { name: First to Know, text: "Whenever foes try to surprise your company, you may make a Mark 2 Listen Test. On a success nobody is surprised." }
+    kit: [Hand Bell, Hand crossbow]
+    text:
+      - "A watcher sits high in the frame with a blanket and a cup of water, reading the ripples. Long hours of this teach a person which sounds belong to the night and which do not."
+  - name: Fog Crier
+    tier: 2
+    keywords: [RINGER, "[GUILD]"]
+    attributes: { Presence: 3, Nerve: 3, Grit: 2 }
+    skills: { Command: 2, Steel: 2, Endure: 1 }
+    ability: { name: Ringing Voice, text: "When you ring or call out, allies who can hear you gain +1 die on Nerve Tests until the round is over." }
+    kit: [Hand Bell, Cudgel, Oiled coat]
+    text:
+      - "When fog closes over a town the criers go out on foot with small bells and strong lungs. They call the lost in from the walkways and name each door as they pass it, so that nobody steps into the water."
+  - name: Salt Broker
+    tier: 2
+    keywords: [FACTOR, "[GUILD]"]
+    attributes: { Presence: 4, Wit: 3 }
+    skills: { Parley: 3, Reckon: 2 }
+    ability: { name: Fair Price Struck, text: "Once in each town, when you make a Skill Test to Parley over a price, you may roll it again and keep the better result." }
+    kit: [Long knife, Salt Pouch, Tide Glass]
+    text:
+      - "A broker buys at one landing and sells at another, and lives on the gap between. Brokers carry news of who is short of what, which is often worth more than the salt."
+  - name: Debt Reckoner
+    tier: 3
+    keywords: [FACTOR, "[GUILD]"]
+    attributes: { Wit: 4, Nerve: 3, Sense: 2 }
+    skills: { Reckon: 3, Deep Lore: 2, Command: 1 }
+    ability: { name: Every Name Entered, text: "When you consult your tally book, add 2 dice to Skill Tests to Reckon about any person or house that has traded on the marsh." }
+    kit: [Fowling piece, Ring shirt, Tide Glass]
+    text:
+      - "A reckoner holds the old sticks and ledgers of a house and knows who owes whom, back to the grandparents. Reckoners travel to collect, and they travel armed."
+      - "Most prefer to settle by talk. A debtor who pays in kindness today is a customer next spring."
+  - name: Wick Twister
+    tier: 1
+    keywords: [CHANDLER, "[GUILD]"]
+    attributes: { Craft: 3, Wit: 2 }
+    skills: { Lampcraft: 2, Mend: 2 }
+    ability: { name: Trim and Feed, text: "When you tend a lamp during a Breather, one ally beside you gains 1 Spark." }
+    kit: [Wick Shears, Tallow Candle, Tin Lantern]
+    text:
+      - "A twister turns pith and thread into wick that burns even and slow. It is finicky work for quick fingers, and a good twister is sought after by every warden within three days of the workshop."
+  - name: Vat Master
+    tier: 4
+    keywords: [CHANDLER, "[GUILD]"]
+    attributes: { Craft: 4, Grit: 3, Presence: 3, Wit: 3 }
+    skills: { Lampcraft: 3, Endure: 2, Command: 2, Mend: 1 }
+    ability: { name: The Clean Flame, text: "Whenever a lamp you filled is lit, foes with the UNDEAD keyword inside its light roll 1 die less on every test." }
+    kit: [Fire pot, Oiled coat, Wick Shears, Tin Lantern]
+    text:
+      - "A vat master has poured through more winters than most people walk the causeways. The nose tells them when fat will turn and when a flame will fail."
+      - "Few leave their workshops. When one does, it is because something out there needs burning."

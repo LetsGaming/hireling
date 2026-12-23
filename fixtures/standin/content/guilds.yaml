@@ -1,0 +1,133 @@
+guilds:
+  - name: Lamp Wardens
+    text:
+      - "The Lamp Wardens keep the causeway lamps burning from dusk until dawn. Each warden has a stretch of planking and a count of lamps, and knows every loose board between them. A warden fills, trims and lights, then walks back along the same way to see that nothing has gone dark. It is slow work, done in all weathers, and most nights nothing happens. The guild says that such a night is the whole point of the trade."
+      - "A council of nine called the Wickmoot runs the guild from Seven Beacons. Its members are old walkers who can no longer manage a full night on the planks. They assign the stretches, weigh the oil and hear complaints. Below them each district has a Lamp Master who holds the keys to the oil store and writes the roll. A warden who leaves a lamp dark without cause loses the stretch, and in a small town that shame lasts."
+      - "Most people are glad to see a warden and slow to pay one. Villages give fish, dry socks and a bed by the fire, and grumble when the guild asks for coin. Ferry crews call the wardens stubborn. Salt Factors call them costly. Children follow them along the rails to watch the wicks catch, and some of those children never quite stop."
+    vows:
+      - "Light every lamp you pass."
+      - "Guard a ferry landing."
+      - "Mend a rope or a rail."
+      - "Warn a stranger of the tide."
+      - "Hold a line that others leave."
+      - "Walk one stretch alone."
+    sections:
+      - h3: The First Lamps
+      - p: "The oldest roll in Tollgate says that the first lamp was a cooking pot of fish oil hung from a broken mast. A widow lit it so that her neighbours could find the path home. When they found that nothing from the marsh would come near it, others hung pots of their own. The guild grew from the quarrel over who should pay for the oil, and that quarrel has not ended."
+      - h3: Ranks on the Walk
+      - p: "A newcomer is a Spark Child, who carries the oil can and holds the ladder. After one winter they may be sworn as a Walker and given a short stretch near a town. Walkers who keep their lamps through three floods are called Long Walkers and take the outer causeways."
+      - p: "There is no rank above that on the planks. A Lamp Master is chosen for a steady hand with accounts, and many fine walkers refuse the post."
+      - h3: The Oil House
+      - p: "The hall at Seven Beacons is a long, low store that smells of tallow and wet wool. Jars stand in numbered rows, and a brass scale hangs by the door. Wardens eat at one table with the jars at their backs. No flame is allowed inside except one shuttered lantern, which the youngest present must watch while the others talk."
+      - h3: Old Annet Sorrow
+      - p: "Annet Sorrow has walked the Long Causeway for longer than anyone can reckon without the rolls. She is nearly blind now and finds each lamp by counting piles with her pole. The Wickmoot has twice asked her to stop. She answers that the lamps have not asked, and goes out at dusk as before. A younger warden usually follows at a polite distance."
+  - name: Ferry Guild
+    text:
+      - "The Ferry Guild moves people, goods and letters where no causeway runs. Its boats are flat punts and narrow skiffs that can cross a mudbank on a hand of water. A ferrier learns the channels by going wrong in them, and learns the tides by waiting for them. The guild licenses every pole that takes a fare and paints a mark on every hull."
+      - "Each landing elects a Quaymaster, and the Quaymasters meet at Fenwick Landing when the autumn tides are done. They set the fares, settle wrecks and decide which channels are closed. Meetings are long and loud, and the losing side often rows home before the vote is read. A ferrier answers first to the Quaymaster of the home landing and only then to the guild."
+      - "Passengers think the ferriers charge too much until the water rises. The crews carry gossip as freely as cargo, so that people confide in them and then regret it. Lamp Wardens respect their nerve and distrust their shortcuts. It is widely said that a ferrier will take anyone across once, and will think hard about bringing them back."
+    vows:
+      - "Deliver a letter unread."
+      - "Beat the tide to a landing."
+      - "Learn a passenger's true name."
+      - "Collect a debt."
+      - "Carry a secret across."
+      - "Refuse a fare."
+    sections:
+      - h3: The Flood Boats
+      - p: "When the low country went under, the people who had boats chose who came aboard. The guild does not like to speak of this. Its oldest rule, that no one may be left on a sinking landing, is said to come from those nights. A ferrier who breaks it is put off the water for life and has their hull mark burned away."
+      - h3: Poles and Marks
+      - p: "A beginner is a Bailer and spends a year scooping water and coiling rope. Next comes the Poler, who may carry goods but not people. A Pilot holds the full licence and may take passengers by night."
+      - p: "Each Pilot chooses a hull mark, often a bird or a knot. Using another crew's mark is treated as theft. Pilots are very proud of theirs."
+      - h3: The Net Loft
+      - p: "The guild meets above the boat sheds at Fenwick Landing, in a loft hung with drying nets. The floor slopes, and newcomers are seated at the low end where the drips collect. A chalk chart of the channels covers one wall. It is washed and drawn again after every great tide, and arguing over it takes most of a week."
+      - h3: Brannoc Two Oars
+      - p: "Brannoc is the best known Quaymaster on the marsh, a broad and soft voiced man who once rowed a whole night against the ebb with a sick child aboard. He keeps a tally of every unpaid fare on a notched stick and has never been seen to collect one. His crews say that the stick is for other people's consciences."
+  - name: Reed Cutters
+    text:
+      - "The Reed Cutters harvest the shallows. Their reed roofs the houses, floors the punts, stuffs the beds and feeds the fires of the towns. They work in small gangs, waist deep from first light, with hooked blades and long bundling cords. In the lean months they dig eels, gather marsh roots and guide anyone who can pay across ground that no chart shows."
+      - "The guild has little government and likes it that way. Each gang follows a Reeve, chosen by show of blades and unmade the same way. The Reeves meet at Reedholm to share out the beds for the coming year. A bed is marked with knotted stakes, and moving a stake is the gravest wrong a cutter can do. Quarrels are mostly settled by the two gangs eating together until one side tires of it."
+      - "Townsfolk think of cutters as rough, silent and faintly wild. This does not stop them buying the thatch. Cutters see more of the far marsh than any warden and report little of it unless asked kindly. Those who have been lost in the reeds and led home again tend to speak of them very differently."
+    vows:
+      - "Cut before the frost."
+      - "Share a fire."
+      - "Keep your own counsel."
+      - "Find dry ground for another."
+      - "Leave no trail."
+      - "Bring a sheaf home."
+    sections:
+      - h3: Roots of the Gangs
+      - p: "Cutters say that their forebears never fled the flood but simply waded. They stayed on the drowned fields when others built upward, and learned which grounds would bear a foot. No roll records this and the cutters see no need for one. They teach the safe paths by walking them with a child on their shoulders. Townsfolk rarely learn those paths."
+      - h3: Blades and Reeves
+      - p: "A learner is a Binder, who ties and stacks what others cut. A cutter earns a sickle of their own after one full harvest. A Reeve has no badge except a red cord on the wrist."
+      - p: "The oldest member of a gang is called the Weather Aunt or Weather Uncle and may halt work at any time without giving a reason."
+      - h3: The Drying Floor
+      - p: "There is no hall at Reedholm, only a wide raised floor under a roof of its own making. Sheaves stand around the edge as walls and are sold off through the winter, so that the meeting place grows colder until spring. A single fire in a clay ring burns in the middle, and anyone who comes in peace may sit by it."
+      - h3: Tamsin Mudfoot
+      - p: "Tamsin Mudfoot led nine strangers out of the Black Piles during a three day fog. She took no payment and would not say how she found the way. Since then people have come to Reedholm asking for her by name. She sends them to her cousins, all of whom she claims are better than she is. The cousins do not mind the work."
+  - name: Bell Ringers
+    text:
+      - "The Bell Ringers warn of flood and fog. Their towers are tall frames of black timber on the edges of the towns, and their bells carry across water that would swallow a shout. Each pattern of strokes has a meaning that every child learns: rising tide, thick fog, boat overdue, lamp gone dark. A ringer watches the sky and the channel and must decide when to wake a whole town."
+      - "A single Tower Voice leads each tower and trains those who will follow. The towers answer one another, and no tower takes orders from another. Once a year the Voices gather at Gullmoot to agree the patterns, so that a warning in one place is not a wedding call in the next. Changing even one stroke takes the consent of all present, and so very little changes."
+      - "People sleep better for the ringers and complain whenever they are woken for nothing. A false alarm is remembered for years. A late one is never forgiven. Other guilds find ringers watchful and a little strange, since many are hard of hearing and have learned to read lips, faces and the trembling of water in a cup."
+    vows:
+      - "Ring the hour true."
+      - "Answer a bell you hear."
+      - "Wake a sleeping house before water."
+      - "Sit with someone who is afraid."
+      - "Climb a tower in fog."
+      - "Mend what has lost its voice."
+    sections:
+      - h3: The Drowned Peal
+      - p: "The first bells were hauled out of flooded halls with ropes and many boats. Some were lost on the way and lie in the channels yet. Ringers claim that on a still night one of them can be heard beneath Tollgate. The Tower Voices neither deny this nor permit anyone to dive for it. Children listen for it from the walkways anyway."
+      - h3: Steps of the Tower
+      - p: "A novice is a Rope Hand and learns to pull without swinging the frame apart. A Listener may keep the watch alone by day. A Ringer may sound a flood warning on their own judgement, which is the gravest trust the guild gives."
+      - p: "A Tower Voice is named by the one before, usually after years of quiet testing. Nobody can ask for it."
+      - h3: The Hush Room
+      - p: "At Gullmoot there is a small chamber lined with layers of old felt and reed mat. No sound of bell or tide reaches it. Ringers go there to rest their ears after a long flood, and the Voices meet there when they cannot agree. It is warm, airless and dim, and arguments held inside it do not last. People usually come out ready to agree."
+      - h3: Little Corin Vale
+      - p: "Corin Vale was eight years old when the Saltmarsh Quay tower lost its Ringer to fever. The child climbed up and sounded the flood pattern, badly but in time. Now grown, Corin is the Voice of that tower and still rings the third stroke a shade early. Nobody on the quay will let it be corrected. It is how the town knows that bell."
+  - name: Salt Factors
+    text:
+      - "The Salt Factors trade. They rake salt from the pans, store it dry and sell it wherever food must last through winter. From salt their business spread to oil, iron, cloth and credit. A factor carries scales and a tally book, and knows what a sack is worth at each landing and how that will change if the fog holds for a week."
+      - "Each trading house is run by its own Holder, often the child or partner of the one before. The houses meet on Saltern Row and keep a common measure so that no one can cheat with a light weight. They lend to one another and to the other guilds. A debt is recorded on a split stick, half for each side, and a factor who loses a half must take the other side's word."
+      - "The Factors are needed, envied and seldom loved. In a hard winter they can name what price they like, and some do. Others have carried whole villages on credit until spring and said little about it. Wardens resent paying them for oil. Cutters prefer to barter and count their change twice."
+    vows:
+      - "Honour a price once spoken."
+      - "Weigh with an even hand."
+      - "Forgive one small debt."
+      - "Bring salt to a hungry house."
+      - "Put a bargain in writing."
+      - "Learn what a rival needs."
+    sections:
+      - h3: From Pans to Ledgers
+      - p: "After the flood there was plenty of fish and no way to keep it. The first factors were families who held on to the high salt pans and worked them through the winter. They traded sacks for timber, then timber for boats. Their oldest tally sticks are kept in oiled cloth and are still argued over. Every house claims to have been first."
+      - h3: Weights and Standing
+      - p: "A runner carries messages and sweeps the store. A clerk may weigh goods under a watching eye. A factor may strike a bargain in the name of the house, and a Holder may lend the house's credit."
+      - p: "Standing is counted in sacks, and a factor will mention the figure within the first hour of any meeting. Rivals write the number down."
+      - h3: The Weighing Stair
+      - p: "The common measure hangs at the head of a broad stair on Saltern Row. It is a great beam scale with stone weights worn smooth by hands. Any person may ask to have their purchase weighed there without fee. Sellers dislike the sight of a buyer climbing those steps, which is exactly why the stair is so wide. Nobody can climb it unseen."
+      - h3: Mother Isolde Crake
+      - p: "Isolde Crake holds the largest house on the Row. She is small, patient and dressed in the same grey wool every day. In the winter of the long fog she opened her stores and wrote no tally. She has been collecting on it in favours ever since, and nobody who ate that salt has yet found a way to refuse her."
+  - name: Tallow Chandlers
+    text:
+      - "The Tallow Chandlers make oil, wick and candle. Without them the lamps would be empty pots. They render fat, press marsh seed, boil down fish livers and twist wick from reed pith and flax. The work is hot, foul and careful. A bad batch smokes, gutters or goes out, and on the causeway that can cost a life."
+      - "Each workshop belongs to a Master who holds its recipes and takes on apprentices for seven winters. The Masters sit together at the Low Chandlery to test one another's work. A lamp is filled from each new batch and left to burn through a night before witnesses. A batch that fails is poured out, and its maker's mark is struck from the board until three good batches follow."
+      - "The smell of the trade keeps Chandlers at the edge of every town. People hold their noses and pay, for a clean flame is worth much. The wardens depend on them and quarrel with them over price in every season. Rumour says that some workshops know oils that burn with a light the dark things fear more than any other."
+    vows:
+      - "Waste nothing that will burn."
+      - "Give a candle to a dark house."
+      - "Taste the air before you pour."
+      - "Teach one step of your craft."
+      - "Keep a secret recipe."
+      - "Finish a batch before you sleep."
+    sections:
+      - h3: The Smoke Years
+      - p: "For a long while anyone who had fat could call themselves a chandler. Lamps burned poorly and failed without warning, and one autumn a whole line of them died between two towns. The workshops that survived the blame agreed to test their oil in public. That agreement was the beginning of the guild. Its board of marks still hangs today."
+      - h3: Seven Winters
+      - p: "An apprentice starts at the woodpile and may not touch a vat until the second winter. By the fourth they cut and twist wick. A journeyer may pour alone but sells under the Master's mark."
+      - p: "A new Master must burn a lamp of their own making from dusk to dawn without trimming it. The other Masters watch it in turns."
+      - h3: The Long Vats
+      - p: "The Low Chandlery stands on short piles where the wind carries its reek out over the flats. Iron vats line one side and drying racks the other, hung with candles in pairs like pale fruit. A shelf of sealed jars holds samples from every tested batch, each labelled with a mark and a year. Nobody opens one without two witnesses."
+      - h3: Hobb the Younger
+      - p: "Hobb is past sixty and is still called the Younger. He has spent his life seeking an oil that will burn under water. So far he has made several that burn very well above it and one that set his own roof alight. The other Masters mock him warmly and buy his wick without fail. He says the fire was a promising sign."

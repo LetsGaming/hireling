@@ -17,7 +17,7 @@ One player is the Keeper, who runs the game. The others play lampfolk, and their
 
 - **Tests.** Roll as many six-sided dice as attribute plus skill. Each die showing 4 or more is a *light*.
   A test names a *Mark* from 1 to 6: you need that many lights. Write tests as "Mark 3 Listen Test" or
-  "a Skill Test to Row". The other tests are the Nerve Test, the Grit Test and the Dread Test.
+  "a Skill Test to Row". Beside the Skill Test there are the Nerve Test, the Grit Test and the Dread Test.
 - **Attributes** run from 1 to 8, **skills** from 0 to 5. Use only the names in game.yaml.
 - **Tier** from 1 to 4 says how seasoned a company or a foe is.
 - **Pools.** Vigour (bodily strength; lost when hurt; back after a night's rest). Daze (fog of blows, cold
@@ -84,7 +84,7 @@ Sizes are minimums. A section is a heading (h2, h3 or h4) followed by one to thr
 ### kit.yaml
 
 Table rows hold exactly these cells, in this order. Cells are short: a name has at most 16 characters, any
-other cell at most 14. Traits are one or two words of your own, such as Quiet, Reload, Reach or Slow.
+other cell at most 14. Traits are one or two words of your own, such as Quiet, Rewind, Reach or Slow.
 
 - ranged: NAME, HARM, PIERCE, VOLLEY, SHORT, MEDIUM, LONG, HANDS, LOAD, PRICE, SCARCITY, TRAITS
 - close: NAME, HARM, PIERCE, REACH, TRAITS
@@ -98,3 +98,19 @@ other cell at most 14. Traits are one or two words of your own, such as Quiet, R
   Its kit lists items that kit.yaml defines.
 - A foe gives all eight attributes by short name. An attack reads like "Rusted halberd: 5+2d, Reach".
   An ability reads like "Cold Grip: a creature it hits takes 1 Daze."
+
+### characters.yaml
+
+Six premade characters, one for each guild. Each uses a calling of callings.yaml and its guild, a home from
+the places of game.yaml, all eight attributes by full label (1 to 5), five to nine skills, talents and rites
+by the names in talents.yaml and rites.yaml, weapons and gear by the names in kit.yaml, and two or three of
+the guild's vows from guilds.yaml. Only a character with a rite has Ember. The numbers follow chapter 1 of
+rules.yaml. The keepsake is one personal thing with a title and a short story.
+
+### adventure.yaml
+
+One adventure for a tier 1 company, in twelve scenes with at least one branch that joins again. A scene has
+a title, a paragraph to read aloud, two to five paragraphs for the Keeper, one to three tests written like
+"Mark 3 Listen Test to hear the oars", foes by the names in foes.yaml (such as "Marsh Wight x3"), an optional
+box, and one line that says which scene follows, naming it by its title. The people are four to six named
+characters of the adventure with the same numbers as a foe.

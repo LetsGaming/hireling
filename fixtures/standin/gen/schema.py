@@ -130,6 +130,67 @@ class GuideChapter(Part):
     entries: list[Entry] = Field(min_length=3)
 
 
+class Pools(Part):
+    spark: int = Field(ge=1, le=6)
+    vigour: int = Field(ge=4, le=20)
+    daze: int = Field(ge=2, le=12)
+    ember: int | None = Field(None, ge=1, le=6)
+
+
+class Values(Part):
+    guard: int = Field(ge=1, le=9)
+    poise: int = Field(ge=2, le=12)
+    pace: int = Field(ge=4, le=10)
+
+
+class Character(Part):
+    name: Name
+    calling: Name
+    guild: Name
+    home: Name
+    tier: int = Field(ge=1, le=4)
+    keywords: list[str] = Field(min_length=1, max_length=3)
+    heading: Name
+    intro: Text
+    quote: Line
+    attributes: dict[str, int] = Field(min_length=8, max_length=8)
+    skills: dict[str, int] = Field(min_length=5, max_length=9)
+    pools: Pools
+    values: Values
+    talents: list[Name] = Field(min_length=2, max_length=4)
+    rites: list[Name] = Field(max_length=2)
+    weapons: list[str] = Field(min_length=1, max_length=3)
+    gear: list[str] = Field(min_length=2, max_length=4)
+    background: Text
+    connections: list[Line] = Field(min_length=2, max_length=3)
+    secrets: list[Line] = Field(min_length=1, max_length=2)
+    vows: list[Line] = Field(min_length=2, max_length=3)
+    keepsake: Box
+
+
+class Characters(Part):
+    characters: list[Character] = Field(min_length=6, max_length=6)
+
+
+class Scene(Part):
+    title: Name
+    read_aloud: Text
+    text: list[Text] = Field(min_length=2, max_length=5)
+    tests: list[Line] = Field(min_length=1, max_length=3)
+    foes: list[Line] = Field(max_length=3)
+    box: Box | None = None
+    next: Line
+
+
+class Adventure(Part):
+    title: Name
+    intro: list[Text] = Field(min_length=3, max_length=5)
+    background: list[Block] = Field(min_length=4)
+    scenes: list[Scene] = Field(min_length=12, max_length=12)
+    people: list[Foe] = Field(min_length=4, max_length=6)
+    aftermath: list[Block] = Field(min_length=2)
+
+
 class Rules(Part):
     chapters: dict[int, list[Block]]
 
@@ -186,4 +247,6 @@ FILES: dict[str, type[Part]] = {
     "keeper": Keeper,
     "setting": Setting,
     "variant": Variant,
+    "characters": Characters,
+    "adventure": Adventure,
 }

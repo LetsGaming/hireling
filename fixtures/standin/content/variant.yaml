@@ -1,0 +1,56 @@
+title: Hard Winter Rules
+blocks:
+  - { h2: "Using These Rules" }
+  - { p: "Hard Winter Rules are optional. Use them when you want the cold to be a foe in its own right. The Keeper says at the start of a session whether they apply, and they stay until the thaw. Where a rule here differs from the usual rules, the rule here wins. Everything else is unchanged." }
+  - { p: "Winter does not ask for more dice to be rolled for their own sake. It asks the company to plan. Fuel, dry clothes and short roads matter, and a careless night can cost more than a fight." }
+  - { h2: "The Cold" }
+  - { p: "Each month of winter has a cold Mark. At the end of each night spent without a fire or a heated room, every character makes a Grit Test against that Mark. On a failure you take the Daze shown in the table. A character in an oiled coat or a reed mat coat may roll 1 extra die. A character who is Drenched rolls 2 dice fewer." }
+  - table:
+      heading: "Cold by Month"
+      ruled: true
+      columns: ["MONTH","MARK","DAZE ON FAILURE","WHAT TO EXPECT"]
+      rows:
+        - ["First Frost",1,1,"Rime on the rails"]
+        - ["Dark Month",2,1,"Long nights and fog"]
+        - ["Deep Cold",3,2,"Ice in the shallows"]
+        - ["Bitter Month",3,3,"Channels freeze over"]
+        - ["Thaw",2,1,"Rotten ice and flood"]
+  - { h2: "Rest in Winter" }
+  - { p: "A body does not mend well in the cold. Each kind of rest still works, but each now has a price." }
+  - bullets:
+      - "A Steady Breath removes 1 Daze only if you are dry. While Drenched you cannot take one."
+      - "A Breather needs a fire that burns for the whole hour. Without one it removes only 1 Daze."
+      - "A night of rest restores all Vigour only beside a fire or in a heated room."
+      - "A night of rest without warmth restores half of your lost Vigour, rounded down, and you still make the Grit Test for cold."
+  - { h3: "Sharing Warmth" }
+  - { p: "Two or more characters who huddle together may each roll 1 extra die on the Grit Test for cold. Someone must keep watch. The one who watches gets no extra die, and makes a Skill Test to Watch before dawn. On a failure the Keeper adds 1 to Gloom." }
+  - { h2: "Daze and the Cold" }
+  - { p: "Daze from cold is harder to shake. Mark it apart from other Daze. It cannot be removed by a Steady Breath. Only a Breather by a fire or a night of rest in warmth will take it away. When your Daze exceeds your Poise you are Spent as usual, and a character who is Spent from cold also counts as Shaken until they are warmed." }
+  - { p: "A character who is Spent and fails a Grit Test for cold loses 1 Vigour as well. At 0 Vigour they are down, and someone must get them to a fire before the scene ends or they gain 1 Dread on waking." }
+  - { h2: "Fuel and Fire" }
+  - { p: "Fire is the heart of a winter night. One measure of fuel keeps one hearth alight for one night and warms up to six people. Prices rise as the cold deepens. A successful Skill Test to Forage finds one measure in a scene, but the Mark equals the cold Mark of the month." }
+  - table:
+      heading: "Cost of Fuel"
+      ruled: true
+      columns: ["FUEL","PRICE IN FROST","PRICE IN DEEP COLD","SCARCITY"]
+      rows:
+        - ["Reed bundle",1,3,"Common"]
+        - ["Peat brick",2,4,"Common"]
+        - ["Driftwood",3,6,"Uncommon"]
+        - ["Charcoal sack",5,10,"Uncommon"]
+        - ["Dry ship timber",8,16,"Rare"]
+  - { h2: "Winter Travel" }
+  - { p: "Frost makes planks slick and daylight short. A journey that takes one day in summer takes one and a half days in winter. In a round, a character on an icy causeway moves half their Pace unless they are willing to risk a fall. To move at full Pace, make a Skill Test to Climb. On a failure you fall and take 1 Daze." }
+  - { h3: "Frozen Channels" }
+  - { p: "In the Bitter Month a channel may freeze hard enough to walk on. A sounding pole and a successful Skill Test to Watch tell you whether the ice will bear you. On a failure the ice gives way under the heaviest character, who is Drenched and Snared until hauled out with a Skill Test to Haul." }
+  - bullets:
+      - "A punt cannot be rowed through ice. Break a path with a boat hook, at a quarter of the usual speed."
+      - "A rope coil tied between walkers lets any of them add 1 die to Haul when pulling another from the water."
+      - "A Drenched character who does not reach a fire within an hour takes 2 Daze."
+  - { h2: "Lamps in Winter" }
+  - { p: "Cold thickens oil and cracks glass. A lamp burns two flasks of oil in a night instead of one. A lamp that is not tended goes out when the Keeper spends 1 Gloom. Relighting it takes a Skill Test to Lampcraft with a Mark equal to the cold Mark." }
+  - { p: "A kept lamp also gives some warmth. Those within 2 metres of it may roll 1 extra die on a Grit Test for cold. It does not count as a fire." }
+  - { h3: "Rites and Ember" }
+  - { p: "Lamps are slow to answer in deep winter. In the Deep Cold and the Bitter Month, the first rite asked of each lamp in a night costs 1 extra Ember. A character who spends a full round warming the lamp with their hands before asking does not pay this cost." }
+  - { h2: "Winter Tide and Gloom" }
+  - { p: "Hardship draws a company together. The first time in a session that a character gives away their fire, coat or food to another, add 1 to Tide. Tide still holds no more than 6. The Keeper may add 1 to Gloom each time the company sets out on a journey with no fuel in its packs." }

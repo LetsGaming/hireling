@@ -72,7 +72,7 @@ templates:
   ability:
     requires: ["Cost:", "Effect:"]
     unless: ["Kindling:"]
-    skip_titles: [Talent Format]
+    skip_titles: [Reading a Talent]
   power:
     requires: ["Kindling:"]
   item:
@@ -93,7 +93,7 @@ edge_patterns:
   - { type: triggers, before: '(?i)\b(when|whenever|each time|if) you [^.;:]{0,40}$' }
   - { type: modifies, before: '(?i)(\bdice (to|on)|\+\S+ (to|on)) [^.;:]{0,30}$' }
 item_trait_columns: [TRAITS, Keywords]
-quick_reference: QUICK REFERENCE GUIDE
+quick_reference: IN SHORT
 tables:
   - { kind: weapon-ranged, columns: [NAME, HARM, PIERCE, VOLLEY], skill: Shoot }
   - { kind: weapon-ranged, columns: [NAME, HARM, "REACH SHORT"], skill: Shoot }

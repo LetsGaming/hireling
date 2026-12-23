@@ -1,0 +1,296 @@
+groups:
+  - title: "Rites of the Wick"
+    intro:
+      - "The wick is the small, patient part of a lamp. These rites ask it to hold a line, to stay lit and to shelter those who sit close to it."
+      - "A sworn keeper trims before asking. It is good manners, and the old rolls say a ragged wick listens badly."
+    entries:
+      - name: "Ward of the Wick"
+        cost: 20
+        mark: 3
+        kindling: "Action"
+        lasts: "One scene"
+        reach: "10 metres"
+        keywords: [LAMP, WARD]
+        effect: "Creatures with the UNDEAD keyword cannot enter the light of the lamp."
+        fed: "+5 metres of reach for each extra Ember."
+      - name: "Quiet Light"
+        cost: 15
+        mark: 2
+        kindling: "Action"
+        lasts: "One hour"
+        reach: "Touch"
+        keywords: [LAMP]
+        effect: "The lamp gives light to you and your company and to no one else."
+        fed: "The light also hides your footprints from anyone outside it."
+      - name: "Steadfast Wick"
+        cost: 10
+        mark: 1
+        kindling: "Action"
+        lasts: "One night"
+        reach: "Touch"
+        keywords: [LAMP]
+        effect: "The lamp cannot be blown out by wind, rain or spray. Only water over its top or a hand on the wick puts it out."
+        fed: "The lamp also burns without using oil."
+      - name: "Sheltering Glow"
+        cost: 30
+        mark: 3
+        kindling: "Full round"
+        lasts: "One scene"
+        reach: "5 metres"
+        keywords: [LAMP, WARD]
+        effect: "Allies inside the light of the lamp gain Ward 1 against harm from creatures that stand outside it."
+        fed: "The Ward rises to 2."
+      - name: "Wicks Long Watch"
+        cost: 20
+        mark: 2
+        kindling: "One minute"
+        lasts: "Until dawn"
+        reach: "10 metres"
+        keywords: [LAMP, LIGHT]
+        effect: "Name one sleeper. If anything crosses the edge of the light, the lamp flickers and that sleeper wakes at once."
+        fed: "A second named sleeper wakes too."
+      - name: "Snuffed and Kept"
+        cost: 25
+        mark: 4
+        kindling: "Action"
+        lasts: "One scene"
+        reach: "Touch"
+        keywords: [LAMP, QUIET]
+        effect: "The flame hides inside the wick and gives no light. While it hides, everyone holding the lamp gains +2 dice on Sneak, and you may relight it with a word."
+        fed: "The bearers may move at full Pace and keep the bonus."
+  - title: "Rites of the Flame"
+    intro:
+      - "These rites wake the hotter side of a lamp. They burn, dazzle and give away your place to anyone watching."
+      - "Lamp Wardens teach them late and with a bucket near by. A flame that has been asked to bite is slow to settle."
+    entries:
+      - name: "Far Flame"
+        cost: 30
+        mark: 5
+        kindling: "Full round"
+        lasts: "Instant"
+        reach: "Sight"
+        keywords: [LAMP, FIRE]
+        effect: "A lamp you can see flares. Each creature beside it takes 1 Daze."
+        fed: "The flare also reveals anything hiding within 5 metres of that lamp."
+      - name: "Spitting Tallow"
+        cost: 20
+        mark: 3
+        kindling: "Action"
+        lasts: "Instant"
+        reach: "8 metres"
+        keywords: [FIRE, LAMP]
+        effect: "The lamp throws a gout of hot fat at one creature, which takes 4 harm and is Burning."
+        fed: "The gout also strikes a second creature beside the first."
+      - name: "Sudden Glare"
+        cost: 25
+        mark: 3
+        kindling: "Action"
+        lasts: "One round"
+        reach: "6 metres"
+        keywords: [LAMP, LIGHT]
+        effect: "Every creature that looks toward the lamp is Blinded until the end of the next round. Allies who were warned may shut their eyes in time."
+        fed: "The glare lasts one round longer."
+      - name: "Kindred Spark"
+        cost: 10
+        mark: 2
+        kindling: "Action"
+        lasts: "Instant"
+        reach: "Sight"
+        keywords: [LAMP, FIRE]
+        effect: "A dry candle, torch or lamp you can see catches light. Damp fuel also catches if you beat Mark 2 by one extra light."
+        fed: "One more wick catches for each extra Ember."
+      - name: "Warming Hearth"
+        cost: 15
+        mark: 2
+        kindling: "One minute"
+        lasts: "One hour"
+        reach: "3 metres"
+        keywords: [FIRE, LAMP]
+        effect: "Those who sit by the lamp stop being Drenched and may take a Breather without any other fire."
+        fed: "Each of them also removes 1 Daze at once."
+      - name: "Burning Boundary"
+        cost: 45
+        mark: 5
+        kindling: "Full round"
+        lasts: "One scene"
+        reach: "12 metres"
+        keywords: [FIRE, WARD]
+        effect: "You draw a line of low fire along planks, mud or water, up to 10 metres long. A creature that crosses it takes 5 harm and is Burning."
+        fed: "The line may be 5 metres longer for each extra Ember."
+  - title: "Rites of the Bell"
+    intro:
+      - "A lamp can lend its patience to a bell, so that sound carries, warns and steadies. Bell Ringers ask these rites most, with one hand on the rope."
+      - "Sound does not stop at the edge of the light. Think who else will hear before you ring."
+    entries:
+      - name: "Clear Peal"
+        cost: 15
+        mark: 2
+        kindling: "Action"
+        lasts: "Instant"
+        reach: "One league"
+        keywords: [BELL, LOUD]
+        effect: "A bell you strike is heard clearly across the marsh, and every listener knows the direction it came from. You may send one short word with the sound."
+        fed: "You may send a whole sentence."
+      - name: "Steadying Toll"
+        cost: 20
+        mark: 3
+        kindling: "Action"
+        lasts: "One scene"
+        reach: "20 metres"
+        keywords: [BELL, LAMP]
+        effect: "Allies who hear the toll add 2 dice to Nerve Tests and Dread Tests. A Shaken ally who hears it stops being Shaken."
+        fed: "Each ally who hears it also removes 1 Daze."
+      - name: "Tongueless Bell"
+        cost: 25
+        mark: 3
+        kindling: "One minute"
+        lasts: "One hour"
+        reach: "10 metres"
+        keywords: [BELL, QUIET]
+        effect: "No sound leaves the circle around you, not voices, steps or bells. Those inside hear each other as normal and gain +1 die on Sneak."
+        fed: "The circle moves with you when you walk."
+      - name: "Answering Echo"
+        cost: 20
+        mark: 4
+        kindling: "Full round"
+        lasts: "Instant"
+        reach: "50 metres"
+        keywords: [BELL]
+        effect: "You ring once and listen for the return. You learn the number and rough place of every moving creature within reach, even behind fog or reeds."
+        fed: "You also learn which of them have the UNDEAD keyword."
+      - name: "Shattering Knell"
+        cost: 40
+        mark: 5
+        kindling: "Full round"
+        lasts: "Instant"
+        reach: "15 metres"
+        keywords: [BELL, LOUD]
+        effect: "One cruel note strikes every creature that hears it, apart from you. Each takes 2 Daze, and creatures with the SPIRIT keyword take 4 Daze instead."
+        fed: "Allies who cover their ears are spared."
+      - name: "Borrowed Voice"
+        cost: 30
+        mark: 4
+        kindling: "Action"
+        lasts: "One round"
+        reach: "30 metres"
+        keywords: [BELL, FOG]
+        effect: "Your voice comes from a bell of your choice within reach. A creature that does not know the trick turns toward it and loses its next action."
+        fed: "A second creature is fooled."
+  - title: "Rites of Salt"
+    intro:
+      - "Salt keeps what would spoil and binds what would stray. These rites are dry, plain and hard to undo."
+      - "Salt Factors will sell you the salt. They will not sell you the manner of asking, which each keeper learns from another."
+    entries:
+      - name: "Salt Ring"
+        cost: 20
+        mark: 2
+        kindling: "Full round"
+        lasts: "One night"
+        reach: "3 metres"
+        keywords: [SALT, WARD]
+        effect: "You pour a ring of salt and set the lamp within it. Creatures with the SPIRIT or DROWNED keyword cannot cross while the ring is unbroken."
+        fed: "The ring holds even when splashed by rain or spray."
+      - name: "Cleansing Brine"
+        cost: 15
+        mark: 2
+        kindling: "One minute"
+        lasts: "Instant"
+        reach: "Touch"
+        keywords: [SALT, LAMP]
+        effect: "Foul water in one cask or pot becomes safe to drink. A wound washed with it restores 2 Vigour to the person washed."
+        fed: "The wound restores 2 more Vigour."
+      - name: "Binding Crust"
+        cost: 35
+        mark: 4
+        kindling: "Action"
+        lasts: "One scene"
+        reach: "10 metres"
+        keywords: [SALT]
+        effect: "White crust climbs the legs of one creature, which is Snared. A creature of higher tier than you breaks free at the end of the round."
+        fed: "A second creature within 3 metres of the first is also caught."
+      - name: "Preserving Sleep"
+        cost: 40
+        mark: 3
+        kindling: "One hour"
+        lasts: "Three nights"
+        reach: "Touch"
+        keywords: [SALT, LAMP]
+        effect: "A person who is down lies still and gets no worse. They need no food, water or air until the rite ends or you wake them."
+        fed: "The rite lasts three nights longer."
+      - name: "Honest Tongue"
+        cost: 30
+        mark: 4
+        kindling: "One minute"
+        lasts: "One scene"
+        reach: "2 metres"
+        keywords: [SALT]
+        effect: "One who tastes salt from your hand cannot speak a thing they know to be false. They may stay silent."
+        fed: "You also feel a prickle when they hold something back."
+      - name: "Bitter Edge"
+        cost: 25
+        mark: 3
+        kindling: "Action"
+        lasts: "One scene"
+        reach: "Touch"
+        keywords: [SALT, BLADE]
+        effect: "One blade or point you touch gains +2 harm against creatures with the UNDEAD or DROWNED keyword. The bearer cannot set it down until the fighting stops."
+        fed: "The weapon also gains Pierce 1."
+  - title: "Rites of the Tide"
+    intro:
+      - "The water was here before the lamps and it does not take orders. These rites ask politely, and ask for little at a time."
+      - "Ferry Guild keepers swear by them. Reed Cutters use them when the channel rises early and the punts are still loaded."
+    entries:
+      - name: "Slack Water"
+        cost: 35
+        mark: 4
+        kindling: "Full round"
+        lasts: "Ten minutes"
+        reach: "20 metres"
+        keywords: [TIDE, LAMP]
+        effect: "The water within reach stops moving. Boats hold their place without a pole, and Skill Tests to Row there gain +2 dice."
+        fed: "The stillness lasts ten minutes longer."
+      - name: "Causeway of Shallows"
+        cost: 50
+        mark: 5
+        kindling: "One minute"
+        lasts: "Ten minutes"
+        reach: "30 metres"
+        keywords: [TIDE]
+        effect: "A strip of channel draws down until it is only ankle deep. The company may cross on foot at full Pace."
+        fed: "The strip is 10 metres longer for each extra Ember."
+      - name: "Drawn Breath"
+        cost: 20
+        mark: 3
+        kindling: "Action"
+        lasts: "One scene"
+        reach: "Touch"
+        keywords: [TIDE, LAMP]
+        effect: "One person can breathe under water as long as the lamp stays lit above it. They also ignore Grit Tests caused by cold water."
+        fed: "One more person is covered."
+      - name: "Rolling Murk"
+        cost: 25
+        mark: 3
+        kindling: "Full round"
+        lasts: "One scene"
+        reach: "30 metres"
+        keywords: [FOG, TIDE]
+        effect: "Thick fog rises from the water around you. Creatures more than 3 metres apart cannot see each other, and every Sneak roll gains +1 die."
+        fed: "Your company sees through the fog out to 10 metres."
+      - name: "Ebb of Sorrows"
+        cost: 45
+        mark: 4
+        kindling: "One hour"
+        lasts: "Instant"
+        reach: "Touch"
+        keywords: [TIDE, SPIRIT]
+        effect: "You sit with one person as the water falls and let it carry some of the night away. They lose 3 Dread, and you gain 1 Dread."
+        fed: "They lose 1 more Dread for each extra Ember."
+      - name: "Surging Wash"
+        cost: 60
+        mark: 6
+        kindling: "Action"
+        lasts: "Instant"
+        reach: "15 metres"
+        keywords: [TIDE, BLUNT]
+        effect: "A wall of water sweeps one stretch of channel or causeway up to 5 metres wide. Each creature there takes 6+2d harm and is Drenched."
+        fed: "Those struck are also thrown 3 metres in a direction you choose."

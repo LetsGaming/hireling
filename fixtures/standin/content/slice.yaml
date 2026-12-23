@@ -43,7 +43,7 @@ chapters:
     - { p: "A skill is something you have practised. Each skill is tied to the attribute you roll it with." }
     - skills: true
   5:
-    - { h3: Talent Format }
+    - { h3: Reading a Talent }
     - { p: "Each talent lists what it costs, what you need before you may buy it, and what it does." }
     - talent: { name: Lamplight Vow, cost: 30, needs: "Keyword WARDEN", effect: "Allies within 10 metres of a lamp you tend gain +2 dice on Dread Tests." }
     - talent: { name: Second Wind, cost: 20, needs: "Grit 3", effect: "Once in a scene, spend 1 Spark to remove all Daze from yourself." }
@@ -97,7 +97,7 @@ chapters:
     - table:
         heading: Quick Reference
         ruled: true
-        columns: [QUICK REFERENCE GUIDE, MEANING]
+        columns: [IN SHORT, MEANING]
         widths: [150, 375]
         rows:
           - [Light, A die that shows 4 or more.]
@@ -112,7 +112,7 @@ chapters:
         widths: [84, 34, 36, 38, 34, 42, 32, 36, 32, 34, 52, 71]
         rows:
           - [Sling, 3+1d, 0, 1, 8, 16, 24, 1, 1, 2, Common, Quiet]
-          - [Hand crossbow, 6+1d, -1, 1, 12, 24, 36, 1, 2, 6, Uncommon, Reload]
+          - [Hand crossbow, 6+1d, -1, 1, 12, 24, 36, 1, 2, 6, Uncommon, Rewind]
           - [Fowling piece, 7+2d, 0, 2, 10, 20, 30, 2, 3, 9, Rare, "Loud, Spread"]
           - [Fire pot, 8+2d, 0, 1, 6, 12, 18, 1, 1, 4, Uncommon, "Burst 3, Fire"]
     - table:
