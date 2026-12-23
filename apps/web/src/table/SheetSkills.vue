@@ -36,7 +36,7 @@ const { scores } = defineProps<{ scores: Score[] }>();
 
 <style>
 .sheet-skills ul {
-  columns: 11rem;
+  columns: 9rem;
   column-gap: var(--space-4);
 }
 .sheet-skills li {

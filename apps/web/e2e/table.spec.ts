@@ -71,11 +71,9 @@ async function takeGmSeat(page: Page, name: string) {
   await page.getByRole("button", { name: "Take the GM seat" }).click();
 }
 
-/** A laptop has the whole sheet at once. A phone has its parts behind tabs, of which the skills have the values. */
+/** The values stand on the sheet itself: on a phone on its first tab. */
 async function toDetails(page: Page) {
   await expect(page.locator(".sheet-strip")).toBeVisible();
-  const tab = page.getByRole("tab", { name: "Skills" });
-  if (await tab.count()) await tab.click();
   await expect(page.locator(".sheet-skills")).toBeVisible();
 }
 async function fromDetails(page: Page) {

@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The table screens use raised panels at every size, on a phone as on a laptop.
 - On a laptop the sections stand in a rail at the window's left edge, and a wide window uses its whole width.
 - The game master's table puts the scene first, with its places and the party as cards.
-- The character sheet puts what a turn needs in front, as a paper sheet does: pools, weapons, skills and abilities. On a phone they stand behind the tabs Play, Skills, Kit and Story.
+- The character sheet puts what a turn needs in front, as a paper sheet does: pools, weapons, skills and abilities. With room the pools are large, the skills a narrow column beside them, the weapons a table below, and abilities and gear at the bottom. On a phone pools and skills stand on the tab Play, the rest behind Kit and Story.
 - Abilities and items show their name and one line. A press opens the whole of it over the sheet.
 - Card, introduction and background stand behind "Story".
 - Weapons show their numbers from the book and the dice rolled with them. Read the book again to get the dice.

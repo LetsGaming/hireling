@@ -12,7 +12,13 @@ export interface Ability {
   short: string;
 }
 
-const { weapons = [], abilities = [], gear = [] } = defineProps<{ weapons?: Gear[]; abilities?: Ability[]; gear?: Gear[] }>();
+const { weapons = [], abilities = [], gear = [], table = false } = defineProps<{
+  weapons?: Gear[];
+  abilities?: Ability[];
+  gear?: Gear[];
+  /** With the width for it, the weapons are a table with a column per number. */
+  table?: boolean;
+}>();
 const emit = defineEmits<{ ability: [id: string]; item: [key: string] }>();
 const columns = computed(() => statColumns(weapons));
 const diced = computed(() => weapons.some((w) => w.dice !== undefined));
@@ -27,7 +33,61 @@ const diced = computed(() => weapons.some((w) => w.dice !== undefined));
     <h2 id="sheet-weapons">
       Weapons
     </h2>
-    <ul>
+    <table v-if="table">
+      <thead>
+        <tr>
+          <th scope="col">
+            Name
+          </th>
+          <th
+            v-if="diced"
+            scope="col"
+          >
+            Dice
+          </th>
+          <th
+            v-for="column in columns"
+            :key="column"
+            scope="col"
+          >
+            {{ column }}
+          </th>
+          <th scope="col">
+            Traits
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="weapon in weapons"
+          :key="weapon.key"
+        >
+          <th scope="row">
+            <button
+              type="button"
+              class="weapon-open"
+              @click="emit('item', weapon.key)"
+            >
+              {{ weapon.label }}
+            </button>
+          </th>
+          <td
+            v-if="diced"
+            class="weapon-dice"
+          >
+            {{ weapon.dice ?? "-" }}
+          </td>
+          <td
+            v-for="column in columns"
+            :key="column"
+          >
+            {{ weapon.stats[column] || "-" }}
+          </td>
+          <td>{{ weapon.traits.join(", ") }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <ul v-else>
       <li
         v-for="weapon in weapons"
         :key="weapon.key"
@@ -124,6 +184,35 @@ const diced = computed(() => weapons.some((w) => w.dice !== undefined));
 </template>
 
 <style>
+.sheet-weapons table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sheet-weapons :is(th, td) {
+  padding: 0 var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+.sheet-weapons thead th {
+  color: var(--soot);
+  font-weight: 400;
+}
+.weapon-open {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  padding: 0;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: left;
+  background: none;
+  border: 0;
+}
+.sheet-weapons td {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.sheet-weapons td.weapon-dice {
+  font: 700 1.25rem/1.5 var(--font-serif);
+}
 .sheet-weapons li,
 .sheet-abilities li,
 .sheet-gear li {
