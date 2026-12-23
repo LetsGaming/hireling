@@ -6,8 +6,8 @@ export interface Score {
   label: string;
   value: number;
   rule?: string | undefined;
-  /** The attribute a skill is rolled with. */
-  from?: string | undefined;
+  /** Said under the name. */
+  note?: string | undefined;
 }
 
 type Definition = PublicDefinition | null | undefined;
@@ -25,8 +25,11 @@ export const attributeScores = (definition: Definition, character: CharacterView
 
 /** A viewer who may not see the numbers has nothing to calculate these from either. */
 export const valueScores = (definition: Definition, character: CharacterView): Score[] =>
-  (character.attributes ? derivedValues(definition?.derived ?? [], character) : []).flatMap(({ id, label, ruleEntry, value }) =>
-    value === undefined ? [] : [{ id, label, value, rule: ruleEntry }],
+  (character.attributes ? derivedValues(definition?.derived ?? [], character) : []).flatMap(
+    ({ id, label, ruleEntry, value, stored }) =>
+      value === undefined
+        ? []
+        : [{ id, label, value, rule: ruleEntry, note: stored === undefined ? "Calculated" : undefined }],
   );
 
 export const skillScores = (definition: Definition, character: CharacterView): Score[] => [

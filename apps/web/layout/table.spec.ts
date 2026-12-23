@@ -282,7 +282,7 @@ for (const size of SIZES) {
 
 // A phone with its bars, a long name, four pools and a goal of many words.
 for (const goal of ["set", "roll"] as const) {
-  test(`conditions, pools, goal and both actions fit 390x750 without scrolling, goal ${goal}`, async ({ page }) => {
+  test(`conditions, pools, goal and the test action fit 390x750 without scrolling, goal ${goal}`, async ({ page }) => {
     await mockTableApi(page, { goal });
     await open(page, "/play", PHONE);
     await expect(page.getByText("Synced", { exact: true })).toBeVisible();
@@ -292,9 +292,7 @@ for (const goal of ["set", "roll"] as const) {
       const box = await part.boundingBox();
       expect(box && box.y >= 0 && box.y + box.height <= dock + 0.5, JSON.stringify({ box, dock })).toBeTruthy();
     }
-    for (const name of ["Skills and gear", "Declare a test"]) {
-      await expect(page.locator(".dock").getByText(name)).toBeInViewport({ ratio: 1 });
-    }
+    await expect(page.locator(".dock").getByText("Declare a test")).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => scrollY)).toBe(0);
   });
 }

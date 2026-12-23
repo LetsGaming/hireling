@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import AppIcon from "../components/AppIcon.vue";
+import { itemNote } from "./sheet";
 import { type Gear, statColumns } from "./sheetParts";
 
 /** A line of the sheet that opens in a panel over it, so that nothing moves. */
@@ -40,12 +41,12 @@ const diced = computed(() => weapons.some((w) => w.dice !== undefined));
           <span
             v-if="diced"
             class="weapon-stat weapon-dice"
-          ><small>Dice</small> <b class="numeral">{{ weapon.dice ?? "-" }}</b></span>
+          ><small>Dice</small> <b>{{ weapon.dice ?? "-" }}</b></span>
           <span
             v-for="column in columns"
             :key="column"
             class="weapon-stat"
-          ><small>{{ column }}</small> <b class="numeral">{{ weapon.stats[column] || "-" }}</b></span>
+          ><small>{{ column }}</small> <b>{{ weapon.stats[column] || "-" }}</b></span>
           <span
             v-if="weapon.traits.length"
             class="weapon-traits"
@@ -69,14 +70,14 @@ const diced = computed(() => weapons.some((w) => w.dice !== undefined));
       >
         <button
           type="button"
-          class="entry"
+          class="kit-line"
           @click="emit('ability', ability.id)"
         >
           <span>
             <b>{{ ability.label }}</b>
             <span
               v-if="ability.short"
-              class="entry-short"
+              class="kit-short"
             >{{ ability.short }}</span>
           </span>
           <AppIcon
@@ -102,15 +103,15 @@ const diced = computed(() => weapons.some((w) => w.dice !== undefined));
       >
         <button
           type="button"
-          class="entry"
+          class="kit-line"
           @click="emit('item', item.key)"
         >
           <span>
             <b>{{ item.label }}</b>
             <span
               v-if="item.note"
-              class="entry-short"
-            >{{ item.note }}</span>
+              class="kit-short"
+            >{{ itemNote(item.note) }}</span>
           </span>
           <AppIcon
             name="go"
@@ -134,7 +135,7 @@ const diced = computed(() => weapons.some((w) => w.dice !== undefined));
   border-bottom: 0;
 }
 .weapon,
-.entry {
+.kit-line {
   width: 100%;
   min-height: var(--touch-min);
   padding: var(--space-1) 0;
@@ -156,24 +157,28 @@ const diced = computed(() => weapons.some((w) => w.dice !== undefined));
   color: var(--soot);
   font-size: 1rem;
 }
+.weapon-stat b {
+  font: 700 1.125rem/1.5 var(--font-serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
 .weapon-traits {
   color: var(--soot);
 }
-.entry {
+.kit-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
-.entry > span {
+.kit-line > span {
   min-width: 0;
 }
-.entry b {
+.kit-line b {
   display: block;
   overflow-wrap: anywhere;
 }
 /* One line here; all of it in the panel. */
-.entry-short {
+.kit-short {
   display: block;
   color: var(--soot);
   white-space: nowrap;

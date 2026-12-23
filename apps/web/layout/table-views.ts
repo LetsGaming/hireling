@@ -317,7 +317,11 @@ export const TABLE_VIEWS: Record<string, TableView> = {
       await click(page, "Menu");
     },
   },
-  "sheet with what is written on it": { url: "/character", act: synced },
+  "sheet, its skills": { url: "/character", act: synced },
+  "sheet, its story": {
+    url: "/play",
+    act: (page) => page.getByRole("tab", { name: "Story" }).or(page.getByRole("button", { name: "Story", exact: true })).click(),
+  },
   "adventure scenes": { url: "/adventure", scenario: gm, act: synced },
   "adventure scene": { url: "/adventure/0", scenario: gm, act: synced },
   "adventure scene just opened": {

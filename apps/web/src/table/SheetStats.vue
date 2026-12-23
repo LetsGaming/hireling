@@ -24,6 +24,7 @@ const { scores, label } = defineProps<{ scores: Score[]; label: string }>();
       >
         <b class="numeral">{{ score.value }}</b>
         <span>{{ score.label }}</span>
+        <span v-if="score.note">{{ score.note }}</span>
       </component>
     </li>
   </ul>
@@ -32,7 +33,8 @@ const { scores, label } = defineProps<{ scores: Score[]; label: string }>();
 <style>
 .sheet-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 9rem));
+  justify-content: center;
   gap: var(--space-2);
 }
 .sheet-stats.panel {

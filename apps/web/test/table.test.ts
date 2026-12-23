@@ -142,10 +142,12 @@ describe("the sheet", () => {
     );
     const { app } = await open("/play");
     await arrive(playerView());
-    expect(app.findAll(".sheet-side .sheet-part.panel").length).toBeGreaterThan(1);
-    expect(app.find(".sheet-side .play-lines").exists()).toBe(true);
-    expect(app.findAll("a").map((a) => a.text())).not.toContain("Skills and gear");
-    expect(app.findAll(".sheet-side a").map((a) => a.text())).toContain("Change the sheet");
+    expect(app.find(".sheet.roomy .sheet-side-skills").exists()).toBe(true);
+    expect(app.find('[role="tablist"][aria-label="Sheet"]').exists()).toBe(false);
+    expect(app.findAll(".sheet-side-kit a").map((a) => a.text())).toContain("Change the sheet");
+    expect(app.find(".sheet-story").exists()).toBe(false);
+    await button(app, "Story").trigger("click");
+    expect(app.get('[role="dialog"]').text()).toContain("Story");
   });
 
   test("draws the pools and card from the view and the definition", async () => {
@@ -638,14 +640,15 @@ describe("skills, portraits and scenes", () => {
   ];
 
   test("shows the skill totals and the portrait served by this instance", async () => {
-    const { app } = await open("/character");
+    narrow();
+    const { app } = await open("/play");
     const view = playerView();
     const wren = view.characters[0] as SessionView["characters"][number];
     wren.skills = { rowing: 4 };
     wren.portrait = "/api/table/portraits/p1";
     await arrive(view);
-    expect(app.get(".details").text()).toContain("Rowing4");
-    expect(app.get(".details img").attributes("src")).toBe("/api/table/portraits/p1");
+    expect(app.get(".sheet-skills").text()).toContain("Rowing4");
+    expect(app.get(".sheet-story img").attributes("src")).toBe("/api/table/portraits/p1");
   });
 
   test("never loads a picture from elsewhere", async () => {
@@ -904,6 +907,7 @@ const sheet = (): SessionView => {
 
 describe("what was written on the sheet", () => {
   test("is shown with the card details, skills and background", async () => {
+    narrow();
     const view = sheet();
     const wren = view.characters[0] as SessionView["characters"][number];
     Object.assign(wren, {
@@ -913,13 +917,13 @@ describe("what was written on the sheet", () => {
       background: [{ heading: "Secrets", text: "Owes a token." }],
       portrait: "/api/table/portraits/p1",
     });
-    const { app } = await open("/character");
+    const { app } = await open("/play");
     await arrive(view);
-    const details = app.get(".details").text();
+    const details = app.get(".sheet").text();
     for (const part of ["Calling", "Lamp Warden", "Warden", "Lamplit", "Rows at night.", "Rowing", "Owes a token."]) {
       expect(details).toContain(part);
     }
-    expect(app.get(".details img").attributes("src")).toBe("/api/table/portraits/p1");
+    expect(app.get(".sheet-story img").attributes("src")).toBe("/api/table/portraits/p1");
   });
 });
 
@@ -1659,6 +1663,7 @@ describe("looking up a rule", () => {
   });
 
   test("is one tap from the sheet: pools, conditions and what is written on it", async () => {
+    narrow();
     replies["GET /api/table/rules/daze"] = { body: rule("daze", "Daze") };
     const view = playerView();
     const wren = view.characters[0] as SessionView["characters"][number];
@@ -1672,13 +1677,15 @@ describe("looking up a rule", () => {
     const links = () => app.findAll("a").map((a) => a.attributes("href"));
     for (const id of ["daze", "shaken"]) expect(links()).toContain(`/rules/${id}`);
     expect(links()).not.toContain("/rules/vigour");
-    await router.push("/character");
-    await flushPromises();
-    for (const id of ["nerve", "rowing", "ferry-sense", "boat-hook", "warden"]) {
-      expect(links()).toContain(`/rules/${id}`);
+    for (const id of ["nerve", "rowing", "warden"]) expect(links()).toContain(`/rules/${id}`);
+    // An ability and an item open over the sheet, which leads on to their rule.
+    for (const [kind, id] of [["abilities", "ferry-sense"], ["gear", "boat-hook"]]) {
+      await app.get(`.sheet-${kind} button`).trigger("click");
+      await flushPromises();
+      expect(app.get('[role="dialog"] a').attributes("href")).toBe(`/rules/${id}`);
+      await app.get('[role="dialog"] .panel-head button').trigger("click");
+      await flushPromises();
     }
-    await router.push("/play");
-    await flushPromises();
     expect(button(app, /^Remove Shaken/).element.disabled).toBe(false);
     await app.get("a.pool-title").trigger("click");
     await flushPromises();
@@ -1839,14 +1846,12 @@ describe("what the book does not name", () => {
   });
 
   test("is read on the sheet with its notes", async () => {
-    const { app, router } = await open("/character");
+    const { app } = await open("/play");
     await arrive(written());
-    const details = app.get(".details").text();
-    for (const part of ["Luck4", "Whistling1", "Lantern oilx3", "Helps a companion nearby."]) {
+    const details = app.get(".sheet").text();
+    for (const part of ["4Luck", "Whistling1", "Lantern oilx3", "Helps a companion nearby."]) {
       expect(details).toContain(part);
     }
-    await router.push("/play");
-    await flushPromises();
     expect(app.findAll(".pool-name").map((n) => n.text())).toContain("Favours");
   });
 
@@ -1888,19 +1893,19 @@ describe("text not yet added", () => {
 
 describe("leaving the steps", () => {
   test("goes back to where they were opened from and says the sheet is saved", async () => {
-    const { app, router } = await open("/character");
+    const { app, router } = await open("/play");
     await arrive(sheet());
-    await router.push("/edit?from=character&step=pools");
+    await router.push("/edit?step=pools");
     await flushPromises();
     await button(app, "Finish").trigger("click");
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/character");
+    expect(router.currentRoute.value.path).toBe("/play");
     expect(app.get(".dock").text()).toContain("Sheet saved.");
-    await router.push("/edit?from=character");
+    await router.push("/edit");
     await flushPromises();
     await button(app, "Back").trigger("click");
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/character");
+    expect(router.currentRoute.value.path).toBe("/play");
   });
 });
 
@@ -2839,11 +2844,9 @@ describe("choices", () => {
     expect(entry.text()).toContain("Choices");
     expect(entry.text()).toContain("1 still open");
     await arrive(withBlocks([aims(true)]));
-    // Nothing left to pick: the way there is on Skills and gear.
-    expect(app.find('a[href="/choices"]').exists()).toBe(false);
-    await router.push("/character");
-    await flushPromises();
-    await app.get('a[href="/choices"]').trigger("click");
+    // Nothing left to pick: the way there is with the story.
+    expect(app.find('.play-lines a[href="/choices"]').exists()).toBe(false);
+    await app.get('.sheet-story a[href="/choices"]').trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/choices");
   });
@@ -2878,7 +2881,8 @@ describe("choices", () => {
     expect((commands()[0]?.command as { sections: { text: string }[] }).sections[0]?.text).toBe("");
   });
 
-  test("are not on Skills and gear, which does not say the introduction twice", async () => {
+  test("are not in the story, which does not say the introduction twice", async () => {
+    narrow();
     const view = withBlocks([
       { heading: "Before", text: "You have kept the lamp on the seventh stair since the flood." },
       { heading: "Secrets", text: "Owes a token." },
@@ -2887,10 +2891,10 @@ describe("choices", () => {
     Object.assign(view.characters[0] as SessionView["characters"][number], {
       intro: "The keeper\n\nYou have kept the lamp on the seventh stair since the flood.",
     });
-    const { app } = await open("/character");
+    const { app } = await open("/play");
     await arrive(view);
     expect(app.find(".choice-block").exists()).toBe(false);
-    const details = app.get(".details").text();
+    const details = app.get(".sheet-story .details").text();
     expect(details).toContain("Owes a token.");
     expect(details).not.toContain("Before");
     expect(details).not.toContain("Aims");
@@ -3120,7 +3124,7 @@ describe("goals", () => {
     const { app, router } = await open("/play");
     await arrive(sheetOf({ origin: "imported", background: [vows] }));
     expect(app.get(".goal-line").attributes("href")).toBe("/choices");
-    expect(app.findAll('a[href="/choices"]')).toHaveLength(1);
+    expect(app.findAll('.play-lines a[href="/choices"]')).toHaveLength(1);
     await app.get(".goal-line").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.path).toBe("/choices");
@@ -4019,11 +4023,11 @@ describe("derived values", () => {
   });
 
   test("shows what is written and calculates the rest", async () => {
-    const { app } = await open("/character");
+    const { app } = await open("/play");
     await arrive(withValues({ pace: 6 }));
-    const text = app.get(".details").text();
-    expect(text).toContain("GuardCalculated2");
-    expect(text).toContain("Pace6");
+    const text = app.findAll(".sheet-stats").map((s) => s.text()).join();
+    expect(text).toContain("2GuardCalculated");
+    expect(text).toContain("6Pace");
     expect(text).not.toContain("Vigour");
   });
 

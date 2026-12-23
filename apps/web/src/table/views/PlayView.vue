@@ -10,6 +10,14 @@ import PlayGoal from "../PlayGoal.vue";
 import PoolBlock from "../PoolBlock.vue";
 import PlayLine from "../PlayLine.vue";
 import SheetDetails from "../SheetDetails.vue";
+import SheetKit, { type Ability } from "../SheetKit.vue";
+import SheetSkills from "../SheetSkills.vue";
+import SheetStats from "../SheetStats.vue";
+import TabBar from "../../components/TabBar.vue";
+import { useSheetWriter } from "../build/writer";
+import { entryOf, rulePath } from "../rules";
+import { attributeScores, gearOf, skillScores, valueScores } from "../sheetParts";
+import { sheetTab } from "../sheetTab";
 import SidePanel from "../SidePanel.vue";
 import TableScreen from "../TableScreen.vue";
 import ZoneChoice from "../ZoneChoice.vue";
@@ -18,9 +26,10 @@ import { useSession } from "../session";
 import { choiceBlocks, goalToPick, picksGoal, poolItems, tagline } from "../sheet";
 import { testName } from "../tests";
 
-/** From a tablet on there is room for the whole sheet beside the pools, each part a card. */
+/** From a tablet on the sheet's parts stand side by side. A phone has them behind tabs. */
 const roomy = useMedia(ROOMY);
 const store = useSession();
+const sheet = useSheetWriter();
 const adding = ref(false);
 const listing = ref(false);
 const declaring = ref(false);
@@ -59,6 +68,56 @@ const goalWords = computed(() => {
 });
 /** A pre-made with no goal yet goes straight to where one is picked. */
 const pickGoal = computed(() => !character.value?.goal && goalToPick(store.definition, character.value));
+
+const attributes = computed(() => (character.value ? attributeScores(store.definition, character.value) : []));
+const values = computed(() => (character.value ? valueScores(store.definition, character.value) : []));
+const skills = computed(() => (character.value ? skillScores(store.definition, character.value) : []));
+const gear = computed(() => (character.value ? gearOf(store.definition, character.value) : []));
+const weapons = computed(() => gear.value.filter((g) => g.weapon));
+const carried = computed(() => gear.value.filter((g) => !g.weapon));
+
+/** What an ability does, as far as the sheet knows: its text, and what its reminders say. */
+const abilityWords = (id: string, text: string | undefined): string[] => {
+  const rule = character.value ? sheet.abilityRule(character.value.id, id) : undefined;
+  const said = rule && rule.setting !== "off" ? rule.triggers.map((t) => t.text).filter(Boolean) : [];
+  return [...(text ? [text] : []), ...said];
+};
+const abilities = computed<Ability[]>(() =>
+  (character.value?.abilities ?? []).map(({ id, label, text }) => ({ id, label, short: abilityWords(id, text)[0] ?? "" })),
+);
+
+const TABS = [
+  { id: "play", label: "Play" },
+  { id: "skills", label: "Skills" },
+  { id: "kit", label: "Kit" },
+  { id: "story", label: "Story" },
+] as const;
+const shown = (id: string) => roomy.value || sheetTab.tab === id;
+/** What a tab panel says of itself, which parts side by side have no use for. */
+const panel = (id: string) => (roomy.value ? {} : { role: "tabpanel", "aria-labelledby": `tab-${id}` });
+
+/** The line of the kit that is open in a panel over the sheet. */
+const opened = ref<{ ability: string } | { item: string }>();
+/** Who the character is, over the sheet. A phone has it behind a tab. */
+const story = ref(false);
+const openAbility = computed(() => {
+  const at = opened.value;
+  const found = at && "ability" in at ? character.value?.abilities?.find((a) => a.id === at.ability) : undefined;
+  return found && { title: found.label, lines: abilityWords(found.id, found.text), rule: entryOf(store.definition?.abilities, found.id) };
+});
+const openItem = computed(() => {
+  const at = opened.value;
+  const found = at && "item" in at ? gear.value.find((g) => g.key === at.item) : undefined;
+  if (!found) return undefined;
+  const stats = Object.entries(found.stats).flatMap(([name, value]) => (value ? [`${name}: ${value}`] : []));
+  const lines = [found.note, ...stats, found.traits.join(", ")].filter((line): line is string => Boolean(line));
+  return { title: found.label, lines, rule: found.rule };
+});
+const open_ = computed(() => openAbility.value ?? openItem.value);
+watch(
+  () => character.value?.id,
+  () => ((opened.value = undefined), (story.value = false)),
+);
 
 const zones = computed(() => store.view?.zones ?? []);
 const place = computed(() => zones.value.find((zone) => zone.characters.includes(character.value?.id ?? "")));
@@ -122,46 +181,71 @@ const party = computed(() =>
 
     <div
       v-if="character"
-      class="sheet-cols"
+      class="sheet"
       :class="{ roomy }"
     >
-      <div class="sheet-main">
-        <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
-        <section
-          class="sheet-strip"
-          aria-labelledby="conditions"
+      <!-- Above the pools: one height per screen size, whatever is added to it or revealed. -->
+      <section
+        class="sheet-strip"
+        aria-labelledby="conditions"
+      >
+        <h2
+          id="conditions"
+          class="sr"
         >
-          <h2
-            id="conditions"
-            class="sr"
+          Conditions
+        </h2>
+        <ConditionChips
+          strip
+          :conditions="character.conditions ?? []"
+          :target="target"
+          @add="adding = true"
+          @list="listing = true"
+        />
+        <div class="known-slot">
+          <button
+            v-if="store.view?.facts.length"
+            type="button"
+            class="known"
+            @click="store.read(true)"
           >
-            Conditions
-          </h2>
-          <ConditionChips
-            strip
-            :conditions="character.conditions ?? []"
-            :target="target"
-            @add="adding = true"
-            @list="listing = true"
-          />
-          <div class="known-slot">
-            <button
-              v-if="store.view?.facts.length"
-              type="button"
-              class="known"
-              @click="store.read(true)"
-            >
-              <AppIcon
-                name="note"
-                :size="16"
-                class="known-icon"
-              /><span class="known-words">What you know</span> <span
-                class="known-short"
-                aria-hidden="true"
-              >Known</span> <b v-if="store.unreadFacts.size">{{ store.unreadFacts.size }}<span class="sr"> new</span></b>
-            </button>
-          </div>
-        </section>
+            <AppIcon
+              name="note"
+              :size="16"
+              class="known-icon"
+            /><span class="known-words">What you know</span> <span
+              class="known-short"
+              aria-hidden="true"
+            >Known</span> <b v-if="store.unreadFacts.size">{{ store.unreadFacts.size }}<span class="sr"> new</span></b>
+          </button>
+        </div>
+      </section>
+      <TabBar
+        v-if="!roomy"
+        v-model="sheetTab.tab"
+        class="sheet-tabs"
+        :tabs="TABS"
+        label="Sheet"
+      />
+      <div
+        v-if="roomy"
+        class="sheet-top"
+      >
+        <SheetStats
+          :scores="attributes"
+          label="Attributes"
+        />
+        <SheetStats
+          :scores="values"
+          label="Values"
+        />
+      </div>
+      <div
+        v-show="shown('play')"
+        id="panel-play"
+        class="sheet-play"
+        v-bind="panel('play')"
+      >
         <p
           v-if="!own.length && store.definition?.pools.some((pool) => pool.scope === 'entity')"
           class="table-notice"
@@ -185,44 +269,108 @@ const party = computed(() =>
             :target="{ kind: 'shared' }"
           />
         </div>
-        <!-- With room beside the pools, the lines stand there as cards. -->
-        <Teleport
-          to="#sheet-lines"
-          defer
-          :disabled="!roomy"
-        >
-          <!-- Below the pools: a line that appears or goes moves none of them. -->
-          <div class="play-lines panel">
-            <PlayLine
-              v-if="goal"
-              class="goal-line"
-              :label="goal"
-              :words="goalWords"
-              :to="pickGoal ? '/choices' : undefined"
-              @open="line = 'goal'"
-            />
-            <PlayLine
-              v-if="toChoose"
-              label="Open"
-              :words="`Choices: ${toChoose} still open`"
-              to="/choices"
-            />
-            <PlayLine
-              v-if="zones.length"
-              class="place-line"
-              label="Place"
-              :words="place?.name ?? 'No place picked'"
-              @open="line = 'place'"
-            />
-          </div>
-        </Teleport>
+        <SheetKit
+          v-if="!roomy"
+          :weapons="weapons"
+          @item="(key) => (opened = { item: key })"
+        />
+        <SheetStats
+          v-if="!roomy"
+          :scores="values"
+          label="Values"
+        />
+        <!-- Below the pools: a line that appears or goes moves none of them. -->
+        <div class="play-lines panel">
+          <PlayLine
+            v-if="goal"
+            class="goal-line"
+            :label="goal"
+            :words="goalWords"
+            :to="pickGoal ? '/choices' : undefined"
+            @open="line = 'goal'"
+          />
+          <PlayLine
+            v-if="toChoose"
+            label="Open"
+            :words="`Choices: ${toChoose} still open`"
+            to="/choices"
+          />
+          <PlayLine
+            v-if="zones.length"
+            class="place-line"
+            label="Place"
+            :words="place?.name ?? 'No place picked'"
+            @open="line = 'place'"
+          />
+        </div>
       </div>
-      <aside
-        v-if="roomy"
-        class="sheet-side"
-        aria-label="Skills and gear"
+      <div
+        v-show="shown('skills')"
+        id="panel-skills"
+        class="sheet-side-skills"
+        v-bind="panel('skills')"
       >
-        <div id="sheet-lines" />
+        <SheetStats
+          v-if="!roomy"
+          :scores="attributes"
+          label="Attributes"
+        />
+        <SheetSkills :scores="skills" />
+      </div>
+      <div
+        v-show="shown('kit')"
+        id="panel-kit"
+        class="sheet-side-kit"
+        v-bind="panel('kit')"
+      >
+        <div
+          v-if="roomy"
+          class="sheet-side-links"
+        >
+          <button
+            type="button"
+            class="link"
+            @click="story = true"
+          >
+            Story
+          </button>
+          <RouterLink
+            v-if="choiceBlocks(character).length"
+            class="link"
+            to="/choices"
+          >
+            Choices
+          </RouterLink>
+          <RouterLink
+            class="link"
+            to="/edit"
+          >
+            Change the sheet
+          </RouterLink>
+        </div>
+        <SheetKit
+          :weapons="roomy ? weapons : []"
+          :abilities="abilities"
+          :gear="carried"
+          @ability="(id) => (opened = { ability: id })"
+          @item="(key) => (opened = { item: key })"
+        />
+      </div>
+      <div
+        v-if="!roomy"
+        v-show="shown('story')"
+        id="panel-story"
+        class="sheet-story"
+        v-bind="panel('story')"
+      >
+        <SheetDetails
+          :character="character"
+          label="Story"
+          :level="2"
+          open
+          cards
+          story
+        />
         <div class="sheet-side-links">
           <RouterLink
             v-if="choiceBlocks(character).length"
@@ -238,14 +386,7 @@ const party = computed(() =>
             Change the sheet
           </RouterLink>
         </div>
-        <SheetDetails
-          :character="character"
-          label="Character details"
-          :level="2"
-          open
-          cards
-        />
-      </aside>
+      </div>
     </div>
     <p
       v-else
@@ -271,13 +412,6 @@ const party = computed(() =>
         >
           {{ openLabel }}
         </button>
-        <RouterLink
-          v-if="!roomy"
-          class="btn line"
-          to="/character"
-        >
-          Skills and gear
-        </RouterLink>
         <button
           v-if="store.definition?.testCategories.length"
           type="button"
@@ -297,7 +431,7 @@ const party = computed(() =>
     </template>
 
     <template
-      v-if="adding || listing || declaring || line"
+      v-if="adding || listing || declaring || line || open_ || story"
       #overlay
     >
       <DeclarePanel
@@ -329,7 +463,42 @@ const party = computed(() =>
         />
       </SidePanel>
       <SidePanel
-        v-else-if="!adding"
+        v-else-if="open_"
+        :title="open_.title"
+        close-label="Close"
+        @close="opened = undefined"
+      >
+        <p
+          v-for="(words, at) in open_.lines"
+          :key="at"
+          class="written"
+        >
+          {{ words }}
+        </p>
+        <RouterLink
+          v-if="open_.rule"
+          class="btn line"
+          :to="rulePath(open_.rule)"
+        >
+          Open the rule
+        </RouterLink>
+      </SidePanel>
+      <SidePanel
+        v-else-if="story && character"
+        title="Story"
+        close-label="Close"
+        @close="story = false"
+      >
+        <SheetDetails
+          :character="character"
+          label="Story"
+          :level="3"
+          open
+          story
+        />
+      </SidePanel>
+      <SidePanel
+        v-else-if="!adding && listing"
         title="Conditions"
         close-label="Close"
         @close="listing = false"
@@ -341,7 +510,7 @@ const party = computed(() =>
         />
       </SidePanel>
       <ConditionPanel
-        v-else
+        v-else-if="adding || !listing"
         title="Add a condition"
         :targets="[target]"
         @close="adding = false"
@@ -351,71 +520,87 @@ const party = computed(() =>
 </template>
 
 <style>
-/* On a phone the wrappers are no boxes: the strip, the pools and the lines are the screen's own parts. */
-.sheet-cols,
-.sheet-main {
-  display: contents;
-}
-/* With room: the pools at the left, and beside them the goal, the place and every part of the sheet as cards. */
-.sheet-cols.roomy {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-4);
-  padding-block: var(--space-4);
-}
-.sheet-cols.roomy > .sheet-main,
-.sheet-cols.roomy > .sheet-side {
+/* A phone: the conditions, the tabs, and the panel of the chosen tab. */
+.sheet {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   min-width: 0;
 }
-.sheet-cols.roomy .sheet-pools.panel {
-  margin-top: 0;
-}
-/* The lines are cards of their own here, not rows of one panel. */
-.sheet-side .play-lines.panel {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-.sheet-side .play-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--paper-raised);
-  border: 0;
-  border-radius: var(--radius-panel);
-  box-shadow: var(--shadow-lift);
-}
-.sheet-side .play-line-label {
-  max-width: none;
-  color: var(--ink);
-  font: var(--text-heading);
-}
-.sheet-side .play-line-words {
-  grid-area: 2 / 1;
-}
-.sheet-side .play-line > .icon {
-  grid-area: 1 / 2;
-  align-self: center;
-}
-#sheet-lines:empty {
-  display: none;
+.sheet > [class^="sheet-"]:not(.sheet-strip, .sheet-tabs) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-2);
 }
 .sheet-side-links {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0 var(--space-4);
+}
+.sheet .play-lines.panel {
+  padding-block: 0;
+}
+/* A short phone gives every pixel to the pools, so that all of them stand above the dock. */
+@media (max-height: 41em) {
+  .sheet-pools.panel {
+    padding-block: 0;
+  }
+  .sheet > .sheet-play {
+    padding-top: 0;
+  }
+}
+/* With room: the values across the top, under them what a turn needs, the skills and the kit. */
+.sheet.roomy {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  grid-template-areas:
+    "top top"
+    "strip skills"
+    "play skills"
+    "play kit";
+  grid-template-rows: auto auto auto 1fr;
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+  padding-block: var(--space-4);
+}
+.sheet.roomy > .sheet-top {
+  grid-area: top;
+  flex-direction: row;
+  flex-wrap: wrap;
+  padding: 0;
+}
+.sheet.roomy > .sheet-top > * {
+  flex: 1 1 24rem;
+}
+.sheet.roomy > .sheet-strip {
+  grid-area: strip;
+}
+.sheet.roomy > .sheet-play,
+.sheet.roomy > .sheet-side-skills,
+.sheet.roomy > .sheet-side-kit {
+  padding: 0;
+  gap: var(--space-3);
+}
+.sheet.roomy > .sheet-play {
+  grid-area: play;
+}
+.sheet.roomy > .sheet-side-skills {
+  grid-area: skills;
+}
+.sheet.roomy > .sheet-side-kit {
+  grid-area: kit;
+}
+@media (min-width: 68em) {
+  .sheet.roomy {
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas:
+      "top top top"
+      "strip skills kit"
+      "play skills kit";
+    grid-template-rows: auto auto 1fr;
+  }
 }
 .sheet-actions > .open-entry {
   flex-basis: 100%;
