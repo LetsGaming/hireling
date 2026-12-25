@@ -114,7 +114,8 @@ It decides them against a written model of what a session can hold (top of `chec
 The method is exact for that model. For each value a rule reads, the checker tries one value from every stretch that no
 bound in the rules tells apart, and absence. The cost grows with the power of the number of different values one rule
 reads. `apps/api/test/rules-check.test.ts` compares the result with the real session code run on every state of small
-generated definitions.
+generated definitions: 5,000 of them in a normal run, and 100,000 with `RULES_CASES=100000`, which takes about six
+minutes.
 
 Known gap of the model: a label longer than 120 characters whose lower-case form a shorter word also has. The checker
 says such a keyword can never be written. No definition in the repository has one.

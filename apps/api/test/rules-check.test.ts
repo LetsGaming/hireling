@@ -14,6 +14,8 @@ const bound = fc.oneof(
 const VALUES = [undefined, 0, 1, 2, 3, 998, 999];
 const LABELS = ["Ward", "ward", "Ward ", " j", "J", "X".repeat(121)];
 const OWN_POOL = /^own-[a-z0-9-]{1,60}$/i;
+// Trying every state takes minutes at the full count. RULES_CASES=100000 runs it.
+const TRIED = process.env["RULES_CASES"] === undefined ? 5_000 : CASES;
 
 function smallRules(other: string): fc.Arbitrary<Trigger> {
   const subject = fc.constantFrom("owner" as const, "actor" as const);
@@ -237,9 +239,9 @@ test("the checker finds exactly what trying every state of a small definition fi
       if (found.length === 0) seen.none += 1;
       expect(found).toEqual(bruteForce(definition));
     }),
-    { numRuns: CASES },
+    { numRuns: TRIED },
   );
   // Every kind of finding, and its absence, must be common enough to have been compared.
-  for (const count of Object.values(seen)) expect(count).toBeGreaterThan(CASES / 100);
+  for (const count of Object.values(seen)) expect(count).toBeGreaterThan(TRIED / 100);
   console.log("compared", seen);
 });
