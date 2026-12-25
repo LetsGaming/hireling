@@ -78,6 +78,8 @@ A trigger tells a player that an ability applies.
 
 A keyword condition reads the character's card field with the id `keywords`. Add that card field when you use keyword conditions.
 
+A trigger and the formula of a derived value also have a text form. [The rules language](rules-language.md) describes it, and the checker that finds a trigger that can never fire.
+
 ### Limits
 
 The file is at most 10 MB. Lists hold at most 1000 entries. `ruleEntries`, `entities`, `items`, `abilities` and `keywords` hold at most 20000. Names are at most 500 characters, texts 100000.

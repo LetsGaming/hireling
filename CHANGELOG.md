@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A text form for triggers and for the formulas of derived values, in `packages/shared/src/rules/`. Every trigger and formula of a sound definition reads back from its text as itself. A checker finds a trigger that can never fire, a cost nobody can pay, and two triggers that spend one pool at one happening. `docs/rules-language.md` describes the language. Nothing in the app uses it yet.
+- `scripts/rule-coverage.mjs` drafts a trigger for each ability of the stand-in core book, or names what the ability would need, and writes `docs/rule-coverage.md`.
 - Five invented books of real size in `fixtures/standin/` (a rulebook of 385 pages, an adventure, a setting guide, premade characters and handouts) with their import profiles, for development, demos and tests without a publisher's book. `scripts/seed-standin.mjs` loads them into a running server.
 
 ### Changed

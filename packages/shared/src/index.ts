@@ -1,6 +1,7 @@
 export * from "./definition.js";
 export * from "./derived.js";
 export * from "./markdown.js";
+export * from "./rules/index.js";
 export * from "./validate.js";
 
 export const SCHEMA_VERSION = "0";
